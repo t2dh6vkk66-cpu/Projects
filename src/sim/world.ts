@@ -1,6 +1,6 @@
 import { FLOAT_MASS, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, MATERIAL_LIST, bucklingGoverns, compressionCapacity } from './materials';
 import { Terrain } from './terrain';
-import type { Design, DesignMember, FailReason, LevelSim, SimEvent, WaterDef, WindDef } from './types';
+import type { BreakMode, Design, DesignMember, FailReason, LevelSim, SimEvent, WaterDef, WindDef } from './types';
 import { nodeKey } from './types';
 import { VEHICLE_SPECS, Vehicle } from './vehicles';
 
@@ -46,7 +46,8 @@ export interface WorldOptions {
 export interface BreakInfo {
   /** Index in the combined list of preset then design members. */
   source: number;
-  mode: 'tension' | 'compression' | 'buckling';
+  mode: BreakMode;
+  /** Axial force (N), or bending moment (N·m) for a bending failure. */
   force: number;
   capacity: number;
   t: number;
@@ -131,6 +132,23 @@ export class World {
   /** Index of the design member this member came from. */
   readonly mSource: Int32Array;
 
+  // Bending joints: where two deck members meet, the deck is continuous and
+  // resists a change of angle between them.
+  nBends = 0;
+  readonly bi: Int32Array;
+  readonly bj: Int32Array;
+  readonly bk: Int32Array;
+  readonly bm1: Int32Array;
+  readonly bm2: Int32Array;
+  readonly bK: Float64Array;
+  readonly bC: Float64Array;
+  readonly bPhi0: Float64Array;
+  readonly bInvCap: Float64Array;
+  /** Smoothed bending moment at the joint, N·m. */
+  readonly bMoment: Float64Array;
+  readonly bUtil: Float64Array;
+  readonly bActive: Uint8Array;
+
   readonly vehicles: Vehicle[] = [];
   readonly events: SimEvent[] = [];
   status: WorldStatus = 'running';
@@ -149,6 +167,7 @@ export class World {
   private deckList: number[] = [];
   private nearDeck: number[] = [];
   private breakQueue: number[] = [];
+  private bendQueue: number[] = [];
   private readonly forceAlpha: number;
   private readonly hasWind: boolean;
   private readonly water: WaterDef | null;
@@ -173,7 +192,7 @@ export class World {
 
     const all: DesignMember[] = [...(level.preset ?? []), ...design.members];
     const presetCount = level.preset?.length ?? 0;
-    const maxNodes = level.anchors.length + all.length * 4 + 8;
+    const maxNodes = level.anchors.length + all.length * 6 + 8;
     const maxMembers = all.length * 3 + 8;
 
     this.x = new Float64Array(maxNodes);
@@ -229,10 +248,11 @@ export class World {
       if (d.x1 === d.x2 && d.y1 === d.y2) return;
       const a = nodeAt(d.x1, d.y1);
       const b = nodeAt(d.x2, d.y2);
-      const pair = a < b ? a + ':' + b : b + ':' + a;
+      const mat = MATERIALS[d.mat];
+      // Two nodes may be joined by one deck member and one structural member.
+      const pair = (a < b ? a + ':' + b : b + ':' + a) + (mat.deck ? 'd' : 's');
       if (seen.has(pair)) return;
       seen.add(pair);
-      const mat = MATERIALS[d.mat];
       const m = this.nMembers++;
       const len = Math.hypot(d.x2 - d.x1, d.y2 - d.y1);
       this.ma[m] = a;
@@ -272,6 +292,68 @@ export class World {
     }
     for (let m = 0; m < this.nMembers; m++) this.setDamping(m);
     this.rebuildDeckList();
+
+    // Deck continuity: pair up deck members that carry on through a joint.
+    const pairs: number[] = [];
+    const deckAt: number[][] = Array.from({ length: this.nNodes }, () => []);
+    for (const m of this.deckList) {
+      deckAt[this.ma[m]].push(m);
+      deckAt[this.mb[m]].push(m);
+    }
+    for (let j = 0; j < this.nNodes; j++) {
+      const list = deckAt[j];
+      for (let p = 0; p < list.length; p++) {
+        for (let q = p + 1; q < list.length; q++) {
+          const i = this.ma[list[p]] === j ? this.mb[list[p]] : this.ma[list[p]];
+          const k = this.ma[list[q]] === j ? this.mb[list[q]] : this.ma[list[q]];
+          const ax = this.x[i] - this.x[j];
+          const ay = this.y[i] - this.y[j];
+          const bx = this.x[k] - this.x[j];
+          const by = this.y[k] - this.y[j];
+          const cos = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by));
+          if (cos < -0.5) pairs.push(list[p], list[q], i, j, k);
+        }
+      }
+    }
+    const nb = pairs.length / 5;
+    this.nBends = nb;
+    this.bi = new Int32Array(nb);
+    this.bj = new Int32Array(nb);
+    this.bk = new Int32Array(nb);
+    this.bm1 = new Int32Array(nb);
+    this.bm2 = new Int32Array(nb);
+    this.bK = new Float64Array(nb);
+    this.bC = new Float64Array(nb);
+    this.bPhi0 = new Float64Array(nb);
+    this.bInvCap = new Float64Array(nb);
+    this.bMoment = new Float64Array(nb);
+    this.bUtil = new Float64Array(nb);
+    this.bActive = new Uint8Array(nb);
+    for (let b = 0; b < nb; b++) {
+      const m1 = pairs[b * 5];
+      const m2 = pairs[b * 5 + 1];
+      const i = pairs[b * 5 + 2];
+      const j = pairs[b * 5 + 3];
+      const k = pairs[b * 5 + 4];
+      const mat = MATERIAL_LIST[this.mMat[m1]];
+      const l1 = this.mL0[m1];
+      const l2 = this.mL0[m2];
+      this.bm1[b] = m1;
+      this.bm2[b] = m2;
+      this.bi[b] = i;
+      this.bj[b] = j;
+      this.bk[b] = k;
+      this.bK[b] = (2 * mat.bendEI) / (l1 + l2);
+      const ax = this.x[i] - this.x[j];
+      const ay = this.y[i] - this.y[j];
+      const bx = this.x[k] - this.x[j];
+      const by = this.y[k] - this.y[j];
+      this.bPhi0[b] = Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+      this.bInvCap[b] = 1 / mat.bendMax;
+      const inertia = this.fixed[j] ? Math.min(this.mass[i], this.mass[k]) : this.mass[j];
+      this.bC[b] = this.conservative ? 0 : (2 * 0.15 * Math.sqrt(this.bK[b] * inertia)) / (1 / l1 + 1 / l2);
+      this.bActive[b] = 1;
+    }
 
     let spawnGround = Infinity;
     level.vehicles.forEach((s, i) => {
@@ -352,6 +434,7 @@ export class World {
     }
 
     this.memberForces();
+    if (this.nBends > 0) this.bendingForces();
     if (this.hasWind) this.windForces();
     if (this.water) this.waterForces(this.water, g, t);
     for (const v of this.vehicles) this.vehicleForces(v, g, ax);
@@ -383,7 +466,7 @@ export class World {
     for (const v of this.vehicles) this.integrateVehicle(v, dt);
 
     if ((this.steps & 3) === 0) this.collideNodes();
-    if (this.breakQueue.length) this.processBreaks();
+    if (this.breakQueue.length || this.bendQueue.length) this.processBreaks();
     if ((this.steps & 15) === 0) this.updateVehicleStates();
 
     this.time = t + dt;
@@ -435,6 +518,59 @@ export class World {
       mUtil[m] = util;
       if (util > mPeak[m]) mPeak[m] = util;
       if (util > 1 && canBreak && !(flags & F_DEBRIS)) this.breakQueue.push(m);
+    }
+  }
+
+  /**
+   * Bending of the deck. The joint between two deck members acts as an
+   * angular spring: a moment M = (E·I / L)·Δφ opposes any change of the
+   * angle φ between them, and the deck snaps there when M exceeds its strength.
+   */
+  private bendingForces(): void {
+    const { x, y, vx, vy, fx, fy, bi, bj, bk, bK, bC, bPhi0, bMoment, bUtil, bInvCap, bActive, mPeak, bm1, bm2 } = this;
+    const alpha = this.forceAlpha;
+    const canBreak = !this.unbreakable;
+    for (let b = 0; b < this.nBends; b++) {
+      if (!bActive[b]) continue;
+      const i = bi[b];
+      const j = bj[b];
+      const k = bk[b];
+      const ax = x[i] - x[j];
+      const ay = y[i] - y[j];
+      const bx = x[k] - x[j];
+      const by = y[k] - y[j];
+      const a2 = ax * ax + ay * ay;
+      const b2 = bx * bx + by * by;
+      if (a2 < 1e-12 || b2 < 1e-12) continue;
+      let dphi = Math.atan2(ax * by - ay * bx, ax * bx + ay * by) - bPhi0[b];
+      if (dphi > Math.PI) dphi -= 2 * Math.PI;
+      else if (dphi < -Math.PI) dphi += 2 * Math.PI;
+      // Gradient of φ with respect to the two arms.
+      const gax = ay / a2;
+      const gay = -ax / a2;
+      const gbx = -by / b2;
+      const gby = bx / b2;
+      const rate = gax * (vx[i] - vx[j]) + gay * (vy[i] - vy[j]) + gbx * (vx[k] - vx[j]) + gby * (vy[k] - vy[j]);
+      const elastic = bK[b] * dphi;
+      const moment = elastic + bC[b] * rate;
+      const fix = -moment * gax;
+      const fiy = -moment * gay;
+      const fkx = -moment * gbx;
+      const fky = -moment * gby;
+      fx[i] += fix;
+      fy[i] += fiy;
+      fx[k] += fkx;
+      fy[k] += fky;
+      fx[j] -= fix + fkx;
+      fy[j] -= fiy + fky;
+
+      const ms = bMoment[b] + (elastic - bMoment[b]) * alpha;
+      bMoment[b] = ms;
+      const util = (ms < 0 ? -ms : ms) * bInvCap[b];
+      bUtil[b] = util;
+      if (util > mPeak[bm1[b]]) mPeak[bm1[b]] = util;
+      if (util > mPeak[bm2[b]]) mPeak[bm2[b]] = util;
+      if (util > 1 && canBreak) this.bendQueue.push(b);
     }
   }
 
@@ -946,7 +1082,55 @@ export class World {
       this.breakMember(m);
     }
     this.breakQueue.length = 0;
+    for (const b of this.bendQueue) {
+      if (this.bActive[b]) this.breakJoint(b);
+    }
+    this.bendQueue.length = 0;
     this.rebuildDeckList();
+  }
+
+  /** The deck no longer transmits bending through joints that involve member m at node j (or anywhere if j < 0). */
+  private releaseBends(m: number, j: number): void {
+    for (let b = 0; b < this.nBends; b++) {
+      if ((this.bm1[b] === m || this.bm2[b] === m) && (j < 0 || this.bj[b] === j)) {
+        this.bActive[b] = 0;
+        this.bUtil[b] = 0;
+        this.bMoment[b] = 0;
+      }
+    }
+  }
+
+  /** Bending failure: the deck tears apart at the joint, one side coming loose. */
+  private breakJoint(b: number): void {
+    const j = this.bj[b];
+    const m = this.bm2[b];
+    const mat = MATERIAL_LIST[this.mMat[m]];
+    const moment = this.bMoment[b];
+    this.events.push({ type: 'break', t: this.time, member: m, mat: mat.id, mode: 'bending', x: this.x[j], y: this.y[j], force: moment });
+    this.breaks.push({ source: this.mSource[m], mode: 'bending', force: moment, capacity: mat.bendMax, t: this.time });
+    this.releaseBends(m, j);
+
+    const half = (mat.density * this.mL0[m]) / 2;
+    const loose = this.nNodes++;
+    this.x[loose] = this.x[j];
+    this.y[loose] = this.y[j];
+    this.vx[loose] = this.vx[j];
+    this.vy[loose] = this.vy[j];
+    this.gmass[loose] = half + 1;
+    this.fixed[loose] = 0;
+    this.floatR[loose] = 0;
+    if (!this.fixed[j]) this.gmass[j] = Math.max(1, this.gmass[j] - half);
+    if (this.ma[m] === j) this.ma[m] = loose;
+    else this.mb[m] = loose;
+    // Other bending joints of this member now see the loose end as their far node.
+    for (let q = 0; q < this.nBends; q++) {
+      if (!this.bActive[q]) continue;
+      if (this.bm1[q] === m && this.bi[q] === j) this.bi[q] = loose;
+      if (this.bm2[q] === m && this.bk[q] === j) this.bk[q] = loose;
+    }
+    this.rescaleNode(j);
+    this.rescaleNode(loose);
+    this.setDamping(m);
   }
 
   /** A failed member is replaced by two free-swinging halves. */
@@ -957,8 +1141,9 @@ export class World {
     const force = this.mForce[m];
     const len0 = this.mL0[m];
     this.mBroken[m] = 1;
+    this.releaseBends(m, -1);
 
-    const mode = force >= 0 ? 'tension' : bucklingGoverns(mat, len0) ? 'buckling' : 'compression';
+    const mode: BreakMode = force >= 0 ? 'tension' : bucklingGoverns(mat, len0) ? 'buckling' : 'compression';
     const capacity = force >= 0 ? mat.tensionMax : compressionCapacity(mat, len0);
     const midX = 0.5 * (this.x[a] + this.x[b]);
     const midY = 0.5 * (this.y[a] + this.y[b]);

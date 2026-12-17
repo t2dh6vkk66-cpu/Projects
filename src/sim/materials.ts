@@ -27,6 +27,13 @@ export interface Material {
   bulkDensity: number;
   /** Vehicles drive on deck members. */
   deck: boolean;
+  /**
+   * Deck members are continuous over the joints between them, like a real
+   * girder: E·I resisting a change of slope (N·m²) and the bending moment at
+   * which the deck snaps (N·m). Zero for pin-jointed truss members.
+   */
+  bendEI: number;
+  bendMax: number;
 }
 
 const PI2 = Math.PI * Math.PI;
@@ -37,14 +44,16 @@ function eulerEI(load: number, length: number): number {
 }
 
 export const MATERIALS: Record<MaterialId, Material> = {
+  // The deck: a heavy girder that vehicles drive on. Unlike truss members it
+  // resists bending, but only a little: left unsupported it soon snaps.
   road: {
     id: 'road',
     index: 0,
     density: 70,
-    EA: 1.6e7,
-    tensionMax: 240e3,
-    crushMax: 240e3,
-    EI: eulerEI(240e3, 2.3),
+    EA: 1.2e7,
+    tensionMax: 150e3,
+    crushMax: 200e3,
+    EI: eulerEI(200e3, 2.3),
     tensionOnly: false,
     maxLength: 2.3,
     cost: 200,
@@ -52,15 +61,18 @@ export const MATERIALS: Record<MaterialId, Material> = {
     windWidth: 3.5,
     bulkDensity: 900,
     deck: true,
+    bendEI: 2.7e5,
+    bendMax: 10e3,
   },
+  // Light and cheap; full strength up to 2 m, then buckling takes over.
   wood: {
     id: 'wood',
     index: 1,
     density: 15,
-    EA: 1.2e7,
-    tensionMax: 180e3,
-    crushMax: 180e3,
-    EI: eulerEI(180e3, 2),
+    EA: 6e6,
+    tensionMax: 80e3,
+    crushMax: 80e3,
+    EI: eulerEI(80e3, 2),
     tensionOnly: false,
     maxLength: 4.01,
     cost: 100,
@@ -68,29 +80,35 @@ export const MATERIALS: Record<MaterialId, Material> = {
     windWidth: 0.25,
     bulkDensity: 600,
     deck: false,
+    bendEI: 0,
+    bendMax: 0,
   },
+  // Five times stronger than wood, three times heavier and dearer.
   steel: {
     id: 'steel',
     index: 2,
     density: 45,
-    EA: 8e7,
-    tensionMax: 800e3,
-    crushMax: 800e3,
-    EI: eulerEI(800e3, 3),
+    EA: 4e7,
+    tensionMax: 400e3,
+    crushMax: 400e3,
+    EI: eulerEI(400e3, 3),
     tensionOnly: false,
     maxLength: 5.01,
-    cost: 320,
+    cost: 300,
     damping: 0.08,
     windWidth: 0.2,
     bulkDensity: 7800,
     deck: false,
+    bendEI: 0,
+    bendMax: 0,
   },
+  // Very light and strong, but it can only pull.
   cable: {
     id: 'cable',
     index: 3,
     density: 3,
-    EA: 2e7,
-    tensionMax: 300e3,
+    EA: 1e7,
+    tensionMax: 150e3,
     crushMax: 0,
     EI: 0,
     tensionOnly: true,
@@ -100,6 +118,8 @@ export const MATERIALS: Record<MaterialId, Material> = {
     windWidth: 0.04,
     bulkDensity: 7800,
     deck: false,
+    bendEI: 0,
+    bendMax: 0,
   },
 };
 

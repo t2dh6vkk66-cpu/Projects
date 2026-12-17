@@ -40,7 +40,7 @@ describe('statics of pin-jointed structures', () => {
   it('a Warren truss settles to the forces given by the direct stiffness method', () => {
     const members: DesignMember[] = [];
     const span = 12;
-    for (let x = 0; x < span; x += 2) members.push(member(x, 0, x + 2, 0, 'road'));
+    for (let x = 0; x < span; x += 2) members.push(member(x, 0, x + 2, 0, 'wood'));
     for (let x = 1; x < span - 1; x += 2) members.push(member(x, 2, x + 2, 2, 'steel'));
     for (let x = 0; x < span; x += 2) {
       members.push(member(x, 0, x + 1, 2, 'steel'));
@@ -51,8 +51,9 @@ describe('statics of pin-jointed structures', () => {
       { x: span, y: 0 },
     ]);
     const world = new World(level, design(members), { unbreakable: true });
-    world.extFy[world.nodeAt(6, 0)] = -60e3;
-    world.extFy[world.nodeAt(4, 0)] = -25e3;
+    // Light loads keep the deflection tiny, where linear theory is exact.
+    world.extFy[world.nodeAt(6, 0)] = -6e3;
+    world.extFy[world.nodeAt(4, 0)] = -2.5e3;
     const reference = staticForces(world);
     world.advance(5);
     let worst = 0;
@@ -60,10 +61,22 @@ describe('statics of pin-jointed structures', () => {
     for (let m = 0; m < world.nMembers; m++) {
       worst = Math.max(worst, Math.abs(world.mForce[m] - reference[m]) / scale);
     }
-    // Linear theory ignores the (small) change of geometry under load.
-    expect(worst).toBeLessThan(0.01);
+    // Linear theory ignores the change of geometry under load (about deflection / depth).
+    expect(worst).toBeLessThan(0.005);
+    // In the deflected shape, every joint is in equilibrium (to 0.02 % of the largest force).
+    for (let i = 0; i < world.nNodes; i++) {
+      if (world.fixed[i]) continue;
+      let rx = world.extFx[i];
+      let ry = world.extFy[i] - world.gmass[i] * g;
+      for (let m = 0; m < world.nMembers; m++) {
+        const sign = world.ma[m] === i ? 1 : world.mb[m] === i ? -1 : 0;
+        rx += sign * world.mForce[m] * world.mUx[m];
+        ry += sign * world.mForce[m] * world.mUy[m];
+      }
+      expect(Math.hypot(rx, ry) / scale).toBeLessThan(2e-4);
+    }
     // The two supports together carry every newton of weight and load.
-    let weight = 85e3;
+    let weight = 8.5e3;
     for (let i = 0; i < world.nNodes; i++) weight += world.gmass[i] * g;
     expect((world.ry[world.nodeAt(0, 0)] + world.ry[world.nodeAt(span, 0)]) / weight).toBeCloseTo(1, 3);
     expect(Math.abs(world.rx[world.nodeAt(0, 0)] + world.rx[world.nodeAt(span, 0)])).toBeLessThan(5);
@@ -133,6 +146,44 @@ describe('failure criteria', () => {
     expect(snapped.breaks[0].mode).toBe('tension');
     // The two halves stay in the simulation as debris.
     expect(snapped.nMembers).toBe(3);
+  });
+});
+
+describe('bending of the deck', () => {
+  const deck = (load: number) => {
+    const world = new World(
+      emptyLevel([
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+      ]),
+      design([member(0, 0, 2, 0, 'road'), member(2, 0, 4, 0, 'road')]),
+    );
+    world.extFy[world.nodeAt(2, 0)] = -load;
+    world.advance(4);
+    return world;
+  };
+
+  it('a deck spanning two supports carries M = W·L/4 at mid-span', () => {
+    const world = deck(1000);
+    const mid = world.nodeAt(2, 0);
+    const weight = world.gmass[mid] * g + 1000;
+    expect(world.nBends).toBe(1);
+    // The slight sag also lets the deck pull on its supports, which relieves the bending a little.
+    expect(Math.abs(world.bMoment[0]) / ((weight * 4) / 4)).toBeGreaterThan(0.98);
+    expect(Math.abs(world.bMoment[0]) / ((weight * 4) / 4)).toBeLessThanOrEqual(1.0001);
+    // Deflection of two rigid halves hinged on an angular spring: δ = M·L / (4·k), k = E·I / 2 m.
+    const k = MATERIALS.road.bendEI / 2;
+    expect(-world.y[mid] / ((Math.abs(world.bMoment[0]) * 4) / (4 * k))).toBeCloseTo(1, 2);
+  });
+
+  it('the deck snaps in bending when the moment exceeds its strength', () => {
+    const limit = MATERIALS.road.bendMax;
+    const selfWeight = (6 + 70 * 2) * g;
+    const safe = deck(limit * 0.93 - selfWeight);
+    expect(safe.breaks.length).toBe(0);
+    const failed = deck(limit * 1.12 - selfWeight);
+    expect(failed.breaks.length).toBe(1);
+    expect(failed.breaks[0].mode).toBe('bending');
   });
 });
 

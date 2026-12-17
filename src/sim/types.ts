@@ -88,7 +88,7 @@ export interface LevelSim {
   failY?: number;
 }
 
-export type BreakMode = 'tension' | 'compression' | 'buckling';
+export type BreakMode = 'tension' | 'compression' | 'buckling' | 'bending';
 export type FailReason = 'water' | 'fall' | 'flipped' | 'stuck' | 'timeout';
 
 export type SimEvent =
@@ -100,7 +100,7 @@ export type SimEvent =
       mode: BreakMode;
       x: number;
       y: number;
-      /** Force in the member when it failed, N (positive = tension). */
+      /** Force in the member when it failed, N (positive = tension); bending moment in N·m for a bending failure. */
       force: number;
     }
   | { type: 'depart'; t: number; vehicle: number }
