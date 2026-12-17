@@ -372,7 +372,7 @@ function lePorteAFaux(): LevelDef {
     terrain: [ground([0, 0], [0, -4], [0.6, -9], [0, -16], [10.3, -16], [10.8, -7], [10.3, 0])],
     backdrop: [rock([-10, 0], [-8, 5], [-5, 8], [-2, 8.5], [0, 6.5], [1.3, 3], [1.6, 0])],
     anchors,
-    vehicles: [car(-5, 22), van(-13, 16)],
+    vehicles: [car(-5, 23), van(-13, 16)],
     bounds,
     view: viewBox(-7, 17, -4, 7),
     materials: ['road', 'wood', 'steel', 'cable'],
@@ -524,6 +524,39 @@ function laPasserelle(): LevelDef {
     solution: new Blueprint(anchors).road(0, 0, 20, 0).cable([-1, 5], [4, 0]).cable([-1, 5], [8, 0]).cable([0, -4], [4, 0]).cable([0, -4], [8, 0]).mirror(10).build(),
     lesson: 'vent',
     ...sky.wind(28, { gust: 0.8, period: 4, vertical: 10 }),
+    theme: 'peaks',
+  };
+}
+
+function premiereNeige(): LevelDef {
+  const anchors = points([0, 0], [14, 0], [0, -3], [14, -3]);
+  const b = new Blueprint(anchors).road(0, 0, 14, 0);
+  for (let x = 0; x < 14; x += 2) b.wood([x, 0], [x + 1, -2], [x + 2, 0]);
+  b.wood([0, -3], [1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2], [13, -2], [14, -3]);
+  return {
+    id: 'premiere-neige',
+    world: 4,
+    name: 'Première neige',
+    concept: 'Charges réparties',
+    brief:
+      'Il a neigé toute la nuit : trente centimètres de neige lourde, soit 300 kg sur chaque mètre de tablier. Cette charge-là ne roule pas. Elle pèse partout à la fois, avant même que la camionnette ne s’engage.',
+    terrain: [ground([0, 0], [0, -4], [1.5, -13], [12.5, -13], [14, -4], [14, 0])],
+    anchors,
+    vehicles: [van(-6, 27), car(-15, 20)],
+    bounds,
+    view: viewBox(-8, 22, -5, 4),
+    axis: 7,
+    materials: ['road', 'wood', 'steel'],
+    budget: 9800,
+    expertBudget: 7000,
+    hints: [
+      'Essaie ton treillis habituel, tout en bois, sous le tablier. Sous la neige, c’est sa membrure du bas qui casse : elle est tirée de toutes parts, et le plus fort en son milieu.',
+      'Deux remèdes. Une membrure basse en acier… ou bien relier les deux bouts du treillis aux ancrages bas des parois. Ainsi encastré dans la roche, le treillis fléchit beaucoup moins en son milieu.',
+      'Un V de bois sous chaque tronçon du tablier, pointes à 2 m sous la route, reliées par une membrure horizontale en bois. Puis relie la première et la dernière pointe aux ancrages bas des parois.',
+    ],
+    solution: b.build(),
+    lesson: 'charge-repartie',
+    ...sky.snow(300),
     theme: 'peaks',
   };
 }
@@ -714,6 +747,7 @@ export const LEVELS: LevelDef[] = [
   laHoule(),
   leChenal(),
   laPasserelle(),
+  premiereNeige(),
   coupDeVent(),
   leSaut(),
   laSecousse(),

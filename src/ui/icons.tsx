@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import type { WeatherKind } from '../data/weather';
 
 interface IconProps {
   size?: number;
@@ -208,3 +209,107 @@ export const IconInfo = (p: IconProps) => (
     <path d="M12 11v6M12 7.5v.5" />
   </Svg>
 );
+
+export const IconSun = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2.5M12 19v2.500M2.500 12h2.500M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800" />
+  </Svg>
+);
+
+const CLOUD = 'M7 17.500h10a4 4 0 00.700-7.940A5.500 5.500 0 007.200 10.500 3.500 3.500 0 007 17.500z';
+
+export const IconCloud = (p: IconProps) => (
+  <Svg {...p}>
+    <path d={CLOUD} />
+  </Svg>
+);
+
+export const IconWind = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 9h10.500a2.750 2.750 0 10-2.700-3.300" />
+    <path d="M3 13.500h15a2.750 2.750 0 11-2.700 3.300" />
+    <path d="M3 18h6" />
+  </Svg>
+);
+
+export const IconRain = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 14.500h10a4 4 0 00.700-7.940A5.500 5.500 0 007.200 7.500 3.500 3.500 0 007 14.500z" />
+    <path d="M8.500 18l-1 3M12.500 18l-1 3M16.500 18l-1 3" />
+  </Svg>
+);
+
+export const IconStorm = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 14.500h10a4 4 0 00.700-7.940A5.500 5.500 0 007.200 7.500 3.500 3.500 0 007 14.500z" />
+    <path d="M12.500 13l-2.500 4.500h3.500L11.500 22" />
+  </Svg>
+);
+
+export const IconSnow = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9" />
+    <path d="M9.500 4.500L12 6.500l2.500-2M9.500 19.500L12 17.500l2.500 2" />
+  </Svg>
+);
+
+export const IconPlanet = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="5.500" />
+    <path d="M4.500 15.500C2.800 17.200 2.200 18.600 2.900 19.400c1.300 1.500 6.600-.800 11.800-5.200S23 5 21.700 3.500c-.700-.800-2.200-.600-4.200.300" />
+  </Svg>
+);
+
+export const IconSliders = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </Svg>
+);
+
+export const IconFlask = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9.500 3h5M10.500 3v6.500L5 19a1.500 1.500 0 001.300 2.200h11.400A1.500 1.500 0 0019 19l-5.500-9.500V3" />
+    <path d="M7.500 15.500h9" />
+  </Svg>
+);
+
+export const IconMinus = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 12h14" />
+  </Svg>
+);
+
+export const IconPlus = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+
+export const IconQuake = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2 12.500h3.500l2-6 3.200 12 2.800-9 2 5.200 1.400-2.200H22" />
+  </Svg>
+);
+
+/** The pictogram that stands for a kind of weather. */
+export function WeatherIcon({ kind, ...p }: IconProps & { kind: WeatherKind }) {
+  switch (kind) {
+    case 'cloudy':
+      return <IconCloud {...p} />;
+    case 'wind':
+      return <IconWind {...p} />;
+    case 'rain':
+      return <IconRain {...p} />;
+    case 'storm':
+      return <IconStorm {...p} />;
+    case 'snow':
+      return <IconSnow {...p} />;
+    case 'space':
+      return <IconPlanet {...p} />;
+    default:
+      return <IconSun {...p} />;
+  }
+}

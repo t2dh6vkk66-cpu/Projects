@@ -58,6 +58,8 @@ export class Attract {
   private clock = 0;
   private rest = 0;
   private dpr = 1;
+  /** The scene only runs while it can be seen. */
+  active = true;
   private readonly observer: ResizeObserver;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -87,14 +89,15 @@ export class Attract {
     // Cover the screen, keeping the bridge in the lower part where the menu leaves it visible.
     cam.scale = Math.max(rect.width / 34, rect.height / 30);
     cam.cx = 12;
-    // The deck sits two thirds of the way down, clear of the menu.
-    cam.cy = (rect.height * 0.68 - rect.height / 2) / cam.scale;
+    // The deck sits three quarters of the way down, clear of the menu.
+    cam.cy = (rect.height * 0.75 - rect.height / 2) / cam.scale;
   }
 
   private frame = (now: number): void => {
     this.raf = requestAnimationFrame(this.frame);
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
+    if (!this.active) return;
     this.clock += dt;
     const world = this.world;
     const steps = Math.min(200, Math.round(dt * PHYSICS_HZ));

@@ -112,6 +112,8 @@ export class Scenery {
   readonly theme: Theme;
   readonly look: WeatherLook;
   private readonly level: LevelDef;
+  /** A still, small picture: no clouds, no plants, a smaller sun. */
+  private readonly lite: boolean;
   private readonly skyTop: string;
   private readonly skyBottom: string;
   private readonly hazeTop: string;
@@ -140,6 +142,7 @@ export class Scenery {
     this.level = level;
     this.theme = theme;
     this.look = look;
+    this.lite = lite;
     const rnd = seeded(hashString(level.id));
 
     // The picture is dimmed as a whole by the weather's light. The sky is
@@ -307,7 +310,7 @@ export class Scenery {
     if (look.sun > 0.02) {
       const sunX = theme.sunX * w - cam.cx * cam.scale * 0.02;
       const sunY = theme.sunY * h + cam.cy * cam.scale * 0.02;
-      const sunR = Math.max(20, Math.min(w, h) * 0.045);
+      const sunR = this.lite ? Math.min(w, h) * 0.12 : Math.max(20, Math.min(w, h) * 0.045);
       ctx.globalAlpha = look.sun;
       const glow = ctx.createRadialGradient(sunX, sunY, sunR * 0.6, sunX, sunY, sunR * 4.5);
       glow.addColorStop(0, theme.sunGlow);

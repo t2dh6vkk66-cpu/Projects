@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { lessonById } from '../data/lessons';
 import type { LevelDef } from '../data/level-types';
-import { LEVELS, WORLDS } from '../data/levels';
+import { WORLDS } from '../data/levels';
+import { WEATHER_NAMES, weatherEffects, weatherMatters, weatherSummary } from '../data/weather';
 import { drawVehicleIcon } from '../game/draw-vehicles';
 import { Game, VEHICLE_NAMES, type Outcome, type Pick } from '../game/game';
 import { FLOAT_COST, MATERIALS, compressionCapacity, type MaterialId } from '../sim/materials';
 import type { VehicleId } from '../sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../sim/vehicles';
-import { levelProgress, loadDesign, markLessonSeen, recordResult, revealHint, saveDesign, settings, countAttempt } from '../state/progress';
+import { countAttempt, firstTime, levelProgress, loadDesign, markLessonSeen, recordResult, revealHint, saveDesign, settings } from '../state/progress';
 import { BREAK_TIP, FAIL_TEXT, FAIL_TITLES, MATERIAL_BLURB, MATERIAL_NAMES, breakSentence, euros, kilonewtons, metres, percent, tonnes } from './format';
 import {
   IconArrows,
@@ -20,55 +21,73 @@ import {
   IconEraser,
   IconFloat,
   IconGauge,
+  IconInfo,
   IconMirror,
   IconMove,
   IconNext,
   IconPause,
   IconPencil,
   IconPlay,
+  IconQuake,
   IconRedo,
   IconReplay,
+  IconSliders,
   IconStar,
   IconTarget,
   IconTrash,
   IconUndo,
+  WeatherIcon,
 } from './icons';
 import { LessonCard } from './LessonCard';
+import { Sheet } from './Sheet';
 
 interface Props {
   level: LevelDef;
+  /** Position in the campaign, or null in the free-play workshop. */
+  number: number | null;
   onExit: () => void;
   onNext: (() => void) | null;
+  /** Free play: back to the workshop's settings. */
+  onConfigure?: () => void;
 }
 
-let rotateTipShown = false;
+type Panel = { kind: 'brief' } | { kind: 'hints' } | { kind: 'conditions' } | { kind: 'material'; mat: Pick } | { kind: 'lesson'; id: string } | { kind: 'confirm-clear' } | null;
 
-type Panel = { kind: 'brief' } | { kind: 'hints' } | { kind: 'material'; mat: Pick } | { kind: 'lesson'; id: string } | { kind: 'confirm-clear' } | null;
+type Gained = { crossed: boolean; intact: boolean; thrifty: boolean } | null;
+
+let rotateTipShown = false;
 
 function cssInset(name: string): number {
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
 }
 
-export function PlayScreen({ level, onExit, onNext }: Props) {
+/** Does the level have conditions worth a reminder in the heads-up display? */
+function hasConditions(level: LevelDef): boolean {
+  return !!level.sandbox || weatherMatters(level) || !!level.quake || level.weather === 'space';
+}
+
+export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const bottomRef = useRef<HTMLElement>(null);
   const [game, setGame] = useState<Game | null>(null);
-  const firstVisit = levelProgress(level.id).attempts === 0 && !loadDesign(level.id);
+  const sandbox = !!level.sandbox;
+  const firstVisit = !sandbox && levelProgress(level.id).attempts === 0 && !loadDesign(level.id);
   const [panel, setPanel] = useState<Panel>(firstVisit ? { kind: 'brief' } : null);
-  const [gained, setGained] = useState<{ crossed: boolean; intact: boolean; thrifty: boolean } | null>(null);
+  const [gained, setGained] = useState<Gained>(null);
 
   useEffect(() => {
     const g = new Game(canvasRef.current!, level, loadDesign(level.id));
     g.slowMotion = settings.value.slowMotion;
-    g.guide = LEVELS.indexOf(level) === 0 && !levelProgress(level.id).stars.crossed;
+    g.guide = number === 1 && !levelProgress(level.id).stars.crossed;
     if (window.innerHeight > window.innerWidth && window.innerWidth < 520 && !rotateTipShown) {
       rotateTipShown = true;
       setTimeout(() => g.say('Astuce : tourne ton téléphone pour voir plus large.'), 900);
     }
     g.onChange = (design) => saveDesign(level.id, design);
     g.onOutcome = (outcome) => {
-      if (outcome.stars.crossed) setGained(recordResult(level.id, outcome.stars, outcome.cost));
+      if (sandbox) setGained(null);
+      else if (outcome.stars.crossed) setGained(recordResult(level.id, outcome.stars, outcome.cost));
       else {
         countAttempt(level.id);
         setGained(null);
@@ -77,11 +96,15 @@ export function PlayScreen({ level, onExit, onNext }: Props) {
     setGame(g);
     (window as unknown as { __game?: Game }).__game = g;
     return () => g.destroy();
-  }, [level.id]);
+  }, [level]);
 
-  // Tell the camera how much of the screen the HUD covers.
+  const mode = game?.mode.value ?? 'build';
+  const outcome = game?.outcome.value ?? null;
+
+  // Tell the camera how much of the screen the interface covers. The building
+  // bars are the reference: the view must not shift when a test starts.
   useLayoutEffect(() => {
-    if (!game) return;
+    if (!game || mode !== 'build') return;
     const measure = () => {
       const top = topRef.current?.getBoundingClientRect().bottom ?? 60;
       const bottom = bottomRef.current ? window.innerHeight - bottomRef.current.getBoundingClientRect().top : 90;
@@ -94,7 +117,7 @@ export function PlayScreen({ level, onExit, onNext }: Props) {
       window.removeEventListener('resize', measure);
       window.removeEventListener('orientationchange', measure);
     };
-  }, [game]);
+  }, [game, mode]);
 
   useEffect(() => {
     if (!game) return;
@@ -124,67 +147,87 @@ export function PlayScreen({ level, onExit, onNext }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [game, level]);
 
-  const number = LEVELS.indexOf(level) + 1;
-  const mode = game?.mode.value ?? 'build';
-  const outcome = game?.outcome.value ?? null;
+  // The first test ever: point out that bars can be probed.
+  useEffect(() => {
+    if (!game || mode !== 'sim') return;
+    const timer = setTimeout(() => {
+      if (game.mode.value === 'sim' && !game.outcome.value && firstTime('probe')) game.say('Touche une barre pour lire l’effort qu’elle porte.');
+    }, 2600);
+    return () => clearTimeout(timer);
+  }, [game, mode]);
 
   return (
     <div class={'play theme-' + level.theme}>
       <canvas ref={canvasRef} class="play-canvas" />
 
       <header class="hud-top" ref={topRef}>
-        <button class="btn-round" onClick={onExit} aria-label="Retour aux niveaux">
+        <button class="btn-round" onClick={onExit} aria-label={sandbox ? 'Retour à l’atelier' : 'Retour aux niveaux'}>
           <IconBack />
         </button>
-        <button class="hud-title" onClick={() => setPanel({ kind: 'brief' })}>
-          <span class="hud-level">
-            {number}. {level.name}
-          </span>
+        <button class="hud-title" onClick={() => setPanel(sandbox ? { kind: 'conditions' } : { kind: 'brief' })}>
+          <span class="hud-level">{number ? `${number}. ${level.name}` : level.name}</span>
           <span class="hud-concept">{level.concept}</span>
         </button>
+        {hasConditions(level) && (
+          <button class={'hud-weather weather-' + level.weather} onClick={() => setPanel({ kind: 'conditions' })} aria-label="Conditions du chantier">
+            {level.quake ? <IconQuake size={20} /> : <WeatherIcon kind={level.weather} size={20} />}
+            <span>{level.quake ? 'Séisme' : weatherSummary(level)}</span>
+          </button>
+        )}
         {game && <Budget game={game} level={level} />}
         <button class="btn-round" onClick={() => game?.recenter()} aria-label="Recentrer la vue">
           <IconTarget />
         </button>
-        <button class="btn-round hint" onClick={() => setPanel({ kind: 'hints' })} aria-label="Indices">
-          <IconBulb />
-        </button>
+        {sandbox ? (
+          <button class="btn-round" onClick={onConfigure} aria-label="Régler le chantier">
+            <IconSliders />
+          </button>
+        ) : (
+          <button class="btn-round hint" onClick={() => setPanel({ kind: 'hints' })} aria-label="Indices">
+            <IconBulb />
+          </button>
+        )}
       </header>
 
-      {game && mode === 'build' && <BuildBar game={game} level={level} barRef={bottomRef} onMaterialInfo={(mat) => setPanel({ kind: 'material', mat })} onClear={() => setPanel({ kind: 'confirm-clear' })} />}
+      {game && mode === 'build' && (
+        <BuildBar game={game} level={level} barRef={bottomRef} onMaterialInfo={(mat) => setPanel({ kind: 'material', mat })} onClear={() => setPanel({ kind: 'confirm-clear' })} />
+      )}
       {game && mode === 'sim' && <SimBar game={game} barRef={bottomRef} />}
       {game && <ProbeChip game={game} />}
       {game && <Toast game={game} />}
 
-      {panel?.kind === 'brief' && <BriefPanel level={level} number={number} onClose={() => setPanel(null)} />}
+      {panel?.kind === 'brief' && <BriefPanel level={level} number={number ?? 0} onClose={() => setPanel(null)} />}
+      {panel?.kind === 'conditions' && <ConditionsPanel level={level} onClose={() => setPanel(null)} />}
       {panel?.kind === 'hints' && game && <HintsPanel level={level} game={game} onClose={() => setPanel(null)} onLesson={(id) => setPanel({ kind: 'lesson', id })} />}
       {panel?.kind === 'material' && <MaterialPanel pick={panel.mat} onClose={() => setPanel(null)} />}
       {panel?.kind === 'lesson' && (
-        <div class="scrim" onClick={() => setPanel(null)}>
-          <LessonCard id={panel.id} onClose={() => setPanel(null)} />
-        </div>
+        <Sheet class="lesson" onClose={() => setPanel(null)}>
+          {(close) => <LessonCard id={panel.id} onClose={close} />}
+        </Sheet>
       )}
       {panel?.kind === 'confirm-clear' && game && (
-        <div class="scrim" onClick={() => setPanel(null)}>
-          <div class="sheet small" onClick={(e) => e.stopPropagation()}>
-            <h2>Tout effacer ?</h2>
-            <p>Ton pont sera supprimé. Tu pourras encore annuler avec la flèche retour.</p>
-            <div class="row end">
-              <button class="btn ghost" onClick={() => setPanel(null)}>
-                Garder
-              </button>
-              <button
-                class="btn danger"
-                onClick={() => {
-                  game.clearAll();
-                  setPanel(null);
-                }}
-              >
-                Effacer
-              </button>
-            </div>
-          </div>
-        </div>
+        <Sheet class="small" onClose={() => setPanel(null)}>
+          {(close) => (
+            <>
+              <h2>Tout effacer ?</h2>
+              <p>Ton pont sera supprimé. Tu pourras encore le retrouver avec le bouton Annuler.</p>
+              <div class="row end">
+                <button class="btn ghost" onClick={close}>
+                  Garder
+                </button>
+                <button
+                  class="btn danger"
+                  onClick={() => {
+                    game.clearAll();
+                    close();
+                  }}
+                >
+                  Effacer
+                </button>
+              </div>
+            </>
+          )}
+        </Sheet>
       )}
 
       {game && outcome && !panel && (
@@ -203,6 +246,7 @@ export function PlayScreen({ level, onExit, onNext }: Props) {
             setPanel({ kind: 'hints' });
           }}
           onNext={onNext}
+          onConfigure={onConfigure}
           onLesson={(id) => setPanel({ kind: 'lesson', id })}
         />
       )}
@@ -212,6 +256,16 @@ export function PlayScreen({ level, onExit, onNext }: Props) {
 
 function Budget({ game, level }: { game: Game; level: LevelDef }) {
   const cost = game.cost.value;
+  if (level.sandbox) {
+    return (
+      <div class="budget free" title="Coût du pont">
+        <div class="budget-text">
+          <span>Coût </span>
+          <b>{euros(cost)}</b>
+        </div>
+      </div>
+    );
+  }
   const over = cost > level.budget;
   const ratio = Math.min(1, cost / level.budget);
   const expert = level.expertBudget / level.budget;
@@ -247,12 +301,18 @@ function BuildBar({ game, level, barRef, onMaterialInfo, onClear }: { game: Game
             <button
               key={p}
               class={'mat' + (active ? ' on' : '')}
+              aria-label={(p === 'float' ? 'Flotteur' : MATERIAL_NAMES[p]) + (active ? ' : voir la fiche' : '')}
               onClick={() => {
                 sfx.tap();
                 if (active) onMaterialInfo(p);
                 else game.setPick(p);
               }}
             >
+              {active && (
+                <span class="mat-info" aria-hidden="true">
+                  <IconInfo size={14} />
+                </span>
+              )}
               <Swatch pick={p} />
               <span class="mat-name">{p === 'float' ? 'Flotteur' : MATERIAL_NAMES[p]}</span>
               <span class="mat-price">{p === 'float' ? euros(FLOAT_COST) : MATERIALS[p].cost + ' €/m'}</span>
@@ -314,6 +374,7 @@ function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement |
           <button
             key={s}
             class={!paused && speed === s ? 'on' : ''}
+            aria-label={s === 0.25 ? 'Ralenti' : s === 1 ? 'Vitesse normale' : 'Accéléré'}
             onClick={() => {
               game.speed.value = s;
               game.paused.value = false;
@@ -324,11 +385,11 @@ function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement |
         ))}
       </div>
       <div class="segmented" role="group" aria-label="Affichage">
-        <button class={stress ? 'on' : ''} onClick={() => (game.stress.value = !stress)}>
+        <button class={stress ? 'on' : ''} onClick={() => (game.stress.value = !stress)} aria-label="Afficher les efforts dans les barres">
           <IconGauge size={18} />
           <span>Efforts</span>
         </button>
-        <button class={game.forces.value ? 'on' : ''} onClick={() => (game.forces.value = !game.forces.value)}>
+        <button class={game.forces.value ? 'on' : ''} onClick={() => (game.forces.value = !game.forces.value)} aria-label="Afficher les forces : poids et réactions">
           <IconArrows size={18} />
           <span>Forces</span>
         </button>
@@ -369,7 +430,7 @@ function ProbeChip({ game }: { game: Game }) {
         <span>{euros(probe.cost)}</span>
         {!live && probe.index !== undefined && (
           <button class="btn-mini danger" onClick={() => game.deleteSelected()} aria-label="Supprimer cette barre">
-            <IconTrash size={16} />
+            <IconTrash size={18} />
           </button>
         )}
       </div>
@@ -402,7 +463,7 @@ function Toast({ game }: { game: Game }) {
   useEffect(() => {
     if (!toast) return;
     setShown(toast);
-    const timer = setTimeout(() => setShown(null), 2600);
+    const timer = setTimeout(() => setShown(null), 2800);
     return () => clearTimeout(timer);
   }, [toast?.id]);
   if (!shown) return null;
@@ -413,7 +474,7 @@ function Toast({ game }: { game: Game }) {
   );
 }
 
-function VehicleBadge({ type }: { type: VehicleId }) {
+export function VehicleBadge({ type }: { type: VehicleId }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const spec = VEHICLE_SPECS[type];
   useEffect(() => {
@@ -430,7 +491,7 @@ function VehicleBadge({ type }: { type: VehicleId }) {
   }, [type]);
   return (
     <div class="vehicle-badge">
-      <canvas ref={ref} style={{ width: '96px', height: '44px' }} />
+      <canvas ref={ref} />
       <b>{VEHICLE_NAMES[type]}</b>
       <span>{tonnes(vehicleMass(spec))}</span>
     </div>
@@ -438,50 +499,99 @@ function VehicleBadge({ type }: { type: VehicleId }) {
 }
 
 function BriefPanel({ level, number, onClose }: { level: LevelDef; number: number; onClose: () => void }) {
-  const world = WORLDS.find((w) => w.id === level.world)!;
+  const world = WORLDS.find((w) => w.id === level.world);
   const types = [...new Set(level.vehicles.map((v) => v.type))];
-  const conditions: string[] = [];
-  if (level.wind) conditions.push(`Vent de ${Math.round(Math.abs(level.wind.speed) * 3.6)} km/h${level.wind.gust ? ', en rafales' : ''}`);
-  if (level.water?.waveAmp) conditions.push('Houle');
-  if (level.quake) conditions.push('Secousse sismique');
-  if (level.gravity && level.gravity < 5) conditions.push('Pesanteur lunaire');
+  const extras: string[] = [];
+  if (level.water?.waveAmp && level.water.waveAmp >= 0.1) extras.push('Houle');
+  if (level.quake) extras.push('Secousse sismique');
+  if (level.gravity && level.gravity < 5) extras.push('Pesanteur lunaire');
   return (
-    <div class="scrim" onClick={onClose}>
-      <div class="sheet brief" onClick={(e) => e.stopPropagation()}>
-        <div class="eyebrow">
-          {world.name} · Niveau {number}
-        </div>
-        <h2>{level.name}</h2>
-        <span class="chip">{level.concept}</span>
-        <p class="brief-text">{level.brief}</p>
-        <div class="brief-grid">
-          <div class="brief-vehicles">
-            {types.map((t) => (
-              <VehicleBadge key={t} type={t} />
-            ))}
+    <Sheet class="brief" onClose={onClose}>
+      {(close) => (
+        <>
+          <div class="eyebrow">
+            {world?.name} · Niveau {number}
           </div>
-          <dl class="brief-facts">
-            <div>
-              <dt>Budget</dt>
-              <dd>{euros(level.budget)}</dd>
+          <h2>{level.name}</h2>
+          <span class="chip">{level.concept}</span>
+          <p class="brief-text">{level.brief}</p>
+          <div class="brief-grid">
+            <div class="brief-vehicles">
+              {types.map((t) => (
+                <VehicleBadge key={t} type={t} />
+              ))}
             </div>
-            <div>
-              <dt>Budget d’expert</dt>
-              <dd>{euros(level.expertBudget)}</dd>
-            </div>
-            {conditions.map((c) => (
-              <div key={c}>
-                <dt>Conditions</dt>
-                <dd>{c}</dd>
+            <dl class="brief-facts">
+              <div>
+                <dt>Budget</dt>
+                <dd>{euros(level.budget)}</dd>
               </div>
+              <div>
+                <dt>Budget d’expert</dt>
+                <dd>{euros(level.expertBudget)}</dd>
+              </div>
+              <div>
+                <dt>Météo</dt>
+                <dd class="with-icon">
+                  <WeatherIcon kind={level.weather} size={18} /> {weatherSummary(level)}
+                </dd>
+              </div>
+              {extras.map((c) => (
+                <div key={c}>
+                  <dt>À prévoir</dt>
+                  <dd>{c}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <button class="btn primary wide" onClick={close}>
+            Construire
+          </button>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+function ConditionsPanel({ level, onClose }: { level: LevelDef; onClose: () => void }) {
+  const effects = weatherEffects(level);
+  if (level.water?.waveAmp && level.water.waveAmp >= 0.1) {
+    effects.push({
+      title: `Houle : vagues de ${Math.round(level.water.waveAmp * 200)} cm`,
+      text: 'L’eau monte et descend sous les flotteurs, qui soulèvent et lâchent le tablier tour à tour.',
+    });
+  }
+  if (level.quake) {
+    effects.push({
+      title: 'Secousse sismique',
+      text: 'Pendant la traversée, le sol tremble de gauche à droite et de haut en bas. Par moments, tout pèse moitié plus lourd : garde de la marge.',
+    });
+  }
+  return (
+    <Sheet class="small conditions" onClose={onClose}>
+      {(close) => (
+        <>
+          <button class="sheet-close" onClick={close} aria-label="Fermer">
+            <IconClose />
+          </button>
+          <div class="eyebrow">Conditions du chantier</div>
+          <h2>
+            <span class={'weather-disc weather-' + level.weather}>
+              <WeatherIcon kind={level.weather} size={26} />
+            </span>
+            {WEATHER_NAMES[level.weather]}
+          </h2>
+          <ul class="effects">
+            {effects.map((e) => (
+              <li key={e.title}>
+                <b>{e.title}</b>
+                <span>{e.text}</span>
+              </li>
             ))}
-          </dl>
-        </div>
-        <button class="btn primary wide" onClick={onClose}>
-          Construire
-        </button>
-      </div>
-    </div>
+          </ul>
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -494,30 +604,30 @@ function HintsPanel({ level, game, onClose, onLesson }: { level: LevelDef; game:
     setRevealed(n);
   };
   return (
-    <div class="scrim" onClick={onClose}>
-      <div class="sheet hints" onClick={(e) => e.stopPropagation()}>
-        <button class="sheet-close" onClick={onClose} aria-label="Fermer">
-          <IconClose />
-        </button>
-        <h2>
-          <IconBulb /> Indices
-        </h2>
-        <p class="muted">Chaque indice en dit un peu plus. Essaie d’abord tout seul : on retient mieux ce qu’on a trouvé soi-même.</p>
-        <ol class="hint-list">
-          {level.hints.map((hint, i) => (
-            <li key={i} class={i < revealed ? 'open' : ''}>
-              {i < revealed ? (
-                <span>{hint}</span>
-              ) : (
-                <button class="btn ghost" disabled={i > revealed} onClick={() => reveal(i + 1)}>
-                  {i === level.hints.length - 1 ? 'Révéler la solution' : `Révéler l’indice ${i + 1}`}
-                </button>
-              )}
-            </li>
-          ))}
-        </ol>
-        {revealed >= level.hints.length && (
-          <>
+    <Sheet class="hints" onClose={onClose}>
+      {(close) => (
+        <>
+          <button class="sheet-close" onClick={close} aria-label="Fermer">
+            <IconClose />
+          </button>
+          <h2>
+            <IconBulb /> Indices
+          </h2>
+          <p class="muted">Chaque indice en dit un peu plus. Essaie d’abord tout seul : on retient mieux ce qu’on a trouvé soi-même.</p>
+          <ol class="hint-list">
+            {level.hints.map((hint, i) => (
+              <li key={i} class={i < revealed ? 'open' : ''}>
+                {i < revealed ? (
+                  <span>{hint}</span>
+                ) : (
+                  <button class="btn ghost" disabled={i > revealed} onClick={() => reveal(i + 1)}>
+                    {i === level.hints.length - 1 ? 'Révéler la solution' : `Révéler l’indice ${i + 1}`}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+          {revealed >= level.hints.length && (
             <label class="switch-row">
               <span>
                 <b>Afficher le plan en pointillés</b>
@@ -525,94 +635,98 @@ function HintsPanel({ level, game, onClose, onLesson }: { level: LevelDef; game:
               </span>
               <input type="checkbox" checked={game.ghost.value} onChange={(e) => (game.ghost.value = (e.target as HTMLInputElement).checked)} />
             </label>
-          </>
-        )}
-        {lesson && (
-          <button class="btn ghost wide" onClick={() => onLesson(lesson.id)}>
-            <IconBook size={20} /> Leçon : {lesson.title}
-          </button>
-        )}
-      </div>
-    </div>
+          )}
+          {lesson && (
+            <button class="btn ghost wide" onClick={() => onLesson(lesson.id)}>
+              <IconBook size={20} /> Leçon : {lesson.title}
+            </button>
+          )}
+        </>
+      )}
+    </Sheet>
   );
 }
 
 function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
   if (pick === 'float') {
     return (
-      <div class="scrim" onClick={onClose}>
-        <div class="sheet small" onClick={(e) => e.stopPropagation()}>
-          <h2>
-            <IconFloat /> Flotteur
-          </h2>
-          <p>Un gros bidon étanche de 1,8 m de diamètre. Touche un joint du pont pour l’y accrocher. Dans l’eau, il pousse vers le haut : jusqu’à 75 kN quand il est entièrement immergé.</p>
-          <dl class="facts">
-            <div>
-              <dt>Prix</dt>
-              <dd>{euros(FLOAT_COST)}</dd>
-            </div>
-            <div>
-              <dt>Poussée maximale</dt>
-              <dd>75 kN</dd>
-            </div>
-          </dl>
-          <button class="btn primary wide" onClick={onClose}>
-            Compris
-          </button>
-        </div>
-      </div>
+      <Sheet class="small" onClose={onClose}>
+        {(close) => (
+          <>
+            <h2>
+              <IconFloat /> Flotteur
+            </h2>
+            <p>Un gros bidon étanche de 1,8 m de diamètre. Touche un joint du pont pour l’y accrocher. Dans l’eau, il pousse vers le haut : jusqu’à 75 kN quand il est entièrement immergé.</p>
+            <dl class="facts">
+              <div>
+                <dt>Prix</dt>
+                <dd>{euros(FLOAT_COST)}</dd>
+              </div>
+              <div>
+                <dt>Poussée maximale</dt>
+                <dd>75 kN</dd>
+              </div>
+            </dl>
+            <button class="btn primary wide" onClick={close}>
+              Compris
+            </button>
+          </>
+        )}
+      </Sheet>
     );
   }
   const mat = MATERIALS[pick as MaterialId];
   const lengths = pick === 'road' ? [2] : pick === 'cable' ? [] : pick === 'wood' ? [2, 3, 4] : [3, 4, 5];
   return (
-    <div class="scrim" onClick={onClose}>
-      <div class="sheet small" onClick={(e) => e.stopPropagation()}>
-        <h2>
-          <Swatch pick={pick} /> {MATERIAL_NAMES[mat.id]}
-        </h2>
-        <p>{MATERIAL_BLURB[mat.id]}</p>
-        <dl class="facts">
-          <div>
-            <dt>Prix</dt>
-            <dd>{mat.cost} € par mètre</dd>
-          </div>
-          <div>
-            <dt>Masse</dt>
-            <dd>{mat.density} kg par mètre</dd>
-          </div>
-          <div>
-            <dt>Longueur maximale</dt>
-            <dd>{Math.floor(mat.maxLength * 10) / 10} m</dd>
-          </div>
-          <div>
-            <dt>Résistance en traction</dt>
-            <dd>{kilonewtons(mat.tensionMax)}</dd>
-          </div>
-          {lengths.map((l) => (
-            <div key={l}>
-              <dt>Compression, barre de {l} m</dt>
-              <dd>{kilonewtons(compressionCapacity(mat, l))}</dd>
-            </div>
-          ))}
-          {mat.tensionOnly && (
+    <Sheet class="small" onClose={onClose}>
+      {(close) => (
+        <>
+          <h2>
+            <Swatch pick={pick} /> {MATERIAL_NAMES[mat.id]}
+          </h2>
+          <p>{MATERIAL_BLURB[mat.id]}</p>
+          <dl class="facts">
             <div>
-              <dt>Résistance en compression</dt>
-              <dd>aucune</dd>
+              <dt>Prix</dt>
+              <dd>{mat.cost} € par mètre</dd>
             </div>
-          )}
-          {mat.bendMax > 0 && (
             <div>
-              <dt>Résistance en flexion</dt>
-              <dd>{(mat.bendMax / 1000).toFixed(0)} kN·m</dd>
+              <dt>Masse</dt>
+              <dd>{mat.density} kg par mètre</dd>
             </div>
-          )}
-        </dl>
-        <button class="btn primary wide" onClick={onClose}>
-          Compris
-        </button>
-      </div>
-    </div>
+            <div>
+              <dt>Longueur maximale</dt>
+              <dd>{Math.floor(mat.maxLength * 10) / 10} m</dd>
+            </div>
+            <div>
+              <dt>Résistance en traction</dt>
+              <dd>{kilonewtons(mat.tensionMax)}</dd>
+            </div>
+            {lengths.map((l) => (
+              <div key={l}>
+                <dt>Compression, barre de {l} m</dt>
+                <dd>{kilonewtons(compressionCapacity(mat, l))}</dd>
+              </div>
+            ))}
+            {mat.tensionOnly && (
+              <div>
+                <dt>Résistance en compression</dt>
+                <dd>aucune</dd>
+              </div>
+            )}
+            {mat.bendMax > 0 && (
+              <div>
+                <dt>Résistance en flexion</dt>
+                <dd>{(mat.bendMax / 1000).toFixed(0)} kN·m</dd>
+              </div>
+            )}
+          </dl>
+          <button class="btn primary wide" onClick={close}>
+            Compris
+          </button>
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -625,27 +739,82 @@ function ResultPanel({
   onDismiss,
   onHints,
   onNext,
+  onConfigure,
   onLesson,
 }: {
   level: LevelDef;
   outcome: Outcome;
-  gained: { crossed: boolean; intact: boolean; thrifty: boolean } | null;
+  gained: Gained;
   onEdit: () => void;
   onReplay: (slow: boolean) => void;
   onDismiss: () => void;
   onHints: () => void;
   onNext: (() => void) | null;
+  onConfigure?: () => void;
   onLesson: (id: string) => void;
 }) {
+  const sandbox = !!level.sandbox;
   const lesson = level.lesson ? lessonById(level.lesson) : undefined;
   const lessonIsNew = lesson && !settings.value.seenLessons.includes(lesson.id);
   const stars = [outcome.stars.crossed, outcome.stars.intact, outcome.stars.thrifty];
   const count = stars.filter(Boolean).length;
   useEffect(() => {
-    if (!outcome.stars.crossed) return;
+    if (sandbox || !outcome.stars.crossed) return;
     const timers = stars.map((on, i) => (on ? setTimeout(() => sfx.star(i), 350 + i * 260) : 0));
     return () => timers.forEach((t) => t && clearTimeout(t));
   }, [outcome]);
+
+  const stats = (
+    <div class="stats">
+      <div>
+        <span>Effort maximal</span>
+        <b class={outcome.peak > 0.9 ? 'hot' : ''}>{percent(Math.min(outcome.peak, 1))}</b>
+      </div>
+      <div>
+        <span>Marge de sécurité</span>
+        <b>{percent(Math.max(0, 1 - outcome.peak))}</b>
+      </div>
+      <div>
+        <span>Coût</span>
+        <b>{euros(outcome.cost)}</b>
+      </div>
+    </div>
+  );
+
+  if (outcome.success && sandbox) {
+    return (
+      <div class="result-wrap">
+        <div class="sheet result good plain">
+          <button class="sheet-close" onClick={onDismiss} aria-label="Regarder le pont">
+            <IconClose />
+          </button>
+          <h2>{outcome.broken === 0 ? 'Traversée réussie !' : 'Ça passe… de justesse'}</h2>
+          <ul class="checks">
+            <li class="ok">
+              <IconCheck size={18} />
+              <span>Tous les véhicules sont arrivés</span>
+            </li>
+            <li class={outcome.broken === 0 ? 'ok' : 'ko'}>
+              {outcome.broken === 0 ? <IconCheck size={18} /> : <IconClose size={18} />}
+              <span>{outcome.broken === 0 ? 'Rien n’a cassé' : outcome.broken === 1 ? 'Une pièce a cassé' : `${outcome.broken} pièces ont cassé`}</span>
+            </li>
+          </ul>
+          {stats}
+          <div class="row actions">
+            <button class="btn ghost" onClick={onEdit}>
+              <IconPencil size={18} /> Modifier
+            </button>
+            <button class="btn ghost" onClick={() => onReplay(false)}>
+              <IconReplay size={18} /> Revoir
+            </button>
+            <button class="btn primary grow" onClick={onConfigure}>
+              <IconSliders size={18} /> Changer les conditions
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (outcome.success) {
     const title = outcome.overBudget ? 'Ça tient… mais c’est trop cher' : count === 3 ? 'Ouvrage parfait !' : 'Traversée réussie !';
@@ -682,20 +851,7 @@ function ResultPanel({
               {gained?.thrifty && <em>Nouveau</em>}
             </li>
           </ul>
-          <div class="stats">
-            <div>
-              <span>Effort maximal</span>
-              <b class={outcome.peak > 0.9 ? 'hot' : ''}>{percent(Math.min(outcome.peak, 1))}</b>
-            </div>
-            <div>
-              <span>Marge de sécurité</span>
-              <b>{percent(Math.max(0, 1 - outcome.peak))}</b>
-            </div>
-            <div>
-              <span>Coût</span>
-              <b>{euros(outcome.cost)}</b>
-            </div>
-          </div>
+          {stats}
           {lesson && (
             <button
               class={'btn ghost wide lesson-link' + (lessonIsNew ? ' new' : '')}
@@ -705,7 +861,10 @@ function ResultPanel({
               }}
             >
               <IconBook size={20} />
-              <span>{lessonIsNew ? 'Nouvelle page du carnet : ' : 'Carnet : '}{lesson.title}</span>
+              <span>
+                {lessonIsNew ? 'Nouvelle page du carnet : ' : 'Carnet : '}
+                {lesson.title}
+              </span>
             </button>
           )}
           <div class="row actions">
@@ -752,9 +911,11 @@ function ResultPanel({
           <button class="btn ghost" onClick={() => onReplay(true)}>
             <IconReplay size={18} /> Ralenti
           </button>
-          <button class="btn ghost" onClick={onHints}>
-            <IconBulb size={18} /> Indice
-          </button>
+          {!sandbox && (
+            <button class="btn ghost" onClick={onHints}>
+              <IconBulb size={18} /> Indice
+            </button>
+          )}
           <button class="btn primary grow" onClick={onEdit}>
             <IconPencil size={18} /> Modifier le pont
           </button>

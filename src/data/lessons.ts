@@ -167,6 +167,18 @@ export const LESSONS: Lesson[] = [
     didYouKnow: 'Les ingénieurs testent les maquettes des grands ponts en soufflerie avant de les construire.',
   },
   {
+    id: 'charge-repartie',
+    title: 'Charges réparties',
+    summary: 'La neige pèse partout à la fois.',
+    body: [
+      'Un véhicule appuie en quelques points : ses roues. C’est une charge ponctuelle, et elle se déplace. La neige, elle, s’étale sur tout le tablier : c’est une charge répartie. Le poids propre du pont, la foule ou le vent en sont d’autres.',
+      'À poids égal, une charge répartie fait deux fois moins fléchir une travée qu’une charge concentrée en son milieu. Mais elle agit sur tous les tronçons en même temps, sans répit : chaque barre porte sa part avant même qu’un véhicule n’arrive.',
+      'Sous une charge répartie, l’effort grandit vers le milieu de la portée en dessinant une parabole. C’est pourquoi les câbles des ponts suspendus et les arcs prennent cette forme. Et c’est pourquoi encastrer un pont dans ses appuis, au lieu de simplement l’y poser, soulage tant son milieu.',
+    ],
+    takeaway: 'Une charge répartie agit partout à la fois, et le plus fort au milieu : renforce les membrures, ou encastre le pont dans ses appuis.',
+    didYouKnow: 'La neige fraîche pèse environ 100 kg par mètre cube ; mouillée, jusqu’à 500. En montagne, on calcule les toits et les ponts pour en porter plusieurs centaines de kilos par mètre carré.',
+  },
+  {
     id: 'securite',
     title: 'La marge de sécurité',
     summary: 'Un vrai pont ne travaille jamais à 100 %.',

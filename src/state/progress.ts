@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { cleanConfig, type SandboxConfig } from '../data/sandbox';
 import { backup, restoreBackup, setHaptics } from '../native';
 import type { Design } from '../sim/types';
 
@@ -30,6 +31,10 @@ export interface Settings {
   introSeen: boolean;
   /** Vibrations on phones that have a haptic engine. */
   haptics: boolean;
+  /** Last settings of the free-play workshop. */
+  sandbox?: SandboxConfig;
+  /** One-off tips already shown. */
+  tips: string[];
 }
 
 interface Store {
@@ -45,7 +50,7 @@ const defaults = (): Store => ({
   version: 1,
   levels: {},
   designs: {},
-  settings: { sound: true, slowMotion: true, unlockAll: false, seenLessons: [], introSeen: false, haptics: true },
+  settings: { sound: true, slowMotion: true, unlockAll: false, seenLessons: [], introSeen: false, haptics: true, tips: [] },
 });
 
 function read(): Store {
@@ -161,6 +166,17 @@ export function updateSettings(patch: Partial<Settings>): void {
   write();
 }
 
+export function sandboxConfig(): SandboxConfig {
+  return cleanConfig(store.settings.sandbox);
+}
+
+/** True the first time it is called for a tip: the tip should then be shown. */
+export function firstTime(tip: string): boolean {
+  if (store.settings.tips.includes(tip)) return false;
+  updateSettings({ tips: [...store.settings.tips, tip] });
+  return true;
+}
+
 export function markLessonSeen(id: string): void {
   if (store.settings.seenLessons.includes(id)) return;
   updateSettings({ seenLessons: [...store.settings.seenLessons, id] });
@@ -169,7 +185,7 @@ export function markLessonSeen(id: string): void {
 export function resetProgress(): void {
   const keep = store.settings;
   store = defaults();
-  store.settings = { ...keep, seenLessons: [], introSeen: keep.introSeen };
+  store.settings = { ...keep, seenLessons: [], tips: [], introSeen: keep.introSeen };
   settings.value = store.settings;
   write();
   progressVersion.value++;

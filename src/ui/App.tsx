@@ -1,17 +1,29 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { LESSONS } from '../data/lessons';
 import type { LevelDef } from '../data/level-types';
 import { LEVELS, WORLDS, levelById } from '../data/levels';
+import { SANDBOX_VEHICLES, SANDBOX_WEATHERS, SITES, SPAN_MAX, SPAN_MIN, sandboxLevel, type SandboxConfig } from '../data/sandbox';
+import { WEATHER_NAMES, weatherEffects, weatherMatters } from '../data/weather';
 import { Attract } from '../game/attract';
+import { drawThumbnail } from '../game/thumbnail';
 import { hasHaptics, isNative } from '../native';
-import { levelProgress, markLessonSeen, progressVersion, resetProgress, settings, starCount, totalStars, updateSettings } from '../state/progress';
+import { levelProgress, markLessonSeen, progressVersion, resetProgress, sandboxConfig, settings, starCount, totalStars, updateSettings } from '../state/progress';
 import { LessonFigure } from './figures';
-import { IconBack, IconBook, IconCheck, IconGear, IconGrid, IconLock, IconPlay, IconSound, IconStar } from './icons';
+import { IconBack, IconBook, IconCheck, IconFlask, IconGear, IconGrid, IconLock, IconMinus, IconPlay, IconPlus, IconSound, IconStar, WeatherIcon } from './icons';
 import { LessonCard } from './LessonCard';
-import { PlayScreen } from './PlayScreen';
+import { PlayScreen, VehicleBadge } from './PlayScreen';
+import { Sheet } from './Sheet';
 
-type Route = { name: 'home' } | { name: 'levels' } | { name: 'play'; id: string } | { name: 'notebook'; lesson?: string } | { name: 'settings' };
+type Route =
+  | { name: 'home' }
+  | { name: 'levels' }
+  | { name: 'play'; id: string }
+  | { name: 'notebook'; lesson?: string }
+  | { name: 'settings' }
+  | { name: 'sandbox' }
+  | { name: 'sandbox-play' };
 
 function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -19,6 +31,7 @@ function parseRoute(hash: string): Route {
   if (parts[0] === 'jouer' && parts[1] && levelById(parts[1])) return { name: 'play', id: parts[1] };
   if (parts[0] === 'carnet') return { name: 'notebook', lesson: parts[1] };
   if (parts[0] === 'reglages') return { name: 'settings' };
+  if (parts[0] === 'atelier') return parts[1] === 'chantier' ? { name: 'sandbox-play' } : { name: 'sandbox' };
   return { name: 'home' };
 }
 
@@ -32,6 +45,10 @@ function routeHash(route: Route): string {
       return '#/carnet' + (route.lesson ? '/' + route.lesson : '');
     case 'settings':
       return '#/reglages';
+    case 'sandbox':
+      return '#/atelier';
+    case 'sandbox-play':
+      return '#/atelier/chantier';
     default:
       return '#/';
   }
@@ -41,7 +58,7 @@ function routeHash(route: Route): string {
 export function goBack(): boolean {
   const route = parseRoute(location.hash);
   if (route.name === 'home') return false;
-  location.hash = routeHash(route.name === 'play' ? { name: 'levels' } : { name: 'home' });
+  location.hash = routeHash(route.name === 'play' ? { name: 'levels' } : route.name === 'sandbox-play' ? { name: 'sandbox' } : { name: 'home' });
   return true;
 }
 
@@ -55,6 +72,8 @@ function nextToPlay(): LevelDef {
   return LEVELS.find((l) => !levelProgress(l.id).stars.crossed && isUnlocked(l)) ?? LEVELS[LEVELS.length - 1];
 }
 
+type Go = (route: Route) => void;
+
 export function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
   useEffect(() => {
@@ -65,7 +84,7 @@ export function App() {
   useEffect(() => {
     sfx.setEnabled(settings.value.sound);
   }, [settings.value.sound]);
-  const go = (next: Route) => {
+  const go: Go = (next) => {
     sfx.unlock();
     sfx.tap();
     location.hash = routeHash(next);
@@ -78,17 +97,30 @@ export function App() {
     if (!isUnlocked(level)) return <Menu route={{ name: 'levels' }} go={go} />;
     const index = LEVELS.indexOf(level);
     const next = LEVELS[index + 1];
-    return <PlayScreen key={level.id} level={level} onExit={() => go({ name: 'levels' })} onNext={next ? () => go({ name: 'play', id: next.id }) : null} />;
+    return <PlayScreen key={level.id} level={level} number={index + 1} onExit={() => go({ name: 'levels' })} onNext={next ? () => go({ name: 'play', id: next.id }) : null} />;
   }
+  if (route.name === 'sandbox-play') return <SandboxPlay go={go} />;
   return <Menu route={route} go={go} />;
 }
 
-function Menu({ route, go }: { route: Route; go: (r: Route) => void }) {
+function SandboxPlay({ go }: { go: Go }) {
+  const config = settings.value.sandbox;
+  const level = useMemo(() => sandboxLevel(sandboxConfig()), [config]);
+  const key = level.id + level.weather + level.vehicles.map((v) => v.type).join();
+  return <PlayScreen key={key} level={level} number={null} onExit={() => go({ name: 'sandbox' })} onNext={null} onConfigure={() => go({ name: 'sandbox' })} />;
+}
+
+function Menu({ route, go }: { route: Route; go: Go }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const attract = useRef<Attract | null>(null);
   useEffect(() => {
-    const attract = new Attract(canvasRef.current!);
-    return () => attract.destroy();
+    attract.current = new Attract(canvasRef.current!);
+    return () => attract.current?.destroy();
   }, []);
+  // The other pages cover the scene entirely: no need to keep it running behind them.
+  useEffect(() => {
+    if (attract.current) attract.current.active = route.name === 'home';
+  }, [route.name]);
   return (
     <div class={'menu menu-' + route.name}>
       <canvas ref={canvasRef} class="menu-canvas" />
@@ -96,6 +128,7 @@ function Menu({ route, go }: { route: Route; go: (r: Route) => void }) {
       {route.name === 'levels' && <Levels go={go} />}
       {route.name === 'notebook' && <Notebook go={go} open={route.lesson} />}
       {route.name === 'settings' && <Settings go={go} />}
+      {route.name === 'sandbox' && <Sandbox go={go} />}
     </div>
   );
 }
@@ -116,12 +149,15 @@ function Logo() {
   );
 }
 
-function Home({ go }: { go: (r: Route) => void }) {
+function Home({ go }: { go: Go }) {
   const next = nextToPlay();
   const started = LEVELS.some((l) => levelProgress(l.id).attempts > 0);
   const number = LEVELS.indexOf(next) + 1;
   return (
     <main class="home">
+      <button class="btn-round home-gear" onClick={() => go({ name: 'settings' })} aria-label="Réglages">
+        <IconGear />
+      </button>
       <div class="home-card">
         <Logo />
         <h1>
@@ -130,17 +166,25 @@ function Home({ go }: { go: (r: Route) => void }) {
         <p class="tagline">Construis. Teste. Comprends.</p>
         <button class="btn primary big" onClick={() => go({ name: 'play', id: next.id })}>
           <IconPlay size={24} />
-          <span>{started ? `Continuer · niveau ${number}` : 'Jouer'}</span>
+          <span class="stack">
+            <b>{started ? 'Continuer' : 'Jouer'}</b>
+            <small>
+              Niveau {number} · {next.name}
+            </small>
+          </span>
         </button>
         <div class="home-links">
-          <button class="btn glass" onClick={() => go({ name: 'levels' })}>
-            <IconGrid size={20} /> Niveaux
+          <button class="btn tile" onClick={() => go({ name: 'levels' })}>
+            <IconGrid size={22} />
+            <span>Niveaux</span>
           </button>
-          <button class="btn glass" onClick={() => go({ name: 'notebook' })}>
-            <IconBook size={20} /> Carnet
+          <button class="btn tile" onClick={() => go({ name: 'sandbox' })}>
+            <IconFlask size={22} />
+            <span>Atelier libre</span>
           </button>
-          <button class="btn glass" onClick={() => go({ name: 'settings' })}>
-            <IconGear size={20} /> Réglages
+          <button class="btn tile" onClick={() => go({ name: 'notebook' })}>
+            <IconBook size={22} />
+            <span>Carnet</span>
           </button>
         </div>
         <div class="home-stars">
@@ -151,7 +195,7 @@ function Home({ go }: { go: (r: Route) => void }) {
   );
 }
 
-function TopBar({ title, go, right }: { title: string; go: (r: Route) => void; right?: preact.ComponentChildren }) {
+function TopBar({ title, go, right }: { title: string; go: Go; right?: ComponentChildren }) {
   return (
     <header class="menu-top">
       <button class="btn-round" onClick={() => go({ name: 'home' })} aria-label="Accueil">
@@ -163,7 +207,16 @@ function TopBar({ title, go, right }: { title: string; go: (r: Route) => void; r
   );
 }
 
-function Levels({ go }: { go: (r: Route) => void }) {
+/** A small still picture of a level's site, painted once. */
+function LevelThumb({ level }: { level: LevelDef }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (ref.current) drawThumbnail(ref.current, level);
+  }, [level]);
+  return <canvas ref={ref} class="thumb" />;
+}
+
+function Levels({ go }: { go: Go }) {
   return (
     <main class="page">
       <TopBar
@@ -179,6 +232,7 @@ function Levels({ go }: { go: (r: Route) => void }) {
         {WORLDS.map((world) => {
           const levels = LEVELS.filter((l) => l.world === world.id);
           if (levels.length === 0) return null;
+          const earned = levels.reduce((sum, l) => sum + starCount(l.id), 0);
           return (
             <section key={world.id} class={'world theme-' + world.theme}>
               <div class="world-head">
@@ -187,6 +241,9 @@ function Levels({ go }: { go: (r: Route) => void }) {
                   <h2>{world.name}</h2>
                   <p>{world.subtitle}</p>
                 </div>
+                <span class="world-stars">
+                  <IconStar size={16} filled /> {earned} / {levels.length * 3}
+                </span>
               </div>
               <div class="level-grid">
                 {levels.map((level) => {
@@ -194,8 +251,26 @@ function Levels({ go }: { go: (r: Route) => void }) {
                   const stars = levelProgress(level.id).stars;
                   const number = LEVELS.indexOf(level) + 1;
                   return (
-                    <button key={level.id} class={'level-card' + (unlocked ? '' : ' locked') + (starCount(level.id) === 3 ? ' perfect' : '')} disabled={!unlocked} onClick={() => go({ name: 'play', id: level.id })}>
-                      <span class="level-number">{unlocked ? number : <IconLock size={18} />}</span>
+                    <button
+                      key={level.id}
+                      class={'level-card' + (unlocked ? '' : ' locked') + (starCount(level.id) === 3 ? ' perfect' : '')}
+                      disabled={!unlocked}
+                      onClick={() => go({ name: 'play', id: level.id })}
+                    >
+                      <span class="level-thumb">
+                        <LevelThumb level={level} />
+                        <span class="level-number">{number}</span>
+                        {weatherMatters(level) && (
+                          <span class="level-weather" title={WEATHER_NAMES[level.weather]}>
+                            <WeatherIcon kind={level.weather} size={16} />
+                          </span>
+                        )}
+                        {!unlocked && (
+                          <span class="level-lock">
+                            <IconLock size={22} />
+                          </span>
+                        )}
+                      </span>
                       <span class="level-name">{level.name}</span>
                       <span class="level-concept">{level.concept}</span>
                       <span class="level-stars">
@@ -215,7 +290,98 @@ function Levels({ go }: { go: (r: Route) => void }) {
   );
 }
 
-function Notebook({ go, open }: { go: (r: Route) => void; open?: string }) {
+function Sandbox({ go }: { go: Go }) {
+  const [config, setConfig] = useState<SandboxConfig>(() => sandboxConfig());
+  const change = (patch: Partial<SandboxConfig>) => {
+    sfx.tap();
+    const next = { ...config, ...patch };
+    setConfig(next);
+    updateSettings({ sandbox: next });
+  };
+  const toggleVehicle = (type: SandboxConfig['vehicles'][number]) => {
+    const has = config.vehicles.includes(type);
+    if (has && config.vehicles.length === 1) return;
+    change({ vehicles: SANDBOX_VEHICLES.filter((v) => (v === type ? !has : config.vehicles.includes(v))) });
+  };
+  const level = useMemo(() => sandboxLevel(config), [config]);
+  const effects = weatherEffects(level);
+  return (
+    <main class="page">
+      <TopBar title="Atelier libre" go={go} />
+      <div class="page-scroll narrow wide">
+        <p class="page-intro">Ici, ni budget ni étoiles. Choisis un site, une météo et des véhicules, puis construis ce que tu veux : c’est le meilleur endroit pour essayer une idée.</p>
+
+        <section class="card">
+          <h2>Le site</h2>
+          <div class="option-grid">
+            {SITES.map((site) => (
+              <button key={site.id} class={'option-card' + (config.site === site.id ? ' on' : '')} onClick={() => change({ site: site.id })} aria-pressed={config.site === site.id}>
+                <span class="option-thumb">
+                  <LevelThumb level={sandboxLevel({ ...config, site: site.id })} />
+                </span>
+                <b>{site.name}</b>
+                <span>{site.blurb}</span>
+              </button>
+            ))}
+          </div>
+          <div class="stepper-row">
+            <span>
+              <b>Portée</b>
+              <small>La distance entre les deux rives.</small>
+            </span>
+            <div class="stepper">
+              <button disabled={config.span <= SPAN_MIN} onClick={() => change({ span: config.span - 2 })} aria-label="Réduire la portée">
+                <IconMinus size={20} />
+              </button>
+              <output>{config.span} m</output>
+              <button disabled={config.span >= SPAN_MAX} onClick={() => change({ span: config.span + 2 })} aria-label="Augmenter la portée">
+                <IconPlus size={20} />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>La météo</h2>
+          <div class="chips">
+            {SANDBOX_WEATHERS.map((kind) => (
+              <button key={kind} class={'chip-toggle' + (config.weather === kind ? ' on' : '')} onClick={() => change({ weather: kind })} aria-pressed={config.weather === kind}>
+                <WeatherIcon kind={kind} size={20} />
+                {WEATHER_NAMES[kind]}
+              </button>
+            ))}
+          </div>
+          <ul class="effects compact">
+            {effects.map((e) => (
+              <li key={e.title}>
+                <b>{e.title}</b>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section class="card">
+          <h2>Les véhicules</h2>
+          <div class="chips vehicles">
+            {SANDBOX_VEHICLES.map((type) => (
+              <button key={type} class={'vehicle-toggle' + (config.vehicles.includes(type) ? ' on' : '')} onClick={() => toggleVehicle(type)} aria-pressed={config.vehicles.includes(type)}>
+                <VehicleBadge type={type} />
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
+      <div class="page-foot">
+        <button class="btn primary big" onClick={() => go({ name: 'sandbox-play' })}>
+          <IconPlay size={22} />
+          <span>Ouvrir le chantier</span>
+        </button>
+      </div>
+    </main>
+  );
+}
+
+function Notebook({ go, open }: { go: Go; open?: string }) {
   const [current, setCurrent] = useState<string | null>(open ?? null);
   const unlockedBy = (lessonId: string): LevelDef | undefined => LEVELS.find((l) => l.lesson === lessonId);
   return (
@@ -234,6 +400,7 @@ function Notebook({ go, open }: { go: (r: Route) => void; open?: string }) {
                 class={'lesson-tile' + (available ? '' : ' locked')}
                 disabled={!available}
                 onClick={() => {
+                  sfx.tap();
                   markLessonSeen(lesson.id);
                   setCurrent(lesson.id);
                 }}
@@ -248,15 +415,15 @@ function Notebook({ go, open }: { go: (r: Route) => void; open?: string }) {
         </div>
       </div>
       {current && (
-        <div class="scrim" onClick={() => setCurrent(null)}>
-          <LessonCard id={current} onClose={() => setCurrent(null)} />
-        </div>
+        <Sheet class="lesson" onClose={() => setCurrent(null)}>
+          {(close) => <LessonCard id={current} onClose={close} />}
+        </Sheet>
       )}
     </main>
   );
 }
 
-function Settings({ go }: { go: (r: Route) => void }) {
+function Settings({ go }: { go: Go }) {
   const s = settings.value;
   const [confirming, setConfirming] = useState(false);
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
@@ -270,7 +437,7 @@ function Settings({ go }: { go: (r: Route) => void }) {
               <b>
                 <IconSound size={18} off={!s.sound} /> Sons
               </b>
-              <small>Craquements, moteurs, éclaboussures.</small>
+              <small>Craquements, moteurs, pluie, tonnerre.</small>
             </span>
             <input type="checkbox" checked={s.sound} onChange={(e) => updateSettings({ sound: (e.target as HTMLInputElement).checked })} />
           </label>
@@ -301,10 +468,8 @@ function Settings({ go }: { go: (r: Route) => void }) {
 
         {!standalone && !isNative && (
           <section class="card">
-            <h2>Jouer en plein écran</h2>
-            <p>
-              Sur iPhone et iPad : dans Safari, touche le bouton Partager, puis « Sur l’écran d’accueil ». Le jeu s’ouvre alors comme une application, en plein écran, et fonctionne aussi sans connexion.
-            </p>
+            <h2>Version de développement</h2>
+            <p>Tu regardes le jeu dans un navigateur. La version destinée aux joueurs est l’application pour iPad et iPhone, construite à partir du même code.</p>
           </section>
         )}
 
@@ -338,7 +503,8 @@ function Settings({ go }: { go: (r: Route) => void }) {
         <section class="card about">
           <h2>À propos</h2>
           <p>
-            Dans L’Atelier des Ponts, chaque barre obéit aux vraies lois de la mécanique : poids, traction, compression, flexion, flambement, poussée d’Archimède, pression du vent. Les efforts affichés sont ceux qu’un ingénieur calculerait.
+            Dans L’Atelier des Ponts, chaque barre obéit aux vraies lois de la mécanique : poids, traction, compression, flexion, flambement, poussée d’Archimède, pression du vent, charge de neige. Les efforts affichés sont ceux qu’un
+            ingénieur calculerait.
           </p>
         </section>
       </div>

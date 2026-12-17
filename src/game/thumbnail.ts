@@ -1,0 +1,66 @@
+import type { LevelDef } from '../data/level-types';
+import { Camera } from './camera';
+import { drawAnchors } from './draw-structure';
+import { Scenery } from './scenery';
+import { THEMES } from './themes';
+import { weatherLook } from './weather-look';
+
+/** Paints a small still picture of a level's site and weather: sky, relief, water, anchors. */
+export function drawThumbnail(canvas: HTMLCanvasElement, level: LevelDef): void {
+  const rect = canvas.getBoundingClientRect();
+  const width = rect.width || canvas.clientWidth || 160;
+  const height = rect.height || canvas.clientHeight || 80;
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const look = weatherLook(level.weather);
+  const scenery = new Scenery(level, THEMES[level.theme], look, true);
+  const cam = new Camera();
+  cam.width = width;
+  cam.height = height;
+  // The gap and a little of each bank across the picture, with the road a third of the way down.
+  const pad = 3;
+  const scale = width / (scenery.gapMax - scenery.gapMin + 2 * pad);
+  cam.apply({ scale, cx: (scenery.gapMin + scenery.gapMax) / 2, cy: scenery.rim - (height * 0.14) / scale });
+
+  scenery.drawSky(ctx, cam, 0, 0);
+  scenery.drawHills(ctx, cam);
+  scenery.drawGorge(ctx, cam);
+  scenery.drawBackdrop(ctx, cam);
+  scenery.drawTerrain(ctx, cam);
+  scenery.drawRoads(ctx, cam);
+  drawAnchors(ctx, cam, level.anchors);
+  scenery.drawWater(ctx, cam, 0, 0);
+  if (look.grade) {
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = `rgb(${look.grade[0]}, ${look.grade[1]}, ${look.grade[2]})`;
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // A hint of what is falling.
+  const fall = look.rain > 0 ? look.rain : look.snow;
+  if (fall > 0) {
+    ctx.strokeStyle = look.snow ? 'rgba(255, 255, 255, 0.95)' : 'rgba(220, 232, 248, 0.6)';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = look.snow ? 2 : 1;
+    ctx.beginPath();
+    let seed = 12345;
+    const rnd = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const count = Math.round(fall * (look.snow ? 26 : 40));
+    for (let i = 0; i < count; i++) {
+      const x = rnd() * width;
+      const y = rnd() * height * 0.62;
+      ctx.moveTo(x, y);
+      if (look.snow) ctx.lineTo(x + 0.01, y);
+      else ctx.lineTo(x - 3 - 3 * look.rain, y - 7);
+    }
+    ctx.stroke();
+  }
+}

@@ -340,6 +340,34 @@ const FIGURES: Record<string, () => JSX.Element> = {
       </Label>
     </Frame>
   ),
+  'charge-repartie': () => (
+    <Frame>
+      <Bar x1={20} y1={64} x2={140} y2={64} color="#3b4252" width={8} />
+      <Support x={28} y={70} />
+      <Support x={132} y={70} />
+      <Arrow x1={80} y1={16} x2={80} y2={54} color={LOAD} width={5} />
+      <Label x={80} y={12} color={LOAD} size={11}>
+        charge ponctuelle
+      </Label>
+      <path d="M28 104L80 138L132 104" fill="rgba(245, 165, 36, 0.25)" stroke={BEND} stroke-width="3" stroke-linejoin="round" />
+      <path d="M28 104H132" stroke={INK} stroke-width="1.5" opacity="0.4" />
+      <Bar x1={180} y1={64} x2={300} y2={64} color="#3b4252" width={8} />
+      <rect x={184} y={50} width={112} height={9} rx={4} fill="#eef3f8" stroke="#b9c6d6" stroke-width="1.5" />
+      <Support x={188} y={70} />
+      <Support x={292} y={70} />
+      {[196, 214, 232, 250, 268, 286].map((x) => (
+        <Arrow key={x} x1={x} y1={24} x2={x} y2={44} color={LOAD} width={2.5} />
+      ))}
+      <Label x={240} y={12} color={LOAD} size={11}>
+        charge répartie
+      </Label>
+      <path d="M188 104Q240 138 292 104" fill="rgba(245, 165, 36, 0.25)" stroke={BEND} stroke-width="3" />
+      <path d="M188 104H292" stroke={INK} stroke-width="1.5" opacity="0.4" />
+      <Label x={160} y={146} color="#b87400" size={11}>
+        effort de flexion le long de la travée
+      </Label>
+    </Frame>
+  ),
   securite: () => (
     <Frame>
       <rect x={20} y={56} width={130} height={26} rx={8} fill={OK} />

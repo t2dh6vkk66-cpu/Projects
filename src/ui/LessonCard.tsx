@@ -2,11 +2,12 @@ import { lessonById } from '../data/lessons';
 import { LessonFigure } from './figures';
 import { IconClose } from './icons';
 
+/** A page of the engineer's notebook; it is shown inside a sheet. */
 export function LessonCard({ id, onClose }: { id: string; onClose: () => void }) {
   const lesson = lessonById(id);
   if (!lesson) return null;
   return (
-    <article class="sheet lesson" onClick={(e) => e.stopPropagation()}>
+    <>
       <button class="sheet-close" onClick={onClose} aria-label="Fermer">
         <IconClose />
       </button>
@@ -28,6 +29,6 @@ export function LessonCard({ id, onClose }: { id: string; onClose: () => void })
           <span>{lesson.didYouKnow}</span>
         </div>
       )}
-    </article>
+    </>
   );
 }

@@ -4,6 +4,7 @@ import { LEVELS } from '../src/data/levels';
 import { EditorModel } from '../src/game/editor';
 import { designCost } from '../src/sim/design';
 import { runDesign } from '../src/sim/run';
+import { VEHICLE_SPECS } from '../src/sim/vehicles';
 
 describe('levels', () => {
   it('have unique ids and a notebook page that exists', () => {
@@ -12,6 +13,26 @@ describe('levels', () => {
       expect(level.hints.length).toBe(3);
       if (level.lesson) expect(LESSONS.some((l) => l.id === level.lesson)).toBe(true);
       expect(level.expertBudget).toBeLessThanOrEqual(level.budget);
+    }
+  });
+
+  it('have weather whose look and physics agree', () => {
+    for (const level of LEVELS) {
+      const gale = level.weather === 'wind' || level.weather === 'storm';
+      const wet = level.weather === 'rain' || level.weather === 'storm' || level.weather === 'snow';
+      expect(Math.abs(level.wind?.speed ?? 0) >= 15, level.id).toBe(gale);
+      expect((level.grip ?? 1) < 1, level.id).toBe(wet);
+      expect((level.deckLoad ?? 0) > 0, level.id).toBe(level.weather === 'snow');
+    }
+  });
+
+  it('park each vehicle clear of the one ahead', () => {
+    for (const level of LEVELS) {
+      const convoy = level.vehicles.slice().sort((a, b) => b.x - a.x);
+      for (let i = 1; i < convoy.length; i++) {
+        const room = (VEHICLE_SPECS[convoy[i - 1].type].length + VEHICLE_SPECS[convoy[i].type].length) / 2 + 1.5;
+        expect(convoy[i - 1].goalX - convoy[i].goalX, level.id).toBeGreaterThanOrEqual(room);
+      }
     }
   });
 

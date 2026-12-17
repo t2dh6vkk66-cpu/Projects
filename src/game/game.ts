@@ -199,6 +199,8 @@ export class Game {
   // ───────────────────────────── Commands from the HUD ─────────────────────────────
 
   setInsets(insets: Insets): void {
+    const was = this.insets;
+    if (Math.abs(was.top - insets.top) < 1 && Math.abs(was.bottom - insets.bottom) < 1 && Math.abs(was.left - insets.left) < 1 && Math.abs(was.right - insets.right) < 1) return;
     this.insets = insets;
     if (this.fitted) this.camera.glideTo(this.homeFraming());
   }
@@ -1096,52 +1098,51 @@ export class Game {
     }
   }
 
+  /** The finish flag, just past the bridge. It flies with the wind, and turns green once every vehicle is across. */
   private drawFlags(ctx: CanvasRenderingContext2D, world: World | null, wind: number): void {
+    const spawns = this.level.vehicles;
+    if (!spawns.length) return;
     const cam = this.camera;
     const s = cam.scale;
-    const done = new Set<number>();
-    const terrain = this.preview.terrain;
-    this.level.vehicles.forEach((v, i) => {
-      if (done.has(v.goalX)) return;
-      done.add(v.goalX);
-      const x = cam.sx(v.goalX);
-      const y = cam.sy(terrain.groundY(v.goalX));
-      const h = 2.4 * s;
-      ctx.strokeStyle = '#2b303b';
-      ctx.lineWidth = Math.max(2, s * 0.09);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x, y - h);
-      ctx.stroke();
-      // The flag flies with the wind: harder and faster as it blows.
-      const blow = Math.abs(wind);
-      const wave = Math.sin(this.worldTime * (3 + blow * 0.45) + i) * (0.06 + Math.min(0.12, blow * 0.006)) * s;
-      const fw = 1.15 * s;
-      const fh = 0.75 * s;
-      const reached = world?.vehicles[i]?.state === 'arrived';
-      const dir = blow > 3 ? (wind > 0 ? 1 : -1) : (v.dir ?? 1);
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(x, y - h);
-      ctx.quadraticCurveTo(x + (dir * fw) / 2, y - h - wave, x + dir * fw, y - h + wave);
-      ctx.lineTo(x + dir * fw, y - h + fh + wave);
-      ctx.quadraticCurveTo(x + (dir * fw) / 2, y - h + fh - wave, x, y - h + fh);
-      ctx.closePath();
-      ctx.fillStyle = reached ? '#22c55e' : '#ffffff';
-      ctx.fill();
-      ctx.clip();
-      if (!reached) {
-        ctx.fillStyle = '#2b303b';
-        const cell = fh / 3;
-        for (let cx = 0; cx < 5; cx++) {
-          for (let cy = 0; cy < 3; cy++) {
-            if ((cx + cy) % 2 === 0) ctx.fillRect(x + (dir > 0 ? cx * cell : -(cx + 1) * cell), y - h + cy * cell - 2, cell, cell + 2);
-          }
+    const travel = spawns[0].dir ?? 1;
+    let goal = spawns[0].goalX;
+    for (const v of spawns) goal = travel > 0 ? Math.min(goal, v.goalX) : Math.max(goal, v.goalX);
+    const reached = !!world && world.vehicles.every((v) => v.state === 'arrived');
+    const x = cam.sx(goal);
+    const y = cam.sy(this.preview.terrain.groundY(goal));
+    const h = 2.4 * s;
+    ctx.strokeStyle = '#2b303b';
+    ctx.lineWidth = Math.max(2, s * 0.09);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y - h);
+    ctx.stroke();
+    const blow = Math.abs(wind);
+    const wave = Math.sin(this.worldTime * (3 + blow * 0.45)) * (0.06 + Math.min(0.12, blow * 0.006)) * s;
+    const fw = 1.15 * s;
+    const fh = 0.75 * s;
+    const dir = blow > 3 ? (wind > 0 ? 1 : -1) : travel;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, y - h);
+    ctx.quadraticCurveTo(x + (dir * fw) / 2, y - h - wave, x + dir * fw, y - h + wave);
+    ctx.lineTo(x + dir * fw, y - h + fh + wave);
+    ctx.quadraticCurveTo(x + (dir * fw) / 2, y - h + fh - wave, x, y - h + fh);
+    ctx.closePath();
+    ctx.fillStyle = reached ? '#22c55e' : '#ffffff';
+    ctx.fill();
+    ctx.clip();
+    if (!reached) {
+      ctx.fillStyle = '#2b303b';
+      const cell = fh / 3;
+      for (let cx = 0; cx < 5; cx++) {
+        for (let cy = 0; cy < 3; cy++) {
+          if ((cx + cy) % 2 === 0) ctx.fillRect(x + (dir > 0 ? cx * cell : -(cx + 1) * cell), y - h + cy * cell - 2, cell, cell + 2);
         }
       }
-      ctx.restore();
-    });
+    }
+    ctx.restore();
   }
 
   private drawVehicleTags(ctx: CanvasRenderingContext2D): void {
