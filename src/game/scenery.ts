@@ -268,14 +268,15 @@ export class Scenery {
   /** Scatters trees and bushes on the banks, clear of the bridge, the flags and the cliffs. */
   private plant(rnd: () => number): void {
     const { level } = this;
+    // The finish flag stands at the nearest goal: nothing must grow around it.
     const keepOut: number[] = [];
-    for (const v of level.vehicles) keepOut.push(v.goalX);
+    if (level.vehicles.length) keepOut.push(Math.min(...level.vehicles.map((v) => v.goalX)));
     const place = (from: number, to: number) => {
       let x = from + 1.5 + rnd() * 2.5;
       while (x < to) {
         const y = this.groundAt(x);
         const flat = Math.abs(this.groundAt(x + 0.9) - this.groundAt(x - 0.9)) < 0.4;
-        const clear = keepOut.every((k) => Math.abs(k - x) > 1.8) && !this.behindBackdrop(x);
+        const clear = keepOut.every((k) => Math.abs(k - x) > 2.6) && !this.behindBackdrop(x);
         const bush = rnd() < 0.35;
         if (isFinite(y) && flat && clear && Math.abs(y - this.rim) < 6) {
           this.plants.push({ x, y, height: bush ? 0.7 + rnd() * 0.6 : 2.6 + rnd() * 2.2, kind: bush ? 1 : 0, phase: rnd() * 6.28, tone: rnd() });

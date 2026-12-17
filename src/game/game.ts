@@ -915,7 +915,7 @@ export class Game {
     scenery.drawTerrain(ctx, cam);
     scenery.drawProps(ctx, cam, now, wind);
     scenery.drawRoads(ctx, cam);
-    this.drawZones(ctx);
+    if (!world) this.drawZones(ctx);
     this.drawFlags(ctx, world, wind);
 
     if (world) {
