@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import { sfx } from '../audio/sfx';
+import { haptic } from '../native';
 import type { LevelDef } from '../data/level-types';
 import { memberCost } from '../sim/design';
 import { MATERIALS, MATERIAL_LIST, compressionCapacity, type MaterialId } from '../sim/materials';
@@ -456,10 +457,12 @@ export class Game {
         if (g.mirror?.ok) plans.push(g.mirror);
         this.editor.commit(plans);
         sfx.place(g.plan.parts[0].mat);
+        haptic.light();
         if (this.editor.cost > this.level.budget) this.say('Budget dépassé : allège ton pont pour le valider.');
         this.afterEdit();
       } else if (g.plan && g.plan.issue && g.plan.issue !== 'exists') {
         sfx.invalid();
+        haptic.warning();
         this.say(ISSUE_TEXT[g.plan.issue]);
       }
     } else if (g.kind === 'erase') {
@@ -467,9 +470,13 @@ export class Game {
       this.afterEdit();
     } else if (g.kind === 'move') {
       if (g.from.x !== g.to.x || g.from.y !== g.to.y) {
-        if (this.editor.moveNode(g.from.x, g.from.y, g.to.x, g.to.y)) sfx.place('wood');
+        if (this.editor.moveNode(g.from.x, g.from.y, g.to.x, g.to.y)) {
+          sfx.place('wood');
+          haptic.light();
+        }
         else {
           sfx.invalid();
+          haptic.warning();
           if (g.issue) this.say(ISSUE_TEXT[g.issue]);
         }
         this.afterEdit();
@@ -480,6 +487,7 @@ export class Game {
         this.afterEdit();
       } else {
         sfx.invalid();
+        haptic.warning();
         this.say('Un flotteur s’accroche à un joint du pont, pas à un ancrage.');
       }
     }
@@ -625,11 +633,13 @@ export class Game {
       this.outcomeDelay = world.status === 'success' ? 1.1 : 1.5;
       if (world.status === 'success') {
         sfx.success();
+        haptic.success();
         const last = world.vehicles[world.vehicles.length - 1];
         for (const v of world.vehicles) this.effects.confetti(v.x, v.y + 1);
         this.effects.confetti(last.goalX, world.terrain.groundY(last.goalX) + 1);
       } else {
         sfx.fail();
+        haptic.failure();
       }
     }
     if (this.pendingOutcome) {
@@ -651,6 +661,7 @@ export class Game {
     if (e.type === 'break') {
       this.effects.breakAt(e.x, e.y, e.mat);
       sfx.snap(e.mat);
+      if (world.breaks.length <= 2) haptic.heavy();
       if (world.breaks.length === 1) {
         this.weakest = world.breaks[0].source - (this.level.preset?.length ?? 0);
         if (this.slowMotion && world.status === 'running') this.slowLeft = 0.9;

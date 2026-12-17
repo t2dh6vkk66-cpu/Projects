@@ -4,6 +4,7 @@ import { LESSONS } from '../data/lessons';
 import type { LevelDef } from '../data/level-types';
 import { LEVELS, WORLDS, levelById } from '../data/levels';
 import { Attract } from '../game/attract';
+import { hasHaptics, isNative } from '../native';
 import { levelProgress, markLessonSeen, progressVersion, resetProgress, settings, starCount, totalStars, updateSettings } from '../state/progress';
 import { LessonFigure } from './figures';
 import { IconBack, IconBook, IconCheck, IconGear, IconGrid, IconLock, IconPlay, IconSound, IconStar } from './icons';
@@ -34,6 +35,14 @@ function routeHash(route: Route): string {
     default:
       return '#/';
   }
+}
+
+/** Leaves the current screen (Android's back button). Returns false on the home screen. */
+export function goBack(): boolean {
+  const route = parseRoute(location.hash);
+  if (route.name === 'home') return false;
+  location.hash = routeHash(route.name === 'play' ? { name: 'levels' } : { name: 'home' });
+  return true;
 }
 
 export function isUnlocked(level: LevelDef): boolean {
@@ -265,6 +274,15 @@ function Settings({ go }: { go: (r: Route) => void }) {
             </span>
             <input type="checkbox" checked={s.sound} onChange={(e) => updateSettings({ sound: (e.target as HTMLInputElement).checked })} />
           </label>
+          {hasHaptics && (
+            <label class="switch-row">
+              <span>
+                <b>Vibrations</b>
+                <small>Un léger retour dans la main quand une barre se pose ou casse.</small>
+              </span>
+              <input type="checkbox" checked={s.haptics} onChange={(e) => updateSettings({ haptics: (e.target as HTMLInputElement).checked })} />
+            </label>
+          )}
           <label class="switch-row">
             <span>
               <b>Ralenti à la rupture</b>
@@ -281,7 +299,7 @@ function Settings({ go }: { go: (r: Route) => void }) {
           </label>
         </section>
 
-        {!standalone && (
+        {!standalone && !isNative && (
           <section class="card">
             <h2>Jouer en plein écran</h2>
             <p>

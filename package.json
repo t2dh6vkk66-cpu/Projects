@@ -10,13 +10,23 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "verify-levels": "tsx scripts/verify-levels.ts"
+    "verify-levels": "tsx scripts/verify-levels.ts",
+    "ios:sync": "npm run build && cap sync ios",
+    "ios": "npm run build && cap sync ios && cap open ios"
   },
   "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
     "@preact/signals": "^2.12.0",
     "preact": "^11.3.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
     "@types/node": "^26.6.12",
     "playwright": "^1.66.0",
     "tsx": "^4.23.16",

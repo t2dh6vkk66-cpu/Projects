@@ -32,10 +32,20 @@ class Sfx {
           data[i] = (seed / 0x3fffffff - 1) * 0.9;
         }
       }
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      // 'interrupted' is what iOS reports after a phone call or a trip to the home screen.
+      if (this.ctx.state !== 'running') void this.ctx.resume();
     } catch {
       this.ctx = null;
     }
+  }
+
+  /** The app went to the background: silence everything at once. */
+  suspend(): void {
+    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
+  }
+
+  resume(): void {
+    if (this.enabled && this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
   }
 
   setEnabled(on: boolean): void {

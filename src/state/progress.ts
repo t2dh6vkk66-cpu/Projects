@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { backup, restoreBackup, setHaptics } from '../native';
 import type { Design } from '../sim/types';
 
 export interface Stars {
@@ -27,6 +28,8 @@ export interface Settings {
   /** Notebook pages already opened. */
   seenLessons: string[];
   introSeen: boolean;
+  /** Vibrations on phones that have a haptic engine. */
+  haptics: boolean;
 }
 
 interface Store {
@@ -42,7 +45,7 @@ const defaults = (): Store => ({
   version: 1,
   levels: {},
   designs: {},
-  settings: { sound: true, slowMotion: true, unlockAll: false, seenLessons: [], introSeen: false },
+  settings: { sound: true, slowMotion: true, unlockAll: false, seenLessons: [], introSeen: false, haptics: true },
 });
 
 function read(): Store {
@@ -67,13 +70,25 @@ let store = read();
 /** Bumped whenever saved progress changes, so that screens re-render. */
 export const progressVersion = signal(0);
 export const settings = signal<Settings>(store.settings);
+setHaptics(store.settings.haptics);
+
+/** In the app, recovers the saved game from the native backup if the web storage was cleared. */
+export async function hydrate(): Promise<void> {
+  await restoreBackup(KEY);
+  store = read();
+  settings.value = store.settings;
+  setHaptics(store.settings.haptics);
+  progressVersion.value++;
+}
 
 function write(): void {
+  const json = JSON.stringify(store);
   try {
-    localStorage.setItem(KEY, JSON.stringify(store));
+    localStorage.setItem(KEY, json);
   } catch {
     // Storage may be full or unavailable (private browsing): the game still works, unsaved.
   }
+  backup(KEY, json);
 }
 
 export function emptyProgress(): LevelProgress {
@@ -142,6 +157,7 @@ export function loadDesign(id: string): Design | null {
 export function updateSettings(patch: Partial<Settings>): void {
   store.settings = { ...store.settings, ...patch };
   settings.value = store.settings;
+  setHaptics(store.settings.haptics);
   write();
 }
 
