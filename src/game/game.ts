@@ -87,6 +87,8 @@ export class Game {
   /** Called when a test ends, before the result is shown. */
   onOutcome: ((outcome: Outcome) => void) | null = null;
   slowMotion = true;
+  /** Set while a sheet covers the scene: the test waits for the player to come back to it. */
+  frozen = false;
 
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -674,7 +676,7 @@ export class Game {
   /** Advances the physics; returns the simulated time that elapsed. */
   private stepSim(dt: number): number {
     const world = this.world!;
-    let rate = this.paused.value ? 0 : this.speed.value;
+    let rate = this.paused.value || this.frozen ? 0 : this.speed.value;
     if (this.slowLeft > 0) {
       this.slowLeft -= dt;
       rate = Math.min(rate, 0.12);

@@ -147,6 +147,11 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
     return () => window.removeEventListener('keydown', onKey);
   }, [game, level]);
 
+  // A test does not run on behind a sheet the player is reading.
+  useEffect(() => {
+    if (game) game.frozen = panel !== null;
+  }, [game, panel]);
+
   // The first test ever: point out that bars can be probed.
   useEffect(() => {
     if (!game || mode !== 'sim') return;
