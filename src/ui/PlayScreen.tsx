@@ -41,6 +41,8 @@ interface Props {
   onNext: (() => void) | null;
 }
 
+let rotateTipShown = false;
+
 type Panel = { kind: 'brief' } | { kind: 'hints' } | { kind: 'material'; mat: Pick } | { kind: 'lesson'; id: string } | { kind: 'confirm-clear' } | null;
 
 function cssInset(name: string): number {
@@ -59,6 +61,11 @@ export function PlayScreen({ level, onExit, onNext }: Props) {
   useEffect(() => {
     const g = new Game(canvasRef.current!, level, loadDesign(level.id));
     g.slowMotion = settings.value.slowMotion;
+    g.guide = LEVELS.indexOf(level) === 0 && !levelProgress(level.id).stars.crossed;
+    if (window.innerHeight > window.innerWidth && window.innerWidth < 520 && !rotateTipShown) {
+      rotateTipShown = true;
+      setTimeout(() => g.say('Astuce : tourne ton téléphone pour voir plus large.'), 900);
+    }
     g.onChange = (design) => saveDesign(level.id, design);
     g.onOutcome = (outcome) => {
       if (outcome.stars.crossed) setGained(recordResult(level.id, outcome.stars, outcome.cost));
@@ -510,10 +517,15 @@ function HintsPanel({ level, game, onClose, onLesson }: { level: LevelDef; game:
           ))}
         </ol>
         {revealed >= level.hints.length && (
-          <label class="switch-row">
-            <input type="checkbox" checked={game.ghost.value} onChange={(e) => (game.ghost.value = (e.target as HTMLInputElement).checked)} />
-            <span>Afficher le plan en pointillés sur le chantier</span>
-          </label>
+          <>
+            <label class="switch-row">
+              <span>
+                <b>Afficher le plan en pointillés</b>
+                <small>Un pont qui tient, tracé sur le chantier. Il en existe de moins chers : la troisième étoile reste à gagner.</small>
+              </span>
+              <input type="checkbox" checked={game.ghost.value} onChange={(e) => (game.ghost.value = (e.target as HTMLInputElement).checked)} />
+            </label>
+          </>
         )}
         {lesson && (
           <button class="btn ghost wide" onClick={() => onLesson(lesson.id)}>

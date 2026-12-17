@@ -161,9 +161,9 @@ p {
 }
 
 .btn-mini {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
   background: rgba(20, 33, 61, 0.08);
@@ -825,10 +825,10 @@ p {
 
 .sheet-close {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 38px;
-  height: 38px;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -942,7 +942,13 @@ dd {
 }
 
 .hint-list .btn {
-  min-height: 38px;
+  min-height: 44px;
+}
+
+.hint-note {
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+  font-weight: 600;
 }
 
 .switch-row {
@@ -1316,6 +1322,10 @@ dd {
 
 .menu-top {
   flex: none;
+  position: relative;
+  z-index: 2;
+  background: rgba(236, 243, 250, 0.96);
+  box-shadow: 0 6px 12px -8px rgba(20, 33, 61, 0.25);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1544,9 +1554,8 @@ dd {
 }
 
 .lesson-tile em {
-  position: absolute;
-  top: 16px;
-  right: 18px;
+  align-self: flex-start;
+  margin-top: 4px;
   font-style: normal;
   font-size: 0.68rem;
   font-weight: 800;
@@ -1630,7 +1639,23 @@ dd {
   .segmented,
   .legend,
   .sim-clock {
-    height: 46px;
+    height: 50px;
+  }
+
+  .sheet {
+    width: min(720px, 100%);
+  }
+
+  .sheet .btn.primary.wide {
+    position: sticky;
+    bottom: -16px;
+    flex: none;
+    box-shadow: 0 4px 0 var(--accent-dark), 0 -14px 14px 6px #fff;
+  }
+
+  .facts {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 22px;
   }
 
   .sheet {
@@ -1722,13 +1747,34 @@ dd {
     display: none;
   }
 
-  .budget {
-    min-width: 0;
-    padding: 0 12px;
+  .hud-top {
+    flex-wrap: wrap;
   }
 
   .hud-title {
-    padding: 0 12px;
+    flex: 1 1 0;
+    padding: 0 14px;
+  }
+
+  .budget {
+    order: 5;
+    flex: 1 1 100%;
+    height: 40px;
+    margin-left: 0;
+  }
+
+  .row.actions {
+    flex-wrap: wrap;
+  }
+
+  .row.actions .btn.primary {
+    order: -1;
+    flex: 1 1 100%;
+  }
+
+  .toast,
+  .probe {
+    top: calc(var(--sat) + var(--bar) + 66px);
   }
 
   .hud-bottom {
@@ -1788,12 +1834,6 @@ dd {
 
   .lesson-grid {
     grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 400px) {
-  .budget-text span {
-    display: none;
   }
 }
 

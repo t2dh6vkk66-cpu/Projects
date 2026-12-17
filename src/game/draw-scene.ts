@@ -92,10 +92,11 @@ export class Scenery {
         if (Math.abs(b.y - a.y) > (b.x - a.x) * 1.2) continue;
         // Nothing grows on a river bed.
         if (level.water && Math.max(a.y, b.y) < level.water.level + 0.3) continue;
+        const road = drive.some((x) => x >= a.x && x <= b.x) && Math.abs(b.y - a.y) < 0.6 * (b.x - a.x);
+        if (road) this.roadEdges.push(a.x, a.y, b.x, b.y);
+        // …nor at the bottom of a gorge.
+        if (Math.max(a.y, b.y) < this.rim - 4.5) continue;
         tops.push(a.x, a.y, b.x, b.y);
-        if (drive.some((x) => x >= a.x && x <= b.x) && Math.abs(b.y - a.y) < 0.6 * (b.x - a.x)) {
-          this.roadEdges.push(a.x, a.y, b.x, b.y);
-        }
       }
       this.topEdges[pi] = tops;
     });

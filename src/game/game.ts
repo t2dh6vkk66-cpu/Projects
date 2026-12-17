@@ -51,7 +51,7 @@ const MAX_STEPS_PER_FRAME = 220;
 type Gesture =
   | { kind: 'pan'; x: number; y: number; moved: number; startX: number; startY: number }
   | { kind: 'pinch'; dist: number; midX: number; midY: number }
-  | { kind: 'draw'; from: Vec2; plan: Plan | null; mirror: Plan | null; x: number; y: number; moved: boolean }
+  | { kind: 'draw'; from: Vec2; plan: Plan | null; mirror: Plan | null; x: number; y: number; moved: boolean; leashed: boolean }
   | { kind: 'erase'; changed: boolean }
   | { kind: 'move'; from: Vec2; to: Vec2; issue: PlanIssue | null }
   | { kind: 'float'; x: number; y: number };
@@ -114,6 +114,10 @@ export class Game {
   private readonly wind = new Float64Array(2);
   private probeTick = 0;
   private fitted = false;
+  /** While set, the camera tracks a vehicle that starts off-screen, until it reaches its usual framing. */
+  private follow: { home: number; lead: number } | null = null;
+  /** Shows a moving fingertip that demonstrates the building gesture. */
+  guide = false;
   private readonly resizeObserver: ResizeObserver;
 
   constructor(canvas: HTMLCanvasElement, level: LevelDef, saved: Design | null) {
@@ -209,10 +213,23 @@ export class Game {
     this.probe.value = null;
     this.weakest = -1;
     this.mode.value = 'sim';
+
+    this.follow = null;
+    let lead = 0;
+    this.world.vehicles.forEach((v, i) => {
+      if (v.startTime < this.world!.vehicles[lead].startTime) lead = i;
+    });
+    const first = this.world.vehicles[lead];
+    if (first && this.camera.sx(first.x) < 40 && first.dir === 1) {
+      this.follow = { home: this.camera.cx, lead };
+      this.camera.cx = Math.min(this.camera.cx, first.x + (0.3 * this.camera.width) / this.camera.scale);
+    }
   }
 
   /** Back to the drawing board. */
   stopTest(): void {
+    if (this.follow) this.camera.cx = this.follow.home;
+    this.follow = null;
     this.world = null;
     this.mode.value = 'build';
     this.outcome.value = null;
@@ -329,6 +346,7 @@ export class Game {
       // Synthetic events have no capturable pointer.
     }
     this.pointers.set(e.pointerId, { x: p.x, y: p.y, type: e.pointerType });
+    this.follow = null;
     if (this.pointers.size === 2) {
       const [a, b] = [...this.pointers.values()];
       this.gesture = { kind: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y), midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2 };
@@ -359,7 +377,7 @@ export class Game {
       this.gesture = node ? { kind: 'float', x: node.x, y: node.y } : pan;
       return;
     }
-    this.gesture = node ? { kind: 'draw', from: node, plan: null, mirror: null, x: p.x, y: p.y, moved: false } : pan;
+    this.gesture = node ? { kind: 'draw', from: node, plan: null, mirror: null, x: p.x, y: p.y, moved: false, leashed: false } : pan;
     if (node) {
       this.selected = -1;
       this.probe.value = null;
@@ -469,6 +487,7 @@ export class Game {
 
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
+    this.follow = null;
     const p = this.local(e);
     this.camera.zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0016));
     this.clampCamera();
@@ -502,6 +521,7 @@ export class Game {
     const ty = snap ? snap.y : Math.round(wy);
     if (g.plan && g.plan.x2 === tx && g.plan.y2 === ty) return;
     let plan = this.editor.plan(mat, g.from.x, g.from.y, tx, ty);
+    g.leashed = false;
     if (!plan.ok && plan.issue === 'length') {
       // Out of reach: keep the far end on the closest point that can be built.
       const max = Math.floor(MATERIALS[mat].maxLength);
@@ -515,6 +535,7 @@ export class Game {
           if (candidate.ok) {
             best = d;
             plan = candidate;
+            g.leashed = true;
           }
         }
       }
@@ -582,6 +603,14 @@ export class Game {
     if (world.events.length) {
       for (const e of world.events) this.onSimEvent(e, world);
       world.events.length = 0;
+    }
+    if (this.follow) {
+      const v = world.vehicles[this.follow.lead];
+      const target = v.x + (0.3 * this.camera.width) / this.camera.scale;
+      if (target >= this.follow.home) {
+        this.camera.cx = this.follow.home;
+        this.follow = null;
+      } else if (target > this.camera.cx) this.camera.cx = target;
     }
     this.detectSplashes(world);
 
@@ -763,6 +792,7 @@ export class Game {
       this.drawWeakest(ctx);
       for (const v of this.preview.vehicles) drawVehicle(ctx, cam, v);
       this.drawVehicleTags(ctx);
+      this.drawGuide(ctx);
       this.drawGesture(ctx);
     }
 
@@ -908,13 +938,60 @@ export class Game {
   private drawVehicleTags(ctx: CanvasRenderingContext2D): void {
     const cam = this.camera;
     if (cam.scale < 12) return;
-    for (const v of this.preview.vehicles) {
+    let lastX = -Infinity;
+    let lift = 0;
+    for (const v of [...this.preview.vehicles].sort((a, b) => a.x - b.x)) {
       const sx = cam.sx(v.x);
       if (sx < 30 || sx > cam.width - 30) continue;
       const tonnes = vehicleMass(v.spec) / 1000;
       const label = `${VEHICLE_NAMES[v.spec.id]} · ${tonnes < 1 ? Math.round(tonnes * 1000) + ' kg' : tonnes.toFixed(1).replace('.', ',') + ' t'}`;
-      this.pill(ctx, label, cam.sx(v.x), cam.sy(v.y + v.spec.bodyTop) - 18, 'rgba(22, 28, 40, 0.78)', '#fff', 12);
+      // Labels of vehicles parked close together are stacked rather than overlapped.
+      lift = sx - lastX < 130 ? lift + 24 : 0;
+      lastX = sx;
+      this.pill(ctx, label, sx, cam.sy(v.y + v.spec.bodyTop) - 18 - lift, 'rgba(22, 28, 40, 0.78)', '#fff', 12);
     }
+  }
+
+  /** A fingertip sliding from the first anchor to the last, to show how a bar is drawn. */
+  private drawGuide(ctx: CanvasRenderingContext2D): void {
+    if (!this.guide || this.gesture || this.editor.members.length > 0) return;
+    const road = this.level.solution.members.filter((m) => m.mat === 'road');
+    if (road.length === 0) return;
+    const a = road[0];
+    const b = road[road.length - 1];
+    const cam = this.camera;
+    const cycle = (this.clock % 2.6) / 2.6;
+    const press = Math.min(1, cycle / 0.12);
+    const u = Math.min(1, Math.max(0, (cycle - 0.15) / 0.55));
+    const ease = u * u * (3 - 2 * u);
+    const fade = cycle > 0.85 ? 1 - (cycle - 0.85) / 0.15 : 1;
+    const x1 = cam.sx(a.x1);
+    const y1 = cam.sy(a.y1);
+    const x = x1 + (cam.sx(b.x2) - x1) * ease;
+    const y = y1 + (cam.sy(b.y2) - y1) * ease;
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([2, 12]);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const r = 22 - 5 * press;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.beginPath();
+    ctx.arc(x, y, r + 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.strokeStyle = 'rgba(20, 33, 61, 0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   private drawWeakest(ctx: CanvasRenderingContext2D): void {
@@ -976,7 +1053,7 @@ export class Game {
       if (plan.ok) {
         const total = plan.cost + (g.mirror?.cost ?? 0);
         const len = plan.length;
-        const text = `${len.toFixed(1).replace('.', ',')} m · ${total >= 0 ? '+' : '−'}${Math.abs(total)} €`;
+        const text = `${len.toFixed(1).replace('.', ',')} m${g.leashed ? ' (maximum)' : ''} · ${total >= 0 ? '+' : '−'}${Math.abs(total)} €`;
         const over = this.editor.cost + total > this.level.budget;
         this.pill(ctx, text, tx, ty - Math.max(46, s * 0.9), over ? 'rgba(220, 50, 40, 0.95)' : 'rgba(22, 28, 40, 0.9)', '#fff', 14);
       } else if (plan.issue) {
