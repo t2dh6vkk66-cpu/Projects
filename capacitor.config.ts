@@ -12,6 +12,11 @@ const config: CapacitorConfig = {
     allowsLinkPreview: false,
   },
   plugins: {
+    // A game uses the whole screen: no status bar, and a dimmed home indicator.
+    SystemBars: {
+      hidden: true,
+      animation: 'NONE',
+    },
     SplashScreen: {
       launchAutoHide: true,
       launchShowDuration: 500,

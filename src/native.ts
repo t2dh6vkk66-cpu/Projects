@@ -2,7 +2,6 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Preferences } from '@capacitor/preferences';
-import { StatusBar } from '@capacitor/status-bar';
 
 /** True inside the iOS or Android app; false when the game runs in a browser (development). */
 export const isNative = Capacitor.isNativePlatform();
@@ -77,7 +76,6 @@ export function initNative(handlers: { onBack: () => boolean; onPause: () => voi
   });
   if (!isNative) return;
   document.documentElement.classList.add('native');
-  StatusBar.hide().catch(() => {});
   // Android's back button: leave the current screen, or the app from the home screen.
   App.addListener('backButton', () => {
     if (!handlers.onBack()) App.exitApp().catch(() => {});
