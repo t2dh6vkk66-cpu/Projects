@@ -1,4 +1,4 @@
-import { FLOAT_RADIUS, MATERIAL_LIST, type MaterialId } from '../sim/materials';
+import { FLOAT_DROP, FLOAT_RADIUS, MATERIAL_LIST, type MaterialId } from '../sim/materials';
 import type { DesignMember, Vec2 } from '../sim/types';
 import { F_DEBRIS, F_DECK, F_TENSION_ONLY, type World } from '../sim/world';
 import type { Camera } from './camera';
@@ -144,9 +144,20 @@ export function drawNode(ctx: CanvasRenderingContext2D, scale: number, x: number
   ctx.globalAlpha = 1;
 }
 
-export function drawFloat(ctx: CanvasRenderingContext2D, scale: number, x: number, y: number, alpha = 1): void {
+/** Draws a float hanging under the joint at screen point (x, jointY). */
+export function drawFloat(ctx: CanvasRenderingContext2D, scale: number, x: number, jointY: number, alpha = 1): void {
   const r = FLOAT_RADIUS * scale;
+  const y = jointY + FLOAT_DROP * scale;
   ctx.globalAlpha = alpha;
+  ctx.strokeStyle = '#1f2937';
+  ctx.lineWidth = Math.max(2, scale * 0.12);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, jointY);
+  ctx.lineTo(x, y - r * 0.9);
+  ctx.moveTo(x - r * 0.45, y - r * 0.8);
+  ctx.lineTo(x + r * 0.45, y - r * 0.8);
+  ctx.stroke();
   ctx.fillStyle = '#1f2937';
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);

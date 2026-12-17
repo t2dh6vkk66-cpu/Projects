@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, compressionCapacity } from '../src/sim/materials';
+import { FLOAT_DROP, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, compressionCapacity } from '../src/sim/materials';
 import type { DesignMember } from '../src/sim/types';
 import { vehicleMass } from '../src/sim/vehicles';
 import { GRAVITY, PHYSICS_HZ, RHO_WATER, World } from '../src/sim/world';
@@ -337,12 +337,12 @@ describe('vehicles', () => {
 
 describe('water', () => {
   it('a float sinks until it displaces its own weight of water (Archimedes)', () => {
-    const level = emptyLevel([], { water: { level: -0.5 } });
+    const level = emptyLevel([], { water: { level: -0.5 - FLOAT_DROP } });
     const world = new World(level, design([member(0, 0, 2, 0, 'road')], [{ x: 0, y: 0 }, { x: 2, y: 0 }]));
     world.advance(12);
     const i = world.nodeAt(0, 0);
     const weight = world.gmass[i] * g;
-    const depth = -0.5 - (world.y[i] - FLOAT_RADIUS);
+    const depth = -0.5 - FLOAT_DROP - (world.y[i] - FLOAT_DROP - FLOAT_RADIUS);
     const d = FLOAT_RADIUS - depth;
     const area = FLOAT_RADIUS ** 2 * Math.acos(d / FLOAT_RADIUS) - d * Math.sqrt(FLOAT_RADIUS ** 2 - d ** 2);
     expect((RHO_WATER * g * area * FLOAT_WIDTH) / weight).toBeCloseTo(1, 3);

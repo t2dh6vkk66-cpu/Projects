@@ -1,6 +1,6 @@
 import { Blueprint } from '../sim/design';
 import type { VehicleSpawn } from '../sim/types';
-import { ground, points, viewBox, type LevelDef, type WorldDef } from './level-types';
+import { ground, points, rock, viewBox, type LevelDef, type WorldDef } from './level-types';
 
 export const WORLDS: WorldDef[] = [
   { id: 1, name: 'La vallée', subtitle: 'Les bases : appuis, flexion, triangles', theme: 'meadow' },
@@ -10,12 +10,20 @@ export const WORLDS: WorldDef[] = [
   { id: 5, name: 'Défis d’ingénieur', subtitle: 'Tout ce que tu sais, et un peu plus', theme: 'dusk' },
 ];
 
-const car = (x: number, goalX: number, delay = 0): VehicleSpawn => ({ type: 'car', x, goalX, delay });
-const van = (x: number, goalX: number, delay = 0): VehicleSpawn => ({ type: 'van', x, goalX, delay });
+const spawn =
+  (type: VehicleSpawn['type']) =>
+  (x: number, goalX: number, delay = 0, speed?: number): VehicleSpawn => ({ type, x, goalX, delay, speed });
+const scooter = spawn('scooter');
+const car = spawn('car');
+const van = spawn('van');
+const truck = spawn('truck');
+const bus = spawn('bus');
 
-const bounds = { minX: -60, maxX: 100, minY: -40, maxY: 40 };
+const bounds = { minX: -80, maxX: 120, minY: -40, maxY: 40 };
 
-function level1(): LevelDef {
+// ───────────────────────────── 1. La vallée ─────────────────────────────
+
+function premiersPas(): LevelDef {
   const anchors = points([0, 0], [4, 0]);
   return {
     id: 'premiers-pas',
@@ -23,18 +31,19 @@ function level1(): LevelDef {
     name: 'Premiers pas',
     concept: 'Charges et appuis',
     brief:
-      'Une voiture veut traverser ce petit ravin. Relie les deux ancrages avec un tablier : pose le doigt sur l’ancrage de gauche et glisse jusqu’à celui de droite.',
+      'Une voiture veut traverser ce petit ravin. Relie les deux ancrages avec un tablier : pose le doigt sur l’ancrage de gauche et glisse jusqu’à celui de droite. Puis appuie sur Tester.',
     terrain: [ground([0, 0], [0.5, -2], [1, -5], [3, -5], [3.5, -2], [4, 0])],
     anchors,
     vehicles: [car(-5, 9)],
     bounds,
-    view: viewBox(-9, 13, -6, 6),
+    view: viewBox(-8, 12, -4, 4),
+    axis: 2,
     materials: ['road'],
     budget: 1000,
     expertBudget: 800,
     hints: [
       'Le tablier, c’est la route du pont. Il se pose par tronçons de 2 m entre deux points de la grille.',
-      'Glisse d’un ancrage à l’autre : les tronçons se placent tout seuls. Puis appuie sur Tester.',
+      'Glisse d’un ancrage à l’autre : les tronçons se placent tout seuls.',
       'Sur 4 m, le tablier tient sans aide. Regarde-le fléchir quand la voiture passe : c’est normal.',
     ],
     solution: new Blueprint(anchors).road(0, 0, 4, 0).build(),
@@ -43,7 +52,7 @@ function level1(): LevelDef {
   };
 }
 
-function level2(): LevelDef {
+function laPile(): LevelDef {
   const anchors = points([0, 0], [8, 0], [4, -3]);
   return {
     id: 'la-pile',
@@ -51,19 +60,20 @@ function level2(): LevelDef {
     name: 'La pile',
     concept: 'Portée et flexion',
     brief:
-      'Ce ravin fait 8 m. Essaie d’abord le tablier seul : il plie, puis casse. C’est la flexion. Le rocher du milieu porte un ancrage — dresse dessus une pile en bois pour soutenir le tablier.',
+      'Ce ravin fait 8 m. Essaie d’abord le tablier seul : il plie, puis casse. C’est la flexion. Le rocher du milieu porte un ancrage : dresse dessus une pile en bois pour soutenir le tablier.',
     terrain: [ground([0, 0], [0.5, -4], [1, -8], [3, -8], [3.5, -3], [4.5, -3], [5, -8], [7, -8], [7.5, -4], [8, 0])],
     anchors,
     vehicles: [car(-5, 13)],
     bounds,
-    view: viewBox(-9, 17, -9, 6),
+    view: viewBox(-7, 15, -5, 4),
+    axis: 4,
     materials: ['road', 'wood'],
     budget: 2400,
     expertBudget: 1900,
     hints: [
-      'Plus la portée est grande, plus le tablier fléchit. Au-delà de 4 m sans soutien, il casse.',
+      'Plus la portée est grande, plus le tablier fléchit. Au-delà de 4 m sans soutien, il casse sous la voiture.',
       'Une pile coupe la portée en deux : deux travées de 4 m au lieu d’une de 8 m.',
-      'Pose le tablier de 0 à 8 m, puis une barre de bois verticale de l’ancrage du rocher jusqu’au milieu du tablier.',
+      'Pose le tablier de rive à rive, puis une barre de bois verticale, de l’ancrage du rocher jusqu’au milieu du tablier.',
     ],
     solution: new Blueprint(anchors).road(0, 0, 8, 0).wood([4, -3], [4, 0]).build(),
     lesson: 'flexion',
@@ -71,7 +81,7 @@ function level2(): LevelDef {
   };
 }
 
-function level3(): LevelDef {
+function leTriangle(): LevelDef {
   const anchors = points([0, 0], [8, 0], [0, -3], [8, -3]);
   return {
     id: 'le-triangle',
@@ -84,14 +94,15 @@ function level3(): LevelDef {
     anchors,
     vehicles: [car(-5, 13)],
     bounds,
-    view: viewBox(-9, 17, -11, 6),
+    view: viewBox(-7, 15, -5, 4),
+    axis: 4,
     materials: ['road', 'wood'],
     budget: 2900,
     expertBudget: 2350,
     hints: [
-      'Une barre en diagonale entre un ancrage bas et le tablier forme un triangle avec la paroi : rien ne peut plus bouger.',
+      'Une barre en diagonale entre un ancrage bas et le tablier forme un triangle avec la paroi : plus rien ne peut bouger.',
       'Il suffit de soutenir le tablier à 2 m de chaque rive : la travée centrale ne fait plus que 4 m.',
-      'Tablier de 0 à 8 m, puis deux jambes de force en bois : de l’ancrage bas gauche vers le tablier à 2 m, et de l’ancrage bas droit vers le tablier à 6 m.',
+      'Tablier de rive à rive, puis deux jambes de force en bois : de l’ancrage bas gauche vers le premier joint du tablier, et de l’ancrage bas droit vers le dernier.',
     ],
     solution: new Blueprint(anchors).road(0, 0, 8, 0).wood([0, -3], [2, 0]).wood([8, -3], [6, 0]).build(),
     lesson: 'triangle',
@@ -99,7 +110,7 @@ function level3(): LevelDef {
   };
 }
 
-function level4(): LevelDef {
+function parDessus(): LevelDef {
   const anchors = points([0, 0], [8, 0]);
   return {
     id: 'par-dessus',
@@ -112,14 +123,15 @@ function level4(): LevelDef {
     anchors,
     vehicles: [car(-5, 13)],
     bounds,
-    view: viewBox(-9, 17, -8, 7),
+    view: viewBox(-7, 15, -3, 5),
+    axis: 4,
     materials: ['road', 'wood'],
     budget: 3800,
     expertBudget: 3150,
     hints: [
-      'Monte deux barres obliques depuis les rives, relie-les en haut par une barre horizontale : tu obtiens une arche de bois.',
-      'Suspends le tablier à cette arche avec des barres verticales, puis ajoute des diagonales pour fermer les triangles.',
-      'Rives → (2 m ; +2 m) et (6 m ; +2 m), reliés entre eux en passant par (4 m ; +2 m). Verticales à 2, 4 et 6 m. Diagonales de (2 ; 2) et (6 ; 2) vers le milieu du tablier.',
+      'Monte deux barres obliques depuis les rives et relie-les en haut par des barres horizontales : tu obtiens une arche de bois.',
+      'Suspends le tablier à cette arche par des barres verticales, puis ajoute des diagonales pour fermer les triangles.',
+      'Deux obliques des rives vers 2 m de haut, reliées par deux barres horizontales. Trois montants verticaux vers les joints du tablier, et deux diagonales qui descendent vers son milieu.',
     ],
     solution: new Blueprint(anchors)
       .road(0, 0, 8, 0)
@@ -134,7 +146,7 @@ function level4(): LevelDef {
   };
 }
 
-function level5(): LevelDef {
+function laCamionnette(): LevelDef {
   const anchors = points([0, 0], [10, 0], [0, -3], [10, -3]);
   const b = new Blueprint(anchors).road(0, 0, 10, 0);
   for (let x = 0; x < 10; x += 2) b.wood([x, 0], [x + 1, -2], [x + 2, 0]);
@@ -145,19 +157,20 @@ function level5(): LevelDef {
     name: 'La camionnette',
     concept: 'Traction et compression',
     brief:
-      'Une camionnette de 2,8 tonnes : deux fois et demie la voiture. Cette fois chaque joint du tablier doit être soutenu. Pendant le test, observe les couleurs : bleu = barre étirée, rouge = barre écrasée.',
+      'Une camionnette de 2,8 tonnes : deux fois et demie la voiture. Cette fois, chaque joint du tablier doit être soutenu. Pendant le test, observe les couleurs : bleu = barre étirée, rouge = barre écrasée.',
     terrain: [ground([0, 0], [0, -4], [1.5, -12], [8.5, -12], [10, -4], [10, 0])],
     anchors,
     vehicles: [van(-6, 16)],
     bounds,
-    view: viewBox(-10, 20, -12, 6),
+    view: viewBox(-8, 18, -5, 4),
+    axis: 5,
     materials: ['road', 'wood'],
     budget: 6000,
     expertBudget: 4700,
     hints: [
-      'Sous la camionnette, le tablier ne tient plus sur 4 m : il faut un appui tous les 2 m.',
-      'Un treillis sous le tablier : des V de bois accrochés à chaque joint, et une barre horizontale qui relie les pointes des V.',
-      'Des V entre chaque paire de joints du tablier, pointes à 2 m sous la route (aux abscisses 1, 3, 5, 7, 9), reliées par une membrure horizontale.',
+      'Sous la camionnette, le tablier ne tient plus sur 4 m : il lui faut un appui tous les 2 m.',
+      'Construis un treillis sous le tablier : des V de bois accrochés à ses joints, et une barre horizontale qui relie les pointes des V.',
+      'Un V sous chaque tronçon du tablier, pointe à 2 m sous la route. Puis une membrure horizontale de pointe en pointe.',
     ],
     solution: b.build(),
     lesson: 'traction-compression',
@@ -165,7 +178,530 @@ function level5(): LevelDef {
   };
 }
 
-export const LEVELS: LevelDef[] = [level1(), level2(), level3(), level4(), level5()];
+function leRavin(): LevelDef {
+  const anchors = points([0, 0], [12, 0], [0, -3], [12, -3], [4, -6], [8, -6]);
+  return {
+    id: 'le-ravin',
+    world: 1,
+    name: 'Le ravin',
+    concept: 'Le flambement',
+    brief:
+      'Douze mètres à franchir, et deux véhicules. Un socle rocheux au fond du ravin offre deux ancrages : de quoi dresser une pile. Attention : une longue barre comprimée plie d’un coup. C’est le flambement.',
+    terrain: [ground([0, 0], [0, -3], [1, -8], [3, -8], [4, -6], [8, -6], [9, -8], [11, -8], [12, -3], [12, 0])],
+    anchors,
+    vehicles: [car(-5, 24), van(-13, 17)],
+    bounds,
+    view: viewBox(-7, 19, -7, 4),
+    axis: 6,
+    materials: ['road', 'wood'],
+    budget: 6600,
+    expertBudget: 5000,
+    hints: [
+      'Une barre de bois de 4 m ne supporte qu’un quart de ce que supporte une barre de 2 m. Préfère plusieurs barres courtes, tenues par des triangles.',
+      'Depuis les deux ancrages du socle, monte deux barres qui se rejoignent en pointe : ce chevalet ne peut pas basculer. De sa pointe, repars en éventail vers le tablier.',
+      'Chevalet : des deux ancrages du socle vers un point situé 3 m au-dessus, au milieu. De ce point, trois barres vers le tablier (à 4, 6 et 8 m). Enfin une jambe de force depuis chaque ancrage de paroi.',
+    ],
+    solution: new Blueprint(anchors)
+      .road(0, 0, 12, 0)
+      .wood([4, -6], [6, -3], [8, -6])
+      .wood([6, -3], [6, 0])
+      .wood([6, -3], [4, 0])
+      .wood([6, -3], [8, 0])
+      .wood([0, -3], [2, 0])
+      .wood([12, -3], [10, 0])
+      .build(),
+    lesson: 'flambement',
+    theme: 'meadow',
+  };
+}
+
+// ───────────────────────────── 2. Le canyon ─────────────────────────────
+
+function poidsLourd(): LevelDef {
+  const anchors = points([0, 0], [12, 0], [0, -3], [12, -3]);
+  const b = new Blueprint(anchors).road(0, 0, 12, 0).steel([0, 0], [1, -2], [2, 0]).steel([10, 0], [11, -2], [12, 0]);
+  for (let x = 2; x < 10; x += 2) b.wood([x, 0], [x + 1, -2], [x + 2, 0]);
+  b.steel([1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2]);
+  return {
+    id: 'poids-lourd',
+    world: 2,
+    name: 'Poids lourd',
+    concept: 'Choisir ses matériaux',
+    brief:
+      'Un camion de 9,6 tonnes. Le bois seul n’y résistera pas : voici l’acier, cinq fois plus solide… et trois fois plus cher. Le budget ne permet pas d’en mettre partout : réserve-le aux barres qui forcent le plus.',
+    terrain: [ground([0, 0], [0, -4], [1, -14], [11, -14], [12, -4], [12, 0])],
+    anchors,
+    vehicles: [truck(-7, 19)],
+    bounds,
+    view: viewBox(-9, 21, -5, 4),
+    axis: 6,
+    materials: ['road', 'wood', 'steel'],
+    budget: 11500,
+    expertBudget: 9000,
+    hints: [
+      'Commence par un treillis tout en bois et teste-le : les barres qui cassent, ou qui virent au rouge vif et au bleu vif, sont celles qu’il faut passer en acier.',
+      'Dans un treillis posé sur deux appuis, la membrure du bas est la plus tendue, et les diagonales proches des rives sont les plus chargées.',
+      'Des V sous chaque tronçon, pointes à 2 m sous la route. En acier : la membrure du bas et les deux V des extrémités. En bois : les autres V.',
+    ],
+    solution: b.build(),
+    lesson: 'materiaux',
+    theme: 'canyon',
+  };
+}
+
+function lesFalaises(): LevelDef {
+  const anchors = points([0, 0], [14, 0], [-1, 5], [15, 5]);
+  return {
+    id: 'les-falaises',
+    world: 2,
+    name: 'Les falaises',
+    concept: 'Les câbles',
+    brief:
+      'Le canyon est sans fond, mais deux ancrages sont scellés en haut des falaises. Voici le câble : léger, solide, et il peut être très long. Mais il ne sait que tirer. Suspends le tablier par le dessus !',
+    terrain: [ground([0, 0], [0.5, -8], [0, -16], [14, -16], [13.5, -8], [14, 0])],
+    backdrop: [rock([-9, 0], [-7, 5], [-5, 7.5], [-2, 8], [0, 6], [1.2, 3], [1.5, 0]), rock([12.5, 0], [12.8, 3], [14, 6], [16, 8], [19, 7.5], [21, 5], [23, 0])],
+    anchors,
+    vehicles: [car(-5, 26), van(-13, 19)],
+    bounds,
+    view: viewBox(-7, 21, -3, 7),
+    axis: 7,
+    materials: ['road', 'wood', 'cable'],
+    budget: 9600,
+    expertBudget: 8850,
+    hints: [
+      'Un câble tendu entre un ancrage haut et un joint du tablier retient ce joint. Un tel câble s’appelle un hauban.',
+      'La camionnette exige que chaque joint du tablier soit tenu. Il y a six joints libres : trois pour chaque falaise.',
+      'Depuis chaque ancrage haut, tire trois haubans vers les trois joints du tablier les plus proches.',
+    ],
+    solution: new Blueprint(anchors).road(0, 0, 14, 0).cable([-1, 5], [2, 0]).cable([-1, 5], [4, 0]).cable([-1, 5], [6, 0]).mirror(7).build(),
+    lesson: 'cables',
+    theme: 'canyon',
+  };
+}
+
+function leMat(): LevelDef {
+  const anchors = points([0, 0], [20, 0], [10, -3]);
+  const b = new Blueprint(anchors).road(0, 0, 20, 0).steel([10, -3], [10, 0], [10, 3], [10, 6]);
+  b.cable([10, 6], [0, 0]).cable([10, 6], [2, 0]).cable([10, 6], [4, 0]).cable([10, 6], [6, 0]).cable([10, 3], [8, 0]).cable([10, 3], [6, 0]).mirror(10);
+  return {
+    id: 'le-mat',
+    world: 2,
+    name: 'Le mât',
+    concept: 'Le pont à haubans',
+    brief:
+      'Vingt mètres, et pour seul appui une aiguille rocheuse au milieu. Dresse un mât d’acier dessus et suspends le tablier à des haubans, de part et d’autre. Un mât ne tient debout que s’il est retenu des deux côtés.',
+    terrain: [ground([0, 0], [0.5, -7], [0, -16], [8, -16], [9, -3], [11, -3], [12, -16], [20, -16], [19.5, -7], [20, 0])],
+    anchors,
+    vehicles: [car(-5, 32), van(-13, 25)],
+    bounds,
+    view: viewBox(-7, 27, -4, 8),
+    axis: 10,
+    materials: ['road', 'wood', 'steel', 'cable'],
+    budget: 21500,
+    expertBudget: 19700,
+    hints: [
+      'Monte le mât par tronçons d’acier de 3 m : jusqu’au tablier, puis 3 m et 6 m au-dessus. Chaque joint du mât doit être tenu par des câbles des deux côtés.',
+      'Quand un véhicule charge un côté, les haubans tirent le sommet du mât vers lui. Deux longs haubans de retenue, du sommet jusqu’aux rives, l’en empêchent.',
+      'Du sommet : un hauban vers chaque rive et vers les joints à 2, 4 et 6 m de chaque rive. Du milieu du mât : un hauban vers les deux joints les plus proches, de chaque côté.',
+    ],
+    solution: b.build(),
+    lesson: 'suspendu',
+    theme: 'canyon',
+  };
+}
+
+function lArche(): LevelDef {
+  const anchors = points([0, 0], [16, 0], [0, -4], [16, -4]);
+  const b = new Blueprint(anchors)
+    .road(0, 0, 16, 0)
+    .steel([0, -4], [2, -2], [4, -1])
+    .wood([4, -1], [6, 0])
+    .wood([2, -2], [2, 0])
+    .wood([4, -1], [4, 0])
+    .wood([0, 0], [2, -2])
+    .wood([2, 0], [4, -1])
+    .mirror(8);
+  b.wood([6, 0], [8, -1], [10, 0]).wood([8, -1], [8, 0]);
+  return {
+    id: 'l-arche',
+    world: 2,
+    name: 'L’arche',
+    concept: 'L’arc',
+    brief:
+      'Seize mètres, et des ancrages solides au pied des falaises. C’est le terrain rêvé pour un arc : une courbe qui s’appuie sur ses deux pieds et renvoie tout le poids vers la roche, en compression.',
+    terrain: [ground([0, 0], [0, -5], [1.5, -15], [14.5, -15], [16, -5], [16, 0])],
+    anchors,
+    vehicles: [van(-6, 29), car(-15, 22)],
+    bounds,
+    view: viewBox(-8, 24, -6, 4),
+    axis: 8,
+    materials: ['road', 'wood', 'steel'],
+    budget: 10500,
+    expertBudget: 9000,
+    hints: [
+      'Trace une courbe de barres qui monte des ancrages bas jusqu’au tablier. Les barres du pied de l’arc sont les plus comprimées : fais-les en acier.',
+      'Un arc de barres articulées se déforme quand la charge se déplace. Relie-le au tablier par des montants et des diagonales, pour former des triangles.',
+      'De chaque ancrage bas, deux barres d’acier qui montent (2 m plus loin et 2 m plus haut, puis 2 m plus loin et 1 m plus haut), puis une barre de bois jusqu’au tablier. Des montants et des diagonales en bois entre l’arc et le tablier, et un V sous le milieu.',
+    ],
+    solution: b.build(),
+    lesson: 'arc',
+    theme: 'canyon',
+  };
+}
+
+function lePorteAFaux(): LevelDef {
+  const anchors = points([0, 0], [0, -3], [-1, 5]);
+  return {
+    id: 'le-porte-a-faux',
+    world: 2,
+    name: 'Le porte-à-faux',
+    concept: 'Moment et bras de levier',
+    brief:
+      'La rive droite est en roche friable : impossible d’y sceller quoi que ce soit. Tout le pont doit tenir depuis la gauche, comme un plongeoir. Son extrémité s’arrêtera juste avant l’autre rive.',
+    terrain: [ground([0, 0], [0.5, -8], [0, -16], [10.3, -16], [10.8, -7], [10.3, 0])],
+    backdrop: [rock([-10, 0], [-8, 5], [-5, 8], [-2, 8.5], [0, 6.5], [1.3, 3], [1.6, 0])],
+    anchors,
+    vehicles: [car(-5, 22), van(-13, 16)],
+    bounds,
+    view: viewBox(-7, 17, -4, 7),
+    materials: ['road', 'wood', 'steel', 'cable'],
+    budget: 8800,
+    expertBudget: 7800,
+    hints: [
+      'Un tablier tenu d’un seul côté pivote autour de son ancrage. Il faut le retenir par le haut avec des haubans, ou le soutenir par le bas avec des jambes de force.',
+      'Plus le véhicule est loin de la falaise, plus il fait levier. Le hauban du bout est le plus important : accroche-le le plus haut possible.',
+      'Depuis l’ancrage haut, un hauban vers les joints du tablier à 4, 6, 8 et 10 m. Pour le premier joint, une jambe de force en bois depuis l’ancrage bas.',
+    ],
+    solution: new Blueprint(anchors).road(0, 0, 10, 0).cable([-1, 5], [4, 0]).cable([-1, 5], [6, 0]).cable([-1, 5], [8, 0]).cable([-1, 5], [10, 0]).wood([0, -3], [2, 0]).build(),
+    lesson: 'porte-a-faux',
+    theme: 'canyon',
+  };
+}
+
+// ───────────────────────────── 3. Le fleuve ─────────────────────────────
+
+function archimede(): LevelDef {
+  const anchors = points([0, 0], [16, 0]);
+  return {
+    id: 'archimede',
+    world: 3,
+    name: 'Archimède',
+    concept: 'La poussée d’Archimède',
+    brief:
+      'Seize mètres d’eau calme, et pas un ancrage en vue. Voici les flotteurs : touche un joint du tablier pour y accrocher un gros bidon étanche. L’eau le pousse vers le haut, d’autant plus fort qu’il s’enfonce.',
+    terrain: [ground([0, 0], [0, -2], [2, -6], [14, -6], [16, -2], [16, 0])],
+    anchors,
+    vehicles: [car(-5, 21)],
+    bounds,
+    view: viewBox(-7, 23, -5, 4),
+    axis: 8,
+    water: { level: -1.8 },
+    materials: ['road'],
+    floats: true,
+    budget: 6200,
+    expertBudget: 4700,
+    hints: [
+      'Choisis Flotteur dans la palette, puis touche un joint du tablier. Le flotteur pend juste dessous, à fleur d’eau.',
+      'Un flotteur porte le tablier comme le ferait une pile. Sous une voiture, le tablier franchit 4 m entre deux appuis.',
+      'Tablier de rive à rive, puis quatre flotteurs : à 2, 6, 10 et 14 m de la rive gauche.',
+    ],
+    solution: new Blueprint(anchors).road(0, 0, 16, 0).float(2, 0).float(6, 0).float(10, 0).float(14, 0).build(),
+    lesson: 'archimede',
+    theme: 'river',
+  };
+}
+
+function laHoule(): LevelDef {
+  const anchors = points([0, 0], [20, 0]);
+  const b = new Blueprint(anchors).road(0, 0, 20, 0);
+  for (let x = 4; x <= 16; x += 4) b.float(x, 0);
+  for (let x = 0; x < 20; x += 2) b.wood([x, 0], [x + 1, 1], [x + 2, 0]);
+  b.wood([1, 1], [3, 1], [5, 1], [7, 1], [9, 1], [11, 1], [13, 1], [15, 1], [17, 1], [19, 1]);
+  return {
+    id: 'la-houle',
+    world: 3,
+    name: 'La houle',
+    concept: 'Raidir un pont flottant',
+    brief:
+      'Le lac est agité, et c’est une camionnette qui doit passer. Chaque flotteur monte et descend avec les vagues, puis s’enfonce sous la charge : un tablier seul se tordrait. Il lui faut une poutre qui le raidisse.',
+    terrain: [ground([0, 0], [0, -2], [2, -7], [18, -7], [20, -2], [20, 0])],
+    anchors,
+    vehicles: [van(-6, 26)],
+    bounds,
+    view: viewBox(-8, 28, -5, 5),
+    axis: 10,
+    water: { level: -1.8, waveAmp: 0.3, waveLength: 11, wavePeriod: 3.2 },
+    materials: ['road', 'wood'],
+    floats: true,
+    budget: 12500,
+    expertBudget: 10800,
+    hints: [
+      'Des flotteurs sous chaque joint ne suffisent pas : celui qui est sous la roue s’enfonce plus que ses voisins, et le tablier casse en flexion.',
+      'Un treillis le long du tablier répartit la charge d’une roue sur plusieurs flotteurs. Même bas, 1 m de haut, il change tout.',
+      'Un flotteur tous les 4 m. Au-dessus du tablier, un petit treillis : un V renversé sur chaque tronçon, pointe à 1 m de haut, et une membrure qui relie les pointes.',
+    ],
+    solution: b.build(),
+    lesson: 'archimede',
+    theme: 'river',
+  };
+}
+
+function leChenal(): LevelDef {
+  const anchors = points([0, 0], [16, 0], [0, -3], [16, -3]);
+  const b = new Blueprint(anchors).road(0, 0, 16, 0).steel([0, 0], [2, 2], [4, 3], [6, 3], [8, 3]);
+  for (const x of [2, 4, 6, 8]) b.wood([x, x === 2 ? 2 : 3], [x, 0]);
+  b.cable([2, 2], [4, 0]).cable([4, 3], [6, 0]).cable([6, 3], [8, 0]).cable([6, 0], [8, 3]).mirror(8);
+  return {
+    id: 'le-chenal',
+    world: 3,
+    name: 'Le chenal',
+    concept: 'Treillis Pratt',
+    brief:
+      'Les péniches doivent pouvoir passer : rien ne doit descendre sous le tablier au milieu du fleuve. Toute la charpente ira donc au-dessus. Fais travailler chaque matériau comme il aime : l’acier en compression, les câbles en traction.',
+    terrain: [ground([0, 0], [0, -3], [1, -7], [15, -7], [16, -3], [16, 0])],
+    anchors,
+    vehicles: [van(-6, 29), car(-15, 22)],
+    bounds,
+    view: viewBox(-8, 24, -5, 5),
+    axis: 8,
+    water: { level: -2.2, waveAmp: 0.06, waveLength: 8, wavePeriod: 3 },
+    noBuild: [{ x1: 3, y1: -6, x2: 13, y2: -0.2, label: 'Chenal de navigation' }],
+    materials: ['road', 'wood', 'steel', 'cable'],
+    budget: 16000,
+    expertBudget: 13500,
+    hints: [
+      'Un treillis au-dessus du tablier : une membrure haute qui part des rives, des montants verticaux, des diagonales.',
+      'La membrure haute est comprimée : acier. Les montants aussi sont comprimés, mais courts : le bois suffit. Les diagonales qui descendent vers le milieu sont tendues : de simples câbles.',
+      'Membrure d’acier : des rives vers (2 ; +2), (4 ; +3), puis à plat à 3 m de haut. Un montant en bois sous chaque joint. Des câbles en diagonale, du haut de chaque montant vers le pied du montant suivant, côté milieu ; croise-les dans le panneau central.',
+    ],
+    solution: b.build(),
+    lesson: 'treillis',
+    theme: 'river',
+  };
+}
+
+// ───────────────────────────── 4. Les sommets ─────────────────────────────
+
+function laPasserelle(): LevelDef {
+  const anchors = points([0, 0], [20, 0], [-1, 5], [21, 5], [0, -4], [20, -4]);
+  return {
+    id: 'la-passerelle',
+    world: 4,
+    name: 'La passerelle',
+    concept: 'Le vent',
+    brief:
+      'Deux scooters, c’est léger : un simple ruban de tablier les porterait. Mais ici le vent souffle en rafales à plus de 100 km/h. Il soulève le tablier, le rabat, le secoue. Un câble ne retient que dans un sens…',
+    terrain: [ground([0, 0], [0.5, -9], [0, -18], [20, -18], [19.5, -9], [20, 0])],
+    backdrop: [rock([-9, 0], [-7, 5], [-5, 7.5], [-2, 8], [0, 6], [1.2, 3], [1.5, 0]), rock([18.5, 0], [18.8, 3], [20, 6], [22, 8], [25, 7.5], [27, 5], [29, 0])],
+    anchors,
+    vehicles: [scooter(-3, 28), scooter(-7, 24, 2)],
+    bounds,
+    view: viewBox(-6, 26, -5, 7),
+    axis: 10,
+    wind: { speed: 28, gust: 0.8, period: 4, vertical: 10 },
+    materials: ['road', 'wood', 'cable'],
+    budget: 14000,
+    expertBudget: 13000,
+    hints: [
+      'Teste d’abord le tablier seul et regarde-le danser. Le vent le pousse tantôt vers le haut, tantôt vers le bas.',
+      'Des haubans venus d’en haut l’empêchent de descendre, mais se détendent dès que le vent le soulève. Il en faut aussi qui tirent vers le bas.',
+      'Tiens les joints du tablier situés à 4 et 8 m de chaque rive par deux câbles chacun : un vers l’ancrage haut, un vers l’ancrage bas de la même rive.',
+    ],
+    solution: new Blueprint(anchors).road(0, 0, 20, 0).cable([-1, 5], [4, 0]).cable([-1, 5], [8, 0]).cable([0, -4], [4, 0]).cable([0, -4], [8, 0]).mirror(10).build(),
+    lesson: 'vent',
+    theme: 'peaks',
+  };
+}
+
+function coupDeVent(): LevelDef {
+  const anchors = points([0, 0], [20, 0], [10, -3], [0, -4], [20, -4]);
+  const b = new Blueprint(anchors).road(0, 0, 20, 0).steel([10, -3], [10, 0], [10, 3], [10, 6]);
+  b.cable([10, 6], [0, 0]).cable([10, 6], [2, 0]).cable([10, 6], [4, 0]).cable([10, 6], [6, 0]).cable([10, 3], [8, 0]).cable([10, 3], [6, 0]);
+  b.cable([0, -4], [4, 0]).cable([10, -3], [6, 0]).cable([0, -4], [2, 0]).cable([10, -3], [8, 0]).mirror(10);
+  return {
+    id: 'coup-de-vent',
+    world: 4,
+    name: 'Coup de vent',
+    concept: 'Haubaner dans les deux sens',
+    brief:
+      'Tu connais ce site : une aiguille au milieu, vingt mètres à franchir. Mais nous voilà en altitude, en pleine tempête. Un pont à haubans léger s’envolerait. À toi de le retenir… ou de bâtir plus lourd et plus raide.',
+    terrain: [ground([0, 0], [0.5, -7], [0, -16], [8, -16], [9, -3], [11, -3], [12, -16], [20, -16], [19.5, -7], [20, 0])],
+    anchors,
+    vehicles: [car(-5, 32), van(-13, 25)],
+    bounds,
+    view: viewBox(-7, 27, -5, 8),
+    axis: 10,
+    wind: { speed: 26, gust: 0.7, period: 5, vertical: 9 },
+    materials: ['road', 'wood', 'steel', 'cable'],
+    budget: 26500,
+    expertBudget: 23500,
+    hints: [
+      'Reprends ton pont à haubans et teste-le : entre deux rafales, le tablier se soulève, les haubans se détendent, puis tout retombe d’un coup.',
+      'Ajoute des câbles qui tirent le tablier vers le bas, depuis les ancrages des parois et le pied du mât. Ou change de famille : un treillis d’acier, lourd et raide, se moque du vent.',
+      'Le pont à haubans du niveau « Le mât », plus huit câbles de retenue : des ancrages bas des parois vers les joints à 2 et 4 m de chaque rive, et du pied du mât vers les joints à 2 et 4 m de part et d’autre.',
+    ],
+    solution: b.build(),
+    lesson: 'vent',
+    theme: 'peaks',
+  };
+}
+
+// ───────────────────────────── 5. Défis ─────────────────────────────
+
+function leSaut(): LevelDef {
+  const anchors = points([0, 0], [0, -3], [20, 0], [20, -3]);
+  const b = new Blueprint(anchors).road(0, 0, 4, 2).steel([0, -3], [2, -1], [0, 0]).steel([2, -1], [2, 1]).steel([2, -1], [4, 2]);
+  return {
+    id: 'le-saut',
+    world: 5,
+    name: 'Le saut',
+    concept: 'La trajectoire',
+    brief:
+      'Une ligne à haute tension traverse le milieu du canyon : interdiction d’y construire. Reste une solution de cascadeur. La voiture arrive lancée à près de 60 km/h : donne-lui un tremplin, la pesanteur fera le reste.',
+    terrain: [ground([0, 0], [0.5, -8], [0, -16], [20, -16], [19.5, -8], [20, 0])],
+    anchors,
+    vehicles: [car(-34, 34, 0, 16)],
+    bounds,
+    view: viewBox(-8, 28, -4, 8),
+    noBuild: [{ x1: 5, y1: -4, x2: 15, y2: 8, label: 'Ligne à haute tension' }],
+    materials: ['road', 'wood', 'steel'],
+    budget: 5500,
+    expertBudget: 4200,
+    hints: [
+      'Une fois en l’air, la voiture suit une parabole : elle garde sa vitesse horizontale pendant que la pesanteur la ramène vers le sol. Plus elle décolle vite et haut, plus elle va loin.',
+      'Le tablier peut monter : chaque tronçon avance de 2 m et s’élève de 1 m. À l’impact des roues, le tremplin encaisse bien plus que le poids de la voiture : le bois ne suffira pas.',
+      'Deux tronçons de tablier qui montent depuis la rive gauche jusqu’à 2 m de haut. Dessous, en acier : de l’ancrage bas vers un joint situé 2 m plus loin et 1 m sous la route, puis de ce joint vers la rive et vers les deux joints du tremplin.',
+    ],
+    solution: b.build(),
+    lesson: 'securite',
+    theme: 'dusk',
+  };
+}
+
+function laSecousse(): LevelDef {
+  const anchors = points([0, 0], [12, 0], [0, -3], [12, -3]);
+  const b = new Blueprint(anchors).road(0, 0, 12, 0);
+  for (let x = 0; x < 12; x += 2) b.wood([x, 0], [x + 1, -2], [x + 2, 0]);
+  b.wood([1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2]);
+  return {
+    id: 'la-secousse',
+    world: 5,
+    name: 'La secousse',
+    concept: 'Marge de sécurité',
+    brief:
+      'Zone sismique ! Pendant que la camionnette traverse, la terre va trembler : le sol bouge de gauche à droite et de haut en bas. Un pont calculé au plus juste n’y survivra pas. Garde de la réserve.',
+    terrain: [ground([0, 0], [0, -4], [1.5, -12], [10.5, -12], [12, -4], [12, 0])],
+    anchors,
+    vehicles: [van(-6, 18)],
+    bounds,
+    view: viewBox(-8, 20, -5, 4),
+    axis: 6,
+    quake: { start: 2, duration: 7, accel: 5, freq: 1.3, vertical: 6 },
+    materials: ['road', 'wood', 'steel'],
+    budget: 7400,
+    expertBudget: 6200,
+    hints: [
+      'Pendant la secousse, tout pèse par moments moitié plus lourd. Un pont qui travaille à 90 % au calme casse à coup sûr.',
+      'Vise un effort maximal de 60 % sans séisme : un treillis complet, sans barre longue ni joint laissé sans soutien.',
+      'Un treillis sous le tablier, tout en bois : un V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure horizontale.',
+    ],
+    solution: b.build(),
+    lesson: 'seisme',
+    theme: 'dusk',
+  };
+}
+
+function missionLune(): LevelDef {
+  const anchors = points([0, 0], [24, 0]);
+  const b = new Blueprint(anchors).road(0, 0, 24, 0);
+  for (let x = 0; x < 24; x += 2) b.wood([x, 0], [x + 1, 2], [x + 2, 0]);
+  b.wood([1, 2], [3, 2], [5, 2], [7, 2], [9, 2], [11, 2], [13, 2], [15, 2], [17, 2], [19, 2], [21, 2], [23, 2]);
+  return {
+    id: 'mission-lune',
+    world: 5,
+    name: 'Mission Lune',
+    concept: 'Masse et poids',
+    brief:
+      'Base lunaire, cratère de 24 m. Un camion de ravitaillement doit passer, et tu n’as que du bois dans la soute. Sur Terre, ce serait sans espoir. Mais ici, la pesanteur est six fois plus faible…',
+    terrain: [ground([0, 0], [1, -6], [3, -9], [21, -9], [23, -6], [24, 0])],
+    anchors,
+    vehicles: [truck(-8, 32)],
+    bounds,
+    view: viewBox(-10, 34, -4, 6),
+    axis: 12,
+    gravity: 1.62,
+    materials: ['road', 'wood'],
+    budget: 14000,
+    expertBudget: 12500,
+    hints: [
+      'Sur la Lune, le camion de 9,6 tonnes ne pèse que 16 kN : à peine plus qu’une voiture sur Terre. Et ton pont, lui aussi, pèse six fois moins.',
+      'Un treillis en bois suffit donc, même sur 24 m. Mais chaque joint du tablier doit rester soutenu.',
+      'Un treillis au-dessus du tablier, tout en bois : un V renversé sur chaque tronçon, pointe à 2 m de haut, et une membrure qui relie toutes les pointes.',
+    ],
+    solution: b.build(),
+    lesson: 'pesanteur',
+    theme: 'moon',
+  };
+}
+
+function leGrandPont(): LevelDef {
+  const anchors = points([0, 0], [30, 0], [10, -2], [20, -2], [0, -3], [30, -3]);
+  const b = new Blueprint(anchors).road(0, 0, 30, 0).steel([10, -2], [10, 0]).steel([20, -2], [20, 0]);
+  b.steel([10, -2], [8, 0]).steel([10, -2], [12, 0]).steel([20, -2], [18, 0]).steel([20, -2], [22, 0]).steel([0, -3], [2, 0]).steel([30, -3], [28, 0]);
+  for (const x0 of [2, 12, 22]) {
+    b.steel([x0, 0], [x0 + 1, 2], [x0 + 3, 2], [x0 + 5, 2], [x0 + 6, 0]).wood([x0 + 1, 2], [x0 + 2, 0], [x0 + 3, 2], [x0 + 4, 0], [x0 + 5, 2]);
+  }
+  return {
+    id: 'le-grand-pont',
+    world: 5,
+    name: 'Le grand pont',
+    concept: 'Chef-d’œuvre',
+    brief:
+      'Trente mètres d’estuaire, deux îlots, du vent, de la houle… et un autobus de 12,9 tonnes suivi d’une voiture. Tout ce que tu as appris va servir. Prends ton temps : c’est ton chef-d’œuvre.',
+    terrain: [ground([0, 0], [0, -3], [1, -8], [8, -8], [9, -2], [11, -2], [12, -8], [18, -8], [19, -2], [21, -2], [22, -8], [29, -8], [30, -3], [30, 0])],
+    anchors,
+    vehicles: [bus(-8, 46), car(-20, 37)],
+    bounds,
+    view: viewBox(-10, 40, -5, 6),
+    axis: 15,
+    water: { level: -4.5, waveAmp: 0.15, waveLength: 9, wavePeriod: 3 },
+    wind: { speed: 10, gust: 0.4, period: 6, vertical: 2 },
+    materials: ['road', 'wood', 'steel', 'cable'],
+    budget: 27000,
+    expertBudget: 23500,
+    hints: [
+      'Les deux îlots découpent le pont en trois travées de 10 m. Commence par poser une pile d’acier sur chacun.',
+      'Depuis chaque îlot et chaque ancrage de paroi, des jambes de force en acier raccourcissent encore les travées : il ne reste que 6 m à franchir entre deux appuis.',
+      'Sur chaque îlot : une pile verticale et deux jambes de force vers les joints voisins. Une jambe de force depuis chaque paroi. Puis, au-dessus de chacune des trois travées de 6 m, un treillis : membrure haute en acier à 2 m, diagonales en bois.',
+    ],
+    solution: b.build(),
+    lesson: 'securite',
+    theme: 'river',
+  };
+}
+
+export const LEVELS: LevelDef[] = [
+  premiersPas(),
+  laPile(),
+  leTriangle(),
+  parDessus(),
+  laCamionnette(),
+  leRavin(),
+  poidsLourd(),
+  lesFalaises(),
+  leMat(),
+  lArche(),
+  lePorteAFaux(),
+  archimede(),
+  laHoule(),
+  leChenal(),
+  laPasserelle(),
+  coupDeVent(),
+  leSaut(),
+  laSecousse(),
+  missionLune(),
+  leGrandPont(),
+];
 
 export function levelById(id: string): LevelDef | undefined {
   return LEVELS.find((l) => l.id === id);

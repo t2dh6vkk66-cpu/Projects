@@ -15,6 +15,14 @@ export function seeded(seed: number): () => number {
   };
 }
 
+/** Blend of two #rrggbb colours. */
+export function mixHex(a: string, b: string, t: number): string {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const ch = (shift: number) => Math.round(((pa >> shift) & 255) * (1 - t) + ((pb >> shift) & 255) * t);
+  return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
+}
+
 export function hashString(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
@@ -39,6 +47,8 @@ export class Scenery {
   /** Edges of the terrain that vehicles drive on, drawn as tarmac. */
   private readonly roadEdges: number[] = [];
   private readonly topEdges: number[][] = [];
+  /** Height of the lower bank: below it, the far side of the gorge closes the view. */
+  private readonly rim: number;
 
   constructor(level: LevelDef, theme: Theme) {
     this.level = level;
@@ -47,16 +57,30 @@ export class Scenery {
     for (let layer = 0; layer < theme.hills.length; layer++) {
       this.hillPhase.push([rnd() * 10, rnd() * 10, rnd() * 10, rnd() * 10]);
     }
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 6; i++) {
       const puffs: number[] = [];
       const count = 3 + Math.floor(rnd() * 3);
-      for (let p = 0; p < count; p++) puffs.push((p - (count - 1) / 2) * 0.55 + (rnd() - 0.5) * 0.2, (rnd() - 0.5) * 0.25, 0.45 + rnd() * 0.4);
-      this.clouds.push({ x: rnd(), y: 0.06 + rnd() * 0.34, size: 40 + rnd() * 60, speed: 0.5 + rnd() * 0.8, puffs });
+      for (let p = 0; p < count; p++) puffs.push((p - (count - 1) / 2) * 0.62 + (rnd() - 0.5) * 0.2, (rnd() - 0.5) * 0.16, 0.34 + rnd() * 0.26);
+      this.clouds.push({ x: rnd(), y: 0.05 + rnd() * 0.3, size: 26 + rnd() * 34, speed: 0.5 + rnd() * 0.8, puffs });
     }
     if (theme.stars) for (let i = 0; i < 90; i++) this.stars.push(rnd(), rnd() * 0.7, 0.4 + rnd() * 1.2);
 
     const drive: number[] = [];
     for (const v of level.vehicles) drive.push(v.x, v.goalX);
+    const heights: number[] = [];
+    for (const x of [level.view.minX - 1, level.view.maxX + 1]) {
+      let best = -Infinity;
+      for (const poly of level.terrain) {
+        for (let i = 0; i < poly.length; i++) {
+          const a = poly[i];
+          const b = poly[(i + 1) % poly.length];
+          if (a.x === b.x || x < Math.min(a.x, b.x) || x > Math.max(a.x, b.x)) continue;
+          best = Math.max(best, a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y));
+        }
+      }
+      if (isFinite(best)) heights.push(best);
+    }
+    this.rim = heights.length ? Math.min(...heights) : 0;
     level.terrain.forEach((source, pi) => {
       // Walk every polygon clockwise, so that upward-facing edges run left to right.
       const poly = signedArea(source) > 0 ? source.slice().reverse() : source;
@@ -192,6 +216,33 @@ export class Scenery {
     haze.addColorStop(1, theme.stars ? 'rgba(20, 16, 50, 0.35)' : 'rgba(255, 255, 255, 0.28)');
     ctx.fillStyle = haze;
     ctx.fillRect(0, h * 0.45, w, h * 0.55);
+  }
+
+  /** The far side of the gorge, seen through the gap the bridge has to cross. */
+  drawGorge(ctx: CanvasRenderingContext2D, cam: Camera): void {
+    const { theme } = this;
+    const top = cam.sy(this.rim - 0.15);
+    if (top > cam.height) return;
+    const fill = ctx.createLinearGradient(0, top, 0, top + cam.scale * 14);
+    fill.addColorStop(0, mixHex(theme.soilBottom, theme.skyBottom, 0.42));
+    fill.addColorStop(0.5, mixHex(theme.soilBottom, theme.skyBottom, 0.16));
+    fill.addColorStop(1, mixHex(theme.soilBottom, '#000000', 0.25));
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, top, cam.width, cam.height - top);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.07)';
+    ctx.lineWidth = Math.max(1, cam.scale * 0.08);
+    ctx.beginPath();
+    const left = Math.floor(cam.wx(0) / 4) * 4 - 4;
+    const right = cam.wx(cam.width) + 4;
+    const bottom = cam.wy(cam.height);
+    for (let y = this.rim - 2.2; y > bottom; y -= 2.6) {
+      for (let x = left; x <= right; x += 4) {
+        const yy = y + Math.sin(x * 0.21 + y) * 0.5;
+        if (x === left) ctx.moveTo(cam.sx(x), cam.sy(yy));
+        else ctx.lineTo(cam.sx(x), cam.sy(yy));
+      }
+    }
+    ctx.stroke();
   }
 
   /** Decorative cliffs standing behind the road: they carry anchors but vehicles pass in front. */

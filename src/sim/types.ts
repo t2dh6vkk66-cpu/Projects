@@ -58,9 +58,11 @@ export interface WindDef {
 export interface QuakeDef {
   start: number;
   duration: number;
-  /** Peak ground acceleration, m/s². */
+  /** Peak horizontal ground acceleration, m/s². */
   accel: number;
   freq: number;
+  /** Peak vertical ground acceleration, m/s². */
+  vertical?: number;
 }
 
 export interface Bounds {

@@ -1,4 +1,4 @@
-import { FLOAT_MASS, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, MATERIAL_LIST, bucklingGoverns, compressionCapacity } from './materials';
+import { FLOAT_DROP, FLOAT_MASS, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, MATERIAL_LIST, bucklingGoverns, compressionCapacity } from './materials';
 import { Terrain } from './terrain';
 import type { BreakMode, Design, DesignMember, FailReason, LevelSim, SimEvent, WaterDef, WindDef } from './types';
 import { nodeKey } from './types';
@@ -411,13 +411,17 @@ export class World {
     const dt = this.dt;
     const t = this.time;
     const ramp = this.conservative || t >= RAMP_TIME ? 1 : smooth(t / RAMP_TIME);
-    const g = this.gravity * ramp;
 
+    // An earthquake is simulated in the frame of the shaking ground: every
+    // mass feels an inertial force opposite to the ground's acceleration.
     let ax = 0;
+    let g = this.gravity * ramp;
     const q = this.level.quake;
     if (q && t >= q.start && t <= q.start + q.duration) {
       const u = (t - q.start) / q.duration;
-      ax = q.accel * Math.sin(Math.PI * u) ** 2 * Math.sin(2 * Math.PI * q.freq * (t - q.start));
+      const envelope = Math.sin(Math.PI * u) ** 2;
+      ax = q.accel * envelope * Math.sin(2 * Math.PI * q.freq * (t - q.start));
+      g += (q.vertical ?? 0) * envelope * Math.sin(2 * Math.PI * q.freq * 1.37 * (t - q.start) + 1.1);
     }
     this.quakeAccel = ax;
     if (this.hasWind) windAt(this.level.wind!, t, this.wind);
@@ -617,14 +621,15 @@ export class World {
     for (let i = 0; i < n; i++) {
       const r = floatR[i];
       if (r === 0) continue;
-      const bottom = y[i] - r;
+      const bottom = y[i] - FLOAT_DROP - r;
       if (bottom >= top) continue;
       const eta = amp === 0 ? w.level : w.level + amp * Math.sin(waveK * x[i] - waveOm * t);
       let h = eta - bottom;
       if (h <= 0) continue;
       if (h > 2 * r) h = 2 * r;
       const d = r - h;
-      const area = r * r * Math.acos(d / r) - d * Math.sqrt(r * r - d * d);
+      // Area of the immersed circular segment (guarded against rounding at the tangent point).
+      const area = Math.max(0, r * r * Math.acos(Math.max(-1, Math.min(1, d / r))) - d * Math.sqrt(Math.max(0, r * r - d * d)));
       const frac = area / (Math.PI * r * r);
       fy[i] += RHO_WATER * g * area * FLOAT_WIDTH;
       const ux = current - vx[i];

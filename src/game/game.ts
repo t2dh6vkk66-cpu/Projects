@@ -167,7 +167,19 @@ export class Game {
   }
 
   recenter(): void {
-    this.camera.fit(this.level.view, this.insets);
+    const view = this.level.view;
+    this.camera.fit(view, this.insets);
+    if (this.camera.height > this.camera.width && this.camera.scale < 24) {
+      // Upright phone: frame the gap itself rather than the whole site.
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (const a of this.level.anchors) {
+        minX = Math.min(minX, a.x);
+        maxX = Math.max(maxX, a.x);
+      }
+      this.camera.fit({ minX: Math.max(view.minX, minX - 2), maxX: Math.min(view.maxX, maxX + 2), minY: view.minY, maxY: view.maxY }, this.insets);
+      this.camera.minScale = Math.min(this.camera.minScale, this.camera.scale * 0.4);
+    }
     this.fitted = true;
   }
 
@@ -733,6 +745,7 @@ export class Game {
     }
 
     this.scenery.drawSky(ctx, cam, this.clock, level.wind ? this.wind[0] : 0);
+    this.scenery.drawGorge(ctx, cam);
     this.scenery.drawBackdrop(ctx, cam);
     this.scenery.drawTerrain(ctx, cam);
     this.drawZones(ctx);

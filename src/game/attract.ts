@@ -10,9 +10,12 @@ import { THEMES } from './themes';
 function showcase(): LevelDef {
   const anchors = points([0, 0], [24, 0], [0, -4], [24, -4]);
   const b = new Blueprint(anchors).road(0, 0, 24, 0);
-  b.steel([0, -4], [2, -2], [4, -1], [6, 0]).wood([2, 0], [2, -2]).wood([4, 0], [4, -1]).wood([0, 0], [2, -2]).wood([2, 0], [4, -1]).wood([4, 0], [6, 0]);
-  b.mirror(12);
-  b.steel([6, 0], [8, 3], [10, 4], [12, 4]).cable([8, 3], [8, 0]).cable([10, 4], [10, 0]).cable([12, 4], [12, 0]).wood([8, 3], [10, 0]).wood([10, 4], [12, 0]);
+  // A Pratt truss: steel top chord, wooden posts, cable diagonals, and struts off the low anchors.
+  b.steel([0, 0], [2, 2], [4, 3], [6, 3], [8, 3], [10, 3], [12, 3]);
+  for (const x of [2, 4, 6, 8, 10, 12]) b.wood([x, x === 2 ? 2 : 3], [x, 0]);
+  b.cable([2, 2], [4, 0]).cable([4, 3], [6, 0]).cable([6, 3], [8, 0]).cable([8, 3], [10, 0]).cable([10, 3], [12, 0]);
+  b.cable([8, 0], [10, 3]).cable([10, 0], [12, 3]);
+  b.wood([0, -4], [2, 0]).wood([0, -4], [2, -2], [4, 0]).wood([2, -2], [2, 0]);
   b.mirror(12);
   return {
     id: 'vitrine',
@@ -79,9 +82,10 @@ export class Attract {
     cam.width = rect.width;
     cam.height = rect.height;
     // Cover the screen, keeping the bridge in the lower part where the menu leaves it visible.
-    cam.scale = Math.max(rect.width / 40, rect.height / 26);
+    cam.scale = Math.max(rect.width / 34, rect.height / 30);
     cam.cx = 12;
-    cam.cy = 1.5 - (rect.height * 0.5 - rect.height * 0.7) / cam.scale;
+    // The deck sits two thirds of the way down, clear of the menu.
+    cam.cy = (rect.height * 0.68 - rect.height / 2) / cam.scale;
   }
 
   private frame = (now: number): void => {
@@ -103,6 +107,7 @@ export class Attract {
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.scenery.drawSky(ctx, this.camera, this.clock, 0);
+    this.scenery.drawGorge(ctx, this.camera);
     this.scenery.drawTerrain(ctx, this.camera);
     drawWorld(ctx, this.camera, this.world, false, -1);
     for (const v of this.world.vehicles) drawVehicle(ctx, this.camera, v);

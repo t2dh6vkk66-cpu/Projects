@@ -146,6 +146,8 @@ export function bucklingGoverns(mat: Material, length: number): boolean {
 }
 
 export const FLOAT_RADIUS = 0.9;
+/** A float hangs this far below the joint it is attached to, m. */
+export const FLOAT_DROP = 1.1;
 export const FLOAT_WIDTH = 3;
 export const FLOAT_MASS = 110;
 export const FLOAT_COST = 500;

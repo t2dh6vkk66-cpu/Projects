@@ -342,7 +342,6 @@ function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement |
           </span>
         </div>
       )}
-      <div class="sim-clock">{game.simClock.value.toFixed(1).replace('.', ',')} s</div>
     </footer>
   );
 }
