@@ -1,0 +1,113 @@
+import type { MaterialId } from './materials';
+
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+export interface DesignMember {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  mat: MaterialId;
+}
+
+/** A bridge: members between grid points, plus floats attached to some nodes. */
+export interface Design {
+  members: DesignMember[];
+  floats: Vec2[];
+}
+
+export type VehicleId = 'scooter' | 'car' | 'van' | 'truck' | 'bus';
+
+export interface VehicleSpawn {
+  type: VehicleId;
+  /** Position of the vehicle's centre at the start. */
+  x: number;
+  /** +1 drives towards +x, -1 towards -x. */
+  dir?: 1 | -1;
+  /** Seconds after the bridge has settled before this vehicle sets off. */
+  delay?: number;
+  /** The vehicle has arrived once its centre passes this abscissa. */
+  goalX: number;
+  /** Cruise speed override, m/s. */
+  speed?: number;
+}
+
+export interface WaterDef {
+  level: number;
+  /** Horizontal current, m/s. */
+  current?: number;
+  waveAmp?: number;
+  waveLength?: number;
+  wavePeriod?: number;
+}
+
+export interface WindDef {
+  /** Mean horizontal speed, m/s (signed along x). */
+  speed: number;
+  /** Relative gust amplitude, 0..1. */
+  gust?: number;
+  /** Main gust period, s. */
+  period?: number;
+  /** Amplitude of the vertical turbulence, m/s. */
+  vertical?: number;
+}
+
+export interface QuakeDef {
+  start: number;
+  duration: number;
+  /** Peak ground acceleration, m/s². */
+  accel: number;
+  freq: number;
+}
+
+export interface Bounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+/** Everything the physics needs to know about a level. */
+export interface LevelSim {
+  terrain: Vec2[][];
+  anchors: Vec2[];
+  vehicles: VehicleSpawn[];
+  bounds: Bounds;
+  water?: WaterDef;
+  wind?: WindDef;
+  quake?: QuakeDef;
+  gravity?: number;
+  /** Members that belong to the level and cannot be edited. */
+  preset?: DesignMember[];
+  /** Floats that belong to the level. */
+  presetFloats?: Vec2[];
+  /** A vehicle whose centre drops below this height has fallen. */
+  failY?: number;
+}
+
+export type BreakMode = 'tension' | 'compression' | 'buckling';
+export type FailReason = 'water' | 'fall' | 'flipped' | 'stuck' | 'timeout';
+
+export type SimEvent =
+  | {
+      type: 'break';
+      t: number;
+      member: number;
+      mat: MaterialId;
+      mode: BreakMode;
+      x: number;
+      y: number;
+      /** Force in the member when it failed, N (positive = tension). */
+      force: number;
+    }
+  | { type: 'depart'; t: number; vehicle: number }
+  | { type: 'arrive'; t: number; vehicle: number }
+  | { type: 'fail'; t: number; vehicle: number; reason: FailReason }
+  | { type: 'impact'; t: number; x: number; y: number; strength: number };
+
+export function nodeKey(x: number, y: number): string {
+  return x + ',' + y;
+}

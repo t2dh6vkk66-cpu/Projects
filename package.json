@@ -1,0 +1,26 @@
+{
+  "name": "atelier-des-ponts",
+  "private": true,
+  "version": "1.0.0",
+  "description": "L'Atelier des Ponts — jeu de construction de ponts pour apprendre la mécanique des forces",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "verify-levels": "tsx scripts/verify-levels.ts"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,336 @@
+import { describe, expect, it } from 'vitest';
+import { FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, compressionCapacity } from '../src/sim/materials';
+import type { DesignMember } from '../src/sim/types';
+import { vehicleMass } from '../src/sim/vehicles';
+import { GRAVITY, PHYSICS_HZ, RHO_WATER, World } from '../src/sim/world';
+import { design, emptyLevel, gapLevel, member, staticForces, totalEnergy } from './helpers';
+
+const g = GRAVITY;
+
+describe('statics of pin-jointed structures', () => {
+  it('a hanging member carries exactly the weight below it', () => {
+    const world = new World(emptyLevel([{ x: 0, y: 0 }]), design([member(0, 0, 0, -2, 'wood')]));
+    world.extFy[world.nodeAt(0, -2)] = -5000;
+    world.advance(4);
+    const weight = world.gmass[world.nodeAt(0, -2)] * g + 5000;
+    expect(world.mForce[0]).toBeCloseTo(weight, 0);
+    expect(world.ry[world.nodeAt(0, 0)]).toBeCloseTo(weight + world.gmass[world.nodeAt(0, 0)] * g, 0);
+  });
+
+  it('a two-bar truss matches the method of joints', () => {
+    const world = new World(
+      emptyLevel([
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+      ]),
+      design([member(0, 0, 2, 2, 'steel'), member(4, 0, 2, 2, 'steel')]),
+    );
+    const apex = world.nodeAt(2, 2);
+    const load = 100e3;
+    world.extFy[apex] = -load;
+    world.advance(4);
+    const dx = world.x[apex];
+    const dy = world.y[apex];
+    const sin = dy / Math.hypot(dx, dy);
+    const expected = -(load + world.gmass[apex] * g) / (2 * sin);
+    expect(world.mForce[0] / expected).toBeCloseTo(1, 3);
+    expect(world.mForce[1] / expected).toBeCloseTo(1, 3);
+  });
+
+  it('a Warren truss settles to the forces given by the direct stiffness method', () => {
+    const members: DesignMember[] = [];
+    const span = 12;
+    for (let x = 0; x < span; x += 2) members.push(member(x, 0, x + 2, 0, 'road'));
+    for (let x = 1; x < span - 1; x += 2) members.push(member(x, 2, x + 2, 2, 'steel'));
+    for (let x = 0; x < span; x += 2) {
+      members.push(member(x, 0, x + 1, 2, 'steel'));
+      members.push(member(x + 1, 2, x + 2, 0, 'steel'));
+    }
+    const level = emptyLevel([
+      { x: 0, y: 0 },
+      { x: span, y: 0 },
+    ]);
+    const world = new World(level, design(members), { unbreakable: true });
+    world.extFy[world.nodeAt(6, 0)] = -60e3;
+    world.extFy[world.nodeAt(4, 0)] = -25e3;
+    const reference = staticForces(world);
+    world.advance(5);
+    let worst = 0;
+    const scale = Math.max(...reference.map(Math.abs));
+    for (let m = 0; m < world.nMembers; m++) {
+      worst = Math.max(worst, Math.abs(world.mForce[m] - reference[m]) / scale);
+    }
+    // Linear theory ignores the (small) change of geometry under load.
+    expect(worst).toBeLessThan(0.01);
+    // The two supports together carry every newton of weight and load.
+    let weight = 85e3;
+    for (let i = 0; i < world.nNodes; i++) weight += world.gmass[i] * g;
+    expect((world.ry[world.nodeAt(0, 0)] + world.ry[world.nodeAt(span, 0)]) / weight).toBeCloseTo(1, 3);
+    expect(Math.abs(world.rx[world.nodeAt(0, 0)] + world.rx[world.nodeAt(span, 0)])).toBeLessThan(5);
+  });
+
+  it('a loaded cable takes the tension dictated by its sag', () => {
+    const world = new World(
+      emptyLevel([
+        { x: 0, y: 0 },
+        { x: 8, y: 0 },
+      ]),
+      design([member(0, 0, 4, -3, 'cable'), member(8, 0, 4, -3, 'cable')]),
+    );
+    const mid = world.nodeAt(4, -3);
+    world.extFy[mid] = -40e3;
+    world.advance(4);
+    const sin = -world.y[mid] / Math.hypot(world.x[mid], world.y[mid]);
+    const expected = (40e3 + world.gmass[mid] * g) / (2 * sin);
+    expect(world.mForce[0] / expected).toBeCloseTo(1, 3);
+    expect(world.y[mid]).toBeLessThan(-3);
+  });
+
+  it('cables go slack instead of pushing', () => {
+    const world = new World(
+      emptyLevel([
+        { x: 0, y: 0 },
+        { x: 0, y: -6 },
+      ]),
+      design([member(0, 0, 0, -3, 'wood'), member(0, -6, 0, -3, 'cable')]),
+    );
+    world.extFy[world.nodeAt(0, -3)] = -20e3;
+    world.advance(3);
+    expect(world.mForce[1]).toBe(0);
+    expect(world.mForce[0]).toBeGreaterThan(20e3);
+  });
+});
+
+describe('failure criteria', () => {
+  const column = (load: number) => {
+    const world = new World(emptyLevel([{ x: 0, y: 0 }]), design([member(0, 0, 0, 4, 'wood')]));
+    world.extFy[world.nodeAt(0, 4)] = -load;
+    world.advance(3);
+    return world;
+  };
+
+  it('a slender column buckles at Euler’s load, far below its crushing strength', () => {
+    const capacity = compressionCapacity(MATERIALS.wood, 4);
+    expect(capacity).toBeCloseTo(MATERIALS.wood.crushMax / 4, 0);
+    const safe = column(capacity * 0.97);
+    expect(safe.breaks.length).toBe(0);
+    expect(safe.mPeak[0]).toBeGreaterThan(0.97);
+    const failed = column(capacity * 1.03);
+    expect(failed.breaks.length).toBe(1);
+    expect(failed.breaks[0].mode).toBe('buckling');
+  });
+
+  it('a tie breaks when the pull exceeds its tensile strength', () => {
+    const pull = (load: number) => {
+      const world = new World(emptyLevel([{ x: 0, y: 0 }]), design([member(0, 0, 0, -2, 'cable')]));
+      world.extFy[world.nodeAt(0, -2)] = -load;
+      world.advance(3);
+      return world;
+    };
+    expect(pull(MATERIALS.cable.tensionMax * 0.98).breaks.length).toBe(0);
+    const snapped = pull(MATERIALS.cable.tensionMax * 1.02);
+    expect(snapped.breaks.length).toBe(1);
+    expect(snapped.breaks[0].mode).toBe('tension');
+    // The two halves stay in the simulation as debris.
+    expect(snapped.nMembers).toBe(3);
+  });
+});
+
+describe('dynamics', () => {
+  it('a pendulum conserves energy and swings with the textbook period', () => {
+    const world = new World(emptyLevel([{ x: 0, y: 0 }]), design([member(0, 0, 2, 0, 'steel')]), { conservative: true, unbreakable: true });
+    const bob = world.nodeAt(2, 0);
+    const e0 = totalEnergy(world).total;
+    let worst = 0;
+    const crossings: number[] = [];
+    let prev = world.x[bob];
+    const steps = 12 * PHYSICS_HZ;
+    for (let i = 0; i < steps; i++) {
+      world.step();
+      if (i % 240 === 0) worst = Math.max(worst, Math.abs(totalEnergy(world).total - e0));
+      const x = world.x[bob];
+      if (prev > 0 && x <= 0) crossings.push(world.time);
+      prev = x;
+    }
+    const swing = world.gmass[bob] * g * 2;
+    expect(worst / swing).toBeLessThan(0.002);
+    // Released from the horizontal: T = 4·√(L/g)·K(sin 45°).
+    const period = 4 * Math.sqrt(2 / g) * 1.8540746773;
+    expect((crossings[1] - crossings[0]) / period).toBeCloseTo(1, 2);
+  });
+
+  it('stays stable with the stiffest, shortest members', () => {
+    const members: DesignMember[] = [];
+    for (let x = 0; x < 6; x++) {
+      for (let y = 0; y < 3; y++) {
+        members.push(member(x, y, x + 1, y, 'steel'));
+        members.push(member(x, y, x, y + 1, 'steel'));
+        members.push(member(x, y, x + 1, y + 1, 'steel'));
+        members.push(member(x + 1, y, x, y + 1, 'cable'));
+      }
+      members.push(member(x, 3, x + 1, 3, 'steel'));
+    }
+    for (let y = 0; y < 3; y++) members.push(member(6, y, 6, y + 1, 'steel'));
+    const world = new World(
+      emptyLevel([
+        { x: 0, y: 0 },
+        { x: 0, y: 3 },
+      ]),
+      design(members),
+      { unbreakable: true },
+    );
+    world.advance(6);
+    let speed = 0;
+    for (let i = 0; i < world.nNodes; i++) speed = Math.max(speed, Math.hypot(world.vx[i], world.vy[i]));
+    expect(speed).toBeLessThan(1e-3);
+    expect(Number.isFinite(world.x[world.nNodes - 1])).toBe(true);
+  });
+
+  it('is deterministic', () => {
+    const run = () => {
+      const level = gapLevel(8, 12, { vehicles: [{ type: 'car', x: -6, goalX: 14 }] });
+      const members = [0, 2, 4, 6].map((x) => member(x, 0, x + 2, 0, 'road'));
+      members.push(member(0, 0, 2, -2, 'wood'), member(2, -2, 2, 0, 'wood'), member(2, -2, 4, 0, 'wood'));
+      const world = new World(level, design(members));
+      world.advance(6);
+      return world;
+    };
+    const a = run();
+    const b = run();
+    expect(Array.from(a.x.subarray(0, a.nNodes))).toEqual(Array.from(b.x.subarray(0, b.nNodes)));
+    expect(a.vehicles[0].x).toBe(b.vehicles[0].x);
+  });
+});
+
+describe('vehicles', () => {
+  const flat = () => ({
+    terrain: [
+      [
+        { x: -100, y: 0 },
+        { x: 100, y: 0 },
+        { x: 100, y: -5 },
+        { x: -100, y: -5 },
+      ],
+    ],
+    anchors: [],
+    bounds: { minX: -100, maxX: 100, minY: -5, maxY: 10 },
+  });
+
+  it('rest on their tyres with the ground carrying their whole weight', () => {
+    for (const type of ['scooter', 'car', 'van', 'truck', 'bus'] as const) {
+      const world = new World({ ...flat(), vehicles: [{ type, x: 0, goalX: 1000, delay: 100 }] }, design([]));
+      world.advance(4);
+      const v = world.vehicles[0];
+      const load = v.wLoad.reduce((a, b) => a + b, 0);
+      expect(load / (vehicleMass(v.spec) * g)).toBeCloseTo(1, 3);
+      expect(Math.abs(v.vx)).toBeLessThan(1e-3);
+      expect(Math.abs(v.angle)).toBeLessThan(0.02);
+    }
+  });
+
+  it('roll without slipping at their cruise speed', () => {
+    const world = new World({ ...flat(), vehicles: [{ type: 'car', x: -50, goalX: 1000 }] }, design([]));
+    world.advance(8);
+    const v = world.vehicles[0];
+    expect(v.vx / v.spec.speed).toBeCloseTo(1, 1);
+    for (let i = 0; i < v.n; i++) {
+      expect(Math.abs(v.vx + v.spec.wheelRadius * v.wOmega[i])).toBeLessThan(0.05);
+    }
+  });
+
+  it('follow a parabola once they leave the ground', () => {
+    const level = gapLevel(60, 80, { vehicles: [{ type: 'car', x: -12, goalX: 200, speed: 12 }], failY: -200 });
+    const world = new World(level, design([]));
+    const v = world.vehicles[0];
+    const com = () => {
+      const total = vehicleMass(v.spec);
+      let y = v.spec.mass * v.y;
+      let x = v.spec.mass * v.x;
+      for (let i = 0; i < v.n; i++) {
+        y += v.spec.wheelMass * v.wy[i];
+        x += v.spec.wheelMass * v.wx[i];
+      }
+      return { x: x / total, y: y / total };
+    };
+    while (Math.min(...v.wx) < 0.5) world.step();
+    const h = 0.25;
+    const p0 = com();
+    world.advance(h);
+    const p1 = com();
+    world.advance(h);
+    const p2 = com();
+    expect((p0.y - 2 * p1.y + p2.y) / (h * h)).toBeCloseTo(-g, 2);
+    expect((p0.x - 2 * p1.x + p2.x) / (h * h)).toBeCloseTo(0, 2);
+  });
+
+  it('load a bridge with exactly their weight', () => {
+    const span = 8;
+    const level = gapLevel(span, 12, {
+      anchors: [0, 2, 4, 6, 8].map((x) => ({ x, y: 0 })),
+      vehicles: [{ type: 'truck', x: -8, goalX: 200, speed: 1.5 }],
+    });
+    const world = new World(level, design([0, 2, 4, 6].map((x) => member(x, 0, x + 2, 0, 'road'))));
+    const v = world.vehicles[0];
+    while (Math.min(...v.wx) < 0.4) world.step();
+    world.advance(0.3);
+    let support = 0;
+    let dead = 0;
+    for (let i = 0; i < world.nNodes; i++) {
+      support += world.ry[i];
+      dead += world.gmass[i] * g;
+    }
+    expect(Math.max(...v.wx)).toBeLessThan(span - 0.4);
+    expect((support - dead) / (vehicleMass(v.spec) * g)).toBeCloseTo(1, 2);
+  });
+});
+
+describe('water', () => {
+  it('a float sinks until it displaces its own weight of water (Archimedes)', () => {
+    const level = emptyLevel([], { water: { level: -0.5 } });
+    const world = new World(level, design([member(0, 0, 2, 0, 'road')], [{ x: 0, y: 0 }, { x: 2, y: 0 }]));
+    world.advance(12);
+    const i = world.nodeAt(0, 0);
+    const weight = world.gmass[i] * g;
+    const depth = -0.5 - (world.y[i] - FLOAT_RADIUS);
+    const d = FLOAT_RADIUS - depth;
+    const area = FLOAT_RADIUS ** 2 * Math.acos(d / FLOAT_RADIUS) - d * Math.sqrt(FLOAT_RADIUS ** 2 - d ** 2);
+    expect((RHO_WATER * g * area * FLOAT_WIDTH) / weight).toBeCloseTo(1, 3);
+    expect(depth).toBeGreaterThan(0.02);
+    expect(Math.abs(world.vy[i])).toBeLessThan(1e-3);
+  });
+
+  it('wood debris floats, steel debris sinks', () => {
+    const level = emptyLevel([{ x: 0, y: 3 }], { water: { level: 0 } });
+    const run = (mat: 'wood' | 'steel') => {
+      const world = new World(level, design([member(0, 3, 0, 1, mat), member(0, 1, 2, 1, mat)]));
+      world.extFy[world.nodeAt(0, 1)] = -1.05 * MATERIALS[mat].tensionMax;
+      while (world.breaks.length === 0) world.step();
+      world.extFy[world.nodeAt(0, 1)] = 0;
+      world.advance(14);
+      return world.y[world.nodeAt(2, 1)];
+    };
+    expect(run('wood')).toBeGreaterThan(-1);
+    expect(run('steel')).toBeLessThan(-5);
+  });
+});
+
+describe('wind', () => {
+  it('pushes on a mast with the dynamic pressure ½·ρ·C·v²', () => {
+    const level = emptyLevel(
+      [
+        { x: 0, y: 0 },
+        { x: -4, y: 0 },
+      ],
+      { wind: { speed: 30 } },
+    );
+    const world = new World(level, design([member(0, 0, 0, 4, 'wood'), member(-4, 0, 0, 4, 'cable')]), { unbreakable: true });
+    world.advance(5);
+    const top = world.nodeAt(0, 4);
+    const push = 0.5 * 1.2 * 1.2 * MATERIALS.wood.windWidth * 4 * 30 * 30;
+    // Half of the mast's wind load goes to its top, where the guy cable resists it.
+    const cable = world.mForce[1];
+    const cos = (world.x[top] + 4) / Math.hypot(world.x[top] + 4, world.y[top]);
+    expect((cable * cos) / (push / 2)).toBeGreaterThan(0.9);
+    expect((cable * cos) / (push / 2)).toBeLessThan(1.25);
+  });
+});
