@@ -1,0 +1,111 @@
+import { ground, points, viewBox, type LevelDef } from '../data/level-types';
+import { Blueprint } from '../sim/design';
+import { PHYSICS_HZ, World } from '../sim/world';
+import { Camera } from './camera';
+import { Scenery } from './draw-scene';
+import { drawWorld } from './draw-structure';
+import { drawVehicle } from './draw-vehicles';
+import { THEMES } from './themes';
+
+function showcase(): LevelDef {
+  const anchors = points([0, 0], [24, 0], [0, -4], [24, -4]);
+  const b = new Blueprint(anchors).road(0, 0, 24, 0);
+  b.steel([0, -4], [2, -2], [4, -1], [6, 0]).wood([2, 0], [2, -2]).wood([4, 0], [4, -1]).wood([0, 0], [2, -2]).wood([2, 0], [4, -1]).wood([4, 0], [6, 0]);
+  b.mirror(12);
+  b.steel([6, 0], [8, 3], [10, 4], [12, 4]).cable([8, 3], [8, 0]).cable([10, 4], [10, 0]).cable([12, 4], [12, 0]).wood([8, 3], [10, 0]).wood([10, 4], [12, 0]);
+  b.mirror(12);
+  return {
+    id: 'vitrine',
+    world: 1,
+    name: '',
+    concept: '',
+    brief: '',
+    terrain: [ground([0, 0], [0, -4], [1.5, -9], [22.5, -9], [24, -4], [24, 0])],
+    anchors,
+    vehicles: [
+      { type: 'car', x: -6, goalX: 46 },
+      { type: 'van', x: -15, goalX: 52, delay: 0.4 },
+      { type: 'scooter', x: -22, goalX: 58, delay: 0.8 },
+    ],
+    bounds: { minX: -60, maxX: 100, minY: -40, maxY: 40 },
+    view: viewBox(-6, 30, -8, 10),
+    water: { level: -6.2, waveAmp: 0.12, waveLength: 9, wavePeriod: 3.5 },
+    materials: ['road', 'wood', 'steel', 'cable'],
+    budget: 0,
+    expertBudget: 0,
+    hints: [],
+    solution: b.build(),
+    theme: 'meadow',
+  };
+}
+
+/** A bridge with traffic rolling over it, forever: the backdrop of the menus. */
+export class Attract {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly level = showcase();
+  private readonly scenery = new Scenery(this.level, THEMES.meadow);
+  private readonly camera = new Camera();
+  private world = new World(this.level, this.level.solution);
+  private raf = 0;
+  private last = 0;
+  private clock = 0;
+  private rest = 0;
+  private dpr = 1;
+  private readonly observer: ResizeObserver;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d', { alpha: false })!;
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(canvas);
+    this.resize();
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  destroy(): void {
+    cancelAnimationFrame(this.raf);
+    this.observer.disconnect();
+  }
+
+  private resize(): void {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return;
+    this.dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    this.canvas.width = Math.round(rect.width * this.dpr);
+    this.canvas.height = Math.round(rect.height * this.dpr);
+    const cam = this.camera;
+    cam.width = rect.width;
+    cam.height = rect.height;
+    // Cover the screen, keeping the bridge in the lower part where the menu leaves it visible.
+    cam.scale = Math.max(rect.width / 40, rect.height / 26);
+    cam.cx = 12;
+    cam.cy = 1.5 - (rect.height * 0.5 - rect.height * 0.7) / cam.scale;
+  }
+
+  private frame = (now: number): void => {
+    this.raf = requestAnimationFrame(this.frame);
+    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    this.last = now;
+    this.clock += dt;
+    const world = this.world;
+    const steps = Math.min(200, Math.round(dt * PHYSICS_HZ));
+    for (let i = 0; i < steps; i++) world.step();
+    world.events.length = 0;
+    if (world.status !== 'running') {
+      this.rest += dt;
+      if (this.rest > 2.5) {
+        this.rest = 0;
+        this.world = new World(this.level, this.level.solution);
+      }
+    }
+    const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.scenery.drawSky(ctx, this.camera, this.clock, 0);
+    this.scenery.drawTerrain(ctx, this.camera);
+    drawWorld(ctx, this.camera, this.world, false, -1);
+    for (const v of this.world.vehicles) drawVehicle(ctx, this.camera, v);
+    this.scenery.drawWater(ctx, this.camera, this.clock, this.world.time);
+  };
+}

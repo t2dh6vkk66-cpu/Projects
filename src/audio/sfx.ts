@@ -1,0 +1,232 @@
+import type { MaterialId } from '../sim/materials';
+
+/**
+ * All the game's sounds are synthesised on the fly with the Web Audio API:
+ * nothing to download, and they work offline.
+ */
+class Sfx {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private noise: AudioBuffer | null = null;
+  private engine: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
+  private wind: { gain: GainNode; filter: BiquadFilterNode; src: AudioBufferSourceNode } | null = null;
+  enabled = true;
+
+  /** Must be called from a user gesture: browsers only allow sound after one. */
+  unlock(): void {
+    if (!this.enabled) return;
+    try {
+      if (!this.ctx) {
+        const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctor) return;
+        this.ctx = new Ctor();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.5;
+        this.master.connect(this.ctx.destination);
+        const len = this.ctx.sampleRate * 2;
+        this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = this.noise.getChannelData(0);
+        let seed = 7;
+        for (let i = 0; i < len; i++) {
+          seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+          data[i] = (seed / 0x3fffffff - 1) * 0.9;
+        }
+      }
+      if (this.ctx.state === 'suspended') void this.ctx.resume();
+    } catch {
+      this.ctx = null;
+    }
+  }
+
+  setEnabled(on: boolean): void {
+    this.enabled = on;
+    if (!on) {
+      this.stopEngine();
+      this.setWind(0);
+    } else {
+      this.unlock();
+    }
+  }
+
+  private ready(): AudioContext | null {
+    return this.enabled && this.ctx && this.master && this.ctx.state === 'running' ? this.ctx : null;
+  }
+
+  private tone(freq: number, duration: number, type: OscillatorType, volume: number, slideTo?: number, delay = 0): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + duration);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume, t + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain).connect(this.master!);
+    osc.start(t);
+    osc.stop(t + duration + 0.05);
+  }
+
+  private burst(duration: number, freq: number, q: number, volume: number, type: BiquadFilterType = 'bandpass', slideTo?: number, delay = 0): void {
+    const ctx = this.ready();
+    if (!ctx || !this.noise) return;
+    const t = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.setValueAtTime(freq, t);
+    if (slideTo) filter.frequency.exponentialRampToValueAtTime(slideTo, t + duration);
+    filter.Q.value = q;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    src.connect(filter).connect(gain).connect(this.master!);
+    src.start(t, Math.random() * 1.5);
+    src.stop(t + duration + 0.05);
+  }
+
+  tap(): void {
+    this.tone(660, 0.06, 'triangle', 0.12, 880);
+  }
+
+  place(mat: MaterialId): void {
+    if (mat === 'cable') this.tone(520, 0.18, 'triangle', 0.16, 780);
+    else if (mat === 'steel') {
+      this.tone(1240, 0.22, 'sine', 0.12);
+      this.tone(1860, 0.16, 'sine', 0.06);
+    } else if (mat === 'road') this.burst(0.09, 300, 1.2, 0.35, 'lowpass');
+    else {
+      this.burst(0.05, 900, 3, 0.3);
+      this.tone(240, 0.08, 'sine', 0.2, 170);
+    }
+  }
+
+  erase(): void {
+    this.burst(0.12, 1400, 1.5, 0.18, 'bandpass', 500);
+  }
+
+  invalid(): void {
+    this.tone(180, 0.12, 'square', 0.07, 140);
+  }
+
+  /** A member gives way: a crack for wood, a clang for steel, a twang for cable. */
+  snap(mat: MaterialId): void {
+    if (mat === 'cable') {
+      this.tone(900, 0.35, 'sawtooth', 0.14, 120);
+      this.burst(0.08, 3000, 2, 0.2);
+    } else if (mat === 'steel') {
+      this.tone(410, 0.5, 'square', 0.1, 396);
+      this.tone(977, 0.45, 'sine', 0.12);
+      this.tone(1630, 0.3, 'sine', 0.08);
+      this.burst(0.06, 2500, 1, 0.3);
+    } else if (mat === 'road') {
+      this.burst(0.3, 500, 0.8, 0.5, 'lowpass', 120);
+      this.tone(90, 0.3, 'sine', 0.35, 45);
+    } else {
+      this.burst(0.07, 1800, 2.5, 0.5);
+      this.burst(0.22, 700, 1.2, 0.3, 'bandpass', 250, 0.03);
+      this.tone(150, 0.18, 'triangle', 0.25, 70);
+    }
+  }
+
+  splash(strength: number): void {
+    const v = Math.min(0.6, 0.15 + strength * 0.05);
+    this.burst(0.5, 900, 0.7, v, 'bandpass', 300);
+    this.burst(0.25, 2600, 0.9, v * 0.6, 'highpass', 1200, 0.02);
+  }
+
+  thud(strength: number): void {
+    const v = Math.min(0.5, 0.1 + strength * 0.05);
+    this.tone(70, 0.25, 'sine', v, 38);
+    this.burst(0.12, 240, 0.8, v * 0.7, 'lowpass');
+  }
+
+  start(): void {
+    this.tone(392, 0.12, 'triangle', 0.14);
+    this.tone(523, 0.16, 'triangle', 0.14, undefined, 0.1);
+  }
+
+  success(): void {
+    const notes = [523, 659, 784, 1047];
+    notes.forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.18, undefined, i * 0.11));
+    this.tone(1047, 0.6, 'sine', 0.1, undefined, 0.44);
+  }
+
+  star(index: number): void {
+    this.tone(880 * Math.pow(1.1225, index * 2), 0.3, 'sine', 0.16);
+    this.tone(1760 * Math.pow(1.1225, index * 2), 0.2, 'sine', 0.06);
+  }
+
+  fail(): void {
+    this.tone(330, 0.25, 'triangle', 0.16, 262);
+    this.tone(247, 0.4, 'triangle', 0.16, 196, 0.2);
+  }
+
+  /** Continuous engine hum; `load` (0..1) follows the vehicles' speed. */
+  setEngine(load: number): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    if (!this.engine) {
+      const osc = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc2.type = 'square';
+      filter.type = 'lowpass';
+      filter.frequency.value = 260;
+      gain.gain.value = 0;
+      osc.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain).connect(this.master!);
+      osc.start();
+      osc2.start();
+      this.engine = { osc, osc2, gain, filter };
+    }
+    const t = ctx.currentTime;
+    const f = 46 + load * 44;
+    this.engine.osc.frequency.setTargetAtTime(f, t, 0.12);
+    this.engine.osc2.frequency.setTargetAtTime(f * 1.5, t, 0.12);
+    this.engine.filter.frequency.setTargetAtTime(220 + load * 260, t, 0.15);
+    this.engine.gain.gain.setTargetAtTime(load > 0.02 ? 0.035 + load * 0.035 : 0, t, 0.2);
+  }
+
+  stopEngine(): void {
+    if (!this.engine || !this.ctx) return;
+    this.engine.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+  }
+
+  /** Wind noise whose level follows the wind speed (m/s). */
+  setWind(speed: number): void {
+    const ctx = this.ready();
+    if (!ctx || !this.noise) {
+      if (this.wind && this.ctx) this.wind.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.2);
+      return;
+    }
+    if (!this.wind) {
+      if (speed <= 0) return;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = 0.6;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(filter).connect(gain).connect(this.master!);
+      src.start();
+      this.wind = { gain, filter, src };
+    }
+    const t = ctx.currentTime;
+    const a = Math.min(1, Math.abs(speed) / 35);
+    this.wind.filter.frequency.setTargetAtTime(280 + a * 700, t, 0.4);
+    this.wind.gain.gain.setTargetAtTime(a * 0.22, t, 0.4);
+  }
+}
+
+export const sfx = new Sfx();

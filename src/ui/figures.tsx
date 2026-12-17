@@ -1,0 +1,432 @@
+import type { ComponentChildren, JSX } from 'preact';
+
+const INK = '#14213d';
+const PULL = '#2f6fed';
+const PUSH = '#e5484d';
+const BEND = '#f5a524';
+const OK = '#16a34a';
+const LOAD = '#c026d3';
+const WOOD = '#c58a52';
+const STEEL = '#8a9bb0';
+const GROUND = '#9aa7b8';
+
+function Frame({ children }: { children: ComponentChildren }) {
+  return (
+    <svg class="figure" viewBox="0 0 320 150" role="img" aria-hidden="true">
+      <defs>
+        {[PULL, PUSH, OK, LOAD, INK, BEND].map((c) => (
+          <marker key={c} id={'arrow-' + c.slice(1)} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10z" fill={c} />
+          </marker>
+        ))}
+      </defs>
+      {children}
+    </svg>
+  );
+}
+
+function Arrow({ x1, y1, x2, y2, color, width = 4 }: { x1: number; y1: number; x2: number; y2: number; color: string; width?: number }) {
+  return <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} stroke-width={width} stroke-linecap="round" marker-end={`url(#arrow-${color.slice(1)})`} />;
+}
+
+function Label({ x, y, children, color = INK, anchor = 'middle', size = 12 }: { x: number; y: number; children: ComponentChildren; color?: string; anchor?: 'start' | 'middle' | 'end'; size?: number }) {
+  return (
+    <text x={x} y={y} fill={color} font-size={size} font-weight="700" text-anchor={anchor}>
+      {children}
+    </text>
+  );
+}
+
+function Bar({ x1, y1, x2, y2, color = INK, width = 6 }: { x1: number; y1: number; x2: number; y2: number; color?: string; width?: number }) {
+  return <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} stroke-width={width} stroke-linecap="round" />;
+}
+
+function Joint({ x, y, anchor = false }: { x: number; y: number; anchor?: boolean }) {
+  return <circle cx={x} cy={y} r={anchor ? 6 : 4.5} fill={anchor ? '#ff6b4a' : '#fff'} stroke={INK} stroke-width="2.5" />;
+}
+
+function Support({ x, y }: { x: number; y: number }) {
+  return <path d={`M${x} ${y}l-11 16h22z`} fill={GROUND} stroke={INK} stroke-width="2" stroke-linejoin="round" />;
+}
+
+const FIGURES: Record<string, () => JSX.Element> = {
+  forces: () => (
+    <Frame>
+      <Bar x1={50} y1={84} x2={270} y2={84} color="#3b4252" width={9} />
+      <Support x={58} y={90} />
+      <Support x={262} y={90} />
+      <rect x={110} y={52} width={56} height={22} rx={7} fill="#e5484d" />
+      <circle cx={122} cy={76} r={7} fill={INK} />
+      <circle cx={154} cy={76} r={7} fill={INK} />
+      <Arrow x1={138} y1={8} x2={138} y2={44} color={LOAD} />
+      <Label x={148} y={22} color={LOAD} anchor="start">
+        poids 12 kN
+      </Label>
+      <Arrow x1={58} y1={146} x2={58} y2={112} color={OK} />
+      <Arrow x1={262} y1={146} x2={262} y2={122} color={OK} />
+      <Label x={72} y={138} color={OK} anchor="start">
+        7,5 kN
+      </Label>
+      <Label x={248} y={138} color={OK} anchor="end">
+        4,5 kN
+      </Label>
+    </Frame>
+  ),
+  flexion: () => (
+    <Frame>
+      <Support x={50} y={74} />
+      <Support x={270} y={74} />
+      <path d="M50 62Q160 102 270 62" fill="none" stroke={PUSH} stroke-width="7" stroke-linecap="round" />
+      <path d="M50 70Q160 112 270 70" fill="none" stroke={PULL} stroke-width="7" stroke-linecap="round" />
+      <path d="M50 66H270" stroke={INK} stroke-width="1.5" stroke-dasharray="5 5" opacity="0.4" />
+      <Arrow x1={160} y1={18} x2={160} y2={66} color={LOAD} />
+      <Label x={96} y={48} color={PUSH}>
+        dessus comprimé
+      </Label>
+      <Label x={160} y={126} color={PULL}>
+        dessous tendu
+      </Label>
+      <Label x={160} y={145} size={11}>
+        portée × 2 → flèche × 8
+      </Label>
+    </Frame>
+  ),
+  triangle: () => (
+    <Frame>
+      <path d="M30 120V50H100V120" fill="none" stroke={INK} stroke-width="2" stroke-dasharray="5 5" opacity="0.35" />
+      <Bar x1={30} y1={120} x2={62} y2={56} />
+      <Bar x1={62} y1={56} x2={132} y2={56} />
+      <Bar x1={132} y1={56} x2={100} y2={120} />
+      <Joint x={62} y={56} />
+      <Joint x={132} y={56} />
+      <Joint x={30} y={120} anchor />
+      <Joint x={100} y={120} anchor />
+      <Arrow x1={8} y1={44} x2={44} y2={44} color={LOAD} />
+      <Label x={80} y={142} color={PUSH}>
+        le carré se couche
+      </Label>
+      <Bar x1={200} y1={120} x2={245} y2={48} />
+      <Bar x1={245} y1={48} x2={290} y2={120} />
+      <Bar x1={200} y1={120} x2={290} y2={120} />
+      <Joint x={245} y={48} />
+      <Joint x={200} y={120} anchor />
+      <Joint x={290} y={120} anchor />
+      <Arrow x1={190} y1={38} x2={228} y2={38} color={LOAD} />
+      <Label x={245} y={142} color={OK}>
+        le triangle tient
+      </Label>
+    </Frame>
+  ),
+  'traction-compression': () => (
+    <Frame>
+      <Bar x1={100} y1={44} x2={220} y2={44} color={PULL} width={9} />
+      <Arrow x1={92} y1={44} x2={50} y2={44} color={PULL} />
+      <Arrow x1={228} y1={44} x2={270} y2={44} color={PULL} />
+      <Label x={160} y={26} color={PULL}>
+        traction : la barre s’allonge
+      </Label>
+      <Bar x1={100} y1={110} x2={220} y2={110} color={PUSH} width={9} />
+      <Arrow x1={50} y1={110} x2={90} y2={110} color={PUSH} />
+      <Arrow x1={270} y1={110} x2={230} y2={110} color={PUSH} />
+      <Label x={160} y={136} color={PUSH}>
+        compression : elle se raccourcit
+      </Label>
+    </Frame>
+  ),
+  treillis: () => (
+    <Frame>
+      {[0, 1, 2, 3].map((i) => (
+        <g key={i}>
+          <Bar x1={40 + i * 60} y1={104} x2={70 + i * 60} y2={52} color={i < 2 ? PUSH : PULL} width={5} />
+          <Bar x1={70 + i * 60} y1={52} x2={100 + i * 60} y2={104} color={i < 2 ? PULL : PUSH} width={5} />
+        </g>
+      ))}
+      <Bar x1={70} y1={52} x2={250} y2={52} color={PUSH} width={7} />
+      <Bar x1={40} y1={104} x2={280} y2={104} color={PULL} width={7} />
+      {[40, 100, 160, 220, 280].map((x) => (
+        <Joint key={x} x={x} y={104} anchor={x === 40 || x === 280} />
+      ))}
+      {[70, 130, 190, 250].map((x) => (
+        <Joint key={x} x={x} y={52} />
+      ))}
+      <Arrow x1={160} y1={112} x2={160} y2={140} color={LOAD} />
+      <Label x={160} y={40} color={PUSH}>
+        membrure haute comprimée
+      </Label>
+      <Label x={230} y={124} color={PULL} size={11}>
+        membrure basse tendue
+      </Label>
+      <path d="M296 54V102" stroke={INK} stroke-width="2" marker-start={`url(#arrow-${INK.slice(1)})`} marker-end={`url(#arrow-${INK.slice(1)})`} />
+      <Label x={308} y={82} size={11}>
+        h
+      </Label>
+    </Frame>
+  ),
+  flambement: () => (
+    <Frame>
+      <Bar x1={80} y1={126} x2={80} y2={76} color={OK} width={9} />
+      <Arrow x1={80} y1={36} x2={80} y2={66} color={LOAD} />
+      <Support x={80} y={130} />
+      <Label x={80} y={24} color={OK}>
+        courte : elle tient
+      </Label>
+      <path d="M230 126Q262 76 230 26" fill="none" stroke={PUSH} stroke-width="7" stroke-linecap="round" />
+      <path d="M230 126V26" stroke={INK} stroke-width="1.5" stroke-dasharray="5 5" opacity="0.4" />
+      <Arrow x1={230} y1={0} x2={230} y2={18} color={LOAD} />
+      <Support x={230} y={130} />
+      <Label x={284} y={80} color={PUSH} size={11}>
+        elle flambe
+      </Label>
+      <Label x={160} y={146} size={11}>
+        longueur × 2 → résistance ÷ 4
+      </Label>
+    </Frame>
+  ),
+  materiaux: () => (
+    <Frame>
+      {[
+        { name: 'Bois', color: WOOD, strength: 20, weight: 33, price: 31 },
+        { name: 'Acier', color: STEEL, strength: 100, weight: 100, price: 94 },
+        { name: 'Câble', color: INK, strength: 38, weight: 7, price: 44 },
+      ].map((m, i) => (
+        <g key={m.name} transform={`translate(${14 + i * 104} 0)`}>
+          <Bar x1={8} y1={22} x2={84} y2={22} color={m.color} width={i === 2 ? 3 : 8} />
+          <Label x={46} y={46} size={13}>
+            {m.name}
+          </Label>
+          {[
+            ['résistance', m.strength, PULL],
+            ['poids', m.weight, GROUND],
+            ['prix', m.price, BEND],
+          ].map(([label, value, color], k) => (
+            <g key={label as string}>
+              <rect x={4} y={62 + k * 28} width={84} height={9} rx={4.5} fill="#e6ebf2" />
+              <rect x={4} y={62 + k * 28} width={Math.max(6, ((value as number) * 84) / 100)} height={9} rx={4.5} fill={color as string} />
+              <Label x={4} y={58 + k * 28} size={9.5} anchor="start">
+                {label}
+              </Label>
+            </g>
+          ))}
+        </g>
+      ))}
+    </Frame>
+  ),
+  cables: () => (
+    <Frame>
+      <Bar x1={160} y1={128} x2={160} y2={16} color={STEEL} width={8} />
+      <Bar x1={20} y1={112} x2={300} y2={112} color="#3b4252" width={8} />
+      {[40, 80, 120, 200, 240, 280].map((x) => (
+        <line key={x} x1={160} y1={20} x2={x} y2={110} stroke={PULL} stroke-width="2.5" />
+      ))}
+      <Support x={160} y={130} />
+      <path d="M68 112A28 28 0 0 1 62 94" fill="none" stroke={INK} stroke-width="1.5" />
+      <Label x={86} y={104} size={11}>
+        angle
+      </Label>
+      <Arrow x1={40} y1={116} x2={40} y2={142} color={LOAD} width={3} />
+      <Label x={236} y={36} color={PULL} size={12}>
+        T = P ÷ sin(angle)
+      </Label>
+      <Label x={236} y={52} size={10}>
+        câble plat = câble très tendu
+      </Label>
+    </Frame>
+  ),
+  suspendu: () => (
+    <Frame>
+      <Bar x1={70} y1={126} x2={70} y2={24} color={STEEL} width={7} />
+      <Bar x1={250} y1={126} x2={250} y2={24} color={STEEL} width={7} />
+      <path d="M8 104L70 26Q160 118 250 26L312 104" fill="none" stroke={PULL} stroke-width="3.5" />
+      {[90, 110, 130, 150, 170, 190, 210, 230].map((x) => {
+        const t = (x - 70) / 180;
+        const y = 26 + 184 * t * (1 - t);
+        return <line key={x} x1={x} y1={y} x2={x} y2={104} stroke={PULL} stroke-width="1.6" />;
+      })}
+      <Bar x1={8} y1={106} x2={312} y2={106} color="#3b4252" width={7} />
+      <Joint x={8} y={104} anchor />
+      <Joint x={312} y={104} anchor />
+      <Label x={160} y={18} color={PULL}>
+        câble porteur
+      </Label>
+      <Label x={160} y={132} size={11}>
+        suspentes + tablier raide
+      </Label>
+    </Frame>
+  ),
+  arc: () => (
+    <Frame>
+      <path d="M40 120Q160 -4 280 120" fill="none" stroke={PUSH} stroke-width="8" stroke-linecap="round" />
+      <Bar x1={30} y1={44} x2={290} y2={44} color="#3b4252" width={7} />
+      {[70, 100, 220, 250].map((x) => {
+        const t = (x - 40) / 240;
+        const y = 120 - 248 * t * (1 - t);
+        return <Bar key={x} x1={x} y1={46} x2={x} y2={y} color={PUSH} width={3.5} />;
+      })}
+      <Arrow x1={40} y1={120} x2={12} y2={138} color={OK} />
+      <Arrow x1={280} y1={120} x2={308} y2={138} color={OK} />
+      <Arrow x1={160} y1={10} x2={160} y2={36} color={LOAD} />
+      <Label x={160} y={84} color={PUSH}>
+        compression
+      </Label>
+      <Label x={160} y={142} color={OK} size={11}>
+        l’arc pousse sur ses appuis
+      </Label>
+    </Frame>
+  ),
+  'porte-a-faux': () => (
+    <Frame>
+      <rect x={0} y={0} width={46} height={150} fill={GROUND} opacity="0.55" />
+      <Bar x1={46} y1={98} x2={250} y2={98} color="#3b4252" width={8} />
+      <line x1={46} y1={26} x2={250} y2={96} stroke={PULL} stroke-width="3" />
+      <Bar x1={46} y1={132} x2={150} y2={100} color={PUSH} width={5} />
+      <Joint x={46} y={26} anchor />
+      <Joint x={46} y={98} anchor />
+      <Joint x={46} y={132} anchor />
+      <Arrow x1={250} y1={104} x2={250} y2={140} color={LOAD} />
+      <path d="M52 114H246" stroke={INK} stroke-width="1.5" marker-start={`url(#arrow-${INK.slice(1)})`} marker-end={`url(#arrow-${INK.slice(1)})`} />
+      <Label x={196} y={128} size={11}>
+        bras de levier
+      </Label>
+      <Label x={196} y={40} color={INK} size={12}>
+        moment = force × distance
+      </Label>
+    </Frame>
+  ),
+  archimede: () => (
+    <Frame>
+      <rect x={0} y={78} width={320} height={72} fill="#7cc4ea" opacity="0.6" />
+      <path d="M0 78Q20 72 40 78T80 78T120 78T160 78T200 78T240 78T280 78T320 78" fill="none" stroke="#fff" stroke-width="2.5" />
+      <circle cx={110} cy={70} r={30} fill="#f5a524" stroke={INK} stroke-width="2.5" />
+      <Arrow x1={110} y1={64} x2={110} y2={16} color={OK} />
+      <Arrow x1={110} y1={76} x2={110} y2={106} color={LOAD} />
+      <Label x={122} y={24} color={OK} anchor="start">
+        poussée
+      </Label>
+      <circle cx={236} cy={88} r={30} fill="#f5a524" stroke={INK} stroke-width="2.5" />
+      <Arrow x1={236} y1={82} x2={236} y2={14} color={OK} />
+      <Arrow x1={236} y1={94} x2={236} y2={144} color={LOAD} />
+      <Label x={110} y={142} size={11}>
+        peu chargé
+      </Label>
+      <Label x={290} y={136} size={11} anchor="end">
+        très chargé
+      </Label>
+    </Frame>
+  ),
+  vent: () => (
+    <Frame>
+      {[22, 46, 70, 94].map((y, i) => (
+        <path key={y} d={`M${10 + i * 6} ${y}h${44 - i * 4}`} stroke="#8fb3d9" stroke-width="3" stroke-linecap="round" />
+      ))}
+      <Arrow x1={70} y1={52} x2={120} y2={52} color={LOAD} />
+      <Bar x1={160} y1={126} x2={176} y2={18} color={STEEL} width={8} />
+      <path d="M160 126V18" stroke={INK} stroke-width="1.5" stroke-dasharray="5 5" opacity="0.35" />
+      <line x1={176} y1={20} x2={70} y2={126} stroke={PULL} stroke-width="3" />
+      <line x1={176} y1={20} x2={262} y2={126} stroke={INK} stroke-width="2" stroke-dasharray="3 4" opacity="0.5" />
+      <Joint x={70} y={126} anchor />
+      <Joint x={262} y={126} anchor />
+      <Joint x={160} y={126} anchor />
+      <Label x={96} y={84} color={PULL} size={11} anchor="end">
+        hauban tendu
+      </Label>
+      <Label x={236} y={70} size={11} anchor="start">
+        détendu
+      </Label>
+      <Label x={236} y={22} color={LOAD} size={12}>
+        vitesse × 2
+      </Label>
+      <Label x={236} y={38} color={LOAD} size={12}>
+        = force × 4
+      </Label>
+    </Frame>
+  ),
+  securite: () => (
+    <Frame>
+      <rect x={20} y={56} width={130} height={26} rx={8} fill={OK} />
+      <rect x={150} y={56} width={100} height={26} fill={BEND} />
+      <rect x={250} y={56} width={50} height={26} rx={8} fill={PUSH} />
+      <Label x={85} y={74} color="#fff">
+        réserve
+      </Label>
+      <Label x={200} y={74} color="#fff">
+        limite
+      </Label>
+      <Label x={275} y={74} color="#fff" size={10}>
+        rupture
+      </Label>
+      <path d="M118 46l8-14h-16z" fill={INK} />
+      <Label x={118} y={24}>
+        un vrai pont
+      </Label>
+      <path d="M244 92l8 14h-16z" fill={INK} />
+      <Label x={244} y={124}>
+        pont « économe »
+      </Label>
+      <Label x={20} y={102} size={10} anchor="start">
+        0 %
+      </Label>
+      <Label x={250} y={48} size={10}>
+        100 %
+      </Label>
+    </Frame>
+  ),
+  pesanteur: () => (
+    <Frame>
+      <circle cx={84} cy={170} r={84} fill="#5fa8e0" />
+      <circle cx={240} cy={160} r={56} fill="#c9ccd4" />
+      {[84, 240].map((x) => (
+        <g key={x}>
+          <rect x={x - 22} y={x === 84 ? 62 : 82} width={44} height={18} rx={5} fill="#2f6fed" />
+          <circle cx={x - 12} cy={x === 84 ? 82 : 102} r={5} fill={INK} />
+          <circle cx={x + 12} cy={x === 84 ? 82 : 102} r={5} fill={INK} />
+        </g>
+      ))}
+      <Arrow x1={84} y1={8} x2={84} y2={54} color={LOAD} width={5} />
+      <Arrow x1={240} y1={62} x2={240} y2={76} color={LOAD} width={5} />
+      <Label x={96} y={24} color={LOAD} anchor="start">
+        98 kN
+      </Label>
+      <Label x={252} y={62} color={LOAD} anchor="start">
+        16 kN
+      </Label>
+      <Label x={84} y={140} color="#fff">
+        Terre
+      </Label>
+      <Label x={240} y={140}>
+        Lune
+      </Label>
+      <Label x={162} y={40} size={11}>
+        même masse : 10 t
+      </Label>
+    </Frame>
+  ),
+  seisme: () => (
+    <Frame>
+      <rect x={20} y={118} width={280} height={14} rx={4} fill={GROUND} />
+      <path d="M92 142H20" stroke={PUSH} stroke-width="3" marker-end={`url(#arrow-${PUSH.slice(1)})`} stroke-linecap="round" />
+      <path d="M228 142H300" stroke={PUSH} stroke-width="3" marker-end={`url(#arrow-${PUSH.slice(1)})`} stroke-linecap="round" />
+      <Label x={160} y={146} color={PUSH} size={11}>
+        le sol bouge
+      </Label>
+      <Bar x1={50} y1={118} x2={66} y2={48} />
+      <Bar x1={120} y1={118} x2={136} y2={48} />
+      <Bar x1={66} y1={48} x2={136} y2={48} color="#3b4252" width={8} />
+      <Label x={96} y={34} color={PUSH} size={11}>
+        sans diagonale
+      </Label>
+      <Bar x1={200} y1={118} x2={200} y2={48} />
+      <Bar x1={270} y1={118} x2={270} y2={48} />
+      <Bar x1={200} y1={48} x2={270} y2={48} color="#3b4252" width={8} />
+      <Bar x1={200} y1={118} x2={270} y2={48} color={OK} width={4} />
+      <Bar x1={270} y1={118} x2={200} y2={48} color={OK} width={4} />
+      <Label x={236} y={34} color={OK} size={11}>
+        contreventé
+      </Label>
+    </Frame>
+  ),
+};
+
+export function LessonFigure({ id }: { id: string }) {
+  const figure = FIGURES[id];
+  return figure ? figure() : null;
+}

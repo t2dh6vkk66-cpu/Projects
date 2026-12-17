@@ -1,0 +1,102 @@
+/**
+ * Checks every level from the command line:
+ *   npx tsx scripts/verify-levels.ts            all levels
+ *   npx tsx scripts/verify-levels.ts <id>       one level, with details
+ *   npx tsx scripts/verify-levels.ts <id> prune look for a cheaper bridge by removing members
+ */
+import { LEVELS } from '../src/data/levels';
+import type { LevelDef } from '../src/data/level-types';
+import { designCost, memberLength } from '../src/sim/design';
+import { MATERIALS } from '../src/sim/materials';
+import { runDesign } from '../src/sim/run';
+import type { Design, DesignMember } from '../src/sim/types';
+
+const pct = (u: number) => (u * 100).toFixed(0) + '%';
+const name = (m: DesignMember) => `${m.mat[0]}(${m.x1},${m.y1}>${m.x2},${m.y2})`;
+
+function describe(level: LevelDef, design: Design, label: string, detail: boolean): boolean {
+  const r = runDesign(level, design, 80);
+  const all = [...(level.preset ?? []), ...design.members];
+  const ok = r.status === 'success';
+  const intact = r.breaks.length === 0;
+  console.log(
+    `  ${label.padEnd(12)} ${ok ? (intact ? 'OK    ' : 'BROKEN') : 'FAIL  '} ${(r.failReason ?? '').padEnd(8)} t=${r.time.toFixed(1).padStart(5)}s cost=${String(r.cost).padStart(6)}€ peak=${pct(r.peakUtil).padStart(5)}`,
+  );
+  if (detail || !ok || !intact) {
+    const ranked = r.peaks
+      .map((p, i) => ({ p, m: all[i] }))
+      .sort((a, b) => b.p - a.p)
+      .slice(0, 8)
+      .map(({ p, m }) => `${name(m)}=${pct(p)}`)
+      .join(' ');
+    console.log('     top: ' + ranked);
+    if (r.breaks.length) console.log('     breaks: ' + r.breaks.slice(0, 5).map((b) => `${name(all[b.source])} ${b.mode}@${b.t.toFixed(2)}`).join('; '));
+  }
+  return ok && intact;
+}
+
+/** Greedy search for a cheaper working bridge: drop the priciest members that are not needed. */
+function prune(level: LevelDef): void {
+  let members = level.solution.members.slice();
+  const floats = level.solution.floats.slice();
+  const works = (list: DesignMember[]) => {
+    const r = runDesign(level, { members: list, floats }, 80);
+    return r.status === 'success' && r.breaks.length === 0;
+  };
+  let improved = true;
+  while (improved) {
+    improved = false;
+    const order = members
+      .map((m, i) => ({ m, i, cost: memberLength(m) * MATERIALS[m.mat].cost }))
+      .filter(({ m }) => m.mat !== 'road')
+      .sort((a, b) => b.cost - a.cost);
+    for (const { i, m } of order) {
+      const trial = members.filter((_, k) => k !== i);
+      if (works(trial)) {
+        members = trial;
+        improved = true;
+        console.log(`   removed ${name(m)} → ${designCost({ members, floats })}€`);
+        break;
+      }
+      // A steel member might be enough in wood.
+      if (m.mat === 'steel' && level.materials.includes('wood') && memberLength(m) <= MATERIALS.wood.maxLength) {
+        const swapped = members.map((q, k) => (k === i ? { ...q, mat: 'wood' as const } : q));
+        if (works(swapped)) {
+          members = swapped;
+          improved = true;
+          console.log(`   ${name(m)} → wood → ${designCost({ members, floats })}€`);
+          break;
+        }
+      }
+    }
+  }
+  console.log('   pruned design: ' + members.filter((m) => m.mat !== 'road').map(name).join(' '));
+  describe(level, { members, floats }, 'pruned', true);
+}
+
+const only = process.argv[2];
+const mode = process.argv[3];
+let failures = 0;
+LEVELS.forEach((level, i) => {
+  if (only && level.id !== only) return;
+  const cost = designCost(level.solution);
+  console.log(`${String(i + 1).padStart(2)}. ${level.id}  budget ${level.budget}€, expert ${level.expertBudget}€, solution ${cost}€`);
+  if (!describe(level, level.solution, 'solution', !!only)) failures++;
+  if (cost > level.budget) {
+    console.log('     !! solution is over budget');
+    failures++;
+  }
+  const bare: Design = { members: level.solution.members.filter((m) => m.mat === 'road'), floats: [] };
+  if (bare.members.length < level.solution.members.length || level.solution.floats.length > 0) {
+    const r = runDesign(level, bare, 80);
+    if (r.status === 'success') {
+      console.log('     !! the bare deck is enough to cross');
+      failures++;
+    }
+  }
+  if (mode === 'prune') prune(level);
+});
+if (failures) {
+  console.log(`\n${failures} problem(s)`);
+  process.exit(1);
+}

@@ -1,0 +1,75 @@
+import type { MaterialId } from '../sim/materials';
+import type { Bounds, Design, LevelSim, Vec2 } from '../sim/types';
+
+export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon';
+
+export interface Zone {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  label: string;
+}
+
+export interface LevelDef extends LevelSim {
+  id: string;
+  world: number;
+  name: string;
+  /** The idea the level teaches, in two or three words. */
+  concept: string;
+  /** Mission briefing shown before building. */
+  brief: string;
+  materials: MaterialId[];
+  /** Floats can be attached to joints. */
+  floats?: boolean;
+  budget: number;
+  /** Spending no more than this earns the "économe" star. */
+  expertBudget: number;
+  /** Progressive hints, from a nudge to a near-solution. */
+  hints: string[];
+  /** A bridge known to work, shown as a ghost by the last hint. */
+  solution: Design;
+  /** Page of the engineer's notebook unlocked by this level. */
+  lesson?: string;
+  /** Scenery standing behind the road (cliffs carrying high anchors); nothing collides with it. */
+  backdrop?: Vec2[][];
+  /** Abscissa of the level's axis of symmetry, when it has one: enables mirrored building. */
+  axis?: number;
+  /** Areas that must stay clear (shipping channels…). */
+  noBuild?: Zone[];
+  theme: ThemeId;
+  /** Region framed by the camera; joints can be placed anywhere inside it. */
+  view: Bounds;
+}
+
+export interface WorldDef {
+  id: number;
+  name: string;
+  subtitle: string;
+  theme: ThemeId;
+}
+
+/** Ground surface from left to right, closed far below and far to the sides. */
+export function ground(...pts: [number, number][]): Vec2[] {
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  return [
+    { x: first[0] - 120, y: first[1] },
+    ...pts.map(([x, y]) => ({ x, y })),
+    { x: last[0] + 120, y: last[1] },
+    { x: last[0] + 120, y: -80 },
+    { x: first[0] - 120, y: -80 },
+  ];
+}
+
+export function rock(...pts: [number, number][]): Vec2[] {
+  return pts.map(([x, y]) => ({ x, y }));
+}
+
+export function points(...pts: [number, number][]): Vec2[] {
+  return pts.map(([x, y]) => ({ x, y }));
+}
+
+export function viewBox(minX: number, maxX: number, minY: number, maxY: number): Bounds {
+  return { minX, maxX, minY, maxY };
+}

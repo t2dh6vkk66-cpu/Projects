@@ -1,0 +1,160 @@
+import { signal } from '@preact/signals';
+import type { Design } from '../sim/types';
+
+export interface Stars {
+  /** The vehicles crossed within budget. */
+  crossed: boolean;
+  /** …and nothing broke. */
+  intact: boolean;
+  /** …and the bridge cost no more than the expert budget. */
+  thrifty: boolean;
+}
+
+export interface LevelProgress {
+  stars: Stars;
+  bestCost: number | null;
+  /** Number of hints revealed. */
+  hints: number;
+  attempts: number;
+}
+
+export interface Settings {
+  sound: boolean;
+  /** Slow the simulation down for a moment when something breaks. */
+  slowMotion: boolean;
+  /** Every level is playable without finishing the previous one. */
+  unlockAll: boolean;
+  /** Notebook pages already opened. */
+  seenLessons: string[];
+  introSeen: boolean;
+}
+
+interface Store {
+  version: 1;
+  levels: Record<string, LevelProgress>;
+  designs: Record<string, Design>;
+  settings: Settings;
+}
+
+const KEY = 'atelier-des-ponts.v1';
+
+const defaults = (): Store => ({
+  version: 1,
+  levels: {},
+  designs: {},
+  settings: { sound: true, slowMotion: true, unlockAll: false, seenLessons: [], introSeen: false },
+});
+
+function read(): Store {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return defaults();
+    const parsed = JSON.parse(raw) as Partial<Store>;
+    const base = defaults();
+    return {
+      version: 1,
+      levels: parsed.levels ?? {},
+      designs: parsed.designs ?? {},
+      settings: { ...base.settings, ...(parsed.settings ?? {}) },
+    };
+  } catch {
+    return defaults();
+  }
+}
+
+let store = read();
+
+/** Bumped whenever saved progress changes, so that screens re-render. */
+export const progressVersion = signal(0);
+export const settings = signal<Settings>(store.settings);
+
+function write(): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(store));
+  } catch {
+    // Storage may be full or unavailable (private browsing): the game still works, unsaved.
+  }
+}
+
+export function emptyProgress(): LevelProgress {
+  return { stars: { crossed: false, intact: false, thrifty: false }, bestCost: null, hints: 0, attempts: 0 };
+}
+
+export function levelProgress(id: string): LevelProgress {
+  return store.levels[id] ?? emptyProgress();
+}
+
+export function starCount(id: string): number {
+  const s = levelProgress(id).stars;
+  return (s.crossed ? 1 : 0) + (s.intact ? 1 : 0) + (s.thrifty ? 1 : 0);
+}
+
+export function totalStars(): number {
+  return Object.keys(store.levels).reduce((sum, id) => sum + starCount(id), 0);
+}
+
+/** Records the result of a test; stars are only ever gained. Returns the stars newly earned. */
+export function recordResult(id: string, stars: Stars, cost: number): Stars {
+  const prev = levelProgress(id);
+  const gained: Stars = {
+    crossed: stars.crossed && !prev.stars.crossed,
+    intact: stars.intact && !prev.stars.intact,
+    thrifty: stars.thrifty && !prev.stars.thrifty,
+  };
+  store.levels[id] = {
+    ...prev,
+    attempts: prev.attempts + 1,
+    stars: {
+      crossed: prev.stars.crossed || stars.crossed,
+      intact: prev.stars.intact || stars.intact,
+      thrifty: prev.stars.thrifty || stars.thrifty,
+    },
+    bestCost: stars.crossed ? Math.min(prev.bestCost ?? Infinity, cost) : prev.bestCost,
+  };
+  write();
+  progressVersion.value++;
+  return gained;
+}
+
+export function countAttempt(id: string): void {
+  const prev = levelProgress(id);
+  store.levels[id] = { ...prev, attempts: prev.attempts + 1 };
+  write();
+}
+
+export function revealHint(id: string, count: number): void {
+  const prev = levelProgress(id);
+  if (count <= prev.hints) return;
+  store.levels[id] = { ...prev, hints: count };
+  write();
+  progressVersion.value++;
+}
+
+export function saveDesign(id: string, design: Design): void {
+  store.designs[id] = design;
+  write();
+}
+
+export function loadDesign(id: string): Design | null {
+  return store.designs[id] ?? null;
+}
+
+export function updateSettings(patch: Partial<Settings>): void {
+  store.settings = { ...store.settings, ...patch };
+  settings.value = store.settings;
+  write();
+}
+
+export function markLessonSeen(id: string): void {
+  if (store.settings.seenLessons.includes(id)) return;
+  updateSettings({ seenLessons: [...store.settings.seenLessons, id] });
+}
+
+export function resetProgress(): void {
+  const keep = store.settings;
+  store = defaults();
+  store.settings = { ...keep, seenLessons: [], introSeen: keep.introSeen };
+  settings.value = store.settings;
+  write();
+  progressVersion.value++;
+}

@@ -1,0 +1,300 @@
+import { FLOAT_RADIUS, MATERIAL_LIST, type MaterialId } from '../sim/materials';
+import type { DesignMember, Vec2 } from '../sim/types';
+import { F_DEBRIS, F_DECK, F_TENSION_ONLY, type World } from '../sim/world';
+import type { Camera } from './camera';
+import { MATERIAL_STYLE, stressColor } from './themes';
+
+const MATERIAL_IDS: MaterialId[] = ['road', 'wood', 'steel', 'cable'];
+const NODE_FILL = '#f5f7fb';
+const NODE_EDGE = '#232834';
+const ANCHOR = '#ff6b4a';
+
+function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+}
+
+/** Offset (in pixels) that moves a deck band below its node line, or a girder below the deck. */
+function below(x1: number, y1: number, x2: number, y2: number, dist: number): [number, number] {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  let nx = -dy / len;
+  let ny = dx / len;
+  if (ny < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  return [nx * dist, ny * dist];
+}
+
+export interface MemberLook {
+  /** Draw in load colours instead of material colours. */
+  stress?: string;
+  alpha?: number;
+  /** Girder sharing its joints with a deck member: drawn just under it. */
+  under?: boolean;
+  /** Rest length divided by current length, for cables hanging slack. */
+  slack?: number;
+  highlight?: boolean;
+}
+
+/** Draws one member between two screen points. */
+export function drawMember(ctx: CanvasRenderingContext2D, scale: number, mat: MaterialId, x1: number, y1: number, x2: number, y2: number, look: MemberLook = {}): void {
+  const style = MATERIAL_STYLE[mat];
+  const width = Math.max(mat === 'cable' ? 1.6 : 3, style.width * scale);
+  const edge = Math.max(1.2, scale * 0.03);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (look.alpha !== undefined) ctx.globalAlpha = look.alpha;
+
+  if (mat === 'road') {
+    const [ox, oy] = below(x1, y1, x2, y2, width / 2);
+    if (look.highlight) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = width + edge * 2 + 6;
+      line(ctx, x1 + ox, y1 + oy, x2 + ox, y2 + oy);
+    }
+    ctx.strokeStyle = style.edge;
+    ctx.lineWidth = width + edge * 2;
+    line(ctx, x1 + ox, y1 + oy, x2 + ox, y2 + oy);
+    ctx.strokeStyle = look.stress ?? style.fill;
+    ctx.lineWidth = width;
+    line(ctx, x1 + ox, y1 + oy, x2 + ox, y2 + oy);
+    if (!look.stress) {
+      // Lane marking on the running surface.
+      const [tx, ty] = below(x1, y1, x2, y2, Math.max(1, width * 0.12));
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+      ctx.lineWidth = Math.max(1, scale * 0.045);
+      ctx.lineCap = 'butt';
+      line(ctx, x1 + tx, y1 + ty, x2 + tx, y2 + ty);
+      ctx.lineCap = 'round';
+    }
+  } else {
+    let ox = 0;
+    let oy = 0;
+    if (look.under) [ox, oy] = below(x1, y1, x2, y2, MATERIAL_STYLE.road.width * scale + width * 0.7);
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(x1 + ox, y1 + oy);
+      if (look.slack && look.slack > 1.0005) {
+        // A slack cable hangs in a shallow parabola of the right length.
+        const d = Math.hypot(x2 - x1, y2 - y1);
+        const sag = Math.sqrt((3 * d * d * (look.slack - 1)) / 8);
+        ctx.quadraticCurveTo((x1 + x2) / 2 + ox, (y1 + y2) / 2 + oy + 2 * sag, x2 + ox, y2 + oy);
+      } else {
+        ctx.lineTo(x2 + ox, y2 + oy);
+      }
+      ctx.stroke();
+    };
+    if (look.highlight) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = width + edge * 2 + 6;
+      path();
+    }
+    ctx.strokeStyle = style.edge;
+    ctx.lineWidth = width + edge * 2;
+    path();
+    ctx.strokeStyle = look.stress ?? style.fill;
+    ctx.lineWidth = width;
+    path();
+    if (!look.stress && mat !== 'cable' && scale > 14) {
+      ctx.strokeStyle = style.accent;
+      ctx.lineWidth = Math.max(1, width * 0.22);
+      ctx.globalAlpha = (look.alpha ?? 1) * 0.7;
+      const [hx, hy] = below(x1, y1, x2, y2, -width * 0.18);
+      ctx.beginPath();
+      ctx.moveTo(x1 + ox + hx, y1 + oy + hy);
+      ctx.lineTo(x2 + ox + hx, y2 + oy + hy);
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+export function drawNode(ctx: CanvasRenderingContext2D, scale: number, x: number, y: number, anchor: boolean, alpha = 1): void {
+  ctx.globalAlpha = alpha;
+  if (anchor) {
+    const r = Math.max(6, scale * 0.27);
+    ctx.fillStyle = NODE_EDGE;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = ANCHOR;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.68, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff3ee';
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.26, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const r = Math.max(3.2, scale * 0.15);
+    ctx.fillStyle = NODE_EDGE;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = NODE_FILL;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.62, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+export function drawFloat(ctx: CanvasRenderingContext2D, scale: number, x: number, y: number, alpha = 1): void {
+  const r = FLOAT_RADIUS * scale;
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#1f2937';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  const g = ctx.createLinearGradient(x, y - r, x, y + r);
+  g.addColorStop(0, '#ffc15e');
+  g.addColorStop(1, '#e8833a');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r - Math.max(1.5, scale * 0.05), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r - Math.max(1.5, scale * 0.05), 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.fillRect(x - r, y - r * 0.16, r * 2, r * 0.32);
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+
+function slotKey(a: number, b: number): number {
+  return a < b ? a * 100000 + b : b * 100000 + a;
+}
+
+/** Draws a bridge at rest, straight from its design. */
+export function drawDesign(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  members: DesignMember[],
+  floats: Vec2[],
+  anchors: Vec2[],
+  options: { alpha?: number; selected?: number; ghost?: boolean } = {},
+): void {
+  const s = cam.scale;
+  if (options.ghost) {
+    ctx.setLineDash([Math.max(4, s * 0.22), Math.max(4, s * 0.18)]);
+    ctx.lineCap = 'round';
+    for (const m of members) {
+      ctx.strokeStyle = m.mat === 'cable' ? 'rgba(20, 30, 50, 0.75)' : m.mat === 'road' ? 'rgba(255, 255, 255, 0.95)' : m.mat === 'steel' ? 'rgba(190, 215, 245, 0.95)' : 'rgba(255, 214, 160, 0.95)';
+      ctx.lineWidth = Math.max(2, s * (m.mat === 'road' ? 0.16 : 0.1));
+      line(ctx, cam.sx(m.x1), cam.sy(m.y1), cam.sx(m.x2), cam.sy(m.y2));
+    }
+    ctx.setLineDash([]);
+    return;
+  }
+  const decks = new Set<string>();
+  for (const m of members) if (m.mat === 'road') decks.add(m.x1 + ',' + m.y1 + ',' + m.x2 + ',' + m.y2).add(m.x2 + ',' + m.y2 + ',' + m.x1 + ',' + m.y1);
+  for (const f of floats) drawFloat(ctx, s, cam.sx(f.x), cam.sy(f.y), options.alpha);
+  for (const mat of ['cable', 'wood', 'steel', 'road'] as MaterialId[]) {
+    members.forEach((m, i) => {
+      if (m.mat !== mat) return;
+      drawMember(ctx, s, mat, cam.sx(m.x1), cam.sy(m.y1), cam.sx(m.x2), cam.sy(m.y2), {
+        alpha: options.alpha,
+        under: mat !== 'road' && decks.has(m.x1 + ',' + m.y1 + ',' + m.x2 + ',' + m.y2),
+        highlight: options.selected === i,
+      });
+    });
+  }
+  const seen = new Set<string>();
+  const isAnchor = new Set(anchors.map((a) => a.x + ',' + a.y));
+  for (const m of members) {
+    for (const [x, y] of [
+      [m.x1, m.y1],
+      [m.x2, m.y2],
+    ]) {
+      const key = x + ',' + y;
+      if (seen.has(key) || isAnchor.has(key)) continue;
+      seen.add(key);
+      drawNode(ctx, s, cam.sx(x), cam.sy(y), false, options.alpha);
+    }
+  }
+}
+
+export function drawAnchors(ctx: CanvasRenderingContext2D, cam: Camera, anchors: Vec2[]): void {
+  for (const a of anchors) drawNode(ctx, cam.scale, cam.sx(a.x), cam.sy(a.y), true);
+}
+
+const bendScratch = { values: new Float32Array(0) };
+
+/** Draws the bridge as it currently is in the simulation. */
+export function drawWorld(ctx: CanvasRenderingContext2D, cam: Camera, world: World, stress: boolean, selected: number): void {
+  const s = cam.scale;
+  const { x, y, ma, mb, mMat, mFlags, mBroken, mUtil, mForce, mLen, mL0 } = world;
+
+  for (let i = 0; i < world.nNodes; i++) {
+    if (world.floatR[i] > 0) drawFloat(ctx, s, cam.sx(x[i]), cam.sy(y[i]));
+  }
+
+  // Bending shows on the deck members either side of each joint.
+  if (bendScratch.values.length < world.nMembers) bendScratch.values = new Float32Array(world.nMembers + 64);
+  const bend = bendScratch.values;
+  bend.fill(0);
+  for (let b = 0; b < world.nBends; b++) {
+    if (!world.bActive[b]) continue;
+    const u = world.bUtil[b];
+    if (u > bend[world.bm1[b]]) bend[world.bm1[b]] = u;
+    if (u > bend[world.bm2[b]]) bend[world.bm2[b]] = u;
+  }
+  const decks = new Set<number>();
+  for (let m = 0; m < world.nMembers; m++) {
+    if (!mBroken[m] && mFlags[m] & F_DECK && !(mFlags[m] & F_DEBRIS)) decks.add(slotKey(ma[m], mb[m]));
+  }
+
+  for (let pass = 0; pass < 4; pass++) {
+    const matIndex = pass === 0 ? 3 : pass === 1 ? 1 : pass === 2 ? 2 : 0;
+    for (let m = 0; m < world.nMembers; m++) {
+      if (mBroken[m] || mMat[m] !== matIndex) continue;
+      const a = ma[m];
+      const b = mb[m];
+      const flags = mFlags[m];
+      const look: MemberLook = { highlight: selected === m };
+      if (flags & F_TENSION_ONLY) look.slack = mL0[m] / mLen[m];
+      if (!(flags & F_DECK) && decks.has(slotKey(a, b))) look.under = true;
+      if (stress) {
+        if (flags & F_DEBRIS) look.stress = '#8a8f99';
+        else if (bend[m] > mUtil[m]) look.stress = stressColor(bend[m], 0);
+        else look.stress = stressColor(mUtil[m], mForce[m] >= 0 ? 1 : -1);
+      }
+      drawMember(ctx, s, MATERIAL_IDS[matIndex], cam.sx(x[a]), cam.sy(y[a]), cam.sx(x[b]), cam.sy(y[b]), look);
+    }
+  }
+  for (let i = 0; i < world.nNodes; i++) {
+    drawNode(ctx, s, cam.sx(x[i]), cam.sy(y[i]), world.fixed[i] === 1);
+  }
+}
+
+/** Index of the member of the simulation nearest to a world point, or -1. */
+export function pickWorldMember(world: World, wx: number, wy: number, reach: number): number {
+  let best = reach;
+  let found = -1;
+  for (let m = 0; m < world.nMembers; m++) {
+    if (world.mBroken[m] || world.mFlags[m] & F_DEBRIS) continue;
+    const ax = world.x[world.ma[m]];
+    const ay = world.y[world.ma[m]];
+    const dx = world.x[world.mb[m]] - ax;
+    const dy = world.y[world.mb[m]] - ay;
+    let t = ((wx - ax) * dx + (wy - ay) * dy) / (dx * dx + dy * dy || 1);
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const d = Math.hypot(wx - ax - t * dx, wy - ay - t * dy);
+    if (d < best) {
+      best = d;
+      found = m;
+    }
+  }
+  return found;
+}
+
+export function materialName(index: number): MaterialId {
+  return MATERIAL_LIST[index].id;
+}

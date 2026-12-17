@@ -107,7 +107,7 @@ export const MATERIALS: Record<MaterialId, Material> = {
     id: 'cable',
     index: 3,
     density: 3,
-    EA: 1e7,
+    EA: 3e7,
     tensionMax: 150e3,
     crushMax: 0,
     EI: 0,

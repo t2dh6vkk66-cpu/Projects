@@ -1,0 +1,199 @@
+import type { VehicleId } from '../sim/types';
+import type { Vehicle } from '../sim/vehicles';
+import type { Camera } from './camera';
+
+type Ctx = CanvasRenderingContext2D;
+
+function poly(ctx: Ctx, pts: number[]): void {
+  ctx.beginPath();
+  ctx.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+  ctx.closePath();
+}
+
+function shape(ctx: Ctx, pts: number[], fill: string, edge: string | null, edgeWidth = 0.05): void {
+  poly(ctx, pts);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (edge) {
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = edgeWidth;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+}
+
+function box(ctx: Ctx, x1: number, y1: number, x2: number, y2: number, r: number, fill: string, edge: string | null, edgeWidth = 0.05): void {
+  ctx.beginPath();
+  ctx.moveTo(x1 + r, y1);
+  ctx.lineTo(x2 - r, y1);
+  ctx.quadraticCurveTo(x2, y1, x2, y1 + r);
+  ctx.lineTo(x2, y2 - r);
+  ctx.quadraticCurveTo(x2, y2, x2 - r, y2);
+  ctx.lineTo(x1 + r, y2);
+  ctx.quadraticCurveTo(x1, y2, x1, y2 - r);
+  ctx.lineTo(x1, y1 + r);
+  ctx.quadraticCurveTo(x1, y1, x1 + r, y1);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (edge) {
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = edgeWidth;
+    ctx.stroke();
+  }
+}
+
+const GLASS = '#bfe3f5';
+const GLASS_EDGE = 'rgba(20, 40, 60, 0.35)';
+
+const BODIES: Record<VehicleId, (ctx: Ctx) => void> = {
+  car(ctx) {
+    shape(ctx, [-1.93, -0.3, -1.95, 0.12, -1.78, 0.3, -1.1, 0.34, -0.72, 0.8, 0.42, 0.8, 1.0, 0.34, 1.72, 0.24, 1.94, 0.08, 1.95, -0.3], '#e5484d', '#9c262b', 0.07);
+    shape(ctx, [-0.98, 0.37, -0.66, 0.72, -0.14, 0.72, -0.14, 0.37], GLASS, GLASS_EDGE, 0.03);
+    shape(ctx, [-0.02, 0.37, -0.02, 0.72, 0.38, 0.72, 0.84, 0.37], GLASS, GLASS_EDGE, 0.03);
+    ctx.strokeStyle = 'rgba(90, 16, 20, 0.5)';
+    ctx.lineWidth = 0.03;
+    ctx.beginPath();
+    ctx.moveTo(-0.08, 0.34);
+    ctx.lineTo(-0.08, -0.24);
+    ctx.stroke();
+    box(ctx, 1.8, 0.02, 1.95, 0.16, 0.03, '#ffe9a3', null);
+    box(ctx, -1.95, 0.04, -1.84, 0.2, 0.03, '#ffb3ae', null);
+    box(ctx, -1.95, -0.32, 1.95, -0.22, 0.04, '#3a1215', null);
+  },
+  scooter(ctx) {
+    // Rider.
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#27364a';
+    ctx.lineWidth = 0.17;
+    ctx.beginPath();
+    ctx.moveTo(-0.28, 0.12);
+    ctx.lineTo(-0.16, 0.72);
+    ctx.stroke();
+    ctx.lineWidth = 0.11;
+    ctx.beginPath();
+    ctx.moveTo(-0.16, 0.62);
+    ctx.lineTo(0.2, 0.42);
+    ctx.lineTo(0.5, 0.42);
+    ctx.moveTo(-0.26, 0.12);
+    ctx.lineTo(0.1, 0.02);
+    ctx.lineTo(0.12, -0.26);
+    ctx.stroke();
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.arc(-0.1, 0.94, 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#27364a';
+    ctx.fillRect(0.0, 0.88, 0.1, 0.1);
+    // Machine.
+    ctx.strokeStyle = '#0f8a7d';
+    ctx.lineWidth = 0.12;
+    ctx.beginPath();
+    ctx.moveTo(0.62, -0.42);
+    ctx.lineTo(0.48, 0.42);
+    ctx.stroke();
+    shape(ctx, [-0.82, -0.36, -0.86, 0.02, -0.5, 0.12, -0.04, 0.1, 0.0, -0.3, 0.42, -0.3, 0.44, -0.4, -0.5, -0.42], '#18a999', '#0d6b62', 0.05);
+    box(ctx, -0.66, 0.08, -0.04, 0.2, 0.05, '#27364a', null);
+    box(ctx, 0.4, 0.38, 0.62, 0.46, 0.03, '#27364a', null);
+  },
+  van(ctx) {
+    shape(ctx, [-2.63, -0.52, -2.65, 1.1, -2.5, 1.25, 1.3, 1.25, 2.05, 0.55, 2.55, 0.4, 2.65, 0.1, 2.65, -0.52], '#f6f2e7', '#8f8878', 0.07);
+    ctx.fillStyle = '#f08c2e';
+    ctx.fillRect(-2.62, -0.02, 3.9, 0.26);
+    shape(ctx, [1.36, 1.12, 1.94, 0.6, 1.36, 0.6], GLASS, GLASS_EDGE, 0.03);
+    shape(ctx, [0.5, 1.1, 1.24, 1.1, 1.24, 0.6, 0.5, 0.6], GLASS, GLASS_EDGE, 0.03);
+    ctx.strokeStyle = 'rgba(70, 64, 50, 0.45)';
+    ctx.lineWidth = 0.03;
+    ctx.beginPath();
+    ctx.moveTo(0.4, 1.2);
+    ctx.lineTo(0.4, -0.45);
+    ctx.moveTo(-1.1, 1.2);
+    ctx.lineTo(-1.1, -0.45);
+    ctx.stroke();
+    box(ctx, 2.5, 0.12, 2.65, 0.3, 0.03, '#ffe9a3', null);
+    box(ctx, -2.65, 0.3, -2.55, 0.56, 0.03, '#ff8a80', null);
+    box(ctx, -2.65, -0.56, 2.65, -0.44, 0.04, '#3b3a36', null);
+  },
+  truck(ctx) {
+    box(ctx, -3.86, -0.76, 3.7, -0.38, 0.06, '#2b303b', null);
+    box(ctx, -3.86, -0.38, 1.56, 1.9, 0.08, '#dfe4ec', '#7f8a9b', 0.07);
+    ctx.strokeStyle = 'rgba(100, 112, 130, 0.5)';
+    ctx.lineWidth = 0.04;
+    ctx.beginPath();
+    for (let x = -3.2; x < 1.4; x += 0.68) {
+      ctx.moveTo(x, -0.3);
+      ctx.lineTo(x, 1.82);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#2f6fed';
+    ctx.fillRect(-3.82, 0.5, 5.34, 0.34);
+    shape(ctx, [1.76, -0.6, 1.76, 1.46, 2.0, 1.62, 3.18, 1.62, 3.74, 0.78, 3.88, 0.2, 3.88, -0.6], '#2f6fed', '#1a3f93', 0.07);
+    shape(ctx, [2.52, 1.46, 3.14, 1.46, 3.56, 0.82, 2.52, 0.82], GLASS, GLASS_EDGE, 0.03);
+    box(ctx, 3.72, -0.1, 3.88, 0.12, 0.03, '#ffe9a3', null);
+    box(ctx, 1.96, 1.62, 2.2, 1.9, 0.04, '#2b303b', null);
+  },
+  bus(ctx) {
+    box(ctx, -5.38, -0.78, 5.38, 1.9, 0.34, '#f7b733', '#a8740f', 0.08);
+    ctx.fillStyle = '#fff4d6';
+    ctx.fillRect(-5.34, 1.52, 10.68, 0.14);
+    for (let x = -4.9; x < 3.6; x += 1.15) box(ctx, x, 0.56, x + 0.98, 1.44, 0.08, GLASS, GLASS_EDGE, 0.03);
+    shape(ctx, [4.0, 1.5, 4.95, 1.5, 5.3, 0.9, 5.3, 0.3, 4.0, 0.3], GLASS, GLASS_EDGE, 0.03);
+    box(ctx, 3.0, -0.62, 3.8, 1.44, 0.05, 'rgba(0, 0, 0, 0)', 'rgba(120, 80, 10, 0.6)', 0.04);
+    ctx.fillStyle = '#d98a1c';
+    ctx.fillRect(-5.34, -0.3, 10.68, 0.2);
+    box(ctx, 5.22, -0.42, 5.38, -0.2, 0.03, '#ffe9a3', null);
+    box(ctx, -5.38, -0.3, -5.26, 0.0, 0.03, '#ff8a80', null);
+  },
+};
+
+function drawWheel(ctx: Ctx, x: number, y: number, r: number, spin: number): void {
+  ctx.fillStyle = '#1b1e25';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#c9ced8';
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#6d7482';
+  ctx.lineWidth = Math.max(1, r * 0.11);
+  ctx.beginPath();
+  for (let k = 0; k < 5; k++) {
+    const a = -spin + (k * Math.PI * 2) / 5;
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * r * 0.56, y + Math.sin(a) * r * 0.56);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#2b303b';
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function drawVehicle(ctx: Ctx, cam: Camera, v: Vehicle): void {
+  const s = cam.scale;
+  const spec = v.spec;
+  // Rear wheels of the far side, then the body, then the near wheels.
+  ctx.save();
+  ctx.translate(cam.sx(v.x), cam.sy(v.y));
+  ctx.rotate(-v.angle);
+  ctx.scale(s * v.dir, -s);
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'round';
+  BODIES[spec.id](ctx);
+  ctx.restore();
+  for (let i = 0; i < v.n; i++) {
+    drawWheel(ctx, cam.sx(v.wx[i]), cam.sy(v.wy[i]), spec.wheelRadius * s, v.wSpin[i]);
+  }
+}
+
+/** Side view of a vehicle for menus and badges, centred on (cx, cy). */
+export function drawVehicleIcon(ctx: Ctx, type: VehicleId, cx: number, cy: number, scale: number, axles: number[], axleY: number, radius: number): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, -scale);
+  BODIES[type](ctx);
+  ctx.restore();
+  for (const ax of axles) drawWheel(ctx, cx + ax * scale, cy - axleY * scale, radius * scale, 0.4);
+}

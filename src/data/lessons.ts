@@ -1,0 +1,207 @@
+export interface Lesson {
+  id: string;
+  title: string;
+  /** One-line summary shown in the list. */
+  summary: string;
+  body: string[];
+  /** The idea to remember. */
+  takeaway: string;
+  /** A real-world fact that makes the idea stick. */
+  didYouKnow?: string;
+}
+
+export const LESSONS: Lesson[] = [
+  {
+    id: 'forces',
+    title: 'Forces et appuis',
+    summary: 'Le poids descend, les appuis répondent.',
+    body: [
+      'Tout ce qui est posé sur un pont pèse : la voiture, mais aussi le pont lui-même. Ce poids est une force, dirigée vers le bas. On la mesure en newtons (N). Sur Terre, une masse de 100 kg pèse à peu près 1 000 N, soit 1 kilonewton (kN).',
+      'Le pont ne tombe pas parce que ses appuis le retiennent : chaque ancrage pousse vers le haut avec une force appelée réaction. Quand rien ne bouge, les réactions compensent exactement le poids. C’est l’équilibre.',
+      'Pendant un test, active les flèches : en violet le poids de chaque essieu, en vert la réaction de chaque ancrage. Additionne les vertes : tu retrouves toujours le poids total.',
+    ],
+    takeaway: 'À l’équilibre, la somme des réactions des appuis est égale au poids total porté.',
+    didYouKnow: 'Une voiture de 1,2 tonne pèse environ 12 kN ; un camion chargé, plus de 90 kN.',
+  },
+  {
+    id: 'flexion',
+    title: 'La flexion',
+    summary: 'Pourquoi une planche trop longue casse.',
+    body: [
+      'Pose une règle entre deux livres et appuie au milieu : elle se courbe. C’est la flexion. Le dessus de la règle se raccourcit (il est comprimé), le dessous s’allonge (il est tendu).',
+      'L’effort de flexion s’appelle le moment fléchissant. Pour une charge au milieu d’une travée, il vaut le poids multiplié par la portée, divisé par quatre. Doubler la portée double donc l’effort… et multiplie la flèche par huit !',
+      'Dans le jeu, le tablier résiste un peu à la flexion : il franchit 4 m sous une voiture, pas davantage. Au-delà, il faut le soutenir. Tout l’art du pont consiste à remplacer la flexion par des efforts plus faciles à supporter.',
+    ],
+    takeaway: 'La flexion grandit très vite avec la portée : rapproche les appuis ou soutiens le tablier.',
+    didYouKnow: 'Une poutre posée sur chant résiste bien mieux qu’à plat : c’est pour cela que les poutres sont hautes et étroites.',
+  },
+  {
+    id: 'triangle',
+    title: 'Le triangle indéformable',
+    summary: 'La seule figure qui ne se déforme pas.',
+    body: [
+      'Assemble quatre barres par des articulations : tu obtiens un carré qui s’aplatit dès qu’on le pousse. Les angles peuvent changer sans qu’aucune barre ne change de longueur.',
+      'Avec trois barres, c’est impossible : pour déformer un triangle, il faudrait allonger ou raccourcir un de ses côtés. Tant que les barres résistent, le triangle garde sa forme.',
+      'Voilà pourquoi les charpentes, les grues et les ponts sont faits de triangles. Si une partie de ton pont se balance ou s’affaisse, cherche le quadrilatère : il lui manque une diagonale.',
+    ],
+    takeaway: 'Un assemblage de barres articulées n’est rigide que s’il est découpé en triangles.',
+    didYouKnow: 'La tour Eiffel compte plus de 18 000 pièces de fer, presque toutes assemblées en triangles.',
+  },
+  {
+    id: 'traction-compression',
+    title: 'Traction et compression',
+    summary: 'Chaque barre est soit tirée, soit poussée.',
+    body: [
+      'Dans un treillis, les barres sont articulées à leurs extrémités : elles ne peuvent être sollicitées que dans leur axe. Une barre qu’on étire travaille en traction ; une barre qu’on écrase travaille en compression.',
+      'Pendant un test, la vue des efforts colore les barres : bleu pour la traction, rouge pour la compression. Plus la couleur est vive, plus la barre est proche de sa limite. Le tablier vire à l’orange quand il fléchit.',
+      'Les deux efforts ne se valent pas. Une barre tendue peut être fine, même un simple câble suffit. Une barre comprimée doit être trapue, sinon elle plie avant de s’écraser.',
+    ],
+    takeaway: 'Bleu = tirée, rouge = poussée. Repère les barres les plus vives : ce sont elles qui casseront les premières.',
+  },
+  {
+    id: 'treillis',
+    title: 'Le treillis',
+    summary: 'Des triangles mis bout à bout pour franchir loin.',
+    body: [
+      'Un treillis est une poutre faite de triangles. Les barres du haut et du bas s’appellent les membrures ; entre elles, des diagonales et des montants.',
+      'Quand le pont est chargé, la membrure du haut est comprimée et celle du bas est tendue : elles forment un couple qui s’oppose à la flexion. Plus le treillis est haut, plus ce couple a de bras de levier, et moins les membrures sont sollicitées.',
+      'Les diagonales, elles, reportent le poids vers les appuis. Selon leur sens, elles travaillent en traction (treillis Pratt) ou en compression (treillis Howe). Le treillis Warren alterne les deux.',
+    ],
+    takeaway: 'Doubler la hauteur d’un treillis divise par deux les efforts dans ses membrures.',
+    didYouKnow: 'Le viaduc de Garabit, de Gustave Eiffel, est un immense treillis de fer : 165 m d’une seule arche.',
+  },
+  {
+    id: 'flambement',
+    title: 'Le flambement',
+    summary: 'Les longues barres comprimées plient d’un coup.',
+    body: [
+      'Appuie sur les deux bouts d’une règle en plastique : bien avant de s’écraser, elle se courbe sur le côté. C’est le flambement. Il ne touche que les barres comprimées.',
+      'Le mathématicien Leonhard Euler a montré que la charge qui fait flamber une barre diminue comme le carré de sa longueur. Une barre deux fois plus longue flambe pour une charge quatre fois plus faible.',
+      'Dans le jeu, une barre de bois garde toute sa résistance jusqu’à 2 m ; à 4 m, il ne lui en reste qu’un quart. L’acier tient jusqu’à 3 m. Pour une longue pièce comprimée, coupe-la en tronçons courts et tiens chaque joint par un triangle.',
+    ],
+    takeaway: 'Compression + grande longueur = danger. Raccourcis les barres rouges ou contrevente-les.',
+    didYouKnow: 'Deux barres alignées bout à bout ne valent pas mieux qu’une longue : leur joint doit être tenu sur le côté.',
+  },
+  {
+    id: 'materiaux',
+    title: 'Choisir ses matériaux',
+    summary: 'Bois, acier, câble : à chacun son rôle.',
+    body: [
+      'Le bois est léger et bon marché. Il convient aux petites charges et aux barres courtes.',
+      'L’acier résiste cinq fois plus, mais il pèse trois fois plus lourd et coûte trois fois plus cher. On le réserve aux barres les plus sollicitées : membrures, pylônes, appuis.',
+      'Le câble est le champion de la traction : très résistant pour son poids et son prix. Mais il ne sait que tirer : poussé, il se détend et ne sert plus à rien.',
+      'Un bon ingénieur ne met pas de l’acier partout. Il regarde où passent les efforts, et choisit pour chaque barre le matériau juste suffisant.',
+    ],
+    takeaway: 'Le bon matériau au bon endroit : acier là où ça force, bois ailleurs, câble pour tout ce qui tire.',
+  },
+  {
+    id: 'cables',
+    title: 'Câbles et haubans',
+    summary: 'Suspendre plutôt que soutenir.',
+    body: [
+      'Un hauban est un câble tendu en biais entre un point haut et le tablier. Il porte le tablier par le dessus, comme un bras tendu porte un seau.',
+      'L’angle compte énormément. Un câble vertical portant 10 kN est tendu à 10 kN. Incliné à 30° sur l’horizontale, il est tendu à 20 kN. Presque à plat, sa tension devient énorme : c’est la formule T = P / sin(angle).',
+      'En tirant en biais, le hauban comprime aussi le tablier et tire sur son point d’attache. Un mât doit donc être retenu des deux côtés, sinon il penche vers la charge.',
+    ],
+    takeaway: 'Plus un câble est proche de la verticale, moins il est tendu. Accroche haut !',
+    didYouKnow: 'Le viaduc de Millau est suspendu à 154 haubans ; ses pylônes culminent à 343 m, plus haut que la tour Eiffel.',
+  },
+  {
+    id: 'suspendu',
+    title: 'Le pont suspendu',
+    summary: 'Un câble porteur, des suspentes, un tablier raide.',
+    body: [
+      'Dans un pont suspendu, un grand câble passe d’un pylône à l’autre en dessinant une courbe. Des câbles verticaux, les suspentes, y accrochent le tablier. Le câble porteur est ancré solidement à ses deux extrémités.',
+      'Un câble prend toujours la forme qui équilibre les charges qu’il porte. Si une charge se déplace, la forme change : sous un camion, le tablier s’enfonce d’un côté et se soulève de l’autre.',
+      'Il faut donc un tablier raide, ou des haubans en plus, pour répartir la charge sur plusieurs suspentes. C’est ce qu’on appelle la poutre de rigidité.',
+    ],
+    takeaway: 'Un pont suspendu est souple par nature : raidis son tablier.',
+    didYouKnow: 'En 1940, le pont de Tacoma (États-Unis), trop souple, s’est mis à onduler dans le vent jusqu’à se rompre.',
+  },
+  {
+    id: 'arc',
+    title: 'L’arc',
+    summary: 'Tout en compression, depuis deux mille ans.',
+    body: [
+      'Un arc transforme le poids qu’il porte en compression le long de sa courbe. Chaque morceau s’appuie sur le suivant, jusqu’aux appuis.',
+      'En échange, l’arc pousse sur ses appuis vers l’extérieur : c’est la poussée. Il lui faut des culées solides, de la roche par exemple. Plus l’arc est plat, plus il pousse fort.',
+      'Comme le câble, un arc de barres articulées a une forme idéale pour une charge donnée. Quand un véhicule se déplace, il faut le trianguler avec le tablier pour qu’il garde sa forme.',
+    ],
+    takeaway: 'L’arc est un câble à l’envers : la traction devient compression, et il pousse sur ses appuis.',
+    didYouKnow: 'Le pont du Gard, bâti par les Romains il y a deux mille ans, tient sans mortier : ses pierres ne travaillent qu’en compression.',
+  },
+  {
+    id: 'porte-a-faux',
+    title: 'Le porte-à-faux',
+    summary: 'Tenir d’un seul côté, grâce au bras de levier.',
+    body: [
+      'Un plongeoir est fixé d’un seul côté : c’est un porte-à-faux. Le poids au bout cherche à le faire tourner autour de son attache.',
+      'Cet effet de rotation s’appelle le moment : c’est la force multipliée par sa distance à l’attache, le bras de levier. Un même poids placé deux fois plus loin tire deux fois plus fort.',
+      'Pour résister, il faut un couple opposé : une barre tendue en haut et une barre comprimée en bas, les plus écartées possible. Ou bien un hauban accroché très haut.',
+    ],
+    takeaway: 'Moment = force × bras de levier. Écarte tes points d’attache pour résister sans effort.',
+    didYouKnow: 'Le pont du Forth, en Écosse, est fait de porte-à-faux géants qui se rejoignent au-dessus de l’eau.',
+  },
+  {
+    id: 'archimede',
+    title: 'La poussée d’Archimède',
+    summary: 'Pourquoi un flotteur porte un pont.',
+    body: [
+      'Tout corps plongé dans l’eau reçoit une poussée vers le haut, égale au poids de l’eau qu’il déplace. Un mètre cube d’eau pèse une tonne : un flotteur d’un mètre cube peut donc porter jusqu’à une tonne.',
+      'Un flotteur s’enfonce jusqu’à déplacer exactement le poids qu’il porte. Chargé davantage, il s’enfonce un peu plus. Complètement immergé, il ne peut plus rien donner : au-delà, il coule.',
+      'Un pont flottant bouge donc sous la charge. Il lui faut assez de flotteurs, et un tablier assez raide pour répartir le poids entre eux.',
+    ],
+    takeaway: 'Poussée = poids de l’eau déplacée. Plus de charge demande plus de volume immergé.',
+    didYouKnow: 'Le bois flotte parce qu’il est moins dense que l’eau ; l’acier coule, sauf s’il a la forme d’une coque creuse.',
+  },
+  {
+    id: 'vent',
+    title: 'Le vent',
+    summary: 'Une force qui grandit comme le carré de la vitesse.',
+    body: [
+      'Le vent pousse sur tout ce qu’il rencontre. Sa pression dépend du carré de sa vitesse : un vent deux fois plus rapide pousse quatre fois plus fort.',
+      'Il pousse surtout sur les grandes surfaces qui lui font face. Un tablier incliné ou pris dans un courant ascendant se comporte comme une aile : il peut être soulevé.',
+      'Le vent souffle par rafales, et secoue les structures souples. Pour lui résister : des haubans qui retiennent dans les deux sens, des triangles, et un tablier lourd ou bien tenu vers le bas.',
+    ],
+    takeaway: 'Vitesse × 2 = force × 4. Contre le vent : contreventer, haubaner, raidir.',
+    didYouKnow: 'Les ingénieurs testent les maquettes des grands ponts en soufflerie avant de les construire.',
+  },
+  {
+    id: 'securite',
+    title: 'La marge de sécurité',
+    summary: 'Un vrai pont ne travaille jamais à 100 %.',
+    body: [
+      'Dans le jeu, un pont qui tient à 99 % de sa résistance est validé. Dans la réalité, ce serait un pont dangereux : la moindre surcharge, un coup de vent, un peu de rouille… et il céderait.',
+      'Les ingénieurs dimensionnent donc avec une marge. Ils multiplient les charges prévues et divisent la résistance des matériaux par des coefficients de sécurité. Un pont réel travaille le plus souvent à moins de la moitié de sa capacité.',
+      'Regarde l’effort maximal affiché après chaque test : entre le pont le moins cher et le pont le plus sûr, c’est à l’ingénieur de trouver le juste milieu.',
+    ],
+    takeaway: 'Économiser, oui, mais en gardant de la réserve : c’est elle qui absorbe l’imprévu.',
+  },
+  {
+    id: 'pesanteur',
+    title: 'Masse et poids',
+    summary: 'Sur la Lune, tout pèse six fois moins.',
+    body: [
+      'La masse mesure la quantité de matière ; elle est la même partout. Le poids est la force avec laquelle un astre attire cette masse : il dépend de l’endroit où l’on se trouve.',
+      'Sur Terre, la pesanteur vaut 9,8 N par kilogramme. Sur la Lune, 1,6 seulement. Un camion de 10 tonnes y pèse autant qu’une voiture chez nous.',
+      'Mais sa masse n’a pas changé : il est toujours aussi difficile à lancer et à arrêter. Et un pont lunaire pourrait être six fois plus léger… ou franchir bien plus loin.',
+    ],
+    takeaway: 'Poids = masse × pesanteur. La masse ne change pas, le poids si.',
+  },
+  {
+    id: 'seisme',
+    title: 'Les séismes',
+    summary: 'Quand c’est le sol qui bouge.',
+    body: [
+      'Pendant un tremblement de terre, le sol se déplace brusquement d’un côté puis de l’autre. Le pont, lui, voudrait rester où il est : c’est l’inertie.',
+      'Tout se passe comme si une force horizontale secouait chaque partie du pont, d’autant plus fort qu’elle est lourde. Un pont conçu seulement pour porter du poids vers le bas peut s’effondrer sur le côté.',
+      'Pour résister : des triangles dans tous les sens, des appuis larges, et pas de masse inutile en hauteur.',
+    ],
+    takeaway: 'Un séisme pousse à l’horizontale : contrevente dans les deux sens.',
+    didYouKnow: 'Au Japon, des ponts reposent sur des appuis en caoutchouc qui filtrent les secousses.',
+  },
+];
+
+export function lessonById(id: string): Lesson | undefined {
+  return LESSONS.find((l) => l.id === id);
+}

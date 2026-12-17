@@ -1,0 +1,195 @@
+import type { ThemeId } from '../data/level-types';
+
+export interface Theme {
+  skyTop: string;
+  skyBottom: string;
+  /** Position of the sun (or moon) as fractions of the viewport. */
+  sunX: number;
+  sunY: number;
+  sun: string;
+  sunGlow: string;
+  stars: boolean;
+  /** Far to near silhouettes. */
+  hills: string[];
+  hillPeaks: number;
+  snow: string | null;
+  cloud: string;
+  /** Top layer of the ground (grass, sand, snow…). */
+  turf: string;
+  turfDark: string;
+  soilTop: string;
+  soilBottom: string;
+  strata: string;
+  backdrop: string;
+  backdropEdge: string;
+  waterTop: string;
+  waterBottom: string;
+  waterLine: string;
+  /** Tint of text and outlines drawn over the scene. */
+  ink: string;
+}
+
+export const THEMES: Record<ThemeId, Theme> = {
+  meadow: {
+    skyTop: '#6fb7ee',
+    skyBottom: '#dff2ff',
+    sunX: 0.78,
+    sunY: 0.2,
+    sun: '#fff6d8',
+    sunGlow: 'rgba(255, 244, 200, 0.55)',
+    stars: false,
+    hills: ['#b9dcee', '#9ccfc0', '#7fbf8f'],
+    hillPeaks: 0.35,
+    snow: null,
+    cloud: 'rgba(255, 255, 255, 0.9)',
+    turf: '#63b65a',
+    turfDark: '#3f8f44',
+    soilTop: '#8b6a4a',
+    soilBottom: '#4d3a2c',
+    strata: 'rgba(40, 26, 16, 0.16)',
+    backdrop: '#8fa6a0',
+    backdropEdge: '#6f8884',
+    waterTop: 'rgba(72, 170, 220, 0.72)',
+    waterBottom: 'rgba(18, 74, 130, 0.9)',
+    waterLine: 'rgba(235, 250, 255, 0.95)',
+    ink: '#16324a',
+  },
+  canyon: {
+    skyTop: '#f3a65e',
+    skyBottom: '#ffe9c7',
+    sunX: 0.24,
+    sunY: 0.26,
+    sun: '#fffbe6',
+    sunGlow: 'rgba(255, 226, 150, 0.6)',
+    stars: false,
+    hills: ['#f1c79b', '#e2a271', '#cf8356'],
+    hillPeaks: 0.15,
+    snow: null,
+    cloud: 'rgba(255, 246, 232, 0.8)',
+    turf: '#d9955a',
+    turfDark: '#b56f3c',
+    soilTop: '#b9653c',
+    soilBottom: '#5e2e22',
+    strata: 'rgba(60, 20, 10, 0.2)',
+    backdrop: '#c98a62',
+    backdropEdge: '#a56a48',
+    waterTop: 'rgba(80, 180, 190, 0.7)',
+    waterBottom: 'rgba(20, 90, 110, 0.9)',
+    waterLine: 'rgba(240, 255, 250, 0.95)',
+    ink: '#4a2416',
+  },
+  river: {
+    skyTop: '#4aa8d8',
+    skyBottom: '#d8f3f4',
+    sunX: 0.7,
+    sunY: 0.16,
+    sun: '#ffffff',
+    sunGlow: 'rgba(255, 255, 230, 0.55)',
+    stars: false,
+    hills: ['#b5dfe6', '#86c6c0', '#5fa98f'],
+    hillPeaks: 0.25,
+    snow: null,
+    cloud: 'rgba(255, 255, 255, 0.92)',
+    turf: '#7cc46a',
+    turfDark: '#4c9a52',
+    soilTop: '#a08a62',
+    soilBottom: '#51483a',
+    strata: 'rgba(30, 30, 20, 0.15)',
+    backdrop: '#8eb0a8',
+    backdropEdge: '#6d918a',
+    waterTop: 'rgba(64, 176, 214, 0.74)',
+    waterBottom: 'rgba(14, 76, 128, 0.92)',
+    waterLine: 'rgba(240, 252, 255, 0.95)',
+    ink: '#103a52',
+  },
+  peaks: {
+    skyTop: '#51647f',
+    skyBottom: '#c9d6e2',
+    sunX: 0.5,
+    sunY: 0.12,
+    sun: '#f2f6fa',
+    sunGlow: 'rgba(230, 238, 246, 0.4)',
+    stars: false,
+    hills: ['#a9b9cc', '#8799b3', '#667a97'],
+    hillPeaks: 0.9,
+    snow: '#f4f8fc',
+    cloud: 'rgba(236, 241, 247, 0.85)',
+    turf: '#eef3f8',
+    turfDark: '#b9c6d6',
+    soilTop: '#7b8798',
+    soilBottom: '#353d4b',
+    strata: 'rgba(10, 16, 28, 0.18)',
+    backdrop: '#7f8ea4',
+    backdropEdge: '#627188',
+    waterTop: 'rgba(110, 170, 200, 0.7)',
+    waterBottom: 'rgba(30, 70, 110, 0.92)',
+    waterLine: 'rgba(240, 250, 255, 0.95)',
+    ink: '#1c2a3e',
+  },
+  dusk: {
+    skyTop: '#3b2f6b',
+    skyBottom: '#f6a58a',
+    sunX: 0.3,
+    sunY: 0.62,
+    sun: '#ffe2b0',
+    sunGlow: 'rgba(255, 170, 120, 0.55)',
+    stars: true,
+    hills: ['#b5789a', '#8a5a8c', '#5f4279'],
+    hillPeaks: 0.5,
+    snow: null,
+    cloud: 'rgba(255, 205, 190, 0.55)',
+    turf: '#7a6aa8',
+    turfDark: '#56497f',
+    soilTop: '#5a4a72',
+    soilBottom: '#27203a',
+    strata: 'rgba(10, 6, 24, 0.22)',
+    backdrop: '#6a5687',
+    backdropEdge: '#52426c',
+    waterTop: 'rgba(120, 110, 190, 0.7)',
+    waterBottom: 'rgba(30, 24, 80, 0.92)',
+    waterLine: 'rgba(255, 225, 215, 0.95)',
+    ink: '#fbe9e2',
+  },
+  moon: {
+    skyTop: '#05060d',
+    skyBottom: '#141a2e',
+    sunX: 0.76,
+    sunY: 0.22,
+    sun: '#7fb4e8',
+    sunGlow: 'rgba(110, 170, 240, 0.35)',
+    stars: true,
+    hills: ['#2a2f3d', '#3a4050', '#4b5262'],
+    hillPeaks: 0.3,
+    snow: null,
+    cloud: 'rgba(0, 0, 0, 0)',
+    turf: '#c9ccd4',
+    turfDark: '#9da2ad',
+    soilTop: '#8a8f9b',
+    soilBottom: '#3a3e49',
+    strata: 'rgba(0, 0, 0, 0.2)',
+    backdrop: '#666b78',
+    backdropEdge: '#4e525d',
+    waterTop: 'rgba(0, 0, 0, 0)',
+    waterBottom: 'rgba(0, 0, 0, 0)',
+    waterLine: 'rgba(0, 0, 0, 0)',
+    ink: '#e8ecf5',
+  },
+};
+
+/** Colours of the building materials. */
+export const MATERIAL_STYLE = {
+  road: { fill: '#3b4252', edge: '#232834', accent: '#f4d35e', width: 0.3 },
+  wood: { fill: '#c58a52', edge: '#7c4f2a', accent: '#e3b07a', width: 0.2 },
+  steel: { fill: '#8a9bb0', edge: '#46566a', accent: '#c7d3e0', width: 0.17 },
+  cable: { fill: '#2b303b', edge: '#14171d', accent: '#59606e', width: 0.07 },
+} as const;
+
+/** Colour for a member under load: blue when pulled, red when pushed, amber when bent. */
+export function stressColor(util: number, sign: number): string {
+  const u = Math.max(0, Math.min(1, util));
+  // Neutral grey fades into a saturated hue as the member approaches its limit.
+  const mix = (a: number, b: number) => Math.round(a + (b - a) * Math.pow(u, 0.75));
+  if (sign > 0) return `rgb(${mix(196, 20)}, ${mix(204, 110)}, ${mix(214, 255)})`;
+  if (sign < 0) return `rgb(${mix(214, 255)}, ${mix(204, 45)}, ${mix(196, 60)})`;
+  return `rgb(${mix(210, 255)}, ${mix(206, 176)}, ${mix(196, 0)})`;
+}
