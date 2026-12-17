@@ -237,7 +237,7 @@ function poidsLourd(): LevelDef {
     axis: 6,
     materials: ['road', 'wood', 'steel'],
     budget: 11500,
-    expertBudget: 9000,
+    expertBudget: 8600,
     hints: [
       'Commence par un treillis tout en bois et teste-le : les barres qui cassent, ou qui virent au rouge vif et au bleu vif, sont celles qu’il faut passer en acier.',
       'Dans un treillis posé sur deux appuis, la membrure du bas est la plus tendue, et les diagonales proches des rives sont les plus chargées.',
@@ -298,7 +298,7 @@ function leMat(): LevelDef {
     axis: 10,
     materials: ['road', 'wood', 'steel', 'cable'],
     budget: 21500,
-    expertBudget: 19700,
+    expertBudget: 19000,
     hints: [
       'Monte le mât par tronçons d’acier de 3 m : jusqu’au tablier, puis 3 m et 6 m au-dessus. Chaque joint du mât doit être tenu par des câbles des deux côtés.',
       'Quand un véhicule charge un côté, les haubans tirent le sommet du mât vers lui. Deux longs haubans de retenue, du sommet jusqu’aux rives, l’en empêchent.',
@@ -337,7 +337,7 @@ function lArche(): LevelDef {
     axis: 8,
     materials: ['road', 'wood', 'steel'],
     budget: 10500,
-    expertBudget: 9000,
+    expertBudget: 8300,
     hints: [
       'Trace une courbe de barres qui monte des ancrages bas jusqu’au tablier. Les barres du pied de l’arc sont les plus comprimées : fais-les en acier.',
       'Un arc de barres articulées se déforme quand la charge se déplace. Relie-le au tablier par des montants et des diagonales, pour former des triangles.',
@@ -358,7 +358,7 @@ function lePorteAFaux(): LevelDef {
     concept: 'Moment et bras de levier',
     brief:
       'La rive droite est en roche friable : impossible d’y sceller quoi que ce soit. Tout le pont doit tenir depuis la gauche, comme un plongeoir. Son extrémité s’arrêtera juste avant l’autre rive.',
-    terrain: [ground([0, 0], [0.5, -8], [0, -16], [10.3, -16], [10.8, -7], [10.3, 0])],
+    terrain: [ground([0, 0], [0, -4], [0.6, -9], [0, -16], [10.3, -16], [10.8, -7], [10.3, 0])],
     backdrop: [rock([-10, 0], [-8, 5], [-5, 8], [-2, 8.5], [0, 6.5], [1.3, 3], [1.6, 0])],
     anchors,
     vehicles: [car(-5, 22), van(-13, 16)],
@@ -468,7 +468,7 @@ function leChenal(): LevelDef {
     noBuild: [{ x1: 3, y1: -6, x2: 13, y2: -0.2, label: 'Chenal de navigation' }],
     materials: ['road', 'wood', 'steel', 'cable'],
     budget: 16000,
-    expertBudget: 13500,
+    expertBudget: 11500,
     hints: [
       'Un treillis au-dessus du tablier : une membrure haute qui part des rives, des montants verticaux, des diagonales.',
       'La membrure haute est comprimée : acier. Les montants aussi sont comprimés, mais courts : le bois suffit. Les diagonales qui descendent vers le milieu sont tendues : de simples câbles.',
@@ -491,7 +491,7 @@ function laPasserelle(): LevelDef {
     concept: 'Le vent',
     brief:
       'Deux scooters, c’est léger : un simple ruban de tablier les porterait. Mais ici le vent souffle en rafales à plus de 100 km/h. Il soulève le tablier, le rabat, le secoue. Un câble ne retient que dans un sens…',
-    terrain: [ground([0, 0], [0.5, -9], [0, -18], [20, -18], [19.5, -9], [20, 0])],
+    terrain: [ground([0, 0], [0, -5], [0.6, -10], [0, -18], [20, -18], [19.4, -10], [20, -5], [20, 0])],
     backdrop: [rock([-9, 0], [-7, 5], [-5, 7.5], [-2, 8], [0, 6], [1.2, 3], [1.5, 0]), rock([18.5, 0], [18.8, 3], [20, 6], [22, 8], [25, 7.5], [27, 5], [29, 0])],
     anchors,
     vehicles: [scooter(-3, 28), scooter(-7, 24, 2)],
@@ -500,8 +500,8 @@ function laPasserelle(): LevelDef {
     axis: 10,
     wind: { speed: 28, gust: 0.8, period: 4, vertical: 10 },
     materials: ['road', 'wood', 'cable'],
-    budget: 14000,
-    expertBudget: 13000,
+    budget: 13500,
+    expertBudget: 9500,
     hints: [
       'Teste d’abord le tablier seul et regarde-le danser. Le vent le pousse tantôt vers le haut, tantôt vers le bas.',
       'Des haubans venus d’en haut l’empêchent de descendre, mais se détendent dès que le vent le soulève. Il en faut aussi qui tirent vers le bas.',
@@ -525,7 +525,7 @@ function coupDeVent(): LevelDef {
     concept: 'Haubaner dans les deux sens',
     brief:
       'Tu connais ce site : une aiguille au milieu, vingt mètres à franchir. Mais nous voilà en altitude, en pleine tempête. Un pont à haubans léger s’envolerait. À toi de le retenir… ou de bâtir plus lourd et plus raide.',
-    terrain: [ground([0, 0], [0.5, -7], [0, -16], [8, -16], [9, -3], [11, -3], [12, -16], [20, -16], [19.5, -7], [20, 0])],
+    terrain: [ground([0, 0], [0, -5], [0.5, -9], [0, -16], [8, -16], [9, -3], [11, -3], [12, -16], [20, -16], [19.5, -9], [20, -5], [20, 0])],
     anchors,
     vehicles: [car(-5, 32), van(-13, 25)],
     bounds,
@@ -533,8 +533,8 @@ function coupDeVent(): LevelDef {
     axis: 10,
     wind: { speed: 26, gust: 0.7, period: 5, vertical: 9 },
     materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 26500,
-    expertBudget: 23500,
+    budget: 25500,
+    expertBudget: 18500,
     hints: [
       'Reprends ton pont à haubans et teste-le : entre deux rafales, le tablier se soulève, les haubans se détendent, puis tout retombe d’un coup.',
       'Ajoute des câbles qui tirent le tablier vers le bas, depuis les ancrages des parois et le pied du mât. Ou change de famille : un treillis d’acier, lourd et raide, se moque du vent.',
@@ -558,7 +558,7 @@ function leSaut(): LevelDef {
     concept: 'La trajectoire',
     brief:
       'Une ligne à haute tension traverse le milieu du canyon : interdiction d’y construire. Reste une solution de cascadeur. La voiture arrive lancée à près de 60 km/h : donne-lui un tremplin, la pesanteur fera le reste.',
-    terrain: [ground([0, 0], [0.5, -8], [0, -16], [20, -16], [19.5, -8], [20, 0])],
+    terrain: [ground([0, 0], [0, -4], [0.5, -9], [0, -16], [20, -16], [19.5, -9], [20, -4], [20, 0])],
     anchors,
     vehicles: [car(-34, 34, 0, 16)],
     bounds,
@@ -667,8 +667,8 @@ function leGrandPont(): LevelDef {
     water: { level: -4.5, waveAmp: 0.15, waveLength: 9, wavePeriod: 3 },
     wind: { speed: 10, gust: 0.4, period: 6, vertical: 2 },
     materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 27000,
-    expertBudget: 23500,
+    budget: 25000,
+    expertBudget: 19500,
     hints: [
       'Les deux îlots découpent le pont en trois travées de 10 m. Commence par poser une pile d’acier sur chacun.',
       'Depuis chaque îlot et chaque ancrage de paroi, des jambes de force en acier raccourcissent encore les travées : il ne reste que 6 m à franchir entre deux appuis.',
