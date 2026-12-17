@@ -6,14 +6,16 @@ import { memberCost } from '../sim/design';
 import { MATERIALS, MATERIAL_LIST, compressionCapacity, type MaterialId } from '../sim/materials';
 import type { BreakMode, Design, DesignMember, FailReason, SimEvent, Vec2 } from '../sim/types';
 import { vehicleMass } from '../sim/vehicles';
-import { F_DEBRIS, PHYSICS_HZ, World, waterSurface, windAt } from '../sim/world';
-import { Camera, type Insets } from './camera';
-import { Scenery } from './draw-scene';
-import { drawAnchors, drawDesign, drawFloat, drawMember, drawNode, drawWorld, pickWorldMember } from './draw-structure';
-import { drawVehicle } from './draw-vehicles';
+import { F_DEBRIS, F_DECK, PHYSICS_HZ, World, waterSurface, windAt } from '../sim/world';
+import { Camera, type Framing, type Insets } from './camera';
+import { drawAnchors, drawDesign, drawFloat, drawMember, drawNode, drawWorld, pickWorldMember, snowDepth } from './draw-structure';
+import { drawHeadlights, drawVehicle } from './draw-vehicles';
 import { EditorModel, type Plan, type PlanIssue } from './editor';
 import { Effects } from './effects';
+import { Scenery } from './scenery';
 import { THEMES } from './themes';
+import { WeatherFx } from './weather-fx';
+import { weatherLook, type WeatherLook } from './weather-look';
 
 export type Tool = 'build' | 'erase' | 'move';
 export type Pick = MaterialId | 'float';
@@ -89,12 +91,21 @@ export class Game {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly scenery: Scenery;
+  private readonly look: WeatherLook;
+  private readonly fx: WeatherFx;
   private readonly effects = new Effects();
   private readonly preview: World;
+  /** Brightens the load colours to make up for the weather's dim light. */
+  private readonly gain: [number, number, number] | null;
+  private readonly snow: number;
+  private readonly lights: boolean;
   private world: World | null = null;
   private raf = 0;
   private last = 0;
+  /** Real time since the level opened, s: drives the interface's own animations. */
   private clock = 0;
+  /** Time as the scene lives it: it stops when the test is paused and slows down with it. */
+  private worldTime = 0;
   private acc = 0;
   private slowLeft = 0;
   private decided = false;
@@ -119,6 +130,16 @@ export class Game {
   private follow: { home: number; lead: number } | null = null;
   /** Shows a moving fingertip that demonstrates the building gesture. */
   guide = false;
+  /** Size of the text drawn on the canvas, relative to 16 px type. */
+  private ui = 1;
+  private pills: { text: string; x: number; y: number; bg: string; fg: string; size: number }[] = [];
+  private known = new Map<string, DesignMember>();
+  /** Members that have just been placed or removed, and when: they flash in, or fade out. */
+  private fresh: { m: DesignMember; t: number }[] = [];
+  private gone: { m: DesignMember; t: number }[] = [];
+  private tick = 0;
+  private sprayDue = 0;
+  private landed: number[] = [];
   private readonly resizeObserver: ResizeObserver;
 
   constructor(canvas: HTMLCanvasElement, level: LevelDef, saved: Design | null) {
@@ -126,7 +147,16 @@ export class Game {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     this.level = level;
     this.editor = new EditorModel(level, saved);
-    this.scenery = new Scenery(level, THEMES[level.theme]);
+    const theme = THEMES[level.theme];
+    this.look = weatherLook(level.weather);
+    this.scenery = new Scenery(level, theme, this.look);
+    this.fx = new WeatherFx(level, theme, this.look);
+    this.fx.onThunder = (strength, delay) => sfx.thunder(strength, delay);
+    const grade = this.look.grade;
+    this.gain = grade ? [255 / grade[0], 255 / grade[1], 255 / grade[2]] : null;
+    this.snow = snowDepth(level.deckLoad);
+    this.lights = this.look.lights || theme.stars;
+    sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river'), water: !!level.water });
     this.preview = new World(level, { members: [], floats: [] });
     this.pick.value = level.materials[0];
     this.symmetry.value = false;
@@ -162,30 +192,35 @@ export class Game {
     c.removeEventListener('wheel', this.onWheel);
     sfx.stopEngine();
     sfx.setWind(0);
+    sfx.setRain(0);
+    sfx.setAmbience(null);
   }
 
   // ───────────────────────────── Commands from the HUD ─────────────────────────────
 
   setInsets(insets: Insets): void {
     this.insets = insets;
-    this.recenter();
+    if (this.fitted) this.camera.glideTo(this.homeFraming());
   }
 
-  recenter(): void {
+  /** The framing that shows the whole site between the bars of the interface. */
+  private homeFraming(): Framing {
     const view = this.level.view;
-    this.camera.fit(view, this.insets);
-    if (this.camera.height > this.camera.width && this.camera.scale < 24) {
+    const cam = this.camera;
+    let f = cam.framing(view, this.insets);
+    if (cam.height > cam.width && f.scale < 24) {
       // Upright phone: frame the gap itself rather than the whole site.
-      let minX = Infinity;
-      let maxX = -Infinity;
-      for (const a of this.level.anchors) {
-        minX = Math.min(minX, a.x);
-        maxX = Math.max(maxX, a.x);
-      }
-      this.camera.fit({ minX: Math.max(view.minX, minX - 2), maxX: Math.min(view.maxX, maxX + 2), minY: view.minY, maxY: view.maxY }, this.insets);
-      this.camera.minScale = Math.min(this.camera.minScale, this.camera.scale * 0.4);
+      const minX = this.scenery.gapMin;
+      const maxX = this.scenery.gapMax;
+      f = cam.framing({ minX: Math.max(view.minX, minX - 2), maxX: Math.min(view.maxX, maxX + 2), minY: view.minY, maxY: view.maxY }, this.insets);
     }
-    this.fitted = true;
+    return f;
+  }
+
+  /** Glides back to the view of the whole site. */
+  recenter(): void {
+    this.follow = null;
+    this.camera.glideTo(this.homeFraming());
   }
 
   zoom(factor: number): void {
@@ -214,7 +249,11 @@ export class Game {
     this.probe.value = null;
     this.weakest = -1;
     this.mode.value = 'sim';
+    this.landed = [];
+    this.fresh.length = 0;
+    this.gone.length = 0;
 
+    this.camera.hold();
     this.follow = null;
     let lead = 0;
     this.world.vehicles.forEach((v, i) => {
@@ -307,7 +346,26 @@ export class Game {
     this.canUndo.value = this.editor.canUndo;
     this.canRedo.value = this.editor.canRedo;
     this.isEmpty.value = this.editor.members.length === 0 && this.editor.floats.length === 0;
-    if (!first) this.onChange?.(this.editor.design);
+
+    // Work out what has just appeared and disappeared, to animate it.
+    const now = new Map<string, DesignMember>();
+    for (const m of this.editor.members) now.set(`${m.x1},${m.y1},${m.x2},${m.y2},${m.mat}`, m);
+    if (!first) {
+      let pops = 0;
+      for (const [key, m] of now) {
+        if (this.known.has(key)) continue;
+        this.fresh.push({ m: { ...m }, t: this.clock });
+        if (pops++ < 10) {
+          this.effects.pop(m.x1, m.y1);
+          this.effects.pop(m.x2, m.y2);
+        }
+      }
+      for (const [key, m] of this.known) {
+        if (!now.has(key) && this.gone.length < 40) this.gone.push({ m, t: this.clock });
+      }
+      this.onChange?.(this.editor.design);
+    }
+    this.known = now;
   }
 
   // ───────────────────────────── Input ─────────────────────────────
@@ -325,7 +383,18 @@ export class Game {
     const changed = this.camera.width !== rect.width || this.camera.height !== rect.height;
     this.camera.width = rect.width;
     this.camera.height = rect.height;
-    if (changed || !this.fitted) this.recenter();
+    this.ui = Math.max(0.9, Math.min(1.3, parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1));
+    if (!this.fitted) {
+      // Open slightly close, then ease back: the site settles into view.
+      const home = this.homeFraming();
+      this.camera.apply(home);
+      this.camera.scale = home.scale * 1.1;
+      this.camera.glideTo(home);
+      this.fitted = true;
+    } else if (changed) {
+      this.follow = null;
+      this.camera.apply(this.homeFraming());
+    }
   }
 
   private local(e: PointerEvent | WheelEvent): { x: number; y: number } {
@@ -348,6 +417,7 @@ export class Game {
     }
     this.pointers.set(e.pointerId, { x: p.x, y: p.y, type: e.pointerType });
     this.follow = null;
+    this.camera.hold();
     if (this.pointers.size === 2) {
       const [a, b] = [...this.pointers.values()];
       this.gesture = { kind: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y), midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2 };
@@ -458,7 +528,7 @@ export class Game {
         this.editor.commit(plans);
         sfx.place(g.plan.parts[0].mat);
         haptic.light();
-        if (this.editor.cost > this.level.budget) this.say('Budget dépassé : allège ton pont pour le valider.');
+        if (!this.level.sandbox && this.editor.cost > this.level.budget) this.say('Budget dépassé : allège ton pont pour le valider.');
         this.afterEdit();
       } else if (g.plan && g.plan.issue && g.plan.issue !== 'exists') {
         sfx.invalid();
@@ -496,6 +566,7 @@ export class Game {
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
     this.follow = null;
+    this.camera.hold();
     const p = this.local(e);
     this.camera.zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0016));
     this.clampCamera();
@@ -587,11 +658,14 @@ export class Game {
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     this.clock += dt;
+    this.tick++;
     this.sync();
-    let fxDt = dt;
-    if (this.mode.value === 'sim' && this.world) fxDt = this.stepSim(dt);
-    this.effects.update(fxDt);
-    this.render(fxDt);
+    this.camera.update(dt);
+    let lived = dt;
+    if (this.mode.value === 'sim' && this.world) lived = this.stepSim(dt);
+    this.worldTime += lived;
+    this.effects.update(lived);
+    this.render(lived);
   };
 
   /** Advances the physics; returns the simulated time that elapsed. */
@@ -625,7 +699,7 @@ export class Game {
     let fastest = 0;
     for (const v of world.vehicles) if (v.state === 'driving') fastest = Math.max(fastest, Math.abs(v.vx) / v.spec.speed);
     sfx.setEngine(rate > 0 ? Math.min(1.2, fastest) * (rate < 0.5 ? 0.6 : 1) : 0);
-    sfx.setWind(this.level.wind ? Math.hypot(world.wind[0], world.wind[1]) : 0);
+    if (steps > 0) this.wheelEffects(world, steps / PHYSICS_HZ);
 
     if (!this.decided && world.status !== 'running') {
       this.decided = true;
@@ -655,6 +729,34 @@ export class Game {
     if (steps > 0 && (world.steps & 0xff) < steps) this.simClock.value = Math.floor(world.time * 10) / 10;
     this.updateProbe(world, dt);
     return (steps / PHYSICS_HZ) || (rate > 0 ? dt * rate : 0);
+  }
+
+  /** Spray behind the wheels on a wet road, and a puff where a wheel lands after leaving the ground. */
+  private wheelEffects(world: World, elapsed: number): void {
+    const g = world.gravity;
+    this.sprayDue += elapsed * 24;
+    const spray = this.look.wet && this.sprayDue >= 1;
+    if (this.sprayDue >= 1) this.sprayDue = 0;
+    let k = 0;
+    for (const v of world.vehicles) {
+      const rest = (v.spec.mass / v.n + v.spec.wheelMass) * g;
+      for (let i = 0; i < v.n; i++, k++) {
+        const load = v.wLoad[i];
+        const was = this.landed[k] ?? 1;
+        if (load < 0.15 * rest) this.landed[k] = 0;
+        else if (was === 0 && load > 1.6 * rest) {
+          this.landed[k] = 1;
+          const x = v.wx[i];
+          const y = v.wy[i] - v.spec.wheelRadius;
+          if (this.look.wet) for (let n = 0; n < 4; n++) this.effects.spray(x, y, n % 2 ? 1 : -1, 9);
+          else this.effects.dust(x, y, 6, this.look.snowCover ? 'rgba(247, 250, 253, 0.8)' : undefined);
+          sfx.thud(Math.min(4, load / rest));
+        } else if (load > 0.6 * rest) this.landed[k] = 1;
+        if (spray && v.state === 'driving' && load > 0.3 * rest && Math.abs(v.vx) > 2) {
+          this.effects.spray(v.wx[i] - v.dir * v.spec.wheelRadius * 0.7, v.wy[i] - v.spec.wheelRadius, -v.dir, Math.abs(v.vx));
+        }
+      }
+    }
   }
 
   private onSimEvent(e: SimEvent, world: World): void {
@@ -705,7 +807,8 @@ export class Game {
   private summarise(world: World): Outcome {
     const success = world.status === 'success';
     const cost = this.editor.cost;
-    const overBudget = cost > this.level.budget;
+    const sandbox = !!this.level.sandbox;
+    const overBudget = !sandbox && cost > this.level.budget;
     let peak = 0;
     for (let m = 0; m < world.nMembers; m++) {
       if (!(world.mFlags[m] & F_DEBRIS) && world.mPeak[m] > peak) peak = world.mPeak[m];
@@ -726,7 +829,7 @@ export class Game {
       broken: world.breaks.length,
       peak,
       time: world.endTime,
-      stars: { crossed, intact: crossed && world.breaks.length === 0, thrifty: crossed && cost <= this.level.expertBudget },
+      stars: { crossed, intact: crossed && world.breaks.length === 0, thrifty: crossed && !sandbox && cost <= this.level.expertBudget },
       firstBreak,
     };
   }
@@ -762,20 +865,27 @@ export class Game {
 
   // ───────────────────────────── Rendering ─────────────────────────────
 
-  private render(dt: number): void {
+  private render(lived: number): void {
     const ctx = this.ctx;
     const cam = this.camera;
     const level = this.level;
+    const scenery = this.scenery;
+    const fx = this.fx;
     const world = this.mode.value === 'sim' ? this.world : null;
     const simTime = world ? world.time : 0;
+    const now = this.worldTime;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
+    // The air moves as the physics says it does; where the level has no wind, a light breeze.
+    let wind: number;
     if (level.wind) {
       if (world) {
         this.wind[0] = world.wind[0];
         this.wind[1] = world.wind[1];
-      } else windAt(level.wind, this.clock, this.wind);
-    }
+      } else windAt(level.wind, now, this.wind);
+      wind = this.wind[0];
+    } else wind = this.look.breeze * (0.75 + 0.25 * Math.sin(now * 0.4));
+
     const q = level.quake;
     cam.shake = 0;
     if (world && q && simTime > q.start && simTime < q.start + q.duration) {
@@ -784,50 +894,136 @@ export class Game {
       cam.shake = ((q.accel * Math.sin(Math.PI * u) ** 2) / (om * om)) * Math.sin(om * (simTime - q.start)) * 6;
     }
 
-    this.scenery.drawSky(ctx, cam, this.clock, level.wind ? this.wind[0] : 0);
-    this.scenery.drawGorge(ctx, cam);
-    this.scenery.drawBackdrop(ctx, cam);
-    this.scenery.drawTerrain(ctx, cam);
+    if (this.tick % 8 === 1) {
+      this.rainSurfaces(world);
+      sfx.setWind(level.wind ? Math.abs(wind) : 0);
+      sfx.setRain(this.look.rain);
+    }
+    fx.update(lived, simTime, wind, cam);
+
+    scenery.drawSky(ctx, cam, now, wind);
+    fx.drawBolt(ctx, cam);
+    scenery.drawHills(ctx, cam);
+    scenery.drawGorge(ctx, cam);
+    scenery.drawBackdrop(ctx, cam);
+    scenery.drawTerrain(ctx, cam);
+    scenery.drawProps(ctx, cam, now, wind);
+    scenery.drawRoads(ctx, cam);
     this.drawZones(ctx);
-    this.drawFlags(ctx, world);
+    this.drawFlags(ctx, world, wind);
 
     if (world) {
-      drawWorld(ctx, cam, world, this.stress.value, this.selectedSim);
+      drawWorld(ctx, cam, world, this.stress.value, this.selectedSim, this.gain, this.snow);
       for (const v of world.vehicles) drawVehicle(ctx, cam, v);
     } else {
       this.drawGrid(ctx);
       if (this.ghost.value) drawDesign(ctx, cam, level.solution.members, [], level.anchors, { ghost: true });
-      if (level.preset?.length) drawDesign(ctx, cam, level.preset, level.presetFloats ?? [], level.anchors);
-      drawDesign(ctx, cam, this.editor.members, this.editor.floats, level.anchors, { selected: this.selected });
+      if (level.preset?.length) drawDesign(ctx, cam, level.preset, level.presetFloats ?? [], level.anchors, { snow: this.snow });
+      this.drawGone(ctx);
+      drawDesign(ctx, cam, this.editor.members, this.editor.floats, level.anchors, { selected: this.selected, snow: this.snow });
+      this.drawFresh(ctx);
       drawAnchors(ctx, cam, level.anchors);
       this.drawWeakest(ctx);
       for (const v of this.preview.vehicles) drawVehicle(ctx, cam, v);
       this.drawVehicleTags(ctx);
-      this.drawGuide(ctx);
       this.drawGesture(ctx);
     }
 
-    this.scenery.drawWater(ctx, cam, this.clock, simTime);
+    scenery.drawWater(ctx, cam, now, simTime);
+    fx.drawSplashes(ctx, cam, simTime);
     this.effects.draw(ctx, cam);
-    if (level.wind) this.effects.drawWind(ctx, cam, dt, this.wind[0], this.wind[1]);
+
+    // From here on, everything is drawn over the weather's light: lamps, rain, and the interface.
+    fx.drawLight(ctx, cam);
+    if (this.lights) {
+      for (const v of world ? world.vehicles : this.preview.vehicles) {
+        if (v.state !== 'failed' || v.submerged < 0.3) drawHeadlights(ctx, cam, v);
+      }
+    }
+    fx.drawAir(ctx, cam, scenery, wind);
     if (world && this.forces.value) this.drawForces(ctx, world);
+    if (!world) this.drawGuide(ctx);
+    this.flushPills(ctx);
   }
 
-  private pill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, bg: string, fg: string, size = 13): void {
-    ctx.font = `600 ${size}px ${FONT}`;
-    const w = ctx.measureText(text).width + size * 1.2;
-    const h = size * 1.75;
-    const left = Math.min(this.camera.width - w - 6, Math.max(6, x - w / 2));
-    ctx.fillStyle = bg;
-    ctx.beginPath();
-    ctx.arc(left + h / 2, y, h / 2, Math.PI / 2, (Math.PI * 3) / 2);
-    ctx.arc(left + w - h / 2, y, h / 2, -Math.PI / 2, Math.PI / 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = fg;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, left + w / 2, y + 0.5);
+  /** Tells the weather where raindrops can land: the roads and the deck as they are right now. */
+  private rainSurfaces(world: World | null): void {
+    const s = this.fx.surfaces;
+    s.length = 0;
+    if (this.look.rain === 0) return;
+    for (const v of this.scenery.roads) s.push(v);
+    if (world) {
+      for (let m = 0; m < world.nMembers; m++) {
+        if (world.mBroken[m] || !(world.mFlags[m] & F_DECK)) continue;
+        s.push(world.x[world.ma[m]], world.y[world.ma[m]], world.x[world.mb[m]], world.y[world.mb[m]]);
+      }
+    } else {
+      for (const m of this.editor.members) if (m.mat === 'road') s.push(m.x1, m.y1, m.x2, m.y2);
+    }
+  }
+
+  /** A label on the canvas. Labels are drawn last, over everything else, whatever the weather. */
+  private pill(_ctx: CanvasRenderingContext2D, text: string, x: number, y: number, bg: string, fg: string, size = 13): void {
+    this.pills.push({ text, x, y, bg, fg, size });
+  }
+
+  private flushPills(ctx: CanvasRenderingContext2D): void {
+    for (const p of this.pills) {
+      const size = p.size * this.ui;
+      ctx.font = `600 ${size}px ${FONT}`;
+      const w = ctx.measureText(p.text).width + size * 1.2;
+      const h = size * 1.75;
+      const left = Math.min(this.camera.width - w - 6, Math.max(6, p.x - w / 2));
+      ctx.fillStyle = p.bg;
+      ctx.beginPath();
+      ctx.arc(left + h / 2, p.y, h / 2, Math.PI / 2, (Math.PI * 3) / 2);
+      ctx.arc(left + w - h / 2, p.y, h / 2, -Math.PI / 2, Math.PI / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = p.fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.text, left + w / 2, p.y + 0.5);
+    }
+    this.pills.length = 0;
+  }
+
+  /** A white flash along a member that has just snapped into place. */
+  private drawFresh(ctx: CanvasRenderingContext2D): void {
+    if (!this.fresh.length) return;
+    const cam = this.camera;
+    const life = 0.32;
+    let alive = 0;
+    ctx.lineCap = 'round';
+    for (const f of this.fresh) {
+      const u = (this.clock - f.t) / life;
+      if (u >= 1) continue;
+      this.fresh[alive++] = f;
+      const out = 1 - u;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.85 * out * out})`;
+      ctx.lineWidth = Math.max(5, cam.scale * 0.3) * (1 + 0.9 * out);
+      ctx.beginPath();
+      ctx.moveTo(cam.sx(f.m.x1), cam.sy(f.m.y1));
+      ctx.lineTo(cam.sx(f.m.x2), cam.sy(f.m.y2));
+      ctx.stroke();
+    }
+    this.fresh.length = alive;
+  }
+
+  /** Members that have just been removed fade away instead of vanishing. */
+  private drawGone(ctx: CanvasRenderingContext2D): void {
+    if (!this.gone.length) return;
+    const cam = this.camera;
+    const life = 0.22;
+    let alive = 0;
+    for (const f of this.gone) {
+      const u = (this.clock - f.t) / life;
+      if (u >= 1) continue;
+      this.gone[alive++] = f;
+      const drop = u * u * 0.35 * cam.scale;
+      drawMember(ctx, cam.scale, f.m.mat, cam.sx(f.m.x1), cam.sy(f.m.y1) + drop, cam.sx(f.m.x2), cam.sy(f.m.y2) + drop, { alpha: 0.6 * (1 - u) });
+    }
+    this.gone.length = alive;
   }
 
   private drawGrid(ctx: CanvasRenderingContext2D): void {
@@ -900,7 +1096,7 @@ export class Game {
     }
   }
 
-  private drawFlags(ctx: CanvasRenderingContext2D, world: World | null): void {
+  private drawFlags(ctx: CanvasRenderingContext2D, world: World | null, wind: number): void {
     const cam = this.camera;
     const s = cam.scale;
     const done = new Set<number>();
@@ -918,11 +1114,13 @@ export class Game {
       ctx.moveTo(x, y);
       ctx.lineTo(x, y - h);
       ctx.stroke();
-      const wave = Math.sin(this.clock * 3 + i) * 0.08 * s;
+      // The flag flies with the wind: harder and faster as it blows.
+      const blow = Math.abs(wind);
+      const wave = Math.sin(this.worldTime * (3 + blow * 0.45) + i) * (0.06 + Math.min(0.12, blow * 0.006)) * s;
       const fw = 1.15 * s;
       const fh = 0.75 * s;
       const reached = world?.vehicles[i]?.state === 'arrived';
-      const dir = v.dir ?? 1;
+      const dir = blow > 3 ? (wind > 0 ? 1 : -1) : (v.dir ?? 1);
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(x, y - h);
@@ -957,9 +1155,11 @@ export class Game {
       const tonnes = vehicleMass(v.spec) / 1000;
       const label = `${VEHICLE_NAMES[v.spec.id]} · ${tonnes < 1 ? Math.round(tonnes * 1000) + ' kg' : tonnes.toFixed(1).replace('.', ',') + ' t'}`;
       // Labels of vehicles parked close together are stacked rather than overlapped.
-      lift = sx - lastX < 130 ? lift + 24 : 0;
+      lift = sx - lastX < 130 * this.ui ? lift + 24 * this.ui : 0;
       lastX = sx;
-      this.pill(ctx, label, sx, cam.sy(v.y + v.spec.bodyTop) - 18 - lift, 'rgba(22, 28, 40, 0.78)', '#fff', 12);
+      // A scooter's rider sits well above its bodywork.
+      const top = v.spec.bodyTop + (v.spec.id === 'scooter' ? 0.5 : 0.1);
+      this.pill(ctx, label, sx, cam.sy(v.y + top) - 16 * this.ui - lift, 'rgba(22, 28, 40, 0.78)', '#fff', 12);
     }
   }
 
@@ -1065,7 +1265,7 @@ export class Game {
         const total = plan.cost + (g.mirror?.cost ?? 0);
         const len = plan.length;
         const text = `${len.toFixed(1).replace('.', ',')} m${g.leashed ? ' (maximum)' : ''} · ${total >= 0 ? '+' : '−'}${Math.abs(total)} €`;
-        const over = this.editor.cost + total > this.level.budget;
+        const over = !this.level.sandbox && this.editor.cost + total > this.level.budget;
         this.pill(ctx, text, tx, ty - Math.max(46, s * 0.9), over ? 'rgba(220, 50, 40, 0.95)' : 'rgba(22, 28, 40, 0.9)', '#fff', 14);
       } else if (plan.issue) {
         this.pill(ctx, ISSUE_SHORT[plan.issue], tx, ty - Math.max(46, s * 0.9), 'rgba(220, 50, 40, 0.95)', '#fff', 14);

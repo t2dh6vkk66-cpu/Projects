@@ -335,6 +335,84 @@ describe('vehicles', () => {
   });
 });
 
+describe('weather', () => {
+  const flat = () => ({
+    terrain: [
+      [
+        { x: -100, y: 0 },
+        { x: 100, y: 0 },
+        { x: 100, y: -5 },
+        { x: -100, y: -5 },
+      ],
+    ],
+    anchors: [],
+    bounds: { minX: -100, maxX: 100, minY: -5, maxY: 10 },
+  });
+
+  it('snow adds its weight to every metre of deck, and the supports carry it', () => {
+    const level = emptyLevel(
+      [
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+      ],
+      { deckLoad: 150 },
+    );
+    const members = [member(0, 0, 2, 0, 'road'), member(2, 0, 4, 0, 'road'), member(0, 0, 2, -2, 'wood'), member(2, -2, 4, 0, 'wood'), member(2, -2, 2, 0, 'wood')];
+    const bare = new World(emptyLevel(level.anchors), design(members));
+    const world = new World(level, design(members));
+    const total = (w: World) => {
+      let sum = 0;
+      for (let i = 0; i < w.nNodes; i++) sum += w.gmass[i];
+      return sum;
+    };
+    // 4 m of deck under 150 kg/m of snow: 600 kg more, and nothing on the wooden members.
+    expect(total(world) - total(bare)).toBeCloseTo(600, 6);
+    world.advance(4);
+    const reaction = world.ry[world.nodeAt(0, 0)] + world.ry[world.nodeAt(4, 0)];
+    expect(reaction / (total(world) * g)).toBeCloseTo(1, 3);
+  });
+
+  it('a wet road limits acceleration to µ·g', () => {
+    const launch = (grip: number) => {
+      const world = new World({ ...flat(), grip, vehicles: [{ type: 'car', x: 0, goalX: 1000 }] }, design([]));
+      const v = world.vehicles[0];
+      while (v.state !== 'driving') world.step();
+      world.advance(0.15);
+      const v0 = v.vx;
+      world.advance(0.3);
+      return (v.vx - v0) / 0.3;
+    };
+    const wet = launch(0.3);
+    expect(wet).toBeLessThan(0.9 * 0.3 * g * 1.03);
+    expect(wet).toBeGreaterThan(0.9 * 0.3 * g * 0.8);
+    // On a dry road the engine, not the tyres, sets the limit.
+    expect(launch(1)).toBeGreaterThan(0.4 * g);
+  });
+
+  it('drivers keep their distance from the vehicle ahead', () => {
+    const world = new World(
+      {
+        ...flat(),
+        vehicles: [
+          { type: 'truck', x: 0, goalX: 1000, speed: 3 },
+          { type: 'car', x: -14, goalX: 990, speed: 9 },
+        ],
+      },
+      design([]),
+    );
+    const [truck, car] = world.vehicles;
+    let closest = Infinity;
+    for (let i = 0; i < 12 * PHYSICS_HZ; i++) {
+      world.step();
+      closest = Math.min(closest, truck.x - car.x - (truck.spec.length + car.spec.length) / 2);
+    }
+    expect(closest).toBeGreaterThan(1);
+    expect(closest).toBeLessThan(4);
+    // The car has settled at the truck's pace.
+    expect(car.vx).toBeCloseTo(truck.vx, 0);
+  });
+});
+
 describe('water', () => {
   it('a float sinks until it displaces its own weight of water (Archimedes)', () => {
     const level = emptyLevel([], { water: { level: -0.5 - FLOAT_DROP } });

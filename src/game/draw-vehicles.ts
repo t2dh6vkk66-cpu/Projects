@@ -188,6 +188,46 @@ export function drawVehicle(ctx: Ctx, cam: Camera, v: Vehicle): void {
   }
 }
 
+/** Headlight beams: light is added to the picture, so this is drawn after the weather has dimmed it. */
+export function drawHeadlights(ctx: Ctx, cam: Camera, v: Vehicle): void {
+  const spec = v.spec;
+  const x0 = spec.length / 2 - 0.05;
+  const y0 = spec.bodyBottom + (spec.bodyTop - spec.bodyBottom) * (spec.id === 'scooter' ? 0.62 : 0.3);
+  const reach = 5 + spec.length * 0.25;
+  ctx.save();
+  ctx.translate(cam.sx(v.x), cam.sy(v.y));
+  ctx.rotate(-v.angle);
+  ctx.scale(cam.scale * v.dir, -cam.scale);
+  ctx.globalCompositeOperation = 'lighter';
+  const beam = ctx.createLinearGradient(x0, 0, x0 + reach, 0);
+  beam.addColorStop(0, 'rgba(255, 238, 180, 0.32)');
+  beam.addColorStop(1, 'rgba(255, 238, 180, 0)');
+  ctx.fillStyle = beam;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0 + 0.06);
+  ctx.lineTo(x0 + reach, y0 + 0.5);
+  ctx.lineTo(x0 + reach, y0 - 1.25);
+  ctx.lineTo(x0, y0 - 0.06);
+  ctx.closePath();
+  ctx.fill();
+  const lamp = ctx.createRadialGradient(x0, y0, 0, x0, y0, 0.42);
+  lamp.addColorStop(0, 'rgba(255, 248, 215, 0.95)');
+  lamp.addColorStop(1, 'rgba(255, 248, 215, 0)');
+  ctx.fillStyle = lamp;
+  ctx.beginPath();
+  ctx.arc(x0, y0, 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  // Tail light.
+  const tail = ctx.createRadialGradient(-x0, y0, 0, -x0, y0, 0.3);
+  tail.addColorStop(0, 'rgba(255, 70, 60, 0.8)');
+  tail.addColorStop(1, 'rgba(255, 70, 60, 0)');
+  ctx.fillStyle = tail;
+  ctx.beginPath();
+  ctx.arc(-x0, y0, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 /** Side view of a vehicle for menus and badges, centred on (cx, cy). */
 export function drawVehicleIcon(ctx: Ctx, type: VehicleId, cx: number, cy: number, scale: number, axles: number[], axleY: number, radius: number): void {
   ctx.save();

@@ -1,11 +1,13 @@
 import { ground, points, viewBox, type LevelDef } from '../data/level-types';
+import { sky } from '../data/weather';
 import { Blueprint } from '../sim/design';
 import { PHYSICS_HZ, World } from '../sim/world';
 import { Camera } from './camera';
-import { Scenery } from './draw-scene';
 import { drawWorld } from './draw-structure';
 import { drawVehicle } from './draw-vehicles';
+import { Scenery } from './scenery';
 import { THEMES } from './themes';
+import { weatherLook } from './weather-look';
 
 function showcase(): LevelDef {
   const anchors = points([0, 0], [24, 0], [0, -4], [24, -4]);
@@ -38,6 +40,7 @@ function showcase(): LevelDef {
     expertBudget: 0,
     hints: [],
     solution: b.build(),
+    ...sky.clear(),
     theme: 'meadow',
   };
 }
@@ -47,7 +50,7 @@ export class Attract {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly level = showcase();
-  private readonly scenery = new Scenery(this.level, THEMES.meadow);
+  private readonly scenery = new Scenery(this.level, THEMES.meadow, weatherLook('clear'));
   private readonly camera = new Camera();
   private world = new World(this.level, this.level.solution);
   private raf = 0;
@@ -106,9 +109,13 @@ export class Attract {
     }
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.scenery.drawSky(ctx, this.camera, this.clock, 0);
+    const breeze = 1.5 + 0.5 * Math.sin(this.clock * 0.4);
+    this.scenery.drawSky(ctx, this.camera, this.clock, breeze);
+    this.scenery.drawHills(ctx, this.camera);
     this.scenery.drawGorge(ctx, this.camera);
     this.scenery.drawTerrain(ctx, this.camera);
+    this.scenery.drawProps(ctx, this.camera, this.clock, breeze);
+    this.scenery.drawRoads(ctx, this.camera);
     drawWorld(ctx, this.camera, this.world, false, -1);
     for (const v of this.world.vehicles) drawVehicle(ctx, this.camera, v);
     this.scenery.drawWater(ctx, this.camera, this.clock, this.world.time);

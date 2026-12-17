@@ -10,6 +10,10 @@ class Sfx {
   private noise: AudioBuffer | null = null;
   private engine: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
   private wind: { gain: GainNode; filter: BiquadFilterNode; src: AudioBufferSourceNode } | null = null;
+  private rain: { gain: GainNode } | null = null;
+  private lapping: { gain: GainNode } | null = null;
+  private birds = 0;
+  private ambience: { birds: boolean; water: boolean } | null = null;
   enabled = true;
 
   /** Must be called from a user gesture: browsers only allow sound after one. */
@@ -33,7 +37,8 @@ class Sfx {
         }
       }
       // 'interrupted' is what iOS reports after a phone call or a trip to the home screen.
-      if (this.ctx.state !== 'running') void this.ctx.resume();
+      if (this.ctx.state !== 'running') void this.ctx.resume().then(() => this.applyAmbience());
+      else this.applyAmbience();
     } catch {
       this.ctx = null;
     }
@@ -53,6 +58,8 @@ class Sfx {
     if (!on) {
       this.stopEngine();
       this.setWind(0);
+      this.setRain(0);
+      this.applyAmbience();
     } else {
       this.unlock();
     }
@@ -236,6 +243,73 @@ class Sfx {
     const a = Math.min(1, Math.abs(speed) / 35);
     this.wind.filter.frequency.setTargetAtTime(280 + a * 700, t, 0.4);
     this.wind.gain.gain.setTargetAtTime(a * 0.22, t, 0.4);
+  }
+
+  /** A looping noise source through a filter, starting silent. */
+  private loop(type: BiquadFilterType, freq: number, q: number): { gain: GainNode; filter: BiquadFilterNode } | null {
+    const ctx = this.ready();
+    if (!ctx || !this.noise) return null;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = freq;
+    filter.Q.value = q;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    src.connect(filter).connect(gain).connect(this.master!);
+    src.start(0, Math.random() * 1.5);
+    return { gain, filter };
+  }
+
+  /** The hiss of rain; `level` goes from 0 (dry) to 1 (downpour). */
+  setRain(level: number): void {
+    if (!this.rain) {
+      if (level <= 0) return;
+      const hiss = this.loop('highpass', 1800, 0.4);
+      if (!hiss) return;
+      this.rain = { gain: hiss.gain };
+    }
+    if (!this.ctx) return;
+    this.rain.gain.gain.setTargetAtTime(this.enabled ? level * 0.11 : 0, this.ctx.currentTime, 0.5);
+  }
+
+  /** Thunder: a crack if the strike is close, then a long rolling rumble. */
+  thunder(strength: number, delay = 0): void {
+    if (strength > 0.8) this.burst(0.14, 1400, 0.5, 0.22 * strength, 'highpass', undefined, delay);
+    this.burst(2.6, 420, 0.4, 0.6 * strength, 'lowpass', 60, delay + 0.03);
+    this.burst(1.8, 180, 0.5, 0.35 * strength, 'lowpass', 70, delay + 0.9);
+    this.tone(58, 2.2, 'sine', 0.3 * strength, 34, delay + 0.05);
+  }
+
+  /** Background life of a level: birdsong in fair weather, water lapping by a river. Pass null to stop. */
+  setAmbience(ambience: { birds: boolean; water: boolean } | null): void {
+    this.ambience = ambience;
+    this.applyAmbience();
+  }
+
+  private applyAmbience(): void {
+    const a = this.enabled ? this.ambience : null;
+    if (a?.water && !this.lapping) {
+      const wash = this.loop('lowpass', 520, 0.3);
+      if (wash) this.lapping = { gain: wash.gain };
+    }
+    if (this.lapping && this.ctx) this.lapping.gain.gain.setTargetAtTime(a?.water ? 0.05 : 0, this.ctx.currentTime, 0.6);
+    if (a?.birds && !this.birds) {
+      this.birds = window.setInterval(() => {
+        if (document.hidden || Math.random() > 0.12) return;
+        // A phrase of a few quick, rising notes.
+        const base = 2400 + Math.random() * 1500;
+        const notes = 2 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < notes; i++) {
+          this.tone(base * (1 + 0.06 * i), 0.07 + Math.random() * 0.05, 'sine', 0.022, base * (1.18 + 0.06 * i), i * (0.09 + Math.random() * 0.03));
+        }
+      }, 450);
+    } else if (!a?.birds && this.birds) {
+      clearInterval(this.birds);
+      this.birds = 0;
+    }
   }
 }
 

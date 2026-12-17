@@ -1,5 +1,6 @@
 import type { MaterialId } from '../sim/materials';
 import type { Bounds, Design, LevelSim, Vec2 } from '../sim/types';
+import type { WeatherKind } from './weather';
 
 export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon';
 
@@ -38,6 +39,10 @@ export interface LevelDef extends LevelSim {
   /** Areas that must stay clear (shipping channels…). */
   noBuild?: Zone[];
   theme: ThemeId;
+  /** The sky over the level; its physical effects are in `wind`, `grip` and `deckLoad`. */
+  weather: WeatherKind;
+  /** Free-play level: no budget to respect, no stars, no hints. */
+  sandbox?: boolean;
   /** Region framed by the camera; joints can be placed anywhere inside it. */
   view: Bounds;
 }

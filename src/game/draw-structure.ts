@@ -39,6 +39,13 @@ export interface MemberLook {
   /** Rest length divided by current length, for cables hanging slack. */
   slack?: number;
   highlight?: boolean;
+  /** Thickness of the snow lying on a deck member, m. */
+  snow?: number;
+}
+
+/** Thickness of the layer drawn for a snow load of `load` kg per metre of deck. */
+export function snowDepth(load: number | undefined): number {
+  return load ? 0.07 + (load / 150) * 0.1 : 0;
 }
 
 /** Draws one member between two screen points. */
@@ -71,6 +78,17 @@ export function drawMember(ctx: CanvasRenderingContext2D, scale: number, mat: Ma
       ctx.lineCap = 'butt';
       line(ctx, x1 + tx, y1 + ty, x2 + tx, y2 + ty);
       ctx.lineCap = 'round';
+    }
+    if (look.snow) {
+      // Snow lies on the running surface, which is the line between the joints.
+      const depth = look.snow * scale;
+      const [sx, sy] = below(x1, y1, x2, y2, -depth * 0.5);
+      ctx.strokeStyle = '#c9d6e4';
+      ctx.lineWidth = depth + Math.max(1, scale * 0.03);
+      line(ctx, x1 + sx, y1 + sy, x2 + sx, y2 + sy);
+      ctx.strokeStyle = '#f7fafd';
+      ctx.lineWidth = depth;
+      line(ctx, x1 + sx, y1 + sy - Math.max(0.5, scale * 0.012), x2 + sx, y2 + sy - Math.max(0.5, scale * 0.012));
     }
   } else {
     let ox = 0;
@@ -190,7 +208,7 @@ export function drawDesign(
   members: DesignMember[],
   floats: Vec2[],
   anchors: Vec2[],
-  options: { alpha?: number; selected?: number; ghost?: boolean } = {},
+  options: { alpha?: number; selected?: number; ghost?: boolean; snow?: number } = {},
 ): void {
   const s = cam.scale;
   if (options.ghost) {
@@ -214,6 +232,7 @@ export function drawDesign(
         alpha: options.alpha,
         under: mat !== 'road' && decks.has(m.x1 + ',' + m.y1 + ',' + m.x2 + ',' + m.y2),
         highlight: options.selected === i,
+        snow: mat === 'road' ? options.snow : undefined,
       });
     });
   }
@@ -239,7 +258,15 @@ export function drawAnchors(ctx: CanvasRenderingContext2D, cam: Camera, anchors:
 const bendScratch = { values: new Float32Array(0) };
 
 /** Draws the bridge as it currently is in the simulation. */
-export function drawWorld(ctx: CanvasRenderingContext2D, cam: Camera, world: World, stress: boolean, selected: number): void {
+export function drawWorld(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  world: World,
+  stress: boolean,
+  selected: number,
+  gain: readonly [number, number, number] | null = null,
+  snow = 0,
+): void {
   const s = cam.scale;
   const { x, y, ma, mb, mMat, mFlags, mBroken, mUtil, mForce, mLen, mL0 } = world;
 
@@ -274,9 +301,11 @@ export function drawWorld(ctx: CanvasRenderingContext2D, cam: Camera, world: Wor
       if (!(flags & F_DECK) && decks.has(slotKey(a, b))) look.under = true;
       if (stress) {
         if (flags & F_DEBRIS) look.stress = '#8a8f99';
-        else if (bend[m] > mUtil[m]) look.stress = stressColor(bend[m], 0);
-        else look.stress = stressColor(mUtil[m], mForce[m] >= 0 ? 1 : -1);
+        else if (bend[m] > mUtil[m]) look.stress = stressColor(bend[m], 0, gain);
+        else look.stress = stressColor(mUtil[m], mForce[m] >= 0 ? 1 : -1, gain);
       }
+      // Snow stays on the deck until the deck gives way.
+      if (snow && flags & F_DECK && !(flags & F_DEBRIS)) look.snow = snow;
       drawMember(ctx, s, MATERIAL_IDS[matIndex], cam.sx(x[a]), cam.sy(y[a]), cam.sx(x[b]), cam.sy(y[b]), look);
     }
   }

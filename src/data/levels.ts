@@ -1,6 +1,7 @@
 import { Blueprint } from '../sim/design';
 import type { VehicleSpawn } from '../sim/types';
 import { ground, points, rock, viewBox, type LevelDef, type WorldDef } from './level-types';
+import { sky } from './weather';
 
 export const WORLDS: WorldDef[] = [
   { id: 1, name: 'La vallée', subtitle: 'Les bases : appuis, flexion, triangles', theme: 'meadow' },
@@ -48,6 +49,7 @@ function premiersPas(): LevelDef {
     ],
     solution: new Blueprint(anchors).road(0, 0, 4, 0).build(),
     lesson: 'forces',
+    ...sky.clear(),
     theme: 'meadow',
   };
 }
@@ -77,6 +79,7 @@ function laPile(): LevelDef {
     ],
     solution: new Blueprint(anchors).road(0, 0, 8, 0).wood([4, -3], [4, 0]).build(),
     lesson: 'flexion',
+    ...sky.clear(),
     theme: 'meadow',
   };
 }
@@ -106,6 +109,7 @@ function leTriangle(): LevelDef {
     ],
     solution: new Blueprint(anchors).road(0, 0, 8, 0).wood([0, -3], [2, 0]).wood([8, -3], [6, 0]).build(),
     lesson: 'triangle',
+    ...sky.clear(),
     theme: 'meadow',
   };
 }
@@ -142,6 +146,7 @@ function parDessus(): LevelDef {
       .wood([2, 2], [4, 0], [6, 2])
       .build(),
     lesson: 'treillis',
+    ...sky.clear(),
     theme: 'meadow',
   };
 }
@@ -174,6 +179,7 @@ function laCamionnette(): LevelDef {
     ],
     solution: b.build(),
     lesson: 'traction-compression',
+    ...sky.clear(),
     theme: 'meadow',
   };
 }
@@ -211,6 +217,7 @@ function leRavin(): LevelDef {
       .wood([12, -3], [10, 0])
       .build(),
     lesson: 'flambement',
+    ...sky.cloudy(),
     theme: 'meadow',
   };
 }
@@ -245,6 +252,7 @@ function poidsLourd(): LevelDef {
     ],
     solution: b.build(),
     lesson: 'materiaux',
+    ...sky.clear(),
     theme: 'canyon',
   };
 }
@@ -275,6 +283,7 @@ function lesFalaises(): LevelDef {
     ],
     solution: new Blueprint(anchors).road(0, 0, 14, 0).cable([-1, 5], [2, 0]).cable([-1, 5], [4, 0]).cable([-1, 5], [6, 0]).mirror(7).build(),
     lesson: 'cables',
+    ...sky.clear(),
     theme: 'canyon',
   };
 }
@@ -306,6 +315,7 @@ function leMat(): LevelDef {
     ],
     solution: b.build(),
     lesson: 'suspendu',
+    ...sky.clear(),
     theme: 'canyon',
   };
 }
@@ -345,6 +355,7 @@ function lArche(): LevelDef {
     ],
     solution: b.build(),
     lesson: 'arc',
+    ...sky.clear(),
     theme: 'canyon',
   };
 }
@@ -374,6 +385,7 @@ function lePorteAFaux(): LevelDef {
     ],
     solution: new Blueprint(anchors).road(0, 0, 10, 0).cable([-1, 5], [4, 0]).cable([-1, 5], [6, 0]).cable([-1, 5], [8, 0]).cable([-1, 5], [10, 0]).wood([0, -3], [2, 0]).build(),
     lesson: 'porte-a-faux',
+    ...sky.clear(),
     theme: 'canyon',
   };
 }
@@ -407,6 +419,7 @@ function archimede(): LevelDef {
     ],
     solution: new Blueprint(anchors).road(0, 0, 16, 0).float(2, 0).float(6, 0).float(10, 0).float(14, 0).build(),
     lesson: 'archimede',
+    ...sky.clear(),
     theme: 'river',
   };
 }
@@ -442,6 +455,7 @@ function laHoule(): LevelDef {
     ],
     solution: b.build(),
     lesson: 'archimede',
+    ...sky.rain(7),
     theme: 'river',
   };
 }
@@ -476,6 +490,7 @@ function leChenal(): LevelDef {
     ],
     solution: b.build(),
     lesson: 'treillis',
+    ...sky.cloudy(),
     theme: 'river',
   };
 }
@@ -498,7 +513,6 @@ function laPasserelle(): LevelDef {
     bounds,
     view: viewBox(-6, 26, -5, 7),
     axis: 10,
-    wind: { speed: 28, gust: 0.8, period: 4, vertical: 10 },
     materials: ['road', 'wood', 'cable'],
     budget: 13500,
     expertBudget: 9500,
@@ -509,6 +523,7 @@ function laPasserelle(): LevelDef {
     ],
     solution: new Blueprint(anchors).road(0, 0, 20, 0).cable([-1, 5], [4, 0]).cable([-1, 5], [8, 0]).cable([0, -4], [4, 0]).cable([0, -4], [8, 0]).mirror(10).build(),
     lesson: 'vent',
+    ...sky.wind(28, { gust: 0.8, period: 4, vertical: 10 }),
     theme: 'peaks',
   };
 }
@@ -531,7 +546,6 @@ function coupDeVent(): LevelDef {
     bounds,
     view: viewBox(-7, 27, -5, 8),
     axis: 10,
-    wind: { speed: 26, gust: 0.7, period: 5, vertical: 9 },
     materials: ['road', 'wood', 'steel', 'cable'],
     budget: 25500,
     expertBudget: 18500,
@@ -542,6 +556,7 @@ function coupDeVent(): LevelDef {
     ],
     solution: b.build(),
     lesson: 'vent',
+    ...sky.storm(26, { vertical: 9 }),
     theme: 'peaks',
   };
 }
@@ -574,6 +589,7 @@ function leSaut(): LevelDef {
     ],
     solution: b.build(),
     lesson: 'securite',
+    ...sky.clear(),
     theme: 'dusk',
   };
 }
@@ -607,6 +623,7 @@ function laSecousse(): LevelDef {
     ],
     solution: b.build(),
     lesson: 'seisme',
+    ...sky.cloudy(),
     theme: 'dusk',
   };
 }
@@ -640,6 +657,7 @@ function missionLune(): LevelDef {
     ],
     solution: b.build(),
     lesson: 'pesanteur',
+    ...sky.space(),
     theme: 'moon',
   };
 }
@@ -665,7 +683,6 @@ function leGrandPont(): LevelDef {
     view: viewBox(-10, 40, -5, 6),
     axis: 15,
     water: { level: -4.5, waveAmp: 0.15, waveLength: 9, wavePeriod: 3 },
-    wind: { speed: 10, gust: 0.4, period: 6, vertical: 2 },
     materials: ['road', 'wood', 'steel', 'cable'],
     budget: 25000,
     expertBudget: 19500,
@@ -676,6 +693,7 @@ function leGrandPont(): LevelDef {
     ],
     solution: b.build(),
     lesson: 'securite',
+    ...sky.rain(10),
     theme: 'river',
   };
 }

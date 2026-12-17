@@ -26,19 +26,14 @@ interface Ring {
   life: number;
   max: number;
   color: string;
-}
-
-interface Streak {
-  x: number;
-  y: number;
-  seed: number;
+  /** A true circle (joints) rather than a flattened one (impacts seen from the side). */
+  round?: boolean;
 }
 
 /** Purely visual effects, simulated in world units but outside the physics. */
 export class Effects {
   private particles: Particle[] = [];
   private rings: Ring[] = [];
-  private streaks: Streak[] = [];
   private rnd = 12345;
 
   private random(): number {
@@ -98,7 +93,32 @@ export class Effects {
     }
   }
 
-  dust(x: number, y: number, amount: number): void {
+  /** Droplets thrown up behind a wheel on a wet road; `back` is the side they fly to (-1 or 1). */
+  spray(x: number, y: number, back: number, speed: number): void {
+    for (let i = 0; i < 2; i++) {
+      this.particles.push({
+        x,
+        y: y + 0.03,
+        vx: back * (0.6 + this.random() * 1.6) * Math.min(1.6, speed / 5),
+        vy: 0.9 + this.random() * 1.8,
+        life: 0.25 + this.random() * 0.25,
+        max: 0.5,
+        size: 0.025 + this.random() * 0.03,
+        color: 'rgba(226, 238, 250, 0.8)',
+        gravity: 9.8,
+        drag: 0.8,
+        kind: 0,
+        spin: 0,
+      });
+    }
+  }
+
+  /** A ring where a joint has just been placed. */
+  pop(x: number, y: number): void {
+    this.rings.push({ x, y, r: 0.16, grow: 2.6, life: 0.26, max: 0.26, color: '255, 255, 255', round: true });
+  }
+
+  dust(x: number, y: number, amount: number, color = 'rgba(214, 200, 180, 0.55)'): void {
     for (let i = 0; i < amount; i++) {
       this.particles.push({
         x: x + (this.random() - 0.5) * 0.6,
@@ -108,7 +128,7 @@ export class Effects {
         life: 0.5 + this.random() * 0.5,
         max: 1,
         size: 0.12 + this.random() * 0.16,
-        color: 'rgba(214, 200, 180, 0.55)',
+        color,
         gravity: -0.6,
         drag: 2.2,
         kind: 0,
@@ -174,7 +194,7 @@ export class Effects {
       ctx.strokeStyle = `rgba(${r.color}, ${0.8 * a})`;
       ctx.lineWidth = Math.max(1.5, s * 0.08 * a);
       ctx.beginPath();
-      ctx.ellipse(cam.sx(r.x), cam.sy(r.y), r.r * s, r.r * s * 0.35, 0, 0, Math.PI * 2);
+      ctx.ellipse(cam.sx(r.x), cam.sy(r.y), r.r * s, r.r * s * (r.round ? 1 : 0.35), 0, 0, Math.PI * 2);
       ctx.stroke();
     }
     for (const p of this.particles) {
@@ -199,39 +219,5 @@ export class Effects {
       }
     }
     ctx.globalAlpha = 1;
-  }
-
-  /** Streaks carried by the wind, so that it can be seen. */
-  drawWind(ctx: CanvasRenderingContext2D, cam: Camera, dt: number, windX: number, windY: number): void {
-    const speed = Math.hypot(windX, windY);
-    if (speed < 0.5) return;
-    const left = cam.wx(0) - 3;
-    const right = cam.wx(cam.width) + 3;
-    const bottom = cam.wy(cam.height);
-    const top = cam.wy(0);
-    const wide = right - left;
-    const tall = top - bottom;
-    const want = Math.round(Math.min(70, 16 + speed * 1.8));
-    while (this.streaks.length < want) this.streaks.push({ x: left + this.random() * wide, y: bottom + this.random() * tall, seed: this.random() });
-    this.streaks.length = want;
-    ctx.lineCap = 'round';
-    ctx.lineWidth = Math.max(1, cam.scale * 0.04);
-    for (const st of this.streaks) {
-      const k = 0.7 + st.seed * 0.6;
-      st.x += windX * k * dt;
-      st.y += (windY * k + Math.sin(st.x * 0.6 + st.seed * 20) * 0.6) * dt;
-      if (st.x > right) st.x -= wide;
-      else if (st.x < left) st.x += wide;
-      if (st.y > top) st.y -= tall;
-      else if (st.y < bottom) st.y += tall;
-      const len = Math.min(2.6, 0.05 * speed * k + 0.2);
-      const ux = windX / speed;
-      const uy = windY / speed;
-      ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.55, 0.12 + speed * 0.012) * (0.5 + st.seed * 0.5)})`;
-      ctx.beginPath();
-      ctx.moveTo(cam.sx(st.x), cam.sy(st.y));
-      ctx.lineTo(cam.sx(st.x - ux * len), cam.sy(st.y - uy * len));
-      ctx.stroke();
-    }
   }
 }

@@ -82,6 +82,10 @@ export interface LevelSim {
   wind?: WindDef;
   quake?: QuakeDef;
   gravity?: number;
+  /** Tyre grip relative to a dry road: 1 by default, less on a wet or snowy one. */
+  grip?: number;
+  /** Mass of snow lying on every metre of deck, kg/m. */
+  deckLoad?: number;
   /** Members that belong to the level and cannot be edited. */
   preset?: DesignMember[];
   /** Floats that belong to the level. */

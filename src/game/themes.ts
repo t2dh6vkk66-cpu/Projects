@@ -27,6 +27,13 @@ export interface Theme {
   waterLine: string;
   /** Tint of text and outlines drawn over the scene. */
   ink: string;
+  /** What grows on the banks. */
+  flora: 'round' | 'pine' | 'cactus' | 'cypress' | 'rocks';
+  /** Foliage, from shade to highlight. */
+  canopy: [string, string, string];
+  trunk: string;
+  /** Colours of what a strong wind carries along (leaves, dust, powder snow). */
+  debris: string[] | null;
 }
 
 export const THEMES: Record<ThemeId, Theme> = {
@@ -53,6 +60,10 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterBottom: 'rgba(18, 74, 130, 0.9)',
     waterLine: 'rgba(235, 250, 255, 0.95)',
     ink: '#16324a',
+    flora: 'round',
+    canopy: ['#2f7d3e', '#4aa152', '#7cc46a'],
+    trunk: '#7a5536',
+    debris: ['#7cc46a', '#c9d86a', '#e3b04b'],
   },
   canyon: {
     skyTop: '#f3a65e',
@@ -77,6 +88,10 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterBottom: 'rgba(20, 90, 110, 0.9)',
     waterLine: 'rgba(240, 255, 250, 0.95)',
     ink: '#4a2416',
+    flora: 'cactus',
+    canopy: ['#4f7f3f', '#6b9a4c', '#9bbf6a'],
+    trunk: '#6b4a2f',
+    debris: ['#f0d2a8', '#dba76c', '#c98a52'],
   },
   river: {
     skyTop: '#4aa8d8',
@@ -101,6 +116,10 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterBottom: 'rgba(14, 76, 128, 0.92)',
     waterLine: 'rgba(240, 252, 255, 0.95)',
     ink: '#103a52',
+    flora: 'round',
+    canopy: ['#2c7a4b', '#3f9a5c', '#74c07a'],
+    trunk: '#6d5136',
+    debris: ['#74c07a', '#b8d86a', '#e0c35a'],
   },
   peaks: {
     skyTop: '#51647f',
@@ -125,6 +144,10 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterBottom: 'rgba(30, 70, 110, 0.92)',
     waterLine: 'rgba(240, 250, 255, 0.95)',
     ink: '#1c2a3e',
+    flora: 'pine',
+    canopy: ['#1f4a3a', '#2d6650', '#3f8468'],
+    trunk: '#4a382c',
+    debris: ['#ffffff', '#e8eef5'],
   },
   dusk: {
     skyTop: '#3b2f6b',
@@ -149,6 +172,10 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterBottom: 'rgba(30, 24, 80, 0.92)',
     waterLine: 'rgba(255, 225, 215, 0.95)',
     ink: '#fbe9e2',
+    flora: 'cypress',
+    canopy: ['#2a2147', '#3a2d5e', '#54407f'],
+    trunk: '#231b3a',
+    debris: ['#d9a9c4', '#b98ab0'],
   },
   moon: {
     skyTop: '#05060d',
@@ -173,6 +200,10 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterBottom: 'rgba(0, 0, 0, 0)',
     waterLine: 'rgba(0, 0, 0, 0)',
     ink: '#e8ecf5',
+    flora: 'rocks',
+    canopy: ['#6c717d', '#8a8f9b', '#b5bac4'],
+    trunk: '#6c717d',
+    debris: null,
   },
 };
 
@@ -184,12 +215,31 @@ export const MATERIAL_STYLE = {
   cable: { fill: '#2b303b', edge: '#14171d', accent: '#59606e', width: 0.07 },
 } as const;
 
-/** Colour for a member under load: blue when pulled, red when pushed, amber when bent. */
-export function stressColor(util: number, sign: number): string {
+/**
+ * Colour for a member under load: blue when pulled, red when pushed, amber when bent.
+ * `gain` brightens the colour to make up for the weather's dim light, so that the
+ * colours on screen stay those of the legend.
+ */
+export function stressColor(util: number, sign: number, gain: readonly [number, number, number] | null = null): string {
   const u = Math.max(0, Math.min(1, util));
   // Neutral grey fades into a saturated hue as the member approaches its limit.
-  const mix = (a: number, b: number) => Math.round(a + (b - a) * Math.pow(u, 0.75));
-  if (sign > 0) return `rgb(${mix(196, 20)}, ${mix(204, 110)}, ${mix(214, 255)})`;
-  if (sign < 0) return `rgb(${mix(214, 255)}, ${mix(204, 45)}, ${mix(196, 60)})`;
-  return `rgb(${mix(210, 255)}, ${mix(206, 176)}, ${mix(196, 0)})`;
+  const k = Math.pow(u, 0.75);
+  const from = sign > 0 ? TENSION_FROM : sign < 0 ? COMPRESSION_FROM : BENDING_FROM;
+  const to = sign > 0 ? TENSION_TO : sign < 0 ? COMPRESSION_TO : BENDING_TO;
+  let r = from[0] + (to[0] - from[0]) * k;
+  let g = from[1] + (to[1] - from[1]) * k;
+  let b = from[2] + (to[2] - from[2]) * k;
+  if (gain) {
+    r = Math.min(255, r * gain[0]);
+    g = Math.min(255, g * gain[1]);
+    b = Math.min(255, b * gain[2]);
+  }
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 }
+
+const TENSION_FROM = [196, 204, 214];
+const TENSION_TO = [20, 110, 255];
+const COMPRESSION_FROM = [214, 204, 196];
+const COMPRESSION_TO = [255, 45, 60];
+const BENDING_FROM = [210, 206, 196];
+const BENDING_TO = [255, 176, 0];

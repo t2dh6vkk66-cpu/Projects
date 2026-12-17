@@ -131,6 +131,8 @@ export class World {
   readonly mBroken: Uint8Array;
   /** Index of the design member this member came from. */
   readonly mSource: Int32Array;
+  /** Mass per metre, including the snow a deck member carries, kg/m. */
+  readonly mRho: Float64Array;
 
   // Bending joints: where two deck members meet, the deck is continuous and
   // resists a change of angle between them.
@@ -171,6 +173,8 @@ export class World {
   private readonly forceAlpha: number;
   private readonly hasWind: boolean;
   private readonly water: WaterDef | null;
+  private readonly tireMu: number;
+  private readonly hullMu: number;
 
   private cN = 0;
   private readonly cPen = new Float64Array(6);
@@ -189,6 +193,8 @@ export class World {
     this.forceAlpha = 1 - Math.exp(-this.dt / FORCE_TAU);
     this.hasWind = !!level.wind;
     this.water = level.water ?? null;
+    this.tireMu = TIRE_FRICTION * (level.grip ?? 1);
+    this.hullMu = HULL_FRICTION * (level.grip ?? 1);
 
     const all: DesignMember[] = [...(level.preset ?? []), ...design.members];
     const presetCount = level.preset?.length ?? 0;
@@ -227,6 +233,7 @@ export class World {
     this.mFlags = new Uint8Array(maxMembers);
     this.mBroken = new Uint8Array(maxMembers);
     this.mSource = new Int32Array(maxMembers);
+    this.mRho = new Float64Array(maxMembers);
 
     const index = this.nodeIndex;
     const nodeAt = (px: number, py: number): number => {
@@ -244,6 +251,7 @@ export class World {
     for (const a of level.anchors) this.fixed[nodeAt(a.x, a.y)] = 1;
 
     const seen = new Set<string>();
+    const snow = level.deckLoad ?? 0;
     all.forEach((d, source) => {
       if (d.x1 === d.x2 && d.y1 === d.y2) return;
       const a = nodeAt(d.x1, d.y1);
@@ -268,7 +276,8 @@ export class World {
       this.mMat[m] = mat.index;
       this.mFlags[m] = (mat.deck ? F_DECK : 0) | (mat.tensionOnly ? F_TENSION_ONLY : 0) | (source < presetCount ? F_LOCKED : 0);
       this.mSource[m] = source;
-      const half = (mat.density * len) / 2;
+      this.mRho[m] = mat.density + (mat.deck ? snow : 0);
+      const half = (this.mRho[m] * len) / 2;
       this.gmass[a] += half;
       this.gmass[b] += half;
     });
@@ -809,7 +818,7 @@ export class World {
     v.fy = -spec.mass * g;
     v.tq = 0;
 
-    const target = v.state === 'driving' ? v.cruise : 0;
+    const target = v.state === 'driving' ? Math.min(v.cruise, v.speedLimit) : 0;
     const omegaTarget = (-v.dir * target) / R;
     const travel = 0.22;
     const loadAlpha = this.forceAlpha;
@@ -883,7 +892,7 @@ export class World {
         const ty = -nx;
         const slip = rvx * tx + rvy * ty + R * v.wOmega[i];
         let ft = -v.slipC * slip;
-        const limit = TIRE_FRICTION * N;
+        const limit = this.tireMu * N;
         if (ft > limit) ft = limit;
         else if (ft < -limit) ft = -limit;
         const cx = N * nx + ft * tx;
@@ -944,7 +953,7 @@ export class World {
         const tx = ny;
         const ty = -nx;
         let ft = -hullSlip * (rvx * tx + rvy * ty);
-        const limit = HULL_FRICTION * N;
+        const limit = this.hullMu * N;
         if (ft > limit) ft = limit;
         else if (ft < -limit) ft = -limit;
         const cx = N * nx + ft * tx;
@@ -1115,7 +1124,7 @@ export class World {
     this.breaks.push({ source: this.mSource[m], mode: 'bending', force: moment, capacity: mat.bendMax, t: this.time });
     this.releaseBends(m, j);
 
-    const half = (mat.density * this.mL0[m]) / 2;
+    const half = (this.mRho[m] * this.mL0[m]) / 2;
     const loose = this.nNodes++;
     this.x[loose] = this.x[j];
     this.y[loose] = this.y[j];
@@ -1155,7 +1164,7 @@ export class World {
     this.events.push({ type: 'break', t: this.time, member: m, mat: mat.id, mode, x: midX, y: midY, force });
     this.breaks.push({ source: this.mSource[m], mode, force, capacity, t: this.time });
 
-    const quarter = (mat.density * len0) / 4;
+    const quarter = (this.mRho[m] * len0) / 4;
     const flags = (this.mFlags[m] & (F_DECK | F_TENSION_ONLY)) | F_DEBRIS;
     const ends = [a, b];
     for (let side = 0; side < 2; side++) {
@@ -1192,6 +1201,7 @@ export class World {
       this.mFlags[piece] = flags;
       this.mBroken[piece] = 0;
       this.mSource[piece] = this.mSource[m];
+      this.mRho[piece] = this.mRho[m];
     }
     this.rescaleNode(a);
     this.rescaleNode(b);
@@ -1217,6 +1227,15 @@ export class World {
         }
         continue;
       }
+      // Drivers keep their distance: nobody rams the vehicle in front.
+      let limit = Infinity;
+      for (const o of this.vehicles) {
+        if (o === v || o.dir !== v.dir || o.state === 'failed') continue;
+        const gap = (o.x - v.x) * v.dir - (o.spec.length + v.spec.length) / 2;
+        if (gap < -1 || gap > 14) continue;
+        limit = Math.min(limit, Math.max(0, o.vx * v.dir + (gap - 2.5) * 1.5));
+      }
+      v.speedLimit = limit;
       const along = v.x * v.dir;
       if (along > v.progress + 0.25) {
         v.progress = along;

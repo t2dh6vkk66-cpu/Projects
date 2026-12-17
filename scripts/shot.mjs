@@ -4,6 +4,7 @@
  *   node scripts/shot.mjs --size 844x390 --hash '#/jouer/le-triangle' \
  *        --step 'solve' --step 'test' --step 'wait:2500' --step 'shot:shots/a.png'
  *
+ * Options: --size WxH, --dpr N, --engine chromium|webkit, --storage <json>, --clip x,y,w,h (crop of every shot)
  * Steps: click:<css> | tap:<x>,<y> | drag:<x1>,<y1>,<x2>,<y2> | wait:<ms> |
  *        eval:<js> | solve | test | forward:<seconds> | shot:<file>
  */
@@ -62,7 +63,8 @@ for (const step of steps) {
   else if (kind === 'forward') await page.evaluate((s) => window.__game.fastForward(s), Number(rest));
   else if (kind === 'shot') {
     mkdirSync(dirname(rest), { recursive: true });
-    await page.screenshot({ path: rest });
+    const clip = opt('clip');
+    await page.screenshot({ path: rest, clip: clip ? Object.fromEntries(clip.split(',').map((v, i) => [['x', 'y', 'width', 'height'][i], Number(v)])) : undefined });
     console.log('saved', rest);
   } else throw new Error('unknown step ' + step);
 }
