@@ -909,6 +909,8 @@ export class Game {
     const cam = this.camera;
     if (cam.scale < 12) return;
     for (const v of this.preview.vehicles) {
+      const sx = cam.sx(v.x);
+      if (sx < 30 || sx > cam.width - 30) continue;
       const tonnes = vehicleMass(v.spec) / 1000;
       const label = `${VEHICLE_NAMES[v.spec.id]} · ${tonnes < 1 ? Math.round(tonnes * 1000) + ' kg' : tonnes.toFixed(1).replace('.', ',') + ' t'}`;
       this.pill(ctx, label, cam.sx(v.x), cam.sy(v.y + v.spec.bodyTop) - 18, 'rgba(22, 28, 40, 0.78)', '#fff', 12);

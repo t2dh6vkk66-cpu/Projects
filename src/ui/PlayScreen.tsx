@@ -696,7 +696,7 @@ function ResultPanel({
               <span>{lessonIsNew ? 'Nouvelle page du carnet : ' : 'Carnet : '}{lesson.title}</span>
             </button>
           )}
-          <div class="row">
+          <div class="row actions">
             <button class="btn ghost" onClick={onEdit}>
               <IconPencil size={18} /> Améliorer
             </button>
@@ -736,7 +736,7 @@ function ResultPanel({
             <p>Rien n’a cassé : c’est la route elle-même qui n’est pas praticable. Vérifie qu’elle relie bien les deux rives, sans trou ni pente trop raide.</p>
           </div>
         )}
-        <div class="row">
+        <div class="row actions">
           <button class="btn ghost" onClick={() => onReplay(true)}>
             <IconReplay size={18} /> Ralenti
           </button>

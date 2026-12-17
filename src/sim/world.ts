@@ -1238,7 +1238,7 @@ export class World {
       }
       if (!reason && v.y < this.failY) reason = 'fall';
       if (!reason && v.flippedTime > 1.5) reason = 'flipped';
-      if (!reason && t - v.progressTime > 7) reason = 'stuck';
+      if (!reason && t - v.progressTime > 5) reason = 'stuck';
       if (reason) {
         v.state = 'failed';
         this.events.push({ type: 'fail', t, vehicle: v.index, reason });

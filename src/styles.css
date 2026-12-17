@@ -1165,6 +1165,20 @@ dd {
   font-weight: 700;
 }
 
+.row.actions {
+  position: sticky;
+  bottom: -20px;
+  margin: 0 -22px -20px;
+  padding: 10px 22px 18px;
+  background: linear-gradient(rgba(255, 255, 255, 0), #fff 28%);
+  flex-wrap: nowrap;
+}
+
+.row.actions .btn {
+  padding: 0 14px;
+  flex: 1 1 auto;
+}
+
 /* Lesson */
 
 .lesson {
@@ -1629,8 +1643,58 @@ dd {
   }
 
   .star svg {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .result {
+    width: min(700px, 100%);
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    column-gap: 16px;
+    align-items: start;
+  }
+
+  .result > h2,
+  .result > .stars,
+  .result > .stats,
+  .result > p {
+    grid-column: 1;
+  }
+
+  .result > .checks,
+  .result > .diagnosis {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+  }
+
+  .result > .lesson-link,
+  .result > .row.actions {
+    grid-column: 1 / -1;
+  }
+
+  .result .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .result .checks li:first-child,
+  .result .diagnosis {
+    margin-right: 44px;
+  }
+
+  .result .stats div:last-child {
+    display: none;
+  }
+
+  .row.actions {
+    bottom: -16px;
+    margin: 0 -18px -16px;
+    padding: 8px 18px 14px;
+  }
+
+  .checks li {
+    padding: 6px 10px;
+    font-size: 0.88rem;
   }
 
   .home {

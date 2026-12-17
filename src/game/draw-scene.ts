@@ -90,6 +90,8 @@ export class Scenery {
         const b = poly[(i + 1) % poly.length];
         if (b.x - a.x <= 0.01) continue;
         if (Math.abs(b.y - a.y) > (b.x - a.x) * 1.2) continue;
+        // Nothing grows on a river bed.
+        if (level.water && Math.max(a.y, b.y) < level.water.level + 0.3) continue;
         tops.push(a.x, a.y, b.x, b.y);
         if (drive.some((x) => x >= a.x && x <= b.x) && Math.abs(b.y - a.y) < 0.6 * (b.x - a.x)) {
           this.roadEdges.push(a.x, a.y, b.x, b.y);
@@ -122,7 +124,7 @@ export class Scenery {
 
     const sunX = theme.sunX * w - cam.cx * cam.scale * 0.02;
     const sunY = theme.sunY * h + cam.cy * cam.scale * 0.02;
-    const sunR = Math.max(22, Math.min(w, h) * 0.055);
+    const sunR = Math.max(20, Math.min(w, h) * 0.045);
     const glow = ctx.createRadialGradient(sunX, sunY, sunR * 0.6, sunX, sunY, sunR * 4.5);
     glow.addColorStop(0, theme.sunGlow);
     glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
