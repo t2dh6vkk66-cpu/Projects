@@ -232,6 +232,32 @@ const FIGURES: Record<string, () => JSX.Element> = {
       </Label>
     </Frame>
   ),
+  composition: () => (
+    <Frame>
+      <path d="M40 112L96 40L152 62L96 134Z" fill="rgba(47, 111, 237, 0.07)" stroke={INK} stroke-width="1.5" stroke-dasharray="5 5" opacity="0.5" />
+      <Arrow x1={40} y1={112} x2={92} y2={45} color={PULL} />
+      <Arrow x1={40} y1={112} x2={91} y2={132} color={PULL} />
+      <Arrow x1={40} y1={112} x2={145} y2={64} color={LOAD} width={5} />
+      <Joint x={40} y={112} />
+      <Label x={100} y={100} color={LOAD} size={11} anchor="start">
+        résultante
+      </Label>
+      <Bar x1={236} y1={134} x2={236} y2={30} color={STEEL} width={8} />
+      <Support x={236} y={136} />
+      <Arrow x1={236} y1={32} x2={190} y2={78} color={PULL} width={3.5} />
+      <Arrow x1={236} y1={32} x2={282} y2={78} color={PULL} width={3.5} />
+      <Arrow x1={236} y1={22} x2={198} y2={22} color={OK} width={3} />
+      <Arrow x1={236} y1={22} x2={274} y2={22} color={OK} width={3} />
+      <Arrow x1={236} y1={40} x2={236} y2={92} color={PUSH} width={5} />
+      <Joint x={236} y={32} />
+      <Label x={236} y={12} color={OK} size={11}>
+        s’annulent
+      </Label>
+      <Label x={246} y={112} color={PUSH} size={11} anchor="start">
+        s’ajoutent
+      </Label>
+    </Frame>
+  ),
   suspendu: () => (
     <Frame>
       <Bar x1={70} y1={126} x2={70} y2={24} color={STEEL} width={7} />

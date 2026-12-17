@@ -314,6 +314,50 @@ function leMat(): LevelDef {
       'Du sommet : un hauban vers chaque rive et vers les joints à 2, 4 et 6 m de chaque rive. Du milieu du mât : un hauban vers les deux joints les plus proches, de chaque côté.',
     ],
     solution: b.build(),
+    lesson: 'composition',
+    ...sky.clear(),
+    theme: 'canyon',
+  };
+}
+
+function lePontSuspendu(): LevelDef {
+  const anchors = points([0, 0], [24, 0], [-1, 5], [25, 5]);
+  const cable: [number, number][] = [
+    [2, 3],
+    [4, 3],
+    [6, 2],
+    [8, 1],
+    [10, 1],
+    [12, 1],
+  ];
+  const b = new Blueprint(anchors).road(0, 0, 24, 0).cable([-1, 5], ...cable);
+  for (const [x, y] of cable) b.cable([x, y], [x, 0]);
+  for (let x = 0; x < 12; x += 2) b.wood([x, 0], [x + 1, -1], [x + 2, 0]);
+  b.wood([1, -1], [3, -1], [5, -1], [7, -1], [9, -1], [11, -1], [13, -1]);
+  b.mirror(12);
+  return {
+    id: 'le-pont-suspendu',
+    world: 2,
+    name: 'Le pont suspendu',
+    concept: 'Câble porteur et poutre de rigidité',
+    brief:
+      'Vingt-quatre mètres, et rien au milieu : ni piton, ni îlot. Tends un grand câble d’une falaise à l’autre et suspends-y le tablier. Attention : un câble est souple, il change de forme sous chaque roue.',
+    terrain: [ground([0, 0], [0.5, -8], [0, -34], [24, -34], [23.5, -8], [24, 0])],
+    backdrop: [mesa('left', 0), mesa('right', 24)],
+    anchors,
+    vehicles: [car(-5, 37), van(-13, 30)],
+    bounds,
+    view: viewBox(-7, 31, -4, 7),
+    axis: 12,
+    materials: ['road', 'wood', 'cable'],
+    budget: 18500,
+    expertBudget: 16000,
+    hints: [
+      'Tire un câble porteur d’un ancrage haut à l’autre, par tronçons de 2 m, en le laissant pendre jusqu’à 1 m du tablier au milieu. Relie chacun de ses joints au tablier par un câble vertical : ce sont les suspentes.',
+      'Teste : sous la voiture, le câble se creuse d’un côté et se relève de l’autre, et le tablier se tord jusqu’à casser. Il lui manque une poutre de rigidité : un petit treillis, qui répartit le poids de chaque roue sur plusieurs suspentes.',
+      'Le câble porteur passe à 3, 3, 2, 1, 1 et 1 m au-dessus du tablier, tous les 2 m en allant de chaque falaise vers le milieu, avec une suspente verticale sous chaque joint. Sous le tablier, un treillis en bois de 1 m de haut : un V sous chaque tronçon, pointes reliées par une membrure.',
+    ],
+    solution: b.build(),
     lesson: 'suspendu',
     ...sky.clear(),
     theme: 'canyon',
@@ -741,6 +785,7 @@ export const LEVELS: LevelDef[] = [
   poidsLourd(),
   lesFalaises(),
   leMat(),
+  lePontSuspendu(),
   lArche(),
   lePorteAFaux(),
   archimede(),

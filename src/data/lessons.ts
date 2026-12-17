@@ -107,6 +107,18 @@ export const LESSONS: Lesson[] = [
     didYouKnow: 'Le viaduc de Millau est suspendu à 154 haubans ; ses pylônes culminent à 343 m, plus haut que la tour Eiffel.',
   },
   {
+    id: 'composition',
+    title: 'Composer les forces',
+    summary: 'Deux forces en valent une troisième.',
+    body: [
+      'Une force a une direction autant qu’une intensité : on la dessine par une flèche. Deux forces qui tirent sur le même point se combinent en une seule, leur résultante, que l’on obtient en mettant les deux flèches bout à bout.',
+      'À l’inverse, toute force oblique se décompose en une part horizontale et une part verticale. Un hauban incliné fait donc deux choses à la fois : il soulève le tablier, et il tire le haut du mât vers le côté.',
+      'Au sommet d’un mât, les haubans de gauche et ceux de droite tirent en sens opposés. Leurs parts horizontales s’annulent ; leurs parts verticales s’ajoutent et compriment le mât. Si un côté tire plus fort, parce qu’un véhicule s’y engage, le mât penche… sauf si un hauban de retenue rétablit l’équilibre.',
+    ],
+    takeaway: 'À l’équilibre, la somme des forces sur chaque joint est nulle : ce qui tire d’un côté doit être repris de l’autre.',
+    didYouKnow: 'C’est en composant ainsi les forces, joint après joint, sur de grandes feuilles de dessin, que les ingénieurs d’Eiffel ont calculé les efforts dans chaque barre de la tour.',
+  },
+  {
     id: 'suspendu',
     title: 'Le pont suspendu',
     summary: 'Un câble porteur, des suspentes, un tablier raide.',

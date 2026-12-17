@@ -11,6 +11,7 @@ class Sfx {
   private engine: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
   private wind: { gain: GainNode; filter: BiquadFilterNode; src: AudioBufferSourceNode } | null = null;
   private rain: { gain: GainNode } | null = null;
+  private rumble: { gain: GainNode } | null = null;
   private lapping: { gain: GainNode } | null = null;
   private birds = 0;
   private ambience: { birds: boolean; water: boolean } | null = null;
@@ -59,6 +60,7 @@ class Sfx {
       this.stopEngine();
       this.setWind(0);
       this.setRain(0);
+      this.setQuake(0);
       this.applyAmbience();
     } else {
       this.unlock();
@@ -273,6 +275,18 @@ class Sfx {
     }
     if (!this.ctx) return;
     this.rain.gain.gain.setTargetAtTime(this.enabled ? level * 0.11 : 0, this.ctx.currentTime, 0.5);
+  }
+
+  /** The ground's rumble during an earthquake; `level` follows the strength of the shaking, 0 to 1. */
+  setQuake(level: number): void {
+    if (!this.rumble) {
+      if (level <= 0) return;
+      const deep = this.loop('lowpass', 110, 0.7);
+      if (!deep) return;
+      this.rumble = { gain: deep.gain };
+    }
+    if (!this.ctx) return;
+    this.rumble.gain.gain.setTargetAtTime(this.enabled ? level * 0.7 : 0, this.ctx.currentTime, 0.15);
   }
 
   /** Thunder: a crack if the strike is close, then a long rolling rumble. */

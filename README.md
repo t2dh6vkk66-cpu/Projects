@@ -6,7 +6,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 
 ## Ce qu’il contient
 
-- **21 niveaux, 5 mondes** : les bases (appuis, flexion, triangles, treillis, flambement), l’acier et les câbles (haubans, arc, porte-à-faux), l’eau (flotteurs, houle, chenal de navigation), les sommets (vent, neige, orage), puis des défis (saut, séisme, Lune, grand pont).
+- **22 niveaux, 5 mondes** : les bases (appuis, flexion, triangles, treillis, flambement), l’acier et les câbles (haubans, pont suspendu, arc, porte-à-faux), l’eau (flotteurs, houle, chenal de navigation), les sommets (vent, neige, orage), puis des défis (saut, séisme, Lune, grand pont).
 - **Un atelier libre** : on choisit le site (ravin, canyon, fleuve), la portée (8 à 30 m), la météo et les véhicules, sans budget ni étoiles.
 - **Une météo qui compte** : beau temps, nuages, grand vent, pluie, orage, neige. Elle change le décor (ciel, lumière, nuages, pluie ou neige inclinées par le vent, éclairs, arbres et manche à air qui plient, phares, neige au sol), le son, et la physique :
   - le vent pousse sur chaque barre, par rafales ;
@@ -16,7 +16,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 - **5 véhicules**, du scooter (186 kg) à l’autobus (12,9 t), qui gardent leurs distances.
 - **3 étoiles par niveau** : traverser dans le budget, sans rien casser, et pour un coût d’expert.
 - **3 indices progressifs par niveau**, le dernier pouvant afficher le plan d’un pont qui marche.
-- **Un carnet de l’ingénieur** : 17 leçons illustrées, débloquées au fil des niveaux.
+- **Un carnet de l’ingénieur** : 18 leçons illustrées, débloquées au fil des niveaux.
 - Pendant un test : ralenti, pause, accéléré, vue des efforts, flèches des forces (poids des essieux, réactions des appuis), sonde pour lire l’effort dans une barre.
 - Pendant la construction : gomme, déplacement des joints, miroir, annuler / rétablir, tronçonnage automatique des longues barres.
 

@@ -193,6 +193,7 @@ export class Game {
     sfx.stopEngine();
     sfx.setWind(0);
     sfx.setRain(0);
+    sfx.setQuake(0);
     sfx.setAmbience(null);
   }
 
@@ -890,11 +891,14 @@ export class Game {
 
     const q = level.quake;
     cam.shake = 0;
+    let shaking = 0;
     if (world && q && simTime > q.start && simTime < q.start + q.duration) {
       const u = (simTime - q.start) / q.duration;
       const om = 2 * Math.PI * q.freq;
-      cam.shake = ((q.accel * Math.sin(Math.PI * u) ** 2) / (om * om)) * Math.sin(om * (simTime - q.start)) * 6;
+      shaking = Math.sin(Math.PI * u) ** 2;
+      cam.shake = ((q.accel * shaking) / (om * om)) * Math.sin(om * (simTime - q.start)) * 6;
     }
+    if (q && this.tick % 4 === 0) sfx.setQuake(this.paused.value ? 0 : shaking);
 
     if (this.tick % 8 === 1) {
       this.rainSurfaces(world);
