@@ -62,18 +62,15 @@ export function sandboxLevel(input: SandboxConfig): LevelDef {
   const weather = conditions(cfg.weather);
   const rough = cfg.weather === 'storm' || cfg.weather === 'wind';
 
-  // The convoy: the lightest vehicle leads, the others queue behind it.
+  // The convoy: the lightest vehicle leads, the others queue behind it. Each
+  // one has arrived once it is wholly past the finish line, 5 m beyond the bridge.
   const vehicles: VehicleSpawn[] = [];
   let x = -2;
-  let goal = span + 5;
-  for (const type of cfg.vehicles.slice().reverse()) goal += VEHICLE_SPECS[type].length + 2.5;
   cfg.vehicles.forEach((type, i) => {
     const length = VEHICLE_SPECS[type].length;
     x -= length / 2;
-    goal -= length / 2 + (i === 0 ? 0 : 2.5);
-    vehicles.push({ type, x: Math.round(x * 10) / 10, goalX: Math.round(goal * 10) / 10, delay: i * 0.5 });
+    vehicles.push({ type, x: Math.round(x * 10) / 10, goalX: span + 5 + length / 2, delay: i * 0.5 });
     x -= length / 2 + 3;
-    goal -= length / 2;
   });
 
   const base = {
@@ -97,7 +94,7 @@ export function sandboxLevel(input: SandboxConfig): LevelDef {
   if (cfg.site === 'canyon') {
     return {
       ...base,
-      terrain: [ground([0, 0], [0, -5], [0.6, -10], [0, -18], [span, -18], [span - 0.6, -10], [span, -5], [span, 0])],
+      terrain: [ground([0, 0], [0, -5], [0.6, -10], [0, -34], [span, -34], [span - 0.6, -10], [span, -5], [span, 0])],
       backdrop: [mesa('left', 0), mesa('right', span)],
       anchors: points([0, 0], [span, 0], [-1, 5], [span + 1, 5], [0, -4], [span, -4]),
       view: viewBox(-7, span + 7, -6, 8),

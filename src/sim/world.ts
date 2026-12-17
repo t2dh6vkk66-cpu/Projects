@@ -373,6 +373,21 @@ export class World {
       this.vehicles.push(v);
     });
     this.failY = level.failY ?? (isFinite(spawnGround) ? spawnGround - 4.5 : level.bounds.minY - 5);
+
+    // Once across, vehicles drive on and pull over one behind the other, the
+    // last of the convoy just past the finish line: the bridgehead stays clear.
+    for (const dir of [1, -1] as const) {
+      const convoy = this.vehicles.filter((v) => v.dir === dir).sort((a, b) => (a.x - b.x) * dir);
+      if (!convoy.length) continue;
+      let line = Infinity;
+      for (const v of convoy) line = Math.min(line, v.goalX * dir);
+      let at = line + 6;
+      for (const v of convoy) {
+        at += v.spec.length / 2;
+        v.parkX = Math.max(at, v.goalX * dir + 2) * dir;
+        at = v.parkX * dir + v.spec.length / 2 + 3.5;
+      }
+    }
   }
 
   private setDamping(m: number): void {
@@ -818,7 +833,8 @@ export class World {
     v.fy = -spec.mass * g;
     v.tq = 0;
 
-    const target = v.state === 'driving' ? Math.min(v.cruise, v.speedLimit) : 0;
+    const rolling = v.state === 'driving' || (v.state === 'arrived' && (v.parkX - v.x) * v.dir > 0);
+    const target = rolling ? Math.min(v.cruise, v.speedLimit) : 0;
     const omegaTarget = (-v.dir * target) / R;
     const travel = 0.22;
     const loadAlpha = this.forceAlpha;
@@ -1214,19 +1230,7 @@ export class World {
     const interval = 16 * this.dt;
     let arrived = 0;
     for (const v of this.vehicles) {
-      if (v.state === 'arrived') {
-        arrived++;
-        continue;
-      }
       if (v.state === 'failed') continue;
-      if (v.state === 'waiting') {
-        if (t >= v.startTime) {
-          v.state = 'driving';
-          v.progressTime = t;
-          this.events.push({ type: 'depart', t, vehicle: v.index });
-        }
-        continue;
-      }
       // Drivers keep their distance: nobody rams the vehicle in front.
       let limit = Infinity;
       for (const o of this.vehicles) {
@@ -1236,6 +1240,18 @@ export class World {
         limit = Math.min(limit, Math.max(0, o.vx * v.dir + (gap - 2.5) * 1.5));
       }
       v.speedLimit = limit;
+      if (v.state === 'arrived') {
+        arrived++;
+        continue;
+      }
+      if (v.state === 'waiting') {
+        if (t >= v.startTime) {
+          v.state = 'driving';
+          v.progressTime = t;
+          this.events.push({ type: 'depart', t, vehicle: v.index });
+        }
+        continue;
+      }
       const along = v.x * v.dir;
       if (along > v.progress + 0.25) {
         v.progress = along;

@@ -230,9 +230,10 @@ export class Scenery {
       this.plant(rnd);
       const wind = level.wind;
       if (wind && Math.abs(wind.speed) >= 8 && look.kind !== 'space') {
-        const x = gapMin - 1.6;
+        // On the far bank, between the bridge and the finish flag: clear of the waiting vehicles.
+        const x = gapMax + 1.1;
         const y = this.groundAt(x);
-        if (isFinite(y) && !this.behindBackdrop(x)) this.sock = { x, y };
+        if (isFinite(y)) this.sock = { x, y };
       }
     }
   }

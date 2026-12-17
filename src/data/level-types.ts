@@ -54,13 +54,28 @@ export interface WorldDef {
   theme: ThemeId;
 }
 
-/** Ground surface from left to right, closed far below and far to the sides. */
+/**
+ * Ground surface from left to right, closed far below and far to the sides.
+ * The flat floor of a deep gorge is roughened into rubble, so that it does not
+ * look ruled when the camera shows it.
+ */
 export function ground(...pts: [number, number][]): Vec2[] {
   const first = pts[0];
   const last = pts[pts.length - 1];
+  const surface: Vec2[] = [];
+  pts.forEach(([x, y], i) => {
+    surface.push({ x, y });
+    const next = pts[i + 1];
+    if (!next || next[1] !== y || y > -9 || next[0] - x < 4) return;
+    const steps = Math.round((next[0] - x) / 2.2);
+    for (let k = 1; k < steps; k++) {
+      const px = x + ((next[0] - x) * k) / steps;
+      surface.push({ x: Math.round(px * 10) / 10, y: Math.round((y - 0.5 + 0.9 * Math.sin(px * 1.7 + y) + 0.5 * Math.sin(px * 3.1)) * 10) / 10 });
+    }
+  });
   return [
     { x: first[0] - 120, y: first[1] },
-    ...pts.map(([x, y]) => ({ x, y })),
+    ...surface,
     { x: last[0] + 120, y: last[1] },
     { x: last[0] + 120, y: -80 },
     { x: first[0] - 120, y: -80 },

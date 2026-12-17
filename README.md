@@ -1,19 +1,57 @@
 # L’Atelier des Ponts
 
-Un jeu de construction de ponts pour apprendre la mécanique des forces. Il se joue au doigt sur iPhone et iPad (et à la souris sur ordinateur), dans le navigateur ou installé sur l’écran d’accueil, avec ou sans connexion.
+Un jeu de construction de ponts pour apprendre la mécanique des forces. C’est une application pour iPad et iPhone (Android possible avec le même code) : elle se joue au doigt, en plein écran, sans connexion.
 
-Le joueur dessine un pont barre par barre, lance des véhicules dessus et regarde, en couleurs, où passent les efforts : bleu pour la traction, rouge pour la compression, orange pour la flexion. Quand ça casse, le jeu montre la pièce qui a cédé la première et explique pourquoi.
+Le joueur dessine un pont barre par barre, lance des véhicules dessus et regarde, en couleurs, où passent les efforts : bleu pour la traction, rouge pour la compression, orange pour la flexion. Quand ça casse, le jeu ralentit, montre la pièce qui a cédé la première et explique pourquoi.
 
 ## Ce qu’il contient
 
-- **20 niveaux, 5 mondes** : les bases (appuis, flexion, triangles, treillis, flambement), l’acier et les câbles (haubans, arc, porte-à-faux), l’eau (flotteurs, houle, chenal de navigation), le vent, puis des défis (saut, séisme, Lune, grand pont).
-- **4 matériaux** : tablier, bois, acier, câble — plus des flotteurs dans les niveaux d’eau.
-- **5 véhicules**, du scooter (190 kg) à l’autobus (12,9 t).
+- **21 niveaux, 5 mondes** : les bases (appuis, flexion, triangles, treillis, flambement), l’acier et les câbles (haubans, arc, porte-à-faux), l’eau (flotteurs, houle, chenal de navigation), les sommets (vent, neige, orage), puis des défis (saut, séisme, Lune, grand pont).
+- **Un atelier libre** : on choisit le site (ravin, canyon, fleuve), la portée (8 à 30 m), la météo et les véhicules, sans budget ni étoiles.
+- **Une météo qui compte** : beau temps, nuages, grand vent, pluie, orage, neige. Elle change le décor (ciel, lumière, nuages, pluie ou neige inclinées par le vent, éclairs, arbres et manche à air qui plient, phares, neige au sol), le son, et la physique :
+  - le vent pousse sur chaque barre, par rafales ;
+  - la neige ajoute son poids sur chaque mètre de tablier ;
+  - la pluie et la neige réduisent l’adhérence des pneus.
+- **4 matériaux** : tablier, bois, acier, câble — plus des flotteurs sur l’eau.
+- **5 véhicules**, du scooter (186 kg) à l’autobus (12,9 t), qui gardent leurs distances.
 - **3 étoiles par niveau** : traverser dans le budget, sans rien casser, et pour un coût d’expert.
 - **3 indices progressifs par niveau**, le dernier pouvant afficher le plan d’un pont qui marche.
-- **Un carnet de l’ingénieur** : 16 leçons illustrées, débloquées au fil des niveaux.
+- **Un carnet de l’ingénieur** : 17 leçons illustrées, débloquées au fil des niveaux.
 - Pendant un test : ralenti, pause, accéléré, vue des efforts, flèches des forces (poids des essieux, réactions des appuis), sonde pour lire l’effort dans une barre.
 - Pendant la construction : gomme, déplacement des joints, miroir, annuler / rétablir, tronçonnage automatique des longues barres.
+
+## L’application iPad et iPhone
+
+Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://capacitorjs.com) l’embarque dans une application native. Le projet Xcode est dans `ios/`. Il masque la barre d’état, garde une copie de la progression dans les préférences de l’appareil et fait vibrer les iPhone quand une barre se pose ou casse.
+
+Le projet Xcode a été généré sur Linux, où Xcode n’existe pas : il n’a encore jamais été compilé. C’est le modèle standard de Capacitor 9, avec l’icône, l’écran de lancement et quelques réglages.
+
+### L’installer sur un iPad depuis un Mac
+
+Il faut un Mac avec Xcode (gratuit sur le Mac App Store), [Node.js 24](https://nodejs.org) ou plus récent, un câble, et un identifiant Apple. L’iPad doit être sous iPadOS 16 ou plus récent.
+
+```bash
+git clone https://origin.cursor.com/git/h-teisseire/tmp-df54d1206d244506.git atelier-des-ponts
+cd atelier-des-ponts
+git checkout cursor/bridge-builder-game-0bee
+npm install
+npm run ios        # construit le jeu, le copie dans le projet iOS et ouvre Xcode
+```
+
+Dans Xcode :
+
+1. Cliquer sur **App** en haut de la colonne de gauche, puis sur l’onglet **Signing & Capabilities**. Cocher *Automatically manage signing* et choisir son identifiant Apple dans **Team** (*Add an Account…* la première fois). Si Xcode refuse l’identifiant de l’application, le changer dans **Bundle Identifier**, par exemple `com.monnom.atelierdesponts`.
+2. Brancher l’iPad, accepter « Faire confiance à cet ordinateur », puis le choisir comme destination dans la barre du haut.
+3. Sur l’iPad, activer le mode développeur : Réglages → Confidentialité et sécurité → Mode développeur. L’iPad redémarre.
+4. Cliquer sur ▶. Au premier lancement, autoriser le développeur sur l’iPad : Réglages → Général → VPN et gestion de l’appareil.
+
+Avec un identifiant Apple gratuit, l’application fonctionne sept jours ; il suffit de la relancer depuis Xcode pour repartir. Avec le programme pour développeurs d’Apple (99 € par an), elle est valable un an et peut être distribuée par TestFlight puis sur l’App Store.
+
+Après chaque modification du jeu : `npm run ios:sync`, puis ▶ dans Xcode.
+
+### Android
+
+`npm install @capacitor/android`, `npx cap add android`, puis `npx cap sync android` : le même code donne une application Android. Rien d’autre n’est à changer, mais cela n’a pas été essayé.
 
 ## La physique
 
@@ -26,32 +64,41 @@ Le moteur est écrit pour ce jeu (`src/sim`). Il n’utilise aucune bibliothèqu
 - Les véhicules sont des corps rigides sur roues suspendues, avec pneus élastiques et frottement.
 - Eau : poussée d’Archimède sur les flotteurs, les barres et les véhicules ; traînée ; houle.
 - Vent : pression dynamique ½·ρ·C·v² sur chaque barre, avec rafales.
+- Neige : masse ajoutée à chaque mètre de tablier. Pluie et neige : coefficient de frottement des pneus réduit.
 - Séisme : forces d’inertie dans le repère du sol.
 - Intégration à pas fixe de 1/2400 s : le même pont donne toujours le même résultat.
 
-Les tests (`npm test`) comparent le moteur à des résultats connus : méthode des nœuds, méthode des déplacements sur un treillis Warren, tension d’un câble selon sa flèche, charge critique d’Euler, moment W·L/4 d’une poutre, période et énergie d’un pendule, trajectoire parabolique, poussée d’Archimède, pression du vent. Ils vérifient aussi que chaque niveau est résolu par son pont de référence, et qu’un tablier nu n’y suffit pas.
+Les tests (`npm test`) comparent le moteur à des résultats connus : méthode des nœuds, méthode des déplacements sur un treillis Warren, tension d’un câble selon sa flèche, charge critique d’Euler, moment W·L/4 d’une poutre, période et énergie d’un pendule, trajectoire parabolique, poussée d’Archimède, pression du vent, poids de la neige repris par les appuis, accélération limitée à µ·g sur route mouillée. Ils vérifient aussi que chaque niveau est résolu par son pont de référence, qu’un tablier nu n’y suffit pas, que la météo affichée et la météo simulée concordent, et que tous les sites de l’atelier libre sont praticables.
 
 ## Développement
 
 ```bash
 npm install
-npm run dev            # serveur de développement sur http://127.0.0.1:5173
-npm test               # tests de la physique et des niveaux
+npm run dev            # le jeu dans un navigateur, sur http://127.0.0.1:5173 : pratique pour développer
+npm test               # tests de la physique, des niveaux et de l'atelier
 npm run build          # vérification des types puis build de production dans dist/
 npm run verify-levels  # résultat du pont de référence de chaque niveau
+npm run ios:sync       # build, puis copie dans le projet iOS (Node 24 ou plus récent)
 ```
 
-`npx tsx scripts/verify-levels.ts <id> prune` cherche un pont moins cher pour un niveau, en retirant des barres une à une ; c’est ce qui a servi à fixer les budgets d’expert.
+Outils de mise au point, dans `scripts/` :
+
+- `npx tsx scripts/verify-levels.ts <id> prune` cherche un pont moins cher pour un niveau, en retirant des barres une à une ; c’est ce qui a servi à fixer les budgets d’expert.
+- `node scripts/shot.mjs` prend des captures du jeu dans un navigateur sans affichage (Chromium ou WebKit), `node scripts/sheet.mjs` en assemble plusieurs en une planche.
+- `node scripts/perf.mjs` mesure le temps de dessin d’une image, niveau par niveau.
+- `node scripts/make-icons.mjs` régénère l’icône et l’écran de lancement à partir de `public/icons/icon.svg`.
 
 ## Organisation du code
 
 | Dossier | Contenu |
 | --- | --- |
 | `src/sim` | Moteur physique, sans dépendance au navigateur |
-| `src/data` | Niveaux, leçons |
-| `src/game` | Rendu sur canvas, caméra, éditeur, contrôleur de partie |
+| `src/data` | Niveaux, météo, atelier libre, leçons |
+| `src/game` | Rendu sur canvas (décor, météo, structure, véhicules), caméra, éditeur, contrôleur de partie |
 | `src/ui` | Écrans et interface (Preact) |
 | `src/audio` | Sons synthétisés avec Web Audio |
 | `src/state` | Progression enregistrée sur l’appareil |
-| `tests` | Tests de la physique et des niveaux |
-| `scripts` | Outils de mise au point des niveaux |
+| `src/native.ts` | Ce qui dépend de l’application native : vibrations, sauvegarde, cycle de vie |
+| `ios` | Projet Xcode (Capacitor) |
+| `tests` | Tests de la physique, des niveaux et de l’atelier |
+| `scripts` | Outils de mise au point |

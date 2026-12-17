@@ -266,7 +266,7 @@ function lesFalaises(): LevelDef {
     concept: 'Les câbles',
     brief:
       'Le canyon est sans fond, mais deux ancrages sont scellés en haut des falaises. Voici le câble : léger, solide, et il peut être très long. Mais il ne sait que tirer. Suspends le tablier par le dessus !',
-    terrain: [ground([0, 0], [0.5, -8], [0, -16], [14, -16], [13.5, -8], [14, 0])],
+    terrain: [ground([0, 0], [0.5, -8], [0, -34], [14, -34], [13.5, -8], [14, 0])],
     backdrop: [mesa('left', 0), mesa('right', 14)],
     anchors,
     vehicles: [car(-5, 26), van(-13, 19)],
@@ -299,7 +299,7 @@ function leMat(): LevelDef {
     concept: 'Le pont à haubans',
     brief:
       'Vingt mètres, et pour seul appui une aiguille rocheuse au milieu. Dresse un mât d’acier dessus et suspends le tablier à des haubans, de part et d’autre. Un mât ne tient debout que s’il est retenu des deux côtés.',
-    terrain: [ground([0, 0], [0.5, -7], [0, -16], [8, -16], [9, -3], [11, -3], [12, -16], [20, -16], [19.5, -7], [20, 0])],
+    terrain: [ground([0, 0], [0.5, -7], [0, -34], [8, -34], [9, -3], [11, -3], [12, -34], [20, -34], [19.5, -7], [20, 0])],
     anchors,
     vehicles: [car(-5, 32), van(-13, 25)],
     bounds,
@@ -369,7 +369,7 @@ function lePorteAFaux(): LevelDef {
     concept: 'Moment et bras de levier',
     brief:
       'La rive droite est en roche friable : impossible d’y sceller quoi que ce soit. Tout le pont doit tenir depuis la gauche, comme un plongeoir. Son extrémité s’arrêtera juste avant l’autre rive.',
-    terrain: [ground([0, 0], [0, -4], [0.6, -9], [0, -16], [10.3, -16], [10.8, -7], [10.3, 0])],
+    terrain: [ground([0, 0], [0, -4], [0.6, -9], [0, -34], [10.3, -34], [10.8, -7], [10.3, 0])],
     backdrop: [mesa('left', 0)],
     anchors,
     vehicles: [car(-5, 23), van(-13, 16)],
@@ -506,7 +506,7 @@ function laPasserelle(): LevelDef {
     concept: 'Le vent',
     brief:
       'Deux scooters, c’est léger : un simple ruban de tablier les porterait. Mais ici le vent souffle en rafales à plus de 100 km/h. Il soulève le tablier, le rabat, le secoue. Un câble ne retient que dans un sens…',
-    terrain: [ground([0, 0], [0, -5], [0.6, -10], [0, -18], [20, -18], [19.4, -10], [20, -5], [20, 0])],
+    terrain: [ground([0, 0], [0, -5], [0.6, -10], [0, -34], [20, -34], [19.4, -10], [20, -5], [20, 0])],
     backdrop: [mesa('left', 0), mesa('right', 20)],
     anchors,
     vehicles: [scooter(-3, 28), scooter(-7, 24, 2)],
@@ -573,7 +573,7 @@ function coupDeVent(): LevelDef {
     concept: 'Haubaner dans les deux sens',
     brief:
       'Tu connais ce site : une aiguille au milieu, vingt mètres à franchir. Mais nous voilà en altitude, en pleine tempête. Un pont à haubans léger s’envolerait. À toi de le retenir… ou de bâtir plus lourd et plus raide.',
-    terrain: [ground([0, 0], [0, -5], [0.5, -9], [0, -16], [8, -16], [9, -3], [11, -3], [12, -16], [20, -16], [19.5, -9], [20, -5], [20, 0])],
+    terrain: [ground([0, 0], [0, -5], [0.5, -9], [0, -34], [8, -34], [9, -3], [11, -3], [12, -34], [20, -34], [19.5, -9], [20, -5], [20, 0])],
     anchors,
     vehicles: [car(-5, 32), van(-13, 25)],
     bounds,
@@ -606,7 +606,7 @@ function leSaut(): LevelDef {
     concept: 'La trajectoire',
     brief:
       'Une ligne à haute tension traverse le milieu du canyon : interdiction d’y construire. Reste une solution de cascadeur. La voiture arrive lancée à près de 60 km/h : donne-lui un tremplin, la pesanteur fera le reste.',
-    terrain: [ground([0, 0], [0, -4], [0.5, -9], [0, -16], [20, -16], [19.5, -9], [20, -4], [20, 0])],
+    terrain: [ground([0, 0], [0, -4], [0.5, -9], [0, -34], [20, -34], [19.5, -9], [20, -4], [20, 0])],
     anchors,
     vehicles: [car(-34, 34, 0, 16)],
     bounds,

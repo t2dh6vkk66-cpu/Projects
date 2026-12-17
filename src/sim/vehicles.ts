@@ -162,6 +162,8 @@ export class Vehicle {
   wetTime = 0;
   /** Speed the driver allows himself, m/s: lower than the cruise speed when close behind another vehicle. */
   speedLimit = Infinity;
+  /** Where the vehicle pulls over once it has arrived. */
+  parkX = 0;
   /** 1 while dry, falls to 0 as the hull floods. */
   buoyancy = 1;
   submerged = 0;

@@ -3,6 +3,7 @@ import { SANDBOX_VEHICLES, SANDBOX_WEATHERS, SITES, cleanConfig, sandboxLevel } 
 import { EditorModel } from '../src/game/editor';
 import { Blueprint } from '../src/sim/design';
 import { runDesign } from '../src/sim/run';
+import { VEHICLE_SPECS } from '../src/sim/vehicles';
 
 describe('free-play workshop', () => {
   it('repairs whatever settings were stored', () => {
@@ -21,12 +22,9 @@ describe('free-play workshop', () => {
           // The deck can be started from the left bank, and every anchor is reachable.
           const editor = new EditorModel(level);
           expect(editor.plan('road', 0, 0, 2, 0).ok, label).toBe(true);
-          // The convoy is in order, and every vehicle parks beyond the bridge, clear of the others.
-          for (let i = 1; i < level.vehicles.length; i++) {
-            expect(level.vehicles[i].x, label).toBeLessThan(level.vehicles[i - 1].x);
-            expect(level.vehicles[i].goalX, label).toBeLessThan(level.vehicles[i - 1].goalX);
-          }
-          expect(Math.min(...level.vehicles.map((v) => v.goalX)), label).toBeGreaterThan(span + 3);
+          // The convoy is in order, and every vehicle must get wholly past the same finish line.
+          for (let i = 1; i < level.vehicles.length; i++) expect(level.vehicles[i].x, label).toBeLessThan(level.vehicles[i - 1].x);
+          for (const v of level.vehicles) expect(v.goalX - VEHICLE_SPECS[v.type].length / 2, label).toBeCloseTo(span + 5, 6);
         }
       }
     }

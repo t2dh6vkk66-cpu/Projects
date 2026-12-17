@@ -331,7 +331,7 @@ function BuildBar({ game, level, barRef, onMaterialInfo, onClear }: { game: Game
           <span>Gomme</span>
         </button>
         {level.axis !== undefined && (
-          <button class={'tool' + (game.symmetry.value ? ' on' : '')} onClick={() => (game.symmetry.value = !game.symmetry.value)} aria-label="Construire en symétrie">
+          <button class={'tool' + (game.symmetry.value ? ' on' : '')} onClick={() => (game.symmetry.value = !game.symmetry.value)} aria-label="Miroir : construire en symétrie">
             <IconMirror />
             <span>Miroir</span>
           </button>
@@ -759,6 +759,16 @@ function ResultPanel({
   const sandbox = !!level.sandbox;
   const lesson = level.lesson ? lessonById(level.lesson) : undefined;
   const lessonIsNew = lesson && !settings.value.seenLessons.includes(lesson.id);
+  // The panel slides away before the action it triggers takes place.
+  const [leaving, setLeaving] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const after = (action?: () => void) => () => {
+    if (leaving || !action) return;
+    setLeaving(true);
+    timer.current = window.setTimeout(action, 160);
+  };
+  const wrap = 'result-wrap' + (leaving ? ' closing' : '');
   const stars = [outcome.stars.crossed, outcome.stars.intact, outcome.stars.thrifty];
   const count = stars.filter(Boolean).length;
   useEffect(() => {
@@ -786,9 +796,9 @@ function ResultPanel({
 
   if (outcome.success && sandbox) {
     return (
-      <div class="result-wrap">
+      <div class={wrap}>
         <div class="sheet result good plain">
-          <button class="sheet-close" onClick={onDismiss} aria-label="Regarder le pont">
+          <button class="sheet-close" onClick={after(onDismiss)} aria-label="Regarder le pont">
             <IconClose />
           </button>
           <h2>{outcome.broken === 0 ? 'Traversée réussie !' : 'Ça passe… de justesse'}</h2>
@@ -804,13 +814,13 @@ function ResultPanel({
           </ul>
           {stats}
           <div class="row actions">
-            <button class="btn ghost" onClick={onEdit}>
+            <button class="btn ghost" onClick={after(onEdit)}>
               <IconPencil size={18} /> Modifier
             </button>
-            <button class="btn ghost" onClick={() => onReplay(false)}>
+            <button class="btn ghost" onClick={after(() => onReplay(false))}>
               <IconReplay size={18} /> Revoir
             </button>
-            <button class="btn primary grow" onClick={onConfigure}>
+            <button class="btn primary grow" onClick={after(onConfigure)}>
               <IconSliders size={18} /> Conditions
             </button>
           </div>
@@ -822,9 +832,9 @@ function ResultPanel({
   if (outcome.success) {
     const title = outcome.overBudget ? 'Ça tient… mais c’est trop cher' : count === 3 ? 'Ouvrage parfait !' : 'Traversée réussie !';
     return (
-      <div class="result-wrap">
+      <div class={wrap}>
         <div class={'sheet result' + (outcome.overBudget ? ' warn' : ' good')}>
-          <button class="sheet-close" onClick={onDismiss} aria-label="Regarder le pont">
+          <button class="sheet-close" onClick={after(onDismiss)} aria-label="Regarder le pont">
             <IconClose />
           </button>
           <h2>{title}</h2>
@@ -871,14 +881,14 @@ function ResultPanel({
             </button>
           )}
           <div class="row actions">
-            <button class="btn ghost" onClick={onEdit}>
+            <button class="btn ghost" onClick={after(onEdit)}>
               <IconPencil size={18} /> Améliorer
             </button>
-            <button class="btn ghost" onClick={() => onReplay(false)}>
+            <button class="btn ghost" onClick={after(() => onReplay(false))}>
               <IconReplay size={18} /> Revoir
             </button>
             {outcome.stars.crossed && (
-              <button class="btn primary grow" onClick={onNext ?? onExit}>
+              <button class="btn primary grow" onClick={after(onNext ?? onExit)}>
                 {onNext ? 'Niveau suivant' : 'Tous les niveaux'} <IconNext size={18} />
               </button>
             )}
@@ -890,9 +900,9 @@ function ResultPanel({
 
   const reason = outcome.reason ?? 'fall';
   return (
-    <div class="result-wrap">
+    <div class={wrap}>
       <div class="sheet result bad">
-        <button class="sheet-close" onClick={onDismiss} aria-label="Regarder le pont">
+        <button class="sheet-close" onClick={after(onDismiss)} aria-label="Regarder le pont">
           <IconClose />
         </button>
         <h2>{outcome.firstBreak ? FAIL_TITLES[reason] : reason === 'fall' ? 'Dans le vide !' : FAIL_TITLES[reason]}</h2>
@@ -911,15 +921,15 @@ function ResultPanel({
           </div>
         )}
         <div class="row actions">
-          <button class="btn ghost" onClick={() => onReplay(true)}>
+          <button class="btn ghost" onClick={after(() => onReplay(true))}>
             <IconReplay size={18} /> Ralenti
           </button>
           {!sandbox && (
-            <button class="btn ghost" onClick={onHints}>
+            <button class="btn ghost" onClick={after(onHints)}>
               <IconBulb size={18} /> Indice
             </button>
           )}
-          <button class="btn primary grow" onClick={onEdit}>
+          <button class="btn primary grow" onClick={after(onEdit)}>
             <IconPencil size={18} /> Modifier le pont
           </button>
         </div>

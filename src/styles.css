@@ -1169,6 +1169,10 @@ dd.with-icon {
   pointer-events: none;
 }
 
+.result-wrap.closing .sheet {
+  animation: sink 0.16s ease-in forwards;
+}
+
 .result {
   pointer-events: auto;
   width: min(30rem, 100%);
@@ -1555,14 +1559,13 @@ dd.with-icon {
   display: flex;
   justify-content: center;
   padding: 0.75rem calc(var(--sar) + 1rem) calc(var(--sab) + 0.9rem) calc(var(--sal) + 1rem);
-  background: linear-gradient(rgba(242, 246, 251, 0), #f2f6fb 40%);
-  margin-top: -1.2rem;
+  background: #fff;
+  box-shadow: 0 -1px 0 var(--line), 0 -0.6rem 1.2rem rgba(20, 33, 61, 0.06);
   position: relative;
-  pointer-events: none;
+  z-index: 1;
 }
 
 .page-foot .btn {
-  pointer-events: auto;
   min-width: min(22rem, 100%);
 }
 
@@ -2006,7 +2009,16 @@ dd.with-icon {
 /* Phones held sideways: little height. */
 @media (max-height: 480px) {
   :root {
-    --bar: 2.65rem;
+    --bar: 2.95rem;
+  }
+
+  .segmented {
+    padding: 0.2rem;
+  }
+
+  .page-foot {
+    padding-top: 0.45rem;
+    padding-bottom: calc(var(--sab) + 0.5rem);
   }
 
   .hud-top {
@@ -2035,7 +2047,7 @@ dd.with-icon {
   .tool svg {
     width: 1.6rem;
     height: 1.6rem;
-    margin: 0.28rem 0;
+    margin: 0.42rem 0;
   }
 
   .btn-test {
