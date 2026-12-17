@@ -67,8 +67,28 @@ export function ground(...pts: [number, number][]): Vec2[] {
   ];
 }
 
-export function rock(...pts: [number, number][]): Vec2[] {
-  return pts.map(([x, y]) => ({ x, y }));
+const MESA: [number, number][] = [
+  [-11, 0],
+  [-10.3, 2.3],
+  [-9.5, 2.9],
+  [-8.9, 5.1],
+  [-7.3, 5.9],
+  [-6.5, 7.5],
+  [-3.3, 8],
+  [-1.7, 7.3],
+  [-0.5, 6.7],
+  [0.3, 4.5],
+  [0.9, 3.9],
+  [1.3, 1.3],
+  [1.6, 0],
+];
+
+/**
+ * A cliff standing behind the road at one end of the bridge, with ledges
+ * like a real rock face. `edge` is the abscissa where the gap begins on that side.
+ */
+export function mesa(side: 'left' | 'right', edge: number): Vec2[] {
+  return MESA.map(([x, y]) => ({ x: side === 'left' ? edge + x : edge - x, y }));
 }
 
 export function points(...pts: [number, number][]): Vec2[] {

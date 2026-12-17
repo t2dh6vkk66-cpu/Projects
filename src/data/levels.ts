@@ -1,6 +1,6 @@
 import { Blueprint } from '../sim/design';
 import type { VehicleSpawn } from '../sim/types';
-import { ground, points, rock, viewBox, type LevelDef, type WorldDef } from './level-types';
+import { ground, mesa, points, viewBox, type LevelDef, type WorldDef } from './level-types';
 import { sky } from './weather';
 
 export const WORLDS: WorldDef[] = [
@@ -267,7 +267,7 @@ function lesFalaises(): LevelDef {
     brief:
       'Le canyon est sans fond, mais deux ancrages sont scellés en haut des falaises. Voici le câble : léger, solide, et il peut être très long. Mais il ne sait que tirer. Suspends le tablier par le dessus !',
     terrain: [ground([0, 0], [0.5, -8], [0, -16], [14, -16], [13.5, -8], [14, 0])],
-    backdrop: [rock([-9, 0], [-7, 5], [-5, 7.5], [-2, 8], [0, 6], [1.2, 3], [1.5, 0]), rock([12.5, 0], [12.8, 3], [14, 6], [16, 8], [19, 7.5], [21, 5], [23, 0])],
+    backdrop: [mesa('left', 0), mesa('right', 14)],
     anchors,
     vehicles: [car(-5, 26), van(-13, 19)],
     bounds,
@@ -370,7 +370,7 @@ function lePorteAFaux(): LevelDef {
     brief:
       'La rive droite est en roche friable : impossible d’y sceller quoi que ce soit. Tout le pont doit tenir depuis la gauche, comme un plongeoir. Son extrémité s’arrêtera juste avant l’autre rive.',
     terrain: [ground([0, 0], [0, -4], [0.6, -9], [0, -16], [10.3, -16], [10.8, -7], [10.3, 0])],
-    backdrop: [rock([-10, 0], [-8, 5], [-5, 8], [-2, 8.5], [0, 6.5], [1.3, 3], [1.6, 0])],
+    backdrop: [mesa('left', 0)],
     anchors,
     vehicles: [car(-5, 23), van(-13, 16)],
     bounds,
@@ -507,7 +507,7 @@ function laPasserelle(): LevelDef {
     brief:
       'Deux scooters, c’est léger : un simple ruban de tablier les porterait. Mais ici le vent souffle en rafales à plus de 100 km/h. Il soulève le tablier, le rabat, le secoue. Un câble ne retient que dans un sens…',
     terrain: [ground([0, 0], [0, -5], [0.6, -10], [0, -18], [20, -18], [19.4, -10], [20, -5], [20, 0])],
-    backdrop: [rock([-9, 0], [-7, 5], [-5, 7.5], [-2, 8], [0, 6], [1.2, 3], [1.5, 0]), rock([18.5, 0], [18.8, 3], [20, 6], [22, 8], [25, 7.5], [27, 5], [29, 0])],
+    backdrop: [mesa('left', 0), mesa('right', 20)],
     anchors,
     vehicles: [scooter(-3, 28), scooter(-7, 24, 2)],
     bounds,

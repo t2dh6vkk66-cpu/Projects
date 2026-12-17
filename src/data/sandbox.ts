@@ -1,6 +1,6 @@
 import type { VehicleId, VehicleSpawn } from '../sim/types';
 import { VEHICLE_SPECS } from '../sim/vehicles';
-import { ground, points, rock, viewBox, type LevelDef, type ThemeId } from './level-types';
+import { ground, mesa, points, viewBox, type LevelDef, type ThemeId } from './level-types';
 import { sky, type Conditions, type WeatherKind } from './weather';
 
 export type SiteId = 'ravin' | 'canyon' | 'fleuve';
@@ -98,10 +98,7 @@ export function sandboxLevel(input: SandboxConfig): LevelDef {
     return {
       ...base,
       terrain: [ground([0, 0], [0, -5], [0.6, -10], [0, -18], [span, -18], [span - 0.6, -10], [span, -5], [span, 0])],
-      backdrop: [
-        rock([-9, 0], [-7, 5], [-5, 7.5], [-2, 8], [0, 6], [1.2, 3], [1.5, 0]),
-        rock([span - 1.5, 0], [span - 1.2, 3], [span, 6], [span + 2, 8], [span + 5, 7.5], [span + 7, 5], [span + 9, 0]),
-      ],
+      backdrop: [mesa('left', 0), mesa('right', span)],
       anchors: points([0, 0], [span, 0], [-1, 5], [span + 1, 5], [0, -4], [span, -4]),
       view: viewBox(-7, span + 7, -6, 8),
       materials: ['road', 'wood', 'steel', 'cable'],

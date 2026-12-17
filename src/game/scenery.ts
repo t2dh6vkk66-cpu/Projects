@@ -173,12 +173,12 @@ export class Scenery {
     this.ceiling = overcast ? css(pre(mix([200, 210, 222], [38, 44, 54], look.shade))) : null;
     if (!lite && look.cover > 0 && theme.flora !== 'rocks') {
       for (let i = 0; i < 5; i++) this.sprites.push(cloudSprite(rnd, css(cloudTop), css(cloudBottom)));
-      const count = Math.round(3 + look.cover * (overcast ? 13 : 8));
+      const count = Math.round(3 + look.cover * (overcast ? 8 : 8));
       for (let i = 0; i < count; i++) {
         this.clouds.push({
           u: (i + rnd() * 0.8) / count,
           v: overcast ? -0.03 + rnd() * 0.25 : 0.05 + rnd() * 0.3,
-          width: (overcast ? 300 + rnd() * 260 : 130 + rnd() * 150) * (0.8 + look.cover * 0.3),
+          width: (overcast ? 340 + rnd() * 280 : 130 + rnd() * 150) * (0.8 + look.cover * 0.3),
           sprite: Math.floor(rnd() * 5),
           speed: 0.55 + rnd() * 0.7,
           alpha: overcast ? 0.82 + rnd() * 0.18 : 0.9 + rnd() * 0.1,

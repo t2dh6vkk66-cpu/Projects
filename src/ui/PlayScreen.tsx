@@ -246,6 +246,7 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
             setPanel({ kind: 'hints' });
           }}
           onNext={onNext}
+          onExit={onExit}
           onConfigure={onConfigure}
           onLesson={(id) => setPanel({ kind: 'lesson', id })}
         />
@@ -739,6 +740,7 @@ function ResultPanel({
   onDismiss,
   onHints,
   onNext,
+  onExit,
   onConfigure,
   onLesson,
 }: {
@@ -750,6 +752,7 @@ function ResultPanel({
   onDismiss: () => void;
   onHints: () => void;
   onNext: (() => void) | null;
+  onExit: () => void;
   onConfigure?: () => void;
   onLesson: (id: string) => void;
 }) {
@@ -808,7 +811,7 @@ function ResultPanel({
               <IconReplay size={18} /> Revoir
             </button>
             <button class="btn primary grow" onClick={onConfigure}>
-              <IconSliders size={18} /> Changer les conditions
+              <IconSliders size={18} /> Conditions
             </button>
           </div>
         </div>
@@ -874,9 +877,9 @@ function ResultPanel({
             <button class="btn ghost" onClick={() => onReplay(false)}>
               <IconReplay size={18} /> Revoir
             </button>
-            {onNext && outcome.stars.crossed && (
-              <button class="btn primary grow" onClick={onNext}>
-                Niveau suivant <IconNext size={18} />
+            {outcome.stars.crossed && (
+              <button class="btn primary grow" onClick={onNext ?? onExit}>
+                {onNext ? 'Niveau suivant' : 'Tous les niveaux'} <IconNext size={18} />
               </button>
             )}
           </div>
