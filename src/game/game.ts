@@ -9,7 +9,7 @@ import { vehicleMass } from '../sim/vehicles';
 import { F_DEBRIS, F_DECK, PHYSICS_HZ, World, waterSurface, windAt } from '../sim/world';
 import { Camera, type Framing, type Insets } from './camera';
 import { drawAnchors, drawDesign, drawFloat, drawMember, drawNode, drawWorld, pickWorldMember, snowDepth } from './draw-structure';
-import { drawHeadlights, drawVehicle } from './draw-vehicles';
+import { drawHeadlights, drawFarVehicle, drawVehicle } from './draw-vehicles';
 import { EditorModel, type Plan, type PlanIssue } from './editor';
 import { Effects } from './effects';
 import { governor } from './governor';
@@ -1081,7 +1081,7 @@ export class Game {
     if (world) {
       drawWorld(ctx, cam, world, this.view.value, this.selectedSim, this.gain, this.snow, 0.5 + 0.5 * Math.sin(this.clock * 15));
       // Those that drive from right to left are on the far lane: drawn first, the others pass in front.
-      for (const v of world.vehicles) if (v.dir === -1) drawVehicle(ctx, cam, v);
+      for (const v of world.vehicles) if (v.dir === -1) drawFarVehicle(ctx, cam, v);
       for (const v of world.vehicles) if (v.dir !== -1) drawVehicle(ctx, cam, v);
     } else {
       this.drawGrid(ctx);
@@ -1092,7 +1092,7 @@ export class Game {
       this.drawFresh(ctx);
       drawAnchors(ctx, cam, level.anchors);
       this.drawWeakest(ctx);
-      for (const v of this.preview.vehicles) if (v.dir === -1) drawVehicle(ctx, cam, v);
+      for (const v of this.preview.vehicles) if (v.dir === -1) drawFarVehicle(ctx, cam, v);
       for (const v of this.preview.vehicles) if (v.dir !== -1) drawVehicle(ctx, cam, v);
       this.drawVehicleTags(ctx);
       this.drawGesture(ctx);

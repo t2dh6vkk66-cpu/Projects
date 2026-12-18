@@ -175,7 +175,10 @@ function drawWheel(ctx: Ctx, x: number, y: number, r: number, spin: number): voi
   ctx.fill();
 }
 
-export function drawVehicle(ctx: Ctx, cam: Camera, v: Vehicle): void {
+/** What it takes to place a vehicle on a picture: a scale and the two maps from the site to the screen. */
+type View = Pick<Camera, 'scale' | 'sx' | 'sy'>;
+
+export function drawVehicle(ctx: Ctx, cam: View, v: Vehicle): void {
   const s = cam.scale;
   const spec = v.spec;
   // Rear wheels of the far side, then the body, then the near wheels.
@@ -190,6 +193,45 @@ export function drawVehicle(ctx: Ctx, cam: Camera, v: Vehicle): void {
   for (let i = 0; i < v.n; i++) {
     drawWheel(ctx, cam.sx(v.wx[i]), cam.sy(v.wy[i]), spec.wheelRadius * s, v.wSpin[i]);
   }
+}
+
+/** How much smaller a vehicle on the far lane is drawn, and the veil of air that lies in front of it. */
+const FAR_SCALE = 0.9;
+const FAR_HAZE = 'rgba(208, 226, 242, 0.22)';
+let farLayer: HTMLCanvasElement | null = null;
+
+/**
+ * A vehicle on the far lane of a two-way bridge. The picture is flat, so its distance is told
+ * the way a painter tells it: a little smaller, standing on the same road, and veiled by the
+ * air in between. Two vehicles that pass one another then read as side by side, not as one
+ * going through the other.
+ */
+export function drawFarVehicle(ctx: Ctx, cam: View, v: Vehicle): void {
+  const spec = v.spec;
+  const s = cam.scale * FAR_SCALE;
+  // Pixels of the canvas per point of the screen.
+  const density = ctx.getTransform().a;
+  const half = (spec.length / 2 + spec.bodyTop - spec.bodyBottom + 0.6) * s;
+  const size = Math.ceil(2 * half * density);
+  const layer = (farLayer ??= document.createElement('canvas'));
+  if (layer.width < size || layer.height < size) {
+    layer.width = size;
+    layer.height = size;
+  }
+  const lc = layer.getContext('2d')!;
+  lc.setTransform(1, 0, 0, 1, 0, 0);
+  lc.globalCompositeOperation = 'source-over';
+  lc.clearRect(0, 0, layer.width, layer.height);
+  lc.setTransform(density, 0, 0, density, 0, 0);
+  drawVehicle(lc, { scale: s, sx: (x) => half + (x - v.x) * s, sy: (y) => half - (y - v.y) * s }, v);
+  lc.globalCompositeOperation = 'source-atop';
+  lc.fillStyle = FAR_HAZE;
+  lc.fillRect(0, 0, 2 * half, 2 * half);
+  // It shrinks towards the foot of its wheels, not towards its middle: it stays on the road.
+  const foot = (spec.axleY - spec.wheelRadius) * (1 - FAR_SCALE);
+  const x = cam.sx(v.x - Math.sin(v.angle) * foot) - half;
+  const y = cam.sy(v.y + Math.cos(v.angle) * foot) - half;
+  ctx.drawImage(layer, 0, 0, size, size, x, y, size / density, size / density);
 }
 
 /**
