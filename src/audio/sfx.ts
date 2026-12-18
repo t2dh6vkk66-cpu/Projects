@@ -17,7 +17,11 @@ class Sfx {
   private ambience: { birds: boolean; water: boolean } | null = null;
   enabled = true;
 
-  /** Must be called from a user gesture: browsers only allow sound after one. */
+  /**
+   * Starts the sound, or wakes it up. A browser only allows it from a touch or a key press, which is
+   * why every screen calls this again. The app needs no such leave: there the sound output opens at
+   * launch, behind the launch screen, so that the first tap is heard and costs no hitch.
+   */
   unlock(): void {
     if (!this.enabled) return;
     try {
