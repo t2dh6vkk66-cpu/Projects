@@ -132,6 +132,8 @@ const browser = await launcher.launch(engine === 'webkit' ? {} : { executablePat
 
 let problems = 0;
 let screens = 0;
+/** Screens looked at, device by device: every device is walked through the same ones. */
+const walked = new Map();
 
 async function run(device) {
   const context = await browser.newContext({
@@ -164,6 +166,7 @@ async function run(device) {
       return Promise.race([Promise.allSettled(ending.map((a) => a.finished)), new Promise((r) => setTimeout(r, 1500))]);
     });
     screens++;
+    walked.set(device.name, (walked.get(device.name) ?? 0) + 1);
     const found = await page.evaluate(audit, device.safe);
     if (shots) {
       mkdirSync(shots, { recursive: true });
@@ -256,6 +259,8 @@ async function run(device) {
   }
 
   await go('#/niveaux');
+  // The list appears once the screen has changed scene: without this wait, a busy machine finds no level and checks none.
+  await page.waitForSelector('.level-card');
   const ids = await page.evaluate(() => [...document.querySelectorAll('.level-card')].map((c, i) => i));
   const materialsSeen = new Set();
   for (const i of ids) {
@@ -341,5 +346,9 @@ async function run(device) {
 
 await Promise.all(DEVICES.map(run));
 await browser.close();
+if (new Set(walked.values()).size > 1) {
+  problems++;
+  console.log('the devices were not walked through the same screens: ' + [...walked].map(([name, n]) => `${name} ${n}`).join(', '));
+}
 console.log(problems ? `\n${problems} problem(s) on ${screens} screens (${engine})` : `\nNothing to report on ${screens} screens (${engine})`);
 process.exit(problems ? 1 : 0);
