@@ -7,6 +7,8 @@ Les images et les vidéos du jeu prises pendant son développement. Elles vienne
 
 Plusieurs montrent un pont qui marche (niveaux 1, 4, 8, 15, 16, 17, 19, 20 et 21) : pour chercher par soi-même, mieux vaut ne pas les regarder de trop près.
 
+Les images de travail, prises au fil des changements pour juger de chacun, sont rangées par jour dans [`suivi/`](suivi/) : [journal du 18 décembre 2026](suivi/2026-12-18/README.md).
+
 ## Vidéos
 
 | Vidéo | Durée | Ce qu’on y voit |
