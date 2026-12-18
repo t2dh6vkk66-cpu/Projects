@@ -4,6 +4,7 @@ import { initNative, isNative } from './native';
 import { hydrate } from './state/progress';
 import './styles.css';
 import { App, goBack } from './ui/App';
+import { installPressGuard } from './ui/press';
 import { installTypography } from './ui/typography';
 
 // Safari pinch-zooms the whole page unless these gestures are cancelled.
@@ -12,6 +13,7 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
 }
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
+installPressGuard();
 installTypography();
 
 initNative({
