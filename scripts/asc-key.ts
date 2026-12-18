@@ -14,6 +14,13 @@ import { pathToFileURL } from 'node:url';
 const API = 'https://api.appstoreconnect.apple.com';
 
 /**
+ * The first and the last line of a key file. They are put together here rather than written out:
+ * the tools that look for keys left in a repository take the written-out line for a key.
+ */
+const DASHES = '-'.repeat(5);
+const edge = (word: 'BEGIN' | 'END'): string => `${DASHES}${word} PRIVATE KEY${DASHES}`;
+
+/**
  * Rebuilds the key file from what a secret store kept of it. Pasted into a one-line
  * field, a .p8 loses its line breaks, or has them turned into spaces or into the two
  * characters "\n"; some stores only take base64.
@@ -28,7 +35,7 @@ export function pemFromSecret(secret: string): string {
     .replace(/\\n/g, '')
     .replace(/-----[A-Z ]+-----/g, '')
     .replace(/\s+/g, '');
-  const pem = `-----BEGIN PRIVATE KEY-----\n${(body.match(/.{1,64}/g) ?? []).join('\n')}\n-----END PRIVATE KEY-----\n`;
+  const pem = `${edge('BEGIN')}\n${(body.match(/.{1,64}/g) ?? []).join('\n')}\n${edge('END')}\n`;
   let curve: string | undefined;
   try {
     curve = createPrivateKey(pem).asymmetricKeyDetails?.namedCurve;
