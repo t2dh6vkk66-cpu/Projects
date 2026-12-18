@@ -30,7 +30,10 @@ describe('rain on a river', () => {
         fx.update(1 / 60, i / 60, 8, cam);
         const ripples = (fx as unknown as { ripples: { x: number }[] }).ripples;
         rings += ripples.length;
-        for (const r of ripples) expect(terrain.groundY(r.x), `${level.id}: a ring at x = ${r.x.toFixed(1)}`).toBeLessThan(level.water!.level);
+        // Half a metre of water on each side: a ring spreads that far before it fades.
+        for (const r of ripples) {
+          for (const x of [r.x - 0.5, r.x, r.x + 0.5]) expect(terrain.groundY(x), `${level.id}: a ring at x = ${r.x.toFixed(1)}`).toBeLessThan(level.water!.level);
+        }
       }
       expect(rings, level.id).toBeGreaterThan(0);
     }

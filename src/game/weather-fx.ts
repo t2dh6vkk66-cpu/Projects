@@ -30,6 +30,8 @@ interface Splash {
 const RAIN_FALL = 11;
 const SNOW_FALL = 1.5;
 const RIPPLE_LIFE = 0.7;
+/** How far a ring spreads from where the drop fell, m. */
+const RIPPLE_REACH = 0.5;
 const SPLASH_LIFE = 0.18;
 
 /**
@@ -141,8 +143,9 @@ export class WeatherFx {
         while (this.rippleDue >= 1) {
           this.rippleDue -= 1;
           const x = cam.wx(this.random() * cam.width);
-          // Rings form on open water only: where the bank stands, the drop lands on earth.
-          if (this.ripples.length < 90 && !this.inGround(x, water.level)) this.ripples.push({ x, age: 0 });
+          // Rings form on open water only, with room to spread: where the bank stands, the drop lands on earth.
+          const dry = this.inGround(x - RIPPLE_REACH, water.level) || this.inGround(x, water.level) || this.inGround(x + RIPPLE_REACH, water.level);
+          if (this.ripples.length < 90 && !dry) this.ripples.push({ x, age: 0 });
         }
       }
       const s = this.surfaces;
@@ -264,7 +267,7 @@ export class WeatherFx {
       ctx.lineWidth = Math.max(1, s * 0.03);
       for (const r of this.ripples) {
         const t = r.age / RIPPLE_LIFE;
-        const radius = (0.06 + 0.42 * t) * s;
+        const radius = (0.06 + (RIPPLE_REACH - 0.08) * t) * s;
         ctx.strokeStyle = `rgba(255, 255, 255, ${0.55 * (1 - t)})`;
         ctx.beginPath();
         ctx.ellipse(cam.sx(r.x), cam.sy(waterSurface(water, r.x, simTime)), radius, radius * 0.3, 0, 0, Math.PI * 2);
