@@ -24,6 +24,7 @@ final class GameCheck: XCTestCase {
         // The home screen of a first launch.
         let play = button(startingWith: "Jouer")
         XCTAssertTrue(play.waitForExistence(timeout: 30), "the home screen did not appear")
+        XCTAssertTrue(waitUntilOnGlass(play), "the launch screen stayed over the home screen")
         XCTAssertTrue(play.label.contains("Niveau 1 · Premiers pas"), "the home button reads \"\(play.label)\"")
         XCTAssertTrue(writing.contains("0 / 72"), "a first launch must show 0 stars out of 72")
         shot("accueil")
@@ -108,6 +109,7 @@ final class GameCheck: XCTestCase {
         app.launch()
         let resume = button(startingWith: "Continuer")
         XCTAssertTrue(resume.waitForExistence(timeout: 30), "after a win and a relaunch the home button must read Continuer")
+        XCTAssertTrue(waitUntilOnGlass(resume), "the launch screen stayed over the home screen after the relaunch")
         XCTAssertTrue(resume.label.contains("Niveau 2 · La pile"), "the home button reads \"\(resume.label)\"")
         XCTAssertTrue(writing.contains("3 / 72"), "the three stars were lost when the app was closed")
         shot("retour")
@@ -138,6 +140,44 @@ final class GameCheck: XCTestCase {
     /// A place on the screen, as fractions of its width and height.
     private func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
         app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+    }
+
+    /// The home screen is in the page before it is on the glass: the launch screen stays over it until the
+    /// game has drawn its first scene, and longer on a slow start. Accessibility lists the buttons all the
+    /// same; a picture taken then shows the launch screen, and touches fall on it. The main button is the
+    /// game's orange where the launch screen has its sky: the home screen is up once that orange has been
+    /// seen twice in a row, which also gives the launch screen the time to fade.
+    private func waitUntilOnGlass(_ mainButton: XCUIElement, timeout: TimeInterval = 30) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        var seen = 0
+        while seen < 2 {
+            if Date() > deadline { return false }
+            usleep(200_000)
+            let frame = mainButton.frame
+            // Inside the left end of the button, clear of its icon and of its text.
+            let place = CGPoint(x: frame.minX + 0.04 * frame.width, y: frame.midY)
+            if let c = colour(at: place), c.red >= 240, (90...145).contains(c.green), (60...110).contains(c.blue) {
+                seen += 1
+            } else {
+                seen = 0
+            }
+        }
+        return true
+    }
+
+    /// The colour of the screen at a place given in points, in sRGB: the colours the game asked for.
+    private func colour(at place: CGPoint) -> (red: Int, green: Int, blue: Int)? {
+        let image = screen()
+        guard let picture = image.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        guard let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        // The picture is drawn so that the wanted pixel falls on the only one there is. Core Graphics counts rows from the bottom.
+        let x = (place.x * image.scale).rounded(.down)
+        let y = (place.y * image.scale).rounded(.down)
+        context.draw(picture, in: CGRect(x: -x, y: y + 1 - CGFloat(picture.height), width: CGFloat(picture.width), height: CGFloat(picture.height)))
+        return (Int(pixel[0]), Int(pixel[1]), Int(pixel[2]))
     }
 
     /// The screen as the player sees it. A screenshot comes in the orientation the device was built in,
