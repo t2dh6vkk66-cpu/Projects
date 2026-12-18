@@ -9,7 +9,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   <img src="captures/jeu/charge-du-vert-au-rouge-ipad.png" alt="Un vieux pont sous un camion : la charge de chaque pièce, du vert au rouge" width="49%">
 </p>
 
-À droite, le niveau 8 un instant avant la rupture : la membrure basse du vieux pont va du vert, près des rives, au rouge, au milieu. D’autres captures et cinq vidéos sont dans [`captures/`](captures/README.md).
+À droite, le niveau 8 un instant avant la rupture : le tablier et la plupart des diagonales du vieux pont sont verts, sa membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. D’autres captures et cinq vidéos sont dans [`captures/`](captures/README.md).
 
 ## Ce qu’il contient
 
@@ -71,7 +71,7 @@ Une différence reste visible dans le simulateur : l’écran de lancement que d
 Le reste est vérifié dans des navigateurs, par des outils qui se relancent à volonté (voir [Développement](#développement)) :
 
 - les 24 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
-- chaque écran, chaque panneau et chaque niveau (1 302 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ;
+- chaque écran, chaque panneau et chaque niveau (1 302 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ; au retour d’un test, le chantier doit aussi se retrouver au point près là où il était ;
 - la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, écran de lancement levé une seule fois et sur un écran déjà dessiné, démarrage même si le système ne répond pas.
 
 Ce qui n’a pas été vérifié :

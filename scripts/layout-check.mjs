@@ -186,6 +186,12 @@ async function run(device) {
     await page.goto(base + hash);
     await page.waitForTimeout(250);
   };
+  /** Where the site lies on the screen: the origin of its coordinates, in points, and the scale. */
+  const framing = () =>
+    page.evaluate(() => {
+      const c = window.__game.camera;
+      return { x: c.sx(0), y: c.sy(0), scale: c.scale };
+    });
   const closeSheet = async () => {
     const close = page.locator('.sheet .sheet-close').last();
     if (await close.count()) await close.click();
@@ -279,6 +285,7 @@ async function run(device) {
     await look(`${id}: briefing`);
     await page.click('.sheet.brief .btn.primary');
     await look(`${id}: building`, 1500);
+    const home = await framing();
 
     await page.click('.btn-round.hint');
     for (let k = 0; k < 3; k++) {
@@ -322,7 +329,14 @@ async function run(device) {
     await look(`${id}: failure`, 700);
     await page.locator('.sheet.result .btn', { hasText: 'Modifier le pont' }).click();
     await page.waitForSelector('.result-wrap', { state: 'detached' });
-    await page.waitForTimeout(200);
+    // Back on the plan, the site is where the player left it: the bars that slide back in must not shift it.
+    await page.waitForTimeout(700);
+    const back = await framing();
+    const shift = Math.max(Math.abs(back.x - home.x), Math.abs(back.y - home.y));
+    if (shift > 1 || Math.abs(back.scale / home.scale - 1) > 0.002) {
+      problems++;
+      console.log(`${device.name} · ${id}: back from a test · the site has moved by ${(back.x - home.x).toFixed(1)}, ${(back.y - home.y).toFixed(1)} points (scale ${home.scale.toFixed(2)} → ${back.scale.toFixed(2)})`);
+    }
     await page.evaluate(() => window.__game.loadDesign(window.__game.level.solution));
     await page.click('.btn-test');
     await page.waitForTimeout(300);

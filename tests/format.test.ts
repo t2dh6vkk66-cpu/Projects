@@ -3,7 +3,7 @@ import { LEVELS } from '../src/data/levels';
 import { SITES, sandboxLevel } from '../src/data/sandbox';
 import type { BreakMode } from '../src/sim/types';
 import { MATERIAL_LIST } from '../src/sim/materials';
-import { breakTip, euros, kilonewtons, length, metres, tonnes } from '../src/ui/format';
+import { breakSentence, breakTip, euros, kilonewtons, length, metres, tonnes } from '../src/ui/format';
 
 const MODES: BreakMode[] = ['tension', 'compression', 'buckling', 'bending'];
 
@@ -54,6 +54,34 @@ describe('advice after a break', () => {
     expect(breakTip('bending', 'road', { materials: ['road', 'wood', 'steel', 'cable'], floats: true })).toContain('une barre, un câble ou un flotteur de plus');
     expect(breakTip('bending', 'road', { materials: ['road'], floats: true })).toContain('un flotteur de plus');
     expect(breakTip('bending', 'road', { materials: ['road'] })).toContain('au plus court');
+  });
+});
+
+describe('the sentence that tells how a piece gave way', () => {
+  const count = (text: string, part: string) => text.split(part).length - 1;
+
+  it('does not give the same figure twice: a piece breaks the instant it reaches its strength', () => {
+    // What the game reports for the low chord of the old bridge: 80.02 kN against 80.00 kN.
+    const pulled = breakSentence('tension', 'wood', 2, 80020, 80000);
+    expect(count(pulled, 'kN')).toBe(1);
+    expect(pulled).toMatch(/à 80\u00a0kN, sa limite\.$/);
+    const crushed = breakSentence('compression', 'steel', 2, -400300, 400000);
+    expect(count(crushed, 'kN')).toBe(1);
+    expect(crushed).toMatch(/sa limite\.$/);
+    const buckled = breakSentence('buckling', 'wood', 3.2, -31300, 31250);
+    expect(count(buckled, 'kN')).toBe(1);
+    expect(buckled).toMatch(/sa limite à cette longueur\.$/);
+  });
+
+  it('gives both figures when a shock took the effort well beyond', () => {
+    const snapped = breakSentence('tension', 'cable', 6, 190000, 150000);
+    expect(snapped).toContain(kilonewtons(190000));
+    expect(snapped).toContain(kilonewtons(150000));
+    expect(count(snapped, 'kN')).toBe(2);
+  });
+
+  it('says of a deck that it bent, without a figure', () => {
+    expect(breakSentence('bending', 'road', 2, 10100, 10000)).not.toMatch(/kN/);
   });
 });
 

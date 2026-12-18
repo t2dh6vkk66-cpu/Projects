@@ -106,8 +106,14 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
   useLayoutEffect(() => {
     if (!game || mode !== 'build') return;
     const measure = () => {
-      const top = topRef.current?.getBoundingClientRect().bottom ?? 60;
-      const bottom = bottomRef.current ? window.innerHeight - bottomRef.current.getBoundingClientRect().top : 90;
+      // Where the bars lie once they are in place: their place in the layout, not where they are
+      // on the screen right now. They slide in when the screen opens and when a test ends, and a
+      // measure taken on the way would leave the site a few points off for good.
+      const topBar = topRef.current;
+      const bottomBar = bottomRef.current;
+      const top = topBar ? topBar.offsetTop + topBar.offsetHeight : 60;
+      const room = (bottomBar?.offsetParent as HTMLElement | null)?.clientHeight ?? window.innerHeight;
+      const bottom = bottomBar ? room - bottomBar.offsetTop : 90;
       game.setInsets({ top: top + 6, bottom: bottom + 6, left: cssInset('--sal') + 8, right: cssInset('--sar') + 8 });
     };
     measure();

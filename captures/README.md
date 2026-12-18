@@ -23,7 +23,7 @@ Deux précisions sur la dernière vidéo. L’image y est enregistrée dans le s
 
 <table>
   <tr>
-    <td width="50%"><img src="jeu/charge-du-vert-au-rouge-ipad.png" alt="Le vieux pont sous le camion, un instant avant de céder"><br>Niveau 8, « Le vieux pont », un instant avant qu’il cède : chaque pièce a la couleur de sa charge. La membrure basse va du vert, près des rives, au rouge, au milieu ; la jauge suit la pièce la plus chargée.</td>
+    <td width="50%"><img src="jeu/charge-du-vert-au-rouge-ipad.png" alt="Le vieux pont sous le camion, un instant avant de céder"><br>Niveau 8, « Le vieux pont », un instant avant qu’il cède : chaque pièce a la couleur de sa charge. Le tablier et la plupart des diagonales sont verts ; la membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. La jauge suit la pièce la plus chargée.</td>
     <td width="50%"><img src="jeu/le-vieux-pont-renforce-ipad.png" alt="Le vieux pont renforcé par deux jambes de force"><br>Le même instant une fois le pont renforcé : deux jambes de force en acier, et plus rien de rouge.</td>
   </tr>
   <tr>

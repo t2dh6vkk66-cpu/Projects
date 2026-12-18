@@ -1,5 +1,6 @@
 import type { MaterialId } from '../sim/materials';
 import type { Bounds, BreakMode, Design, LevelSim, Vec2 } from '../sim/types';
+import { VEHICLE_SPECS } from '../sim/vehicles';
 import type { WeatherKind } from './weather';
 
 export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon';
@@ -128,6 +129,30 @@ export function finishBackX(level: LevelDef): number | null {
   let x = -Infinity;
   for (const v of level.vehicles) if (v.dir === -1) x = Math.max(x, v.goalX);
   return x;
+}
+
+/** Room a finish flag needs beyond its pole for its cloth, m. */
+const FLAG_ROOM = 1.9;
+/** Room left behind a vehicle that waits at the edge of the view, m. */
+const VEHICLE_ROOM = 0.4;
+
+/**
+ * What the view of a level holds when it opens, from left to right: the site, the cloth of its flags,
+ * and the whole of any vehicle that waits at its edge, so that none is shown with its rear cut by
+ * the screen. Vehicles that wait further back come into view when their turn comes.
+ */
+export function openingView(level: LevelDef): Bounds {
+  const site = level.view;
+  const back = finishBackX(level);
+  let minX = back === null ? site.minX : Math.min(site.minX, back - FLAG_ROOM);
+  let maxX = Math.max(site.maxX, finishX(level) + FLAG_ROOM);
+  for (const v of level.vehicles) {
+    const half = VEHICLE_SPECS[v.type].length / 2;
+    if (v.dir === -1) {
+      if (v.x - half < site.maxX) maxX = Math.max(maxX, v.x + half + VEHICLE_ROOM);
+    } else if (v.x + half > site.minX) minX = Math.min(minX, v.x - half - VEHICLE_ROOM);
+  }
+  return { ...site, minX, maxX };
 }
 
 export function points(...pts: [number, number][]): Vec2[] {

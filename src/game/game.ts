@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { sfx } from '../audio/sfx';
 import { haptic, sceneDrawn } from '../native';
-import { finishBackX, finishX, type LevelDef } from '../data/level-types';
+import { finishBackX, finishX, openingView, type LevelDef } from '../data/level-types';
 import { memberCost } from '../sim/design';
 import { MATERIALS, MATERIAL_LIST, compressionCapacity, type MaterialId } from '../sim/materials';
 import type { BreakMode, Design, DesignMember, FailReason, SimEvent, Vec2 } from '../sim/types';
@@ -235,11 +235,9 @@ export class Game {
 
   /** The framing that shows the whole site between the bars of the interface. */
   private homeFraming(): Framing {
-    // The flag flies to the right of its pole: the picture leaves room for the cloth.
-    // Where vehicles cross both ways, the other flag flies to the left of its own.
-    const site = this.level.view;
+    // The site, with room for the cloth of its flags and for the whole of the vehicle that waits at its edge.
+    const view = openingView(this.level);
     const back = finishBackX(this.level);
-    const view = { ...site, minX: back === null ? site.minX : Math.min(site.minX, back - 1.9), maxX: Math.max(site.maxX, finishX(this.level) + 1.9) };
     const cam = this.camera;
     const full = cam.framing(view, this.insets);
     this.zoomFloor = full.scale * 0.9;

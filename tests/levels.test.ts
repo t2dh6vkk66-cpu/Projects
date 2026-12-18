@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LESSONS } from '../src/data/lessons';
-import { finishBackX, finishX, type LevelDef } from '../src/data/level-types';
+import { finishBackX, finishX, openingView, type LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
 import { EditorModel } from '../src/game/editor';
 import { designCost } from '../src/sim/design';
@@ -57,6 +57,38 @@ describe('levels', () => {
         }
       }
     }
+  });
+
+  it('open on a view that shows the waiting vehicle whole, and the cloth of the flags', () => {
+    for (const level of LEVELS) {
+      const site = level.view;
+      const view = openingView(level);
+      // Never less than the site, and nothing changes from top to bottom.
+      expect(view.minX, level.id).toBeLessThanOrEqual(site.minX);
+      expect(view.maxX, level.id).toBeGreaterThanOrEqual(site.maxX);
+      expect([view.minY, view.maxY], level.id).toEqual([site.minY, site.maxY]);
+      expect(view.maxX, level.id).toBeGreaterThanOrEqual(finishX(level) + 1.15);
+      let widest = site.minX;
+      for (const v of level.vehicles) {
+        const half = VEHICLE_SPECS[v.type].length / 2;
+        const [rear, nose] = v.dir === -1 ? [v.x + half, v.x - half] : [v.x - half, v.x + half];
+        const shows = v.dir === -1 ? nose < site.maxX : nose > site.minX;
+        if (!shows) continue;
+        // A vehicle that shows at all shows whole, with a little room behind it.
+        if (v.dir === -1) expect(view.maxX, level.id).toBeGreaterThan(rear + 0.3);
+        else {
+          expect(view.minX, level.id).toBeLessThan(rear - 0.3);
+          widest = Math.min(widest, rear - 0.4);
+        }
+      }
+      // The view is not widened for those that wait out of sight: they come in when their turn comes.
+      if (finishBackX(level) === null) expect(view.minX, level.id).toBeCloseTo(widest, 6);
+      // And it stays a view of the bridge: never more than a sixth wider than the site.
+      expect((view.maxX - view.minX) / (site.maxX - site.minX), level.id).toBeLessThan(1.17);
+    }
+    // The jump: the car starts far away, out of sight; the view is the site's.
+    const jump = LEVELS.find((l) => l.id === 'le-saut')!;
+    expect(openingView(jump).minX).toBe(jump.view.minX);
   });
 
   for (const level of LEVELS) {

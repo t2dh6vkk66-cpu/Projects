@@ -73,6 +73,19 @@ export const FAIL_TEXT: Record<FailReason, string> = {
 /** A sentence explaining how the first member failed. */
 export function breakSentence(mode: BreakMode, mat: MaterialId, length: number, force: number, capacity: number): string {
   const piece = capitalise(MATERIAL_NOUN[mat]) + ' de ' + metres(length);
+  // A piece gives way the instant its effort passes its strength: as a rule the two figures read
+  // the same, and "80 kN for a strength of 80 kN" explains nothing. Only a shock takes the effort
+  // well beyond; then both figures are worth giving.
+  if (kilonewtons(force) === kilonewtons(capacity)) {
+    switch (mode) {
+      case 'tension':
+        return `${piece} a cédé en traction : on tirait dessus à ${kilonewtons(capacity)}, sa limite.`;
+      case 'compression':
+        return `${piece} a cédé en compression : ${kilonewtons(capacity)} d’écrasement, sa limite.`;
+      case 'buckling':
+        return `${piece} a flambé : comprimée à ${kilonewtons(capacity)}, sa limite à cette longueur.`;
+    }
+  }
   switch (mode) {
     case 'tension':
       return `${piece} a cédé en traction : on tirait dessus à ${kilonewtons(force)}, pour une résistance de ${kilonewtons(capacity)}.`;
