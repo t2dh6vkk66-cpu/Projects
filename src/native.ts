@@ -2,6 +2,7 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Preferences } from '@capacitor/preferences';
+import { SplashScreen } from '@capacitor/splash-screen';
 
 /** True inside the iOS or Android app; false when the game runs in a browser (development). */
 export const isNative = Capacitor.isNativePlatform();
@@ -49,6 +50,21 @@ export async function restoreBackup(key: string): Promise<void> {
   } catch {
     // Without a backup the game starts from what localStorage holds.
   }
+}
+
+let launching = isNative;
+
+/**
+ * The launch screen stays up until the game has drawn something to put in its place.
+ * Whatever draws the first scene says so here, every frame if it likes: only the first call counts.
+ */
+export function sceneDrawn(): void {
+  if (!launching) return;
+  launching = false;
+  // One more frame, and what was just drawn is on the glass.
+  requestAnimationFrame(() => {
+    SplashScreen.hide().catch(() => {});
+  });
 }
 
 let pending: { key: string; value: string } | null = null;

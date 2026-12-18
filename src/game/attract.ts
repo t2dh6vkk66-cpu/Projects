@@ -1,6 +1,7 @@
 import { ground, points, viewBox, type LevelDef } from '../data/level-types';
 import { sky } from '../data/weather';
 import { Blueprint } from '../sim/design';
+import { sceneDrawn } from '../native';
 import { PHYSICS_HZ, World } from '../sim/world';
 import { Camera } from './camera';
 import { drawWorld } from './draw-structure';
@@ -106,6 +107,8 @@ export class Attract {
     const elapsed = (now - this.last) / 1000;
     const dt = Math.min(0.05, Math.max(0, elapsed));
     this.last = now;
+    // Drawn below, or hidden behind a page that is already there: either way the screen is ready.
+    sceneDrawn();
     if (!this.active) return;
     // The governor may also have acted while a level was on screen.
     if (governor.frame(elapsed) || this.drawn !== governor.scale) this.resize();

@@ -17,9 +17,11 @@ const config: CapacitorConfig = {
       hidden: true,
       animation: 'NONE',
     },
+    // The game lifts the launch screen itself, once its first scene is drawn (sceneDrawn in
+    // src/native.ts). The duration is only the limit after which the system lifts it anyway.
     SplashScreen: {
       launchAutoHide: true,
-      launchShowDuration: 500,
+      launchShowDuration: 3000,
       launchFadeOutDuration: 250,
       backgroundColor: '#6fb7ee',
       showSpinner: false,

@@ -74,7 +74,18 @@ class Device {
     this.context = await browser.newContext({ viewport: this.size, deviceScaleFactor: 2, hasTouch: true, userAgent: UA[this.kind], locale: 'fr-FR' });
     await this.context.exposeBinding('__toSwift', ({ page }, call) => this.receive(page, call));
     await this.context.addInitScript(`
-      Object.defineProperty(window, 'webkit', { configurable: true, value: { messageHandlers: { bridge: { postMessage: (call) => window.__toSwift(call) } } } });
+      // What the screen holds at the very moment the page asks for the launch screen to be lifted.
+      const behindSplash = () => {
+        const canvas = document.querySelector('canvas');
+        let drawn = false;
+        try {
+          const [r, g, b] = canvas.getContext('2d').getImageData(canvas.width >> 1, Math.round(canvas.height * 0.1), 1, 1).data;
+          drawn = r + g + b > 0;
+        } catch {}
+        return { screen: !!document.querySelector('.home, .play'), drawn };
+      };
+      const toSwift = (call) => window.__toSwift(call.pluginId === 'SplashScreen' && call.methodName === 'hide' ? { ...call, behind: behindSplash() } : call);
+      Object.defineProperty(window, 'webkit', { configurable: true, value: { messageHandlers: { bridge: { postMessage: toSwift } } } });
       window.Capacitor = { DEBUG: false, isLoggingEnabled: false, Plugins: {} };
       window.WEBVIEW_SERVER_URL = location.origin;
       window.CapacitorNativeConfig = { cookiesEnabled: false, httpEnabled: false };
@@ -91,7 +102,7 @@ class Device {
   /** A call from the page: what the Swift plugin would do with it. */
   async receive(page, call) {
     const { callbackId, pluginId, methodName, options } = call;
-    this.calls.push({ plugin: pluginId, method: methodName, options });
+    this.calls.push({ plugin: pluginId, method: methodName, options, behind: call.behind });
     if (methodName === 'addListener') {
       this.listeners.set(pluginId + ':' + options.eventName, callbackId);
       return;
@@ -115,6 +126,14 @@ class Device {
 
   count(plugin, method) {
     return this.calls.filter((c) => c.plugin === plugin && c.method === method).length;
+  }
+
+  /** The launch screen is lifted once, and only over a screen that is already drawn. */
+  async splashLifted() {
+    // The request leaves one frame after the first scene is drawn: it is given the time to arrive.
+    for (let k = 0; k < 40 && !this.count('SplashScreen', 'hide'); k++) await this.page.waitForTimeout(50);
+    const lifts = this.calls.filter((c) => c.plugin === 'SplashScreen' && c.method === 'hide');
+    return { ok: lifts.length === 1 && lifts[0].behind.screen && lifts[0].behind.drawn, detail: lifts.length === 1 ? JSON.stringify(lifts[0].behind) : `${lifts.length} calls` };
   }
 }
 
@@ -162,6 +181,8 @@ check('saved progress is looked up in the native preferences', ipad.count('Prefe
 check('the app listens to the system: pause, resume, back', ['App:pause', 'App:resume', 'App:backButton'].every((k) => ipad.listeners.has(k)));
 check('the typeface is the one that ships with the app', await page.evaluate(() => document.fonts.check('700 16px Nunito') && getComputedStyle(document.body).fontFamily.startsWith('Nunito')));
 await page.waitForTimeout(1200);
+let lifted = await ipad.splashLifted();
+check('the launch screen is lifted once, over a home screen already drawn', lifted.ok, lifted.detail);
 check('no service worker is installed (that is for browsers)', (await page.evaluate(async () => (await navigator.serviceWorker?.getRegistrations())?.length ?? 0)) === 0);
 
 // 2. Play, and see the progress reach the native side.
@@ -204,6 +225,8 @@ page = await mute.open(browser);
 const t0 = Date.now();
 await page.waitForSelector('.home', { timeout: 6000 }).catch(() => {});
 check('the home screen still appears', (await page.locator('.home').count()) === 1, `${Date.now() - t0} ms`);
+lifted = await mute.splashLifted();
+check('the launch screen is lifted all the same', lifted.ok, lifted.detail);
 await mute.context.close();
 
 // 6. An iPhone: haptics.
@@ -213,6 +236,8 @@ page = await iphone.open(browser, '#/jouer/premiers-pas');
 await page.waitForFunction(() => window.__game);
 await page.click('.sheet.brief .btn.primary');
 await page.waitForTimeout(1500);
+lifted = await iphone.splashLifted();
+check('opened straight on a level, the launch screen is lifted over the building site', lifted.ok, lifted.detail);
 const drag = await page.evaluate(() => {
   const g = window.__game;
   const r = g.canvas.getBoundingClientRect();

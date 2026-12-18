@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { sfx } from '../audio/sfx';
-import { haptic } from '../native';
+import { haptic, sceneDrawn } from '../native';
 import { finishX, type LevelDef } from '../data/level-types';
 import { memberCost } from '../sim/design';
 import { MATERIALS, MATERIAL_LIST, compressionCapacity, type MaterialId } from '../sim/materials';
@@ -695,6 +695,7 @@ export class Game {
     this.worldTime += lived;
     this.effects.update(lived);
     this.render(lived);
+    sceneDrawn();
   };
 
   /** Advances the physics; returns the simulated time that elapsed. */
