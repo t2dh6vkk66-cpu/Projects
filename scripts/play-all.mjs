@@ -6,7 +6,7 @@
 import { chromium } from 'playwright';
 
 const base = process.argv[2] ?? 'http://127.0.0.1:4173/';
-const storage = JSON.stringify({ version: 1, levels: {}, designs: {}, settings: { sound: false, slowMotion: true, unlockAll: true, seenLessons: [], introSeen: true, haptics: true, tips: ['probe'] } });
+const storage = JSON.stringify({ version: 1, levels: {}, designs: {}, settings: { sound: false, slowMotion: true, unlockAll: true, seenLessons: [], haptics: true, tips: ['probe'] } });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/local/bin/google-chrome', args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
 const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 await context.addInitScript((data) => localStorage.setItem('atelier-des-ponts.v1', data), storage);

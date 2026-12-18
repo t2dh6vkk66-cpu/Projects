@@ -3,7 +3,7 @@ import { sfx } from '../audio/sfx';
 import { lessonById } from '../data/lessons';
 import type { LevelDef } from '../data/level-types';
 import { WORLDS } from '../data/levels';
-import { WEATHER_NAMES, weatherEffects, weatherMatters, weatherSummary } from '../data/weather';
+import { WEATHER_NAMES, weatherEffects, weatherFigure, weatherMatters, weatherSummary } from '../data/weather';
 import { drawVehicleIcon } from '../game/draw-vehicles';
 import { Game, VEHICLE_NAMES, type Outcome, type Pick } from '../game/game';
 import { FLOAT_COST, MATERIALS, compressionCapacity, type MaterialId } from '../sim/materials';
@@ -176,7 +176,16 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
         {hasConditions(level) && (
           <button class={'hud-weather weather-' + level.weather} onClick={() => setPanel({ kind: 'conditions' })} aria-label="Conditions du chantier">
             {level.quake ? <IconQuake size={20} /> : <WeatherIcon kind={level.weather} size={20} />}
-            <span>{level.quake ? 'Séisme' : weatherSummary(level)}</span>
+            {level.quake ? (
+              <span>Séisme</span>
+            ) : weatherFigure(level) ? (
+              <span>
+                <span class="hud-weather-name">{WEATHER_NAMES[level.weather]} · </span>
+                {weatherFigure(level)}
+              </span>
+            ) : (
+              <span>{WEATHER_NAMES[level.weather]}</span>
+            )}
           </button>
         )}
         {game && <Budget game={game} level={level} />}
@@ -198,7 +207,7 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
         <BuildBar game={game} level={level} barRef={bottomRef} onMaterialInfo={(mat) => setPanel({ kind: 'material', mat })} onClear={() => setPanel({ kind: 'confirm-clear' })} />
       )}
       {game && mode === 'sim' && <SimBar game={game} barRef={bottomRef} />}
-      {game && <ProbeChip game={game} />}
+      {game && !outcome && <ProbeChip game={game} />}
       {game && <Toast game={game} />}
 
       {panel?.kind === 'brief' && <BriefPanel level={level} number={number ?? 0} onClose={() => setPanel(null)} />}

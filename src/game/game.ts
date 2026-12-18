@@ -12,6 +12,7 @@ import { drawAnchors, drawDesign, drawFloat, drawMember, drawNode, drawWorld, pi
 import { drawHeadlights, drawVehicle } from './draw-vehicles';
 import { EditorModel, type Plan, type PlanIssue } from './editor';
 import { Effects } from './effects';
+import { governor } from './governor';
 import { Scenery } from './scenery';
 import { THEMES } from './themes';
 import { WeatherFx } from './weather-fx';
@@ -48,7 +49,7 @@ export interface Probe {
   index?: number;
 }
 
-const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const FONT = 'Nunito, ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const MAX_STEPS_PER_FRAME = 220;
 
 type Gesture =
@@ -390,7 +391,7 @@ export class Game {
   private resize(): void {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width < 2 || rect.height < 2) return;
-    this.dpr = Math.min(3, window.devicePixelRatio || 1);
+    this.dpr = Math.min(3, window.devicePixelRatio || 1) * governor.scale;
     const w = Math.round(rect.width * this.dpr);
     const h = Math.round(rect.height * this.dpr);
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -671,8 +672,10 @@ export class Game {
 
   private frame = (now: number): void => {
     this.raf = requestAnimationFrame(this.frame);
-    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    const elapsed = (now - this.last) / 1000;
+    const dt = Math.min(0.05, Math.max(0, elapsed));
     this.last = now;
+    if (governor.frame(elapsed)) this.resize();
     this.clock += dt;
     this.tick++;
     this.sync();

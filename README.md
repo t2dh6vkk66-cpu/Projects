@@ -22,9 +22,19 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 
 ## L’application iPad et iPhone
 
-Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://capacitorjs.com) l’embarque dans une application native. Le projet Xcode est dans `ios/`. Il masque la barre d’état, garde une copie de la progression dans les préférences de l’appareil et fait vibrer les iPhone quand une barre se pose ou casse.
+Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://capacitorjs.com) l’embarque dans une application native. Le projet Xcode est dans `ios/`. L’application masque la barre d’état, garde une copie de la progression dans les préférences de l’appareil, se tait quand on la quitte et fait vibrer les iPhone quand une barre se pose ou casse. Elle embarque sa police (Nunito) : le texte a la même allure sur tous les appareils. Si un appareil peine à remplir son écran (moins de 25 images par seconde), elle dessine moins de pixels plutôt que moins d’images.
 
-Le projet Xcode a été généré sur Linux, où Xcode n’existe pas : il n’a encore jamais été compilé. C’est le modèle standard de Capacitor 9, avec l’icône, l’écran de lancement et quelques réglages.
+### Ce qui a été vérifié, et ce qui ne l’a pas été
+
+Le projet Xcode a été généré sur Linux, où Xcode n’existe pas : **il n’a encore jamais été compilé, et le jeu n’a jamais tourné sur un iPad ou un iPhone.** C’est le modèle standard de Capacitor 9, avec l’icône, l’écran de lancement et quelques réglages ; aucun code Swift n’a été modifié.
+
+Tout le reste est vérifié par des outils qui se relancent à volonté (voir [Développement](#développement)) :
+
+- les 22 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
+- chaque écran, chaque panneau et chaque niveau (1 164 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ;
+- la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, démarrage même si le système ne répond pas.
+
+Ce que ces outils ne peuvent pas dire : si Xcode compile le projet du premier coup, et ce que donnent le toucher, la fluidité et le son sur un vrai appareil.
 
 ### L’installer sur un iPad depuis un Mac
 
@@ -68,22 +78,31 @@ Le moteur est écrit pour ce jeu (`src/sim`). Il n’utilise aucune bibliothèqu
 - Séisme : forces d’inertie dans le repère du sol.
 - Intégration à pas fixe de 1/2400 s : le même pont donne toujours le même résultat.
 
-Les tests (`npm test`) comparent le moteur à des résultats connus : méthode des nœuds, méthode des déplacements sur un treillis Warren, tension d’un câble selon sa flèche, charge critique d’Euler, moment W·L/4 d’une poutre, période et énergie d’un pendule, trajectoire parabolique, poussée d’Archimède, pression du vent, poids de la neige repris par les appuis, accélération limitée à µ·g sur route mouillée. Ils vérifient aussi que chaque niveau est résolu par son pont de référence, qu’un tablier nu n’y suffit pas, que la météo affichée et la météo simulée concordent, et que tous les sites de l’atelier libre sont praticables.
+Les tests (`npm test`) comparent le moteur à des résultats connus : méthode des nœuds, méthode des déplacements sur un treillis Warren, tension d’un câble selon sa flèche, charge critique d’Euler, moment W·L/4 d’une poutre, période et énergie d’un pendule, trajectoire parabolique, poussée d’Archimède, pression du vent, poids de la neige repris par les appuis, accélération limitée à µ·g sur route mouillée. Ils vérifient aussi que chaque niveau est résolu par son pont de référence, qu’un tablier nu n’y suffit pas, que les trois étoiles peuvent y être gagnées, que la météo affichée et la météo simulée concordent, et que tous les sites de l’atelier libre sont praticables.
 
 ## Développement
 
 ```bash
 npm install
 npm run dev            # le jeu dans un navigateur, sur http://127.0.0.1:5173 : pratique pour développer
-npm test               # tests de la physique, des niveaux et de l'atelier
+npm test               # physique, niveaux, atelier, typographie, régulateur d'affichage
 npm run build          # vérification des types puis build de production dans dist/
 npm run verify-levels  # résultat du pont de référence de chaque niveau
 npm run ios:sync       # build, puis copie dans le projet iOS (Node 24 ou plus récent)
 ```
 
+Trois vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
+
+```bash
+npm run check:play     # joue les 22 niveaux à travers l'interface
+npm run check:layout   # parcourt tous les écrans à six tailles (ajouter -- --engine webkit pour le moteur de Safari)
+npm run check:native   # fait tourner le jeu comme dans l'application iOS, face à une doublure du système
+```
+
 Outils de mise au point, dans `scripts/` :
 
 - `npx tsx scripts/verify-levels.ts <id> prune` cherche un pont moins cher pour un niveau, en retirant des barres une à une ; c’est ce qui a servi à fixer les budgets d’expert.
+- `npx tsx scripts/verify-levels.ts all expert` met à jour `tests/expert-designs.json` : pour chaque niveau dont le pont de référence dépasse le budget d’expert, un pont qui prouve que la troisième étoile est à portée. Les tests le rejouent.
 - `node scripts/shot.mjs` prend des captures du jeu dans un navigateur sans affichage (Chromium ou WebKit), `node scripts/sheet.mjs` en assemble plusieurs en une planche.
 - `node scripts/perf.mjs` mesure le temps de dessin d’une image, niveau par niveau.
 - `node scripts/make-icons.mjs` régénère l’icône et l’écran de lancement à partir de `public/icons/icon.svg`.
@@ -99,6 +118,7 @@ Outils de mise au point, dans `scripts/` :
 | `src/audio` | Sons synthétisés avec Web Audio |
 | `src/state` | Progression enregistrée sur l’appareil |
 | `src/native.ts` | Ce qui dépend de l’application native : vibrations, sauvegarde, cycle de vie |
+| `src/assets/fonts` | La police Nunito et sa licence (SIL Open Font License 1.1) |
 | `ios` | Projet Xcode (Capacitor) |
-| `tests` | Tests de la physique, des niveaux et de l’atelier |
-| `scripts` | Outils de mise au point |
+| `tests` | Tests de la physique, des niveaux, de l’atelier, de la typographie et du régulateur d’affichage |
+| `scripts` | Vérifications et outils de mise au point |

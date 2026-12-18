@@ -28,7 +28,6 @@ export interface Settings {
   unlockAll: boolean;
   /** Notebook pages already opened. */
   seenLessons: string[];
-  introSeen: boolean;
   /** Vibrations on phones that have a haptic engine. */
   haptics: boolean;
   /** Last settings of the free-play workshop. */
@@ -50,7 +49,7 @@ const defaults = (): Store => ({
   version: 1,
   levels: {},
   designs: {},
-  settings: { sound: true, slowMotion: true, unlockAll: false, seenLessons: [], introSeen: false, haptics: true, tips: [] },
+  settings: { sound: true, slowMotion: true, unlockAll: false, seenLessons: [], haptics: true, tips: [] },
 });
 
 function read(): Store {
@@ -185,7 +184,7 @@ export function markLessonSeen(id: string): void {
 export function resetProgress(): void {
   const keep = store.settings;
   store = defaults();
-  store.settings = { ...keep, seenLessons: [], tips: [], introSeen: keep.introSeen };
+  store.settings = { ...keep, seenLessons: [], tips: [] };
   settings.value = store.settings;
   write();
   progressVersion.value++;

@@ -26,8 +26,15 @@ class Sfx {
         if (!Ctor) return;
         this.ctx = new Ctor();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.5;
-        this.master.connect(this.ctx.destination);
+        this.master.gain.value = 0.85;
+        // A whole bridge giving way at once must stay a sound, not a crackle of saturation.
+        const limiter = this.ctx.createDynamicsCompressor();
+        limiter.threshold.value = -8;
+        limiter.knee.value = 8;
+        limiter.ratio.value = 10;
+        limiter.attack.value = 0.003;
+        limiter.release.value = 0.2;
+        this.master.connect(limiter).connect(this.ctx.destination);
         const len = this.ctx.sampleRate * 2;
         this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
         const data = this.noise.getChannelData(0);
@@ -38,7 +45,11 @@ class Sfx {
         }
       }
       // 'interrupted' is what iOS reports after a phone call or a trip to the home screen.
-      if (this.ctx.state !== 'running') void this.ctx.resume().then(() => this.applyAmbience());
+      if (this.ctx.state !== 'running')
+        this.ctx
+          .resume()
+          .then(() => this.applyAmbience())
+          .catch(() => {});
       else this.applyAmbience();
     } catch {
       this.ctx = null;
@@ -47,11 +58,12 @@ class Sfx {
 
   /** The app went to the background: silence everything at once. */
   suspend(): void {
-    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
+    if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
   }
 
   resume(): void {
-    if (this.enabled && this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
+    // Refused until the player touches the screen again: `unlock` then takes over.
+    if (this.enabled && this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
 
   setEnabled(on: boolean): void {
@@ -309,7 +321,7 @@ class Sfx {
       const wash = this.loop('lowpass', 520, 0.3);
       if (wash) this.lapping = { gain: wash.gain };
     }
-    if (this.lapping && this.ctx) this.lapping.gain.gain.setTargetAtTime(a?.water ? 0.05 : 0, this.ctx.currentTime, 0.6);
+    if (this.lapping && this.ctx) this.lapping.gain.gain.setTargetAtTime(a?.water ? 0.1 : 0, this.ctx.currentTime, 0.6);
     if (a?.birds && !this.birds) {
       this.birds = window.setInterval(() => {
         if (document.hidden || Math.random() > 0.12) return;
@@ -317,7 +329,7 @@ class Sfx {
         const base = 2400 + Math.random() * 1500;
         const notes = 2 + Math.floor(Math.random() * 4);
         for (let i = 0; i < notes; i++) {
-          this.tone(base * (1 + 0.06 * i), 0.07 + Math.random() * 0.05, 'sine', 0.022, base * (1.18 + 0.06 * i), i * (0.09 + Math.random() * 0.03));
+          this.tone(base * (1 + 0.06 * i), 0.07 + Math.random() * 0.05, 'sine', 0.05, base * (1.18 + 0.06 * i), i * (0.09 + Math.random() * 0.03));
         }
       }, 450);
     } else if (!a?.birds && this.birds) {

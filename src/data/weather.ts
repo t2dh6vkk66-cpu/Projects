@@ -61,11 +61,16 @@ export function weatherMatters(c: Conditions): boolean {
 }
 
 /** A line for the heads-up display: "Orage · 160 km/h". */
+/** The figure that sums the weather up, where it has one: the gusts, the weight of the snow. */
+export function weatherFigure(c: Conditions): string | null {
+  if (c.weather === 'snow' && c.deckLoad) return `${c.deckLoad} kg/m`;
+  if ((c.weather === 'wind' || c.weather === 'storm') && c.wind) return `${peakWindKmh(c)} km/h`;
+  return null;
+}
+
 export function weatherSummary(c: Conditions): string {
-  const name = WEATHER_NAMES[c.weather];
-  if (c.weather === 'snow' && c.deckLoad) return `${name} · ${c.deckLoad} kg/m`;
-  if ((c.weather === 'wind' || c.weather === 'storm') && c.wind) return `${name} · ${peakWindKmh(c)} km/h`;
-  return name;
+  const figure = weatherFigure(c);
+  return figure ? `${WEATHER_NAMES[c.weather]} · ${figure}` : WEATHER_NAMES[c.weather];
 }
 
 /** What the weather does, in plain words, for the weather sheet. */

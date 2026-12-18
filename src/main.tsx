@@ -4,6 +4,7 @@ import { initNative, isNative } from './native';
 import { hydrate } from './state/progress';
 import './styles.css';
 import { App, goBack } from './ui/App';
+import { installTypography } from './ui/typography';
 
 // Safari pinch-zooms the whole page unless these gestures are cancelled.
 for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
@@ -11,13 +12,22 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
 }
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
+installTypography();
+
 initNative({
   onBack: goBack,
   onPause: () => sfx.suspend(),
   onResume: () => sfx.resume(),
 });
 
-hydrate().finally(() => render(<App />, document.getElementById('app')!));
+// The first screen is drawn in the game's own typeface. The file ships with the app, so this
+// takes a few milliseconds; the wait is bounded all the same.
+const typeface = Promise.race([
+  document.fonts.load('700 1rem Nunito').catch(() => undefined),
+  new Promise((resolve) => setTimeout(resolve, 600)),
+]);
+
+Promise.allSettled([hydrate(), typeface]).then(() => render(<App />, document.getElementById('app')!));
 
 if (!isNative && 'serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {

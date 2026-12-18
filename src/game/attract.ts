@@ -5,6 +5,7 @@ import { PHYSICS_HZ, World } from '../sim/world';
 import { Camera } from './camera';
 import { drawWorld } from './draw-structure';
 import { drawVehicle } from './draw-vehicles';
+import { governor } from './governor';
 import { Scenery } from './scenery';
 import { THEMES } from './themes';
 import { weatherLook } from './weather-look';
@@ -58,6 +59,8 @@ export class Attract {
   private clock = 0;
   private rest = 0;
   private dpr = 1;
+  /** The governor's scale this canvas was last sized for. */
+  private drawn = 1;
   /** The scene only runs while it can be seen. */
   active = true;
   private readonly observer: ResizeObserver;
@@ -80,7 +83,8 @@ export class Attract {
   private resize(): void {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width < 2 || rect.height < 2) return;
-    this.dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    this.drawn = governor.scale;
+    this.dpr = Math.min(2.5, window.devicePixelRatio || 1) * governor.scale;
     this.canvas.width = Math.round(rect.width * this.dpr);
     this.canvas.height = Math.round(rect.height * this.dpr);
     const cam = this.camera;
@@ -96,9 +100,12 @@ export class Attract {
 
   private frame = (now: number): void => {
     this.raf = requestAnimationFrame(this.frame);
-    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    const elapsed = (now - this.last) / 1000;
+    const dt = Math.min(0.05, Math.max(0, elapsed));
     this.last = now;
     if (!this.active) return;
+    // The governor may also have acted while a level was on screen.
+    if (governor.frame(elapsed) || this.drawn !== governor.scale) this.resize();
     this.clock += dt;
     const world = this.world;
     const steps = Math.min(200, Math.round(dt * PHYSICS_HZ));

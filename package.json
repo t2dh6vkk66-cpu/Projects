@@ -11,6 +11,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "verify-levels": "tsx scripts/verify-levels.ts",
+    "check:play": "node scripts/play-all.mjs",
+    "check:layout": "node scripts/layout-check.mjs",
+    "check:native": "node scripts/native-smoke.mjs",
     "ios:sync": "npm run build && cap sync ios",
     "ios": "npm run build && cap sync ios && cap open ios"
   },

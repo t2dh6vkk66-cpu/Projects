@@ -1,7 +1,8 @@
 import type { MaterialId } from '../sim/materials';
 import type { BreakMode, FailReason } from '../sim/types';
 
-const NBSP = '\u202f';
+/** A plain no-break space: the game's typeface has no narrow one. */
+const NBSP = '\u00a0';
 
 export function euros(n: number): string {
   return Math.round(n).toLocaleString('fr-FR').replace(/\s/g, NBSP) + NBSP + '€';

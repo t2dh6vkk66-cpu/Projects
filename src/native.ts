@@ -42,8 +42,10 @@ export async function restoreBackup(key: string): Promise<void> {
   if (!isNative) return;
   try {
     if (localStorage.getItem(key)) return;
-    const { value } = await Preferences.get({ key });
-    if (value) localStorage.setItem(key, value);
+    // The game must open even if the system never answers.
+    const silence = new Promise<{ value: string | null }>((resolve) => setTimeout(() => resolve({ value: null }), 1200));
+    const { value } = await Promise.race([Preferences.get({ key }), silence]);
+    if (value && !localStorage.getItem(key)) localStorage.setItem(key, value);
   } catch {
     // Without a backup the game starts from what localStorage holds.
   }
@@ -68,14 +70,19 @@ function flushBackup(): void {
 
 /** Sets the app up as a full-screen game and wires the system events the game cares about. */
 export function initNative(handlers: { onBack: () => boolean; onPause: () => void; onResume: () => void }): void {
+  const pause = () => {
+    flushBackup();
+    handlers.onPause();
+  };
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      flushBackup();
-      handlers.onPause();
-    } else handlers.onResume();
+    if (document.hidden) pause();
+    else handlers.onResume();
   });
   if (!isNative) return;
   document.documentElement.classList.add('native');
+  // The system's own word on the app leaving and returning, in case the page is not told.
+  App.addListener('pause', pause).catch(() => {});
+  App.addListener('resume', handlers.onResume).catch(() => {});
   // Android's back button: leave the current screen, or the app from the home screen.
   App.addListener('backButton', () => {
     if (!handlers.onBack()) App.exitApp().catch(() => {});

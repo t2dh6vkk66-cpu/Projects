@@ -1,3 +1,12 @@
+/* The game ships its own typeface, so every screen looks the same on every device. */
+@font-face {
+  font-family: Nunito;
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: block;
+  src: url('./assets/fonts/nunito-latin.woff2') format('woff2');
+}
+
 :root {
   --ink: #14213d;
   --ink-soft: #4b5a75;
@@ -23,7 +32,7 @@
   --bar: 2.9rem;
   --ease-out: cubic-bezier(0.2, 0.9, 0.3, 1);
   --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.25);
-  font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  font-family: Nunito, ui-rounded, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   /* One size for everything: 15 px on a phone, 18 px on an 11-inch tablet. */
   font-size: clamp(15px, calc(7px + 0.55vw + 0.55vh), 19px);
   line-height: 1.45;
@@ -1917,8 +1926,8 @@ dd.with-icon {
 }
 
 .stepper button {
-  width: 2.75rem;
-  height: 2.75rem;
+  width: max(2.75rem, 44px);
+  height: max(2.75rem, 44px);
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -1953,7 +1962,7 @@ dd.with-icon {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  min-height: 2.75rem;
+  min-height: max(2.75rem, 44px);
   padding: 0 1rem 0 0.8rem;
   border-radius: 999px;
   background: var(--well);
@@ -2008,6 +2017,13 @@ dd.with-icon {
 }
 
 /* Phones held sideways: little height. */
+/* On the narrowest phones the icon says which weather it is: the figure is enough. */
+@media (max-height: 480px) and (max-width: 46rem) {
+  .hud-weather-name {
+    display: none;
+  }
+}
+
 @media (max-height: 480px) {
   :root {
     --bar: 2.95rem;
@@ -2188,6 +2204,10 @@ dd.with-icon {
     display: none;
   }
 
+  .segmented {
+    padding: 0.2rem;
+  }
+
   .hud-top {
     flex-wrap: wrap;
   }
@@ -2209,14 +2229,12 @@ dd.with-icon {
   .hud-weather {
     order: 5;
     flex: 1 1 auto;
-    height: 2.5rem;
     justify-content: center;
   }
 
   .budget {
     order: 6;
     flex: 2 1 9rem;
-    height: 2.5rem;
     margin-left: 0;
   }
 
