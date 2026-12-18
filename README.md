@@ -6,10 +6,10 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 
 <p>
   <img src="captures/jeu/accueil-ipad.png" alt="L’écran d’accueil sur iPad" width="49%">
-  <img src="captures/application-ios/ipad-niveau-14-la-houle-chantier.png" alt="Le chantier du niveau 14, sous la pluie" width="49%">
+  <img src="captures/jeu/charge-du-vert-au-rouge-ipad.png" alt="Un vieux pont sous un camion : la charge de chaque pièce, du vert au rouge" width="49%">
 </p>
 
-D’autres captures et quatre vidéos sont dans [`captures/`](captures/README.md).
+À droite, le niveau 8 un instant avant la rupture : la membrure basse du vieux pont va du vert, près des rives, au rouge, au milieu. D’autres captures et cinq vidéos sont dans [`captures/`](captures/README.md).
 
 ## Ce qu’il contient
 
