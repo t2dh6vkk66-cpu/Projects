@@ -18,10 +18,12 @@ const config: CapacitorConfig = {
       animation: 'NONE',
     },
     // The game lifts the launch screen itself, once its first scene is drawn (sceneDrawn in
-    // src/native.ts). The duration is only the limit after which the system lifts it anyway.
+    // src/native.ts). The duration is only the limit after which the system lifts it anyway, on
+    // whatever is there. It leaves room for the slowest start: the first launch on a simulator
+    // that had just been created took more than 3 s to load the page.
     SplashScreen: {
       launchAutoHide: true,
-      launchShowDuration: 3000,
+      launchShowDuration: 10000,
       launchFadeOutDuration: 250,
       backgroundColor: '#6fb7ee',
       showSpinner: false,
