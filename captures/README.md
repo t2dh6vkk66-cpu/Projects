@@ -43,7 +43,7 @@ Deux précisions sur la dernière vidéo. L’image y est enregistrée dans le s
     <td>
       <img src="jeu/charge-du-vert-au-rouge-iphone.png" alt="Le niveau 8 sur un iPhone tenu en hauteur" width="46%">
       <img src="jeu/pont-flottant-sous-la-pluie-iphone.png" alt="Le niveau 15 sur un iPhone tenu en hauteur" width="46%">
-      <br>Sur un iPhone tenu en hauteur : le vieux pont à 98 % de charge, et le niveau 15, « La houle », un pont sur flotteurs sous la pluie.
+      <br>Sur un iPhone tenu en hauteur : le vieux pont à 100 % de charge, l’instant d’avant la rupture, et le niveau 15, « La houle », un pont sur flotteurs sous la pluie.
     </td>
   </tr>
 </table>
