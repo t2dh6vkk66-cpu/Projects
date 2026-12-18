@@ -4,6 +4,13 @@ Un jeu de construction de ponts pour apprendre la mécanique des forces. C’est
 
 Le joueur dessine un pont barre par barre, lance des véhicules dessus et regarde, en couleurs, où passent les efforts : bleu pour la traction, rouge pour la compression, orange pour la flexion. Quand ça casse, le jeu ralentit, montre la pièce qui a cédé la première et explique pourquoi.
 
+<p>
+  <img src="captures/jeu/accueil-ipad.png" alt="L’écran d’accueil sur iPad" width="49%">
+  <img src="captures/application-ios/ipad-niveau-14-la-houle-chantier.png" alt="Le chantier du niveau 14, sous la pluie" width="49%">
+</p>
+
+D’autres captures et quatre vidéos sont dans [`captures/`](captures/README.md).
+
 ## Ce qu’il contient
 
 - **22 niveaux, 5 mondes** : les bases (appuis, flexion, triangles, treillis, flambement), l’acier et les câbles (haubans, pont suspendu, arc, porte-à-faux), l’eau (flotteurs, houle, chenal de navigation), les sommets (vent, neige, orage), puis des défis (saut, séisme, Lune, grand pont).
@@ -23,6 +30,14 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 ## L’application iPad et iPhone
 
 Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://capacitorjs.com) l’embarque dans une application native. Le projet Xcode est dans `ios/App`. L’application masque la barre d’état, garde une copie de la progression dans les préférences de l’appareil, se tait quand on la quitte et fait vibrer les iPhone quand une barre se pose ou casse. Elle embarque sa police (Nunito) : le texte a la même allure sur tous les appareils. Si un appareil peine à remplir son écran (moins de 25 images par seconde), elle dessine moins de pixels plutôt que moins d’images. Sous son icône, elle s’appelle « Ponts » : l’écran d’accueil d’un iPhone couperait un nom plus long.
+
+### Y jouer sur un iPad
+
+| Façon | Ce qu’il faut | Ce qu’on obtient |
+| --- | --- | --- |
+| Dans Safari | Rien à installer : la version d’essai privée publiée depuis Cursor | Le même jeu dans un onglet de Safari, entre les barres du navigateur ; sa sauvegarde n’est pas celle de l’application |
+| [Par TestFlight, sans Mac](#linstaller-sans-mac-par-testflight) | Le programme pour développeurs d’Apple (99 € par an) | L’application, installée par l’application TestFlight ; chaque version reste valable 90 jours |
+| [Depuis un Mac](#linstaller-sur-un-ipad-depuis-un-mac) | Un Mac avec Xcode, et un câble | L’application ; avec un identifiant Apple gratuit, elle fonctionne sept jours |
 
 ### Ce qui a été vérifié, et ce qui ne l’a pas été
 
@@ -170,3 +185,4 @@ Outils de mise au point, dans `scripts/` :
 | `ios/Check` | Test qui joue le premier niveau dans les simulateurs iOS |
 | `tests` | Tests de la physique, des niveaux, de l’atelier, de la typographie, du régulateur d’affichage, de l’écran de lancement, des appuis qui glissent hors d’un bouton et de la clé d’accès à Apple |
 | `scripts` | Vérifications et outils de mise au point |
+| `captures` | Captures d’écran et vidéos du jeu |
