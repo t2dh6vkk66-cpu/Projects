@@ -14,7 +14,7 @@ import { EditorModel, type Plan, type PlanIssue } from './editor';
 import { Effects } from './effects';
 import { governor } from './governor';
 import { Scenery } from './scenery';
-import { THEMES } from './themes';
+import { THEMES, type LoadView } from './themes';
 import { WeatherFx } from './weather-fx';
 import { weatherLook, type WeatherLook } from './weather-look';
 
@@ -72,8 +72,11 @@ export class Game {
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
   readonly isEmpty = signal(true);
-  readonly stress = signal(true);
+  /** What the colours of the bridge show during a test. */
+  readonly view = signal<LoadView>('load');
   readonly forces = signal(false);
+  /** The load of the most loaded piece, as a share of its strength: right now, and the highest reached in this test. */
+  readonly load = signal<{ now: number; peak: number }>({ now: 0, peak: 0 });
   readonly speed = signal(1);
   readonly paused = signal(false);
   readonly symmetry = signal(false);
@@ -128,6 +131,8 @@ export class Game {
   private toastId = 0;
   private readonly wind = new Float64Array(2);
   private probeTick = 0;
+  private loadTick = 0;
+  private loads = new Float64Array(0);
   private fitted = false;
   private zoomFloor = Infinity;
   /** While set, the camera tracks a vehicle that starts off-screen, until it reaches its usual framing. */
@@ -268,6 +273,8 @@ export class Game {
     this.paused.value = false;
     this.selectedSim = -1;
     this.probe.value = null;
+    this.load.value = { now: 0, peak: 0 };
+    this.loadTick = 0;
     this.weakest = -1;
     this.mode.value = 'sim';
     this.landed = [];
@@ -758,6 +765,7 @@ export class Game {
     }
     if (steps > 0 && (world.steps & 0xff) < steps) this.simClock.value = Math.floor(world.time * 10) / 10;
     this.updateProbe(world, dt);
+    this.updateLoad(world, dt);
     return (steps / PHYSICS_HZ) || (rate > 0 ? dt * rate : 0);
   }
 
@@ -875,6 +883,20 @@ export class Game {
     };
   }
 
+  /** Follows the most loaded piece of the bridge, for the gauge of the legend. */
+  private updateLoad(world: World, dt: number): void {
+    this.loadTick -= dt;
+    if (this.loadTick > 0) return;
+    this.loadTick = 0.1;
+    if (this.loads.length < world.nMembers) this.loads = new Float64Array(world.nMembers + 64);
+    const now = world.memberLoads(this.loads);
+    // A piece that has broken went all the way.
+    const peak = world.breaks.length ? 1 : Math.max(this.load.value.peak, now);
+    const round = (u: number) => Math.round(Math.min(1, u) * 100) / 100;
+    const was = this.load.value;
+    if (round(now) !== was.now || round(peak) !== was.peak) this.load.value = { now: round(now), peak: round(peak) };
+  }
+
   private updateProbe(world: World, dt: number): void {
     const m = this.selectedSim;
     if (m < 0) return;
@@ -957,7 +979,7 @@ export class Game {
     this.drawFlags(ctx, world, wind);
 
     if (world) {
-      drawWorld(ctx, cam, world, this.stress.value, this.selectedSim, this.gain, this.snow);
+      drawWorld(ctx, cam, world, this.view.value, this.selectedSim, this.gain, this.snow, 0.5 + 0.5 * Math.sin(this.clock * 15));
       for (const v of world.vehicles) drawVehicle(ctx, cam, v);
     } else {
       this.drawGrid(ctx);

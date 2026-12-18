@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import { cleanConfig, type SandboxConfig } from '../data/sandbox';
+import type { LoadView } from '../game/themes';
 import { backup, restoreBackup, setHaptics } from '../native';
 import type { Design } from '../sim/types';
 
@@ -34,6 +35,8 @@ export interface Settings {
   sandbox?: SandboxConfig;
   /** One-off tips already shown. */
   tips: string[];
+  /** What the colours of the bridge show during a test, as the player last left it. */
+  loadView: LoadView;
 }
 
 interface Store {
@@ -49,7 +52,7 @@ const defaults = (): Store => ({
   version: 1,
   levels: {},
   designs: {},
-  settings: { sound: true, slowMotion: true, unlockAll: false, seenLessons: [], haptics: true, tips: [] },
+  settings: { sound: true, slowMotion: true, unlockAll: false, seenLessons: [], haptics: true, tips: [], loadView: 'load' },
 });
 
 function read(): Store {

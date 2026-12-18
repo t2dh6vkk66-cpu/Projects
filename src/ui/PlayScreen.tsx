@@ -6,10 +6,11 @@ import { WORLDS } from '../data/levels';
 import { WEATHER_NAMES, weatherEffects, weatherFigure, weatherMatters, weatherSummary } from '../data/weather';
 import { drawVehicleIcon } from '../game/draw-vehicles';
 import { Game, VEHICLE_NAMES, type Outcome, type Pick } from '../game/game';
+import { LOAD_GRADIENT, loadColor, type LoadView } from '../game/themes';
 import { FLOAT_COST, MATERIALS, compressionCapacity, type MaterialId } from '../sim/materials';
 import type { VehicleId } from '../sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../sim/vehicles';
-import { countAttempt, firstTime, levelProgress, loadDesign, markLessonSeen, recordResult, revealHint, saveDesign, settings } from '../state/progress';
+import { countAttempt, firstTime, levelProgress, loadDesign, markLessonSeen, recordResult, revealHint, saveDesign, settings, updateSettings } from '../state/progress';
 import { FAIL_TEXT, FAIL_TITLES, MATERIAL_BLURB, MATERIAL_NAMES, breakSentence, breakTip, euros, length, kilonewtons, metres, percent, tonnes } from './format';
 import {
   IconArrows,
@@ -28,6 +29,7 @@ import {
   IconPause,
   IconPencil,
   IconPlay,
+  IconPushPull,
   IconQuake,
   IconRedo,
   IconReplay,
@@ -80,6 +82,7 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
   useEffect(() => {
     const g = new Game(canvasRef.current!, level, loadDesign(level.id));
     g.slowMotion = settings.value.slowMotion;
+    g.view.value = settings.value.loadView;
     g.guide = number === 1 && !levelProgress(level.id).stars.crossed;
     g.onChange = (design) => saveDesign(level.id, design);
     g.onOutcome = (outcome) => {
@@ -386,14 +389,19 @@ function BuildBar({ game, level, barRef, onMaterialInfo, onClear }: { game: Game
 function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement | null } }) {
   const paused = game.paused.value;
   const speed = game.speed.value;
-  const stress = game.stress.value;
+  const view = game.view.value;
+  // The two views of the bridge's colours exclude each other; touching the one that is on turns the colours off.
+  const show = (wanted: LoadView) => {
+    game.view.value = view === wanted ? 'off' : wanted;
+    updateSettings({ loadView: game.view.value });
+  };
   return (
     <footer class="hud-bottom sim" ref={barRef}>
       <button class="btn-edit" onClick={() => game.stopTest()} aria-label="Modifier le pont">
         <IconPencil size={20} />
         <span>Modifier</span>
       </button>
-      <div class="segmented" role="group" aria-label="Vitesse">
+      <div class="segmented speed" role="group" aria-label="Vitesse">
         <button class={paused ? 'on' : ''} onClick={() => (game.paused.value = !paused)} aria-label={paused ? 'Reprendre' : 'Pause'}>
           {paused ? <IconPlay size={18} /> : <IconPause size={18} />}
         </button>
@@ -411,18 +419,23 @@ function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement |
           </button>
         ))}
       </div>
-      <div class="segmented" role="group" aria-label="Affichage">
-        <button class={stress ? 'on' : ''} onClick={() => (game.stress.value = !stress)} aria-label="Afficher les efforts dans les barres">
+      <div class="segmented views" role="group" aria-label="Affichage">
+        <button class={view === 'load' ? 'on' : ''} aria-pressed={view === 'load'} onClick={() => show('load')} aria-label="Afficher la charge de chaque pièce">
           <IconGauge size={18} />
+          <span>Charge</span>
+        </button>
+        <button class={view === 'kind' ? 'on' : ''} aria-pressed={view === 'kind'} onClick={() => show('kind')} aria-label="Afficher les efforts : traction, compression, flexion">
+          <IconPushPull size={18} />
           <span>Efforts</span>
         </button>
-        <button class={game.forces.value ? 'on' : ''} onClick={() => (game.forces.value = !game.forces.value)} aria-label="Afficher les forces : poids et réactions">
+        <button class={game.forces.value ? 'on' : ''} aria-pressed={game.forces.value} onClick={() => (game.forces.value = !game.forces.value)} aria-label="Afficher les forces : poids et réactions">
           <IconArrows size={18} />
           <span>Forces</span>
         </button>
       </div>
-      {stress && (
-        <div class="legend" aria-hidden="true">
+      {view === 'load' && <LoadLegend game={game} />}
+      {view === 'kind' && (
+        <div class="legend kinds" aria-hidden="true">
           <span>
             <i class="t" />
             Traction
@@ -438,6 +451,24 @@ function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement |
         </div>
       )}
     </footer>
+  );
+}
+
+/**
+ * The scale of the load colours, from nothing to the breaking point. A pointer follows the most
+ * loaded piece of the bridge, and a mark stays where it went highest.
+ */
+function LoadLegend({ game }: { game: Game }) {
+  const { now, peak } = game.load.value;
+  return (
+    <div class="legend load" role="img" aria-label={`Charge de la pièce la plus sollicitée : ${percent(now)} de sa résistance`}>
+      <b class="legend-title">Charge</b>
+      <div class="load-scale" style={{ background: LOAD_GRADIENT }}>
+        <div class="mark peak" style={{ left: peak * 100 + '%' }} />
+        <div class="mark now" style={{ left: now * 100 + '%' }} />
+      </div>
+      <b class="load-figure">{percent(now)}</b>
+    </div>
   );
 }
 
@@ -466,7 +497,7 @@ function ProbeChip({ game }: { game: Game }) {
           <span class={'tag ' + (bending ? 'f' : (probe.force ?? 0) >= 0 ? 't' : 'c')}>{kind}</span>
           {!bending && <b>{kilonewtons(probe.force ?? 0)}</b>}
           <div class="meter">
-            <i style={{ width: Math.min(100, util * 100) + '%' }} class={util > 0.85 ? 'hot' : ''} />
+            <i style={{ width: Math.min(100, util * 100) + '%', background: loadColor(util) }} />
           </div>
           <b>{percent(util)}</b>
         </div>
@@ -806,7 +837,7 @@ function ResultPanel({
   const stats = (
     <div class="stats">
       <div>
-        <span>Effort maximal</span>
+        <span>Charge maximale</span>
         <b class={outcome.peak > 0.9 ? 'hot' : ''}>{percent(Math.min(outcome.peak, 1))}</b>
       </div>
       <div>

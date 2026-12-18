@@ -2,7 +2,7 @@ import { FLOAT_DROP, FLOAT_RADIUS, MATERIAL_LIST, type MaterialId } from '../sim
 import type { DesignMember, Vec2 } from '../sim/types';
 import { F_DEBRIS, F_DECK, F_TENSION_ONLY, type World } from '../sim/world';
 import type { Camera } from './camera';
-import { MATERIAL_STYLE, stressColor } from './themes';
+import { LOAD_CRITICAL, MATERIAL_STYLE, loadColor, stressColor, type LoadView } from './themes';
 
 const MATERIAL_IDS: MaterialId[] = ['road', 'wood', 'steel', 'cable'];
 const NODE_FILL = '#f5f7fb';
@@ -33,6 +33,8 @@ function below(x1: number, y1: number, x2: number, y2: number, dist: number): [n
 export interface MemberLook {
   /** Draw in load colours instead of material colours. */
   stress?: string;
+  /** From 0 to 1: a glow around a piece that is about to give way. */
+  alert?: number;
   alpha?: number;
   /** Girder sharing its joints with a deck member: drawn just under it. */
   under?: boolean;
@@ -62,6 +64,11 @@ export function drawMember(ctx: CanvasRenderingContext2D, scale: number, mat: Ma
     if (look.highlight) {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
       ctx.lineWidth = width + edge * 2 + 6;
+      line(ctx, x1 + ox, y1 + oy, x2 + ox, y2 + oy);
+    }
+    if (look.alert) {
+      ctx.strokeStyle = `rgba(255, 70, 60, ${0.6 * look.alert})`;
+      ctx.lineWidth = width + edge * 2 + Math.max(6, scale * 0.22);
       line(ctx, x1 + ox, y1 + oy, x2 + ox, y2 + oy);
     }
     ctx.strokeStyle = style.edge;
@@ -110,6 +117,11 @@ export function drawMember(ctx: CanvasRenderingContext2D, scale: number, mat: Ma
     if (look.highlight) {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
       ctx.lineWidth = width + edge * 2 + 6;
+      path();
+    }
+    if (look.alert) {
+      ctx.strokeStyle = `rgba(255, 70, 60, ${0.6 * look.alert})`;
+      ctx.lineWidth = width + edge * 2 + Math.max(6, scale * 0.22);
       path();
     }
     ctx.strokeStyle = style.edge;
@@ -255,17 +267,21 @@ export function drawAnchors(ctx: CanvasRenderingContext2D, cam: Camera, anchors:
   for (const a of anchors) drawNode(ctx, cam.scale, cam.sx(a.x), cam.sy(a.y), true);
 }
 
-const bendScratch = { values: new Float32Array(0) };
+const loadScratch = { values: new Float64Array(0) };
 
-/** Draws the bridge as it currently is in the simulation. */
+/**
+ * Draws the bridge as it currently is in the simulation. `view` says what its colours show;
+ * `beat` (0 to 1) is where the glow of the pieces about to give way is in its pulse.
+ */
 export function drawWorld(
   ctx: CanvasRenderingContext2D,
   cam: Camera,
   world: World,
-  stress: boolean,
+  view: LoadView,
   selected: number,
   gain: readonly [number, number, number] | null = null,
   snow = 0,
+  beat = 1,
 ): void {
   const s = cam.scale;
   const { x, y, ma, mb, mMat, mFlags, mBroken, mUtil, mForce, mLen, mL0 } = world;
@@ -274,16 +290,10 @@ export function drawWorld(
     if (world.floatR[i] > 0) drawFloat(ctx, s, cam.sx(x[i]), cam.sy(y[i]));
   }
 
-  // Bending shows on the deck members either side of each joint.
-  if (bendScratch.values.length < world.nMembers) bendScratch.values = new Float32Array(world.nMembers + 64);
-  const bend = bendScratch.values;
-  bend.fill(0);
-  for (let b = 0; b < world.nBends; b++) {
-    if (!world.bActive[b]) continue;
-    const u = world.bUtil[b];
-    if (u > bend[world.bm1[b]]) bend[world.bm1[b]] = u;
-    if (u > bend[world.bm2[b]]) bend[world.bm2[b]] = u;
-  }
+  // The load of each piece; bending shows on the deck members either side of each joint.
+  if (loadScratch.values.length < world.nMembers) loadScratch.values = new Float64Array(world.nMembers + 64);
+  const loads = loadScratch.values;
+  if (view !== 'off') world.memberLoads(loads);
   const decks = new Set<number>();
   for (let m = 0; m < world.nMembers; m++) {
     if (!mBroken[m] && mFlags[m] & F_DECK && !(mFlags[m] & F_DEBRIS)) decks.add(slotKey(ma[m], mb[m]));
@@ -299,10 +309,14 @@ export function drawWorld(
       const look: MemberLook = { highlight: selected === m };
       if (flags & F_TENSION_ONLY) look.slack = mL0[m] / mLen[m];
       if (!(flags & F_DECK) && decks.has(slotKey(a, b))) look.under = true;
-      if (stress) {
+      if (view !== 'off') {
+        const load = loads[m];
+        // More than the pull or the push in it: the piece is bent, and that is what loads it most.
+        const bent = load > mUtil[m];
         if (flags & F_DEBRIS) look.stress = '#8a8f99';
-        else if (bend[m] > mUtil[m]) look.stress = stressColor(bend[m], 0, gain);
-        else look.stress = stressColor(mUtil[m], mForce[m] >= 0 ? 1 : -1, gain);
+        else if (view === 'load') look.stress = loadColor(load, gain);
+        else look.stress = stressColor(load, bent ? 0 : mForce[m] >= 0 ? 1 : -1, gain);
+        if (load >= LOAD_CRITICAL && !(flags & F_DEBRIS)) look.alert = (0.45 + 0.55 * beat) * Math.min(1, (load - LOAD_CRITICAL) / (1 - LOAD_CRITICAL) + 0.4);
       }
       // Snow stays on the deck until the deck gives way.
       if (snow && flags & F_DECK && !(flags & F_DEBRIS)) look.snow = snow;

@@ -1438,6 +1438,30 @@ export class World {
     this.peakUtil = peak;
   }
 
+  /**
+   * How loaded each member is right now, as a share of what it can take: 1 is the breaking point.
+   * A member counts for the effort that brings it closest to breaking: pulled, pushed or, for a
+   * piece of deck, bent at one of its joints. Broken members and debris carry nothing.
+   * Fills `out` (one entry per member) and returns the highest load.
+   */
+  memberLoads(out: Float64Array): number {
+    const { mUtil, mBroken, mFlags, bUtil, bActive, bm1, bm2 } = this;
+    let most = 0;
+    for (let m = 0; m < this.nMembers; m++) {
+      const load = mBroken[m] || mFlags[m] & F_DEBRIS ? 0 : mUtil[m];
+      out[m] = load;
+      if (load > most) most = load;
+    }
+    for (let b = 0; b < this.nBends; b++) {
+      if (!bActive[b]) continue;
+      const u = bUtil[b];
+      if (u > out[bm1[b]]) out[bm1[b]] = u;
+      if (u > out[bm2[b]]) out[bm2[b]] = u;
+      if (u > most) most = u;
+    }
+    return most;
+  }
+
   /** Total mass of the structure (members, joints and floats), kg. */
   structureMass(): number {
     let sum = 0;

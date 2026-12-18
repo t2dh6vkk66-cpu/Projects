@@ -215,10 +215,56 @@ export const MATERIAL_STYLE = {
   cable: { fill: '#2b303b', edge: '#14171d', accent: '#59606e', width: 0.07 },
 } as const;
 
+/** What the colours of the bridge say during a test: how loaded each piece is, how it is loaded, or nothing. */
+export type LoadView = 'load' | 'kind' | 'off';
+
 /**
- * Colour for a member under load: blue when pulled, red when pushed, amber when bent.
- * `gain` brightens the colour to make up for the weather's dim light, so that the
- * colours on screen stay those of the legend.
+ * The colour of a piece by its load, as a share of what it can take before it breaks: light
+ * green with nothing on it, yellow at half its strength, red at the limit.
+ * Each stop is [share, red, green, blue].
+ */
+export const LOAD_STOPS: readonly (readonly [number, number, number, number])[] = [
+  [0, 118, 205, 132],
+  [0.3, 150, 214, 98],
+  [0.5, 238, 222, 80],
+  [0.7, 255, 168, 52],
+  [0.85, 255, 102, 52],
+  [1, 232, 26, 44],
+];
+
+/** From this load on, a piece is about to give way: it is made to stand out. */
+export const LOAD_CRITICAL = 0.9;
+
+export function loadRgb(util: number): [number, number, number] {
+  const u = util > 0 ? (util < 1 ? util : 1) : 0;
+  let i = 1;
+  while (i < LOAD_STOPS.length - 1 && LOAD_STOPS[i][0] < u) i++;
+  const a = LOAD_STOPS[i - 1];
+  const b = LOAD_STOPS[i];
+  const k = (u - a[0]) / (b[0] - a[0]);
+  return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k];
+}
+
+/**
+ * Colour for a piece by its load. `gain` brightens the colour to make up for the weather's
+ * dim light, so that the colours on screen stay those of the legend.
+ */
+export function loadColor(util: number, gain: readonly [number, number, number] | null = null): string {
+  let [r, g, b] = loadRgb(util);
+  if (gain) {
+    r = Math.min(255, r * gain[0]);
+    g = Math.min(255, g * gain[1]);
+    b = Math.min(255, b * gain[2]);
+  }
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+}
+
+/** The same scale as a CSS gradient, for the legend. */
+export const LOAD_GRADIENT = `linear-gradient(90deg, ${LOAD_STOPS.map(([u, r, g, b]) => `rgb(${r}, ${g}, ${b}) ${u * 100}%`).join(', ')})`;
+
+/**
+ * Colour for a member by the kind of effort in it: blue when pulled, red when pushed, amber
+ * when bent. `gain` plays the same part as for the load colours.
  */
 export function stressColor(util: number, sign: number, gain: readonly [number, number, number] | null = null): string {
   const u = Math.max(0, Math.min(1, util));

@@ -139,7 +139,7 @@ export class Attract {
     this.scenery.drawTerrain(ctx, this.camera);
     this.scenery.drawProps(ctx, this.camera, this.clock, breeze);
     this.scenery.drawRoads(ctx, this.camera);
-    drawWorld(ctx, this.camera, this.world, false, -1);
+    drawWorld(ctx, this.camera, this.world, 'off', -1);
     for (const v of this.world.vehicles) drawVehicle(ctx, this.camera, v);
     this.scenery.drawWater(ctx, this.camera, this.clock, this.world.time);
   }

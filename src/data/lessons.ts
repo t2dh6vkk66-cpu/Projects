@@ -53,10 +53,10 @@ export const LESSONS: Lesson[] = [
     summary: 'Chaque barre est soit tirée, soit poussée.',
     body: [
       'Dans un treillis, les barres sont articulées à leurs extrémités : elles ne peuvent être sollicitées que dans leur axe. Une barre qu’on étire travaille en traction ; une barre qu’on écrase travaille en compression.',
-      'Pendant un test, la vue des efforts colore les barres : bleu pour la traction, rouge pour la compression. Plus la couleur est vive, plus la barre est proche de sa limite. Le tablier vire à l’orange quand il fléchit.',
+      'Pendant un test, touche le bouton Efforts, à côté de Charge : les barres tirées passent au bleu, les barres poussées au rouge. Plus la couleur est vive, plus la barre est proche de sa limite. Le tablier vire à l’orange quand il fléchit.',
       'Les deux efforts ne se valent pas. Une barre tendue peut être fine, même un simple câble suffit. Une barre comprimée doit être trapue, sinon elle plie avant de s’écraser.',
     ],
-    takeaway: 'Bleu = tirée, rouge = poussée. Repère les barres les plus vives : ce sont elles qui casseront les premières.',
+    takeaway: 'Dans la vue des efforts, bleu = tirée, rouge = poussée. Savoir si une barre tire ou pousse dit comment la renforcer.',
   },
   {
     id: 'treillis',
@@ -79,7 +79,7 @@ export const LESSONS: Lesson[] = [
       'Le mathématicien Leonhard Euler a montré que la charge qui fait flamber une barre diminue comme le carré de sa longueur. Une barre deux fois plus longue flambe pour une charge quatre fois plus faible.',
       'Dans le jeu, une barre de bois garde toute sa résistance jusqu’à 2 m ; à 4 m, il ne lui en reste qu’un quart. L’acier tient jusqu’à 3 m. Pour une longue pièce comprimée, coupe-la en tronçons courts et tiens chaque joint par un triangle.',
     ],
-    takeaway: 'Compression + grande longueur = danger. Raccourcis les barres rouges ou contrevente-les.',
+    takeaway: 'Compression + grande longueur = danger. Raccourcis les barres comprimées ou contrevente-les.',
     didYouKnow: 'Deux barres alignées bout à bout ne valent pas mieux qu’une longue : leur joint doit être tenu sur le côté.',
   },
   {
@@ -197,7 +197,7 @@ export const LESSONS: Lesson[] = [
     body: [
       'Dans le jeu, un pont qui tient à 99 % de sa résistance est validé. Dans la réalité, ce serait un pont dangereux : la moindre surcharge, un coup de vent, un peu de rouille… et il céderait.',
       'Les ingénieurs dimensionnent donc avec une marge. Ils multiplient les charges prévues et divisent la résistance des matériaux par des coefficients de sécurité. Un pont réel travaille le plus souvent à moins de la moitié de sa capacité.',
-      'Regarde l’effort maximal affiché après chaque test : entre le pont le moins cher et le pont le plus sûr, c’est à l’ingénieur de trouver le juste milieu.',
+      'Regarde la charge maximale affichée après chaque test : entre le pont le moins cher et le pont le plus sûr, c’est à l’ingénieur de trouver le juste milieu.',
     ],
     takeaway: 'Économiser, oui, mais en gardant de la réserve : c’est elle qui absorbe l’imprévu.',
   },

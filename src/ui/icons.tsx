@@ -101,6 +101,14 @@ export const IconGauge = (p: IconProps) => (
   </Svg>
 );
 
+/** A bar pulled apart, and a bar pushed together. */
+export const IconPushPull = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M10 7H3.5M6.2 4.3L3.5 7l2.7 2.7M14 7h6.5M17.8 4.3L20.5 7l-2.7 2.7" />
+    <path d="M3.5 17H10M7.3 14.3L10 17l-2.7 2.7M20.5 17H14M16.7 14.3L14 17l2.7 2.7" />
+  </Svg>
+);
+
 export const IconArrows = (p: IconProps) => (
   <Svg {...p}>
     <path d="M7 4v13M3.5 13.5L7 17l3.5-3.5" />

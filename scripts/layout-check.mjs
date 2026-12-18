@@ -254,6 +254,10 @@ async function run(device) {
       g.startTest();
     });
     await look('workshop river, testing', 1500);
+    // The other view of the colours has its own legend.
+    await page.click('.hud-bottom.sim .views button:nth-child(2)');
+    await look('workshop river, testing, kinds of effort', 200);
+    await page.click('.hud-bottom.sim .views button:nth-child(1)');
     await page.waitForSelector('.sheet.result', { timeout: 30000 });
     await look('workshop river, failure', 500);
   }

@@ -45,7 +45,7 @@ function premiersPas(): LevelDef {
     hints: [
       'Le tablier, c’est la route du pont. Il se pose par tronçons de 2 m entre deux points de la grille.',
       'Glisse d’un ancrage à l’autre : les tronçons se placent tout seuls.',
-      'Sur 4 m, le tablier tient sans aide. Regarde-le fléchir quand la voiture passe : c’est normal.',
+      'Sur 4 m, le tablier tient sans aide. Regarde-le fléchir et changer de couleur quand la voiture passe : plus une pièce est chargée, plus elle tire vers le rouge.',
     ],
     solution: new Blueprint(anchors).road(0, 0, 4, 0).build(),
     lesson: 'forces',
@@ -162,7 +162,7 @@ function laCamionnette(): LevelDef {
     name: 'La camionnette',
     concept: 'Traction et compression',
     brief:
-      'Une camionnette de 2,8 tonnes : deux fois et demie la voiture. Cette fois, chaque joint du tablier doit être soutenu. Pendant le test, observe les couleurs : bleu = barre étirée, rouge = barre écrasée.',
+      'Une camionnette de 2,8 tonnes : deux fois et demie la voiture. Cette fois, chaque joint du tablier doit être soutenu. Pendant le test, touche le bouton Efforts : les barres étirées passent au bleu, les barres écrasées au rouge.',
     terrain: [ground([0, 0], [0, -4], [1.5, -12], [8.5, -12], [10, -4], [10, 0])],
     anchors,
     vehicles: [van(-6, 16)],
@@ -246,7 +246,7 @@ function poidsLourd(): LevelDef {
     budget: 11500,
     expertBudget: 8600,
     hints: [
-      'Commence par un treillis tout en bois et teste-le : les barres qui cassent, ou qui virent au rouge vif et au bleu vif, sont celles qu’il faut passer en acier.',
+      'Commence par un treillis tout en bois et teste-le : les barres qui cassent, ou qui virent à l’orange et au rouge, sont celles qu’il faut passer en acier.',
       'Dans un treillis posé sur deux appuis, la membrure du bas est la plus tendue, et les diagonales proches des rives sont les plus chargées.',
       'Des V sous chaque tronçon, pointes à 2 m sous la route. En acier : la membrure du bas et les deux V des extrémités. En bois : les autres V.',
     ],
@@ -701,7 +701,7 @@ function laSecousse(): LevelDef {
     expertBudget: 6200,
     hints: [
       'Pendant la secousse, tout pèse par moments moitié plus lourd. Un pont qui travaille à 90 % au calme casse à coup sûr.',
-      'Vise un effort maximal de 60 % sans séisme : un treillis complet, sans barre longue ni joint laissé sans soutien.',
+      'Vise une charge maximale de 60 % sans séisme : un treillis complet, sans barre longue ni joint laissé sans soutien.',
       'Un treillis sous le tablier, tout en bois : un V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure horizontale.',
     ],
     solution: b.build(),
