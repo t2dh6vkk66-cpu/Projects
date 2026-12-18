@@ -2,7 +2,7 @@ import { FLOAT_DROP, FLOAT_MASS, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, MATERIAL_
 import { Terrain } from './terrain';
 import type { BreakMode, Design, DesignMember, FailReason, LevelSim, SimEvent, WaterDef, WindDef } from './types';
 import { nodeKey } from './types';
-import { VEHICLE_SPECS, Vehicle } from './vehicles';
+import { VEHICLE_SPECS, Vehicle, vehicleMass } from './vehicles';
 
 /** Physics steps per simulated second. */
 export const PHYSICS_HZ = 2400;
@@ -43,6 +43,11 @@ export interface WorldOptions {
    * energy, which is how the integrator is validated.
    */
   conservative?: boolean;
+  /**
+   * Physics steps per simulated second, PHYSICS_HZ unless given. The game always runs at
+   * PHYSICS_HZ; a finer step is how the tests check that results do not hang on the step.
+   */
+  hz?: number;
 }
 
 export interface BreakInfo {
@@ -82,7 +87,7 @@ export function waterSurface(w: WaterDef, x: number, t: number): number {
 export class World {
   readonly level: LevelSim;
   readonly terrain: Terrain;
-  readonly dt = DT;
+  readonly dt: number;
   readonly gravity: number;
   readonly unbreakable: boolean;
   readonly conservative: boolean;
@@ -196,6 +201,7 @@ export class World {
     this.gravity = level.gravity ?? GRAVITY;
     this.unbreakable = options.unbreakable ?? false;
     this.conservative = options.conservative ?? false;
+    this.dt = options.hz ? 1 / options.hz : DT;
     this.forceAlpha = 1 - Math.exp(-this.dt / FORCE_TAU);
     this.hasWind = !!level.wind;
     this.water = level.water ?? null;
@@ -434,7 +440,7 @@ export class World {
 
   /** Advances the simulation by `seconds`, in whole physics steps. */
   advance(seconds: number): void {
-    const n = Math.round(seconds * PHYSICS_HZ);
+    const n = Math.round(seconds / this.dt);
     for (let i = 0; i < n; i++) this.step();
   }
 
@@ -1395,7 +1401,8 @@ export class World {
         v.progress = along;
         v.progressTime = t;
       }
-      if ((v.x - v.goalX) * v.dir >= 0) {
+      // Across means past the line and on its wheels: not flying over it, nor tumbling past it.
+      if ((v.x - v.goalX) * v.dir >= 0 && this.onItsWheels(v)) {
         v.state = 'arrived';
         arrived++;
         this.events.push({ type: 'arrive', t, vehicle: v.index });
@@ -1436,6 +1443,14 @@ export class World {
       if (!(this.mFlags[m] & F_DEBRIS) && this.mPeak[m] > peak) peak = this.mPeak[m];
     }
     this.peakUtil = peak;
+  }
+
+  /** Upright and carried by its wheels: neither in the air, nor on its side, nor resting on its belly. */
+  private onItsWheels(v: Vehicle): boolean {
+    if (Math.abs(Math.atan2(Math.sin(v.angle), Math.cos(v.angle))) > 0.7) return false;
+    let load = 0;
+    for (let i = 0; i < v.n; i++) load += v.wLoad[i];
+    return load > 0.5 * vehicleMass(v.spec) * this.gravity;
   }
 
   /**
