@@ -31,14 +31,14 @@ Le projet Xcode a été généré sur Linux, où Xcode n’existe pas : **il n�
 Tout le reste est vérifié par des outils qui se relancent à volonté (voir [Développement](#développement)) :
 
 - les 22 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
-- chaque écran, chaque panneau et chaque niveau (1 164 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ;
+- chaque écran, chaque panneau et chaque niveau (1 194 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ;
 - la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, démarrage même si le système ne répond pas.
 
 Ce que ces outils ne peuvent pas dire : si Xcode compile le projet du premier coup, et ce que donnent le toucher, la fluidité et le son sur un vrai appareil.
 
 ### L’installer sur un iPad depuis un Mac
 
-Il faut un Mac avec Xcode (gratuit sur le Mac App Store), [Node.js 24](https://nodejs.org) ou plus récent, un câble, et un identifiant Apple. L’iPad doit être sous iPadOS 16 ou plus récent. Au premier lancement, Xcode propose de télécharger la plateforme iOS : il faut accepter, et compter plusieurs gigaoctets.
+Il faut un Mac avec Xcode 16 ou plus récent (gratuit sur le Mac App Store, dont la version courante convient), [Node.js 24](https://nodejs.org) ou plus récent, un câble, et un identifiant Apple. L’iPad doit être sous iPadOS 16 ou plus récent. Au premier lancement, Xcode propose de télécharger la plateforme iOS : il faut accepter, et compter plusieurs gigaoctets.
 
 ```bash
 git clone https://origin.cursor.com/h-teisseire/tmp-df54d1206d244506.git atelier-des-ponts
@@ -71,14 +71,15 @@ Le moteur est écrit pour ce jeu (`src/sim`). Il n’utilise aucune bibliothèqu
 - Le tablier est continu d’un tronçon à l’autre : il résiste à la flexion, et casse quand le moment fléchissant dépasse sa résistance.
 - Une barre casse en traction, en compression, ou par flambement : sa résistance en compression suit la formule d’Euler, π²·E·I / L².
 - Les câbles ne travaillent qu’en traction.
-- Les véhicules sont des corps rigides sur roues suspendues, avec pneus élastiques et frottement. Ils gardent leurs distances sur la route, et sont solides les uns pour les autres : quand un pont cède, ils s’entassent au lieu de se traverser.
+- Les véhicules sont des corps rigides sur roues suspendues, avec pneus élastiques et frottement. Ils gardent leurs distances sur la route, et sont solides les uns pour les autres : quand un pont cède, ils s’entassent au lieu de se traverser. La poussière et le bruit d’une chute partent de l’endroit où la carrosserie touche le sol.
+- Un véhicule a échoué dès qu’il est au fond du trou ou dans l’eau et qu’il n’avance plus : le verdict n’attend pas.
 - Eau : poussée d’Archimède sur les flotteurs, les barres et les véhicules ; traînée ; houle.
 - Vent : pression dynamique ½·ρ·C·v² sur chaque barre, avec rafales.
 - Neige : masse ajoutée à chaque mètre de tablier. Pluie et neige : coefficient de frottement des pneus réduit.
 - Séisme : forces d’inertie dans le repère du sol.
 - Intégration à pas fixe de 1/2400 s : le même pont donne toujours le même résultat.
 
-Les tests (`npm test`) comparent le moteur à des résultats connus : méthode des nœuds, méthode des déplacements sur un treillis Warren, tension d’un câble selon sa flèche, charge critique d’Euler, moment W·L/4 d’une poutre, période et énergie d’un pendule, trajectoire parabolique, poussée d’Archimède, pression du vent, poids de la neige repris par les appuis, accélération limitée à µ·g sur route mouillée, véhicules qui se repoussent sans jamais s’interpénétrer. Ils vérifient aussi que chaque niveau est résolu par son pont de référence, qu’un tablier nu n’y suffit pas, que les trois étoiles peuvent y être gagnées, que la météo affichée et la météo simulée concordent, et que tous les sites de l’atelier libre sont praticables.
+Les tests (`npm test`) comparent le moteur à des résultats connus : méthode des nœuds, méthode des déplacements sur un treillis Warren, tension d’un câble selon sa flèche, charge critique d’Euler, moment W·L/4 d’une poutre, période et énergie d’un pendule, trajectoire parabolique, poussée d’Archimède, pression du vent, poids de la neige repris par les appuis, accélération limitée à µ·g sur route mouillée, véhicules qui se repoussent sans jamais s’interpénétrer, verdict d’une chute dans un fossé peu profond. Ils vérifient aussi que chaque niveau est résolu par son pont de référence, qu’un tablier nu n’y suffit pas, que les trois étoiles peuvent y être gagnées, que la météo affichée et la météo simulée concordent, et que tous les sites de l’atelier libre sont praticables.
 
 ## Développement
 

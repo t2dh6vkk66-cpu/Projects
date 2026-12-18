@@ -2222,6 +2222,36 @@ dd.with-icon {
   .home-links {
     margin-top: 0.3rem;
   }
+
+  /*
+   * The bar of the building site stays on one line whatever is on it. What counts is the
+   * room left between the rounded corners and the camera housing, not the width of the
+   * screen: the bar measures itself.
+   */
+  .hud-bottom {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 49rem) {
+    .palette:has(.mat:nth-child(4)) .mat {
+      width: 3.5rem;
+    }
+
+    .palette:has(.mat:nth-child(4)) ~ .btn-test {
+      padding: 0 1rem 0 0.75rem;
+    }
+  }
+
+  /* Every material and the floats on a small phone: the triangle alone says "test". */
+  @container (max-width: 46rem) {
+    .palette:has(.mat:nth-child(5)) ~ .btn-test {
+      padding: 0 1.05rem;
+    }
+
+    .palette:has(.mat:nth-child(5)) ~ .btn-test span {
+      display: none;
+    }
+  }
 }
 
 /* Phones held upright: little width. */

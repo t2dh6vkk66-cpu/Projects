@@ -363,7 +363,7 @@ function BuildBar({ game, level, barRef, onMaterialInfo, onClear }: { game: Game
           <span>Effacer</span>
         </button>
       </div>
-      <button class="btn-test" onClick={() => game.startTest()}>
+      <button class="btn-test" onClick={() => game.startTest()} aria-label="Tester le pont">
         <IconPlay size={22} />
         <span>Tester</span>
       </button>
@@ -377,7 +377,7 @@ function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement |
   const stress = game.stress.value;
   return (
     <footer class="hud-bottom sim" ref={barRef}>
-      <button class="btn-edit" onClick={() => game.stopTest()}>
+      <button class="btn-edit" onClick={() => game.stopTest()} aria-label="Modifier le pont">
         <IconPencil size={20} />
         <span>Modifier</span>
       </button>

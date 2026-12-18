@@ -232,6 +232,27 @@ async function run(device) {
     await page.click('.hud-title');
     await look('workshop site, conditions');
     await closeSheet();
+
+    // The fullest screen of the game: the river under a storm, with every material, the floats and a convoy.
+    await go('#/atelier');
+    await page.locator('.option-card', { hasText: 'Le fleuve' }).click();
+    await page.locator('.chip-toggle', { hasText: 'Orage' }).click();
+    for (const i of [2, 3, 4]) await page.locator('.vehicle-toggle').nth(i).click();
+    await look('workshop, river under a storm', 200);
+    await go('#/atelier/chantier');
+    await page.waitForFunction(() => window.__game?.level.floats);
+    await look('workshop river');
+    await page.click('.hud-title');
+    await look('workshop river, conditions');
+    await closeSheet();
+    await page.evaluate(() => {
+      const g = window.__game;
+      g.loadDesign({ members: [{ x1: 0, y1: 0, x2: 2, y2: 0, mat: 'road' }], floats: [] });
+      g.startTest();
+    });
+    await look('workshop river, testing', 1500);
+    await page.waitForSelector('.sheet.result', { timeout: 30000 });
+    await look('workshop river, failure', 500);
   }
 
   await go('#/niveaux');
