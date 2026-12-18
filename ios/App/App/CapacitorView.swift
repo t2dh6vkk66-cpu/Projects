@@ -16,13 +16,29 @@ public struct CapacitorView: UIViewControllerRepresentable {
 // over the web view at once, and takes it away in a block queued behind the plugin's, by which time
 // that copy is in place.
 class LaunchCoveredViewController: CAPBridgeViewController {
+    private var cover: UIView?
+
     override func capacitorDidLoad() {
         guard let webView, let launch = UIStoryboard(name: "LaunchScreen", bundle: nil).instantiateInitialViewController() else { return }
-        launch.view.frame = webView.bounds
-        launch.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        launch.view.autoresizingMask = []
         webView.addSubview(launch.view)
+        cover = launch.view
         DispatchQueue.main.async {
             launch.view.removeFromSuperview()
+            self.cover = nil
+        }
+    }
+
+    // The web view has no size yet when the cover is laid on it. Left to follow it by itself, the cover
+    // was once seen growing into place, its sky and emblem sliding from where the storyboard draws them
+    // (Capacitor fades the status bar away, in an animation, from blocks queued before the plugin's).
+    // It is put in place here, whole and at once.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard let cover else { return }
+        UIView.performWithoutAnimation {
+            cover.frame = view.bounds
+            cover.layoutIfNeeded()
         }
     }
 }
