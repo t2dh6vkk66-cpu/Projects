@@ -257,6 +257,41 @@ function poidsLourd(): LevelDef {
   };
 }
 
+function leVieuxPont(): LevelDef {
+  const anchors = points([0, 0], [12, 0], [0, -3], [12, -3]);
+  // The bridge that is there already: a deck on wooden V's, their points joined by a wooden chord.
+  const old = new Blueprint(anchors).road(0, 0, 12, 0);
+  for (let x = 0; x < 12; x += 2) old.wood([x, 0], [x + 1, -2], [x + 2, 0]);
+  old.wood([1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2]);
+  return {
+    id: 'le-vieux-pont',
+    world: 2,
+    name: 'Le vieux pont',
+    concept: 'Lire les charges',
+    brief:
+      'Ce pont de bois a vu passer des charrettes pendant cent ans. Il est classé : défense d’en retirer la moindre pièce. Mais c’est le camion de 9,6 tonnes qui doit le franchir. Teste-le tel quel, regarde quelles pièces virent au rouge, puis ajoute juste ce qu’il faut.',
+    terrain: [ground([0, 0], [0, -4], [1, -14], [11, -14], [12, -4], [12, 0])],
+    anchors,
+    vehicles: [truck(-7, 19)],
+    bounds,
+    view: viewBox(-9, 21, -5, 4),
+    axis: 6,
+    preset: old.build().members,
+    materials: ['wood', 'steel'],
+    budget: 2400,
+    expertBudget: 1100,
+    hints: [
+      'Teste le pont sans rien y ajouter. La première pièce à céder est au milieu, tout en bas : elle est tirée comme la corde d’un arc. Plus un treillis est long entre ses appuis, plus sa membrure basse est tendue.',
+      'Cette pièce, tu ne peux pas la remplacer. Mais tu peux la soulager en donnant au treillis de nouveaux appuis : les parois portent deux ancrages qui ne servent à rien. Une jambe de force partie de chacun d’eux coupe la portée en deux… pourvu qu’elle ne flambe pas.',
+      'Deux jambes de force en acier : de chaque ancrage de paroi vers le deuxième joint de la membrure basse, à 3 m de la rive et 2 m sous la route.',
+    ],
+    solution: new Blueprint(anchors).steel([0, -3], [3, -2]).steel([12, -3], [9, -2]).build(),
+    lesson: 'diagnostic',
+    ...sky.clear(),
+    theme: 'canyon',
+  };
+}
+
 function lesFalaises(): LevelDef {
   const anchors = points([0, 0], [14, 0], [-1, 5], [15, 5]);
   return {
@@ -545,6 +580,47 @@ function leChenal(): LevelDef {
   };
 }
 
+function leCroisement(): LevelDef {
+  const anchors = points([0, 0], [14, 0]);
+  const b = new Blueprint(anchors).road(0, 0, 14, 0);
+  for (let x = 0; x < 14; x += 2) {
+    // Only the V in the middle stays in wood.
+    const mat = x === 6 ? 'wood' : 'steel';
+    b.add(mat, x, 0, x + 1, -2).add(mat, x + 1, -2, x + 2, 0);
+  }
+  b.steel([1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2], [13, -2]);
+  return {
+    id: 'le-croisement',
+    world: 3,
+    name: 'Le croisement',
+    concept: 'Additionner les charges',
+    brief:
+      'Ce pont-ci est à double sens. Un camion attend sur chaque rive : ils partiront au même instant et se croiseront au beau milieu du fleuve. Un pont taillé pour un camion n’en porte pas forcément deux : à l’instant du croisement, leurs efforts s’ajoutent, barre par barre.',
+    terrain: [ground([0, 0], [0, -3], [1, -7], [13, -7], [14, -3], [14, 0])],
+    anchors,
+    vehicles: [truck(-7, 21), { ...truck(21, -7), dir: -1 }],
+    // A flag on each bank, just past the bridge: each lorry waits behind the other one's.
+    finish: 16.5,
+    finishBack: -2.5,
+    bounds,
+    view: viewBox(-11, 25, -5, 5),
+    axis: 7,
+    water: { level: -2.7, waveAmp: 0.05, waveLength: 9, wavePeriod: 3.4 },
+    materials: ['road', 'wood', 'steel'],
+    budget: 15400,
+    expertBudget: 13200,
+    hints: [
+      'Construis d’abord le pont qui suffirait à un seul camion : des V sous le tablier, une membrure d’acier, de l’acier pour le V de chaque rive, du bois ailleurs. Teste-le, et surveille la jauge à l’instant où les camions se croisent.',
+      'Au croisement, chaque barre porte la somme de ce que chaque camion lui demande. Les diagonales en bois les plus proches des rives flambent les premières : passe-les en acier, en partant des rives, jusqu’à ce que le pont tienne.',
+      'Des V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure d’acier. En acier aussi : les trois V de chaque rive. En bois : le V du milieu. Pour l’étoile d’économie, repère ensuite les barres d’acier qui restent bien vertes…',
+    ],
+    solution: b.build(),
+    lesson: 'superposition',
+    ...sky.clear(),
+    theme: 'river',
+  };
+}
+
 // ───────────────────────────── 4. Les sommets ─────────────────────────────
 
 function laPasserelle(): LevelDef {
@@ -803,6 +879,7 @@ export const LEVELS: LevelDef[] = [
   laCamionnette(),
   leRavin(),
   poidsLourd(),
+  leVieuxPont(),
   lesFalaises(),
   leMat(),
   lePontSuspendu(),
@@ -811,6 +888,7 @@ export const LEVELS: LevelDef[] = [
   archimede(),
   laHoule(),
   leChenal(),
+  leCroisement(),
   laPasserelle(),
   premiereNeige(),
   coupDeVent(),

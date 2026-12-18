@@ -47,7 +47,8 @@ function box(ctx: Ctx, x1: number, y1: number, x2: number, y2: number, r: number
 const GLASS = '#bfe3f5';
 const GLASS_EDGE = 'rgba(20, 40, 60, 0.35)';
 
-const BODIES: Record<VehicleId, (ctx: Ctx) => void> = {
+/** A body, in the frame of the vehicle. `oncoming`: it drives from right to left, on the far lane. */
+const BODIES: Record<VehicleId, (ctx: Ctx, oncoming: boolean) => void> = {
   car(ctx) {
     shape(ctx, [-1.93, -0.3, -1.95, 0.12, -1.78, 0.3, -1.1, 0.34, -0.72, 0.8, 0.42, 0.8, 1.0, 0.34, 1.72, 0.24, 1.94, 0.08, 1.95, -0.3], '#e5484d', '#9c262b', 0.07);
     shape(ctx, [-0.98, 0.37, -0.66, 0.72, -0.14, 0.72, -0.14, 0.37], GLASS, GLASS_EDGE, 0.03);
@@ -115,7 +116,10 @@ const BODIES: Record<VehicleId, (ctx: Ctx) => void> = {
     box(ctx, -2.65, 0.3, -2.55, 0.56, 0.03, '#ff8a80', null);
     box(ctx, -2.65, -0.56, 2.65, -0.44, 0.04, '#3b3a36', null);
   },
-  truck(ctx) {
+  truck(ctx, oncoming) {
+    // Two lorries that pass one another are told apart at a glance: the one that comes the other way is red.
+    const paint = oncoming ? '#ef5a3c' : '#2f6fed';
+    const shade = oncoming ? '#9c2f1b' : '#1a3f93';
     box(ctx, -3.86, -0.76, 3.7, -0.38, 0.06, '#2b303b', null);
     box(ctx, -3.86, -0.38, 1.56, 1.9, 0.08, '#dfe4ec', '#7f8a9b', 0.07);
     ctx.strokeStyle = 'rgba(100, 112, 130, 0.5)';
@@ -126,9 +130,9 @@ const BODIES: Record<VehicleId, (ctx: Ctx) => void> = {
       ctx.lineTo(x, 1.82);
     }
     ctx.stroke();
-    ctx.fillStyle = '#2f6fed';
+    ctx.fillStyle = paint;
     ctx.fillRect(-3.82, 0.5, 5.34, 0.34);
-    shape(ctx, [1.76, -0.6, 1.76, 1.46, 2.0, 1.62, 3.18, 1.62, 3.74, 0.78, 3.88, 0.2, 3.88, -0.6], '#2f6fed', '#1a3f93', 0.07);
+    shape(ctx, [1.76, -0.6, 1.76, 1.46, 2.0, 1.62, 3.18, 1.62, 3.74, 0.78, 3.88, 0.2, 3.88, -0.6], paint, shade, 0.07);
     shape(ctx, [2.52, 1.46, 3.14, 1.46, 3.56, 0.82, 2.52, 0.82], GLASS, GLASS_EDGE, 0.03);
     box(ctx, 3.72, -0.1, 3.88, 0.12, 0.03, '#ffe9a3', null);
     box(ctx, 1.96, 1.62, 2.2, 1.9, 0.04, '#2b303b', null);
@@ -181,7 +185,7 @@ export function drawVehicle(ctx: Ctx, cam: Camera, v: Vehicle): void {
   ctx.scale(s * v.dir, -s);
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
-  BODIES[spec.id](ctx);
+  BODIES[spec.id](ctx, v.dir === -1);
   ctx.restore();
   for (let i = 0; i < v.n; i++) {
     drawWheel(ctx, cam.sx(v.wx[i]), cam.sy(v.wy[i]), spec.wheelRadius * s, v.wSpin[i]);
@@ -233,12 +237,13 @@ export function drawHeadlights(ctx: Ctx, cam: Camera, v: Vehicle, air = true): v
   ctx.restore();
 }
 
-/** Side view of a vehicle for menus and badges, centred on (cx, cy). */
-export function drawVehicleIcon(ctx: Ctx, type: VehicleId, cx: number, cy: number, scale: number, axles: number[], axleY: number, radius: number): void {
+/** Side view of a vehicle for menus and badges, centred on (cx, cy); `oncoming`: one that drives from right to left. */
+export function drawVehicleIcon(ctx: Ctx, type: VehicleId, cx: number, cy: number, scale: number, axles: number[], axleY: number, radius: number, oncoming = false): void {
+  const way = oncoming ? -1 : 1;
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.scale(scale, -scale);
-  BODIES[type](ctx);
+  ctx.scale(scale * way, -scale);
+  BODIES[type](ctx, oncoming);
   ctx.restore();
-  for (const ax of axles) drawWheel(ctx, cx + ax * scale, cy - axleY * scale, radius * scale, 0.4);
+  for (const ax of axles) drawWheel(ctx, cx + ax * scale * way, cy - axleY * scale, radius * scale, 0.4);
 }

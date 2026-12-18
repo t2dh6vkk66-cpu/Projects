@@ -36,6 +36,8 @@ export interface LevelDef extends LevelSim {
   backdrop?: Vec2[][];
   /** Where the finish flag stands; by default, at the nearest vehicle goal. */
   finish?: number;
+  /** Where the flag of the vehicles that cross from right to left stands; by default, at the nearest of their goals. */
+  finishBack?: number;
   /** Advice shown after a failure, when the level calls for something more specific than the general rule. */
   failTips?: Partial<Record<BreakMode, string>>;
   /** Abscissa of the level's axis of symmetry, when it has one: enables mirrored building. */
@@ -110,11 +112,21 @@ export function mesa(side: 'left' | 'right', edge: number): Vec2[] {
   return MESA.map(([x, y]) => ({ x: side === 'left' ? edge + x : edge - x, y }));
 }
 
-/** Abscissa of the finish flag. */
+/** Abscissa of the finish flag: the one of the vehicles that cross from left to right, as nearly all do. */
 export function finishX(level: LevelDef): number {
   if (level.finish !== undefined) return level.finish;
   let x = Infinity;
-  for (const v of level.vehicles) x = Math.min(x, v.goalX);
+  for (const v of level.vehicles) if (v.dir !== -1) x = Math.min(x, v.goalX);
+  if (x === Infinity) for (const v of level.vehicles) x = Math.min(x, v.goalX);
+  return x;
+}
+
+/** Abscissa of the flag of the vehicles that cross the other way, on the left bank; null when nobody does. */
+export function finishBackX(level: LevelDef): number | null {
+  if (!level.vehicles.some((v) => v.dir === -1)) return null;
+  if (level.finishBack !== undefined) return level.finishBack;
+  let x = -Infinity;
+  for (const v of level.vehicles) if (v.dir === -1) x = Math.max(x, v.goalX);
   return x;
 }
 

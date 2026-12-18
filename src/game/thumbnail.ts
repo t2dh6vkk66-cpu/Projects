@@ -1,6 +1,6 @@
 import type { LevelDef } from '../data/level-types';
 import { Camera } from './camera';
-import { drawAnchors } from './draw-structure';
+import { drawAnchors, drawDesign } from './draw-structure';
 import { Scenery } from './scenery';
 import { THEMES } from './themes';
 import { weatherLook } from './weather-look';
@@ -38,6 +38,8 @@ export function drawThumbnail(canvas: HTMLCanvasElement, level: LevelDef): void 
   scenery.drawBackdrop(ctx, cam);
   scenery.drawTerrain(ctx, cam);
   scenery.drawRoads(ctx, cam);
+  // The bridge that is there already is part of the site.
+  if (level.preset?.length) drawDesign(ctx, cam, level.preset, level.presetFloats ?? [], level.anchors, { old: true });
   drawAnchors(ctx, cam, level.anchors);
   scenery.drawWater(ctx, cam, 0, 0);
   if (look.grade) {

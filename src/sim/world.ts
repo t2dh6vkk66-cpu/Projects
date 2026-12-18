@@ -1016,6 +1016,10 @@ export class World {
   /**
    * Vehicles are solid to one another. On the road they keep their distance, so this only
    * matters once something has gone wrong and they end up in a heap.
+   *
+   * Those that travel in opposite directions each have their own lane, side by side across
+   * the width of the bridge: they pass one another without touching, and what the bridge
+   * feels is the sum of their weights.
    */
   private vehicleContacts(): void {
     const vs = this.vehicles;
@@ -1023,6 +1027,7 @@ export class World {
       const a = vs[i];
       for (let j = 0; j < i; j++) {
         const b = vs[j];
+        if (a.dir !== b.dir) continue;
         const dx = a.x - b.x;
         const dy = a.y - b.y;
         const reach = a.reach + b.reach;

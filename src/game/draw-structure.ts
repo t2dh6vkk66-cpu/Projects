@@ -1,6 +1,6 @@
 import { FLOAT_DROP, FLOAT_RADIUS, MATERIAL_LIST, type MaterialId } from '../sim/materials';
 import type { DesignMember, Vec2 } from '../sim/types';
-import { F_DEBRIS, F_DECK, F_TENSION_ONLY, type World } from '../sim/world';
+import { F_DEBRIS, F_DECK, F_LOCKED, F_TENSION_ONLY, type World } from '../sim/world';
 import type { Camera } from './camera';
 import { LOAD_CRITICAL, MATERIAL_STYLE, loadColor, stressColor, type LoadView } from './themes';
 
@@ -43,7 +43,12 @@ export interface MemberLook {
   highlight?: boolean;
   /** Thickness of the snow lying on a deck member, m. */
   snow?: number;
+  /** A piece of a bridge that was there before the player: weathered, to tell it from what is added. */
+  old?: boolean;
 }
+
+/** Wood that has stood a hundred years in the weather. */
+const OLD_WOOD = { fill: '#a89682', edge: '#63564a', accent: '#c4b6a4' };
 
 /** Thickness of the layer drawn for a snow load of `load` kg per metre of deck. */
 export function snowDepth(load: number | undefined): number {
@@ -52,7 +57,7 @@ export function snowDepth(load: number | undefined): number {
 
 /** Draws one member between two screen points. */
 export function drawMember(ctx: CanvasRenderingContext2D, scale: number, mat: MaterialId, x1: number, y1: number, x2: number, y2: number, look: MemberLook = {}): void {
-  const style = MATERIAL_STYLE[mat];
+  const style = look.old && mat === 'wood' ? { ...MATERIAL_STYLE.wood, ...OLD_WOOD } : MATERIAL_STYLE[mat];
   const width = Math.max(mat === 'cable' ? 1.6 : 3, style.width * scale);
   const edge = Math.max(1.2, scale * 0.03);
   ctx.lineCap = 'round';
@@ -220,7 +225,7 @@ export function drawDesign(
   members: DesignMember[],
   floats: Vec2[],
   anchors: Vec2[],
-  options: { alpha?: number; selected?: number; ghost?: boolean; snow?: number } = {},
+  options: { alpha?: number; selected?: number; ghost?: boolean; snow?: number; old?: boolean } = {},
 ): void {
   const s = cam.scale;
   if (options.ghost) {
@@ -245,6 +250,7 @@ export function drawDesign(
         under: mat !== 'road' && decks.has(m.x1 + ',' + m.y1 + ',' + m.x2 + ',' + m.y2),
         highlight: options.selected === i,
         snow: mat === 'road' ? options.snow : undefined,
+        old: options.old,
       });
     });
   }
@@ -306,7 +312,7 @@ export function drawWorld(
       const a = ma[m];
       const b = mb[m];
       const flags = mFlags[m];
-      const look: MemberLook = { highlight: selected === m };
+      const look: MemberLook = { highlight: selected === m, old: (flags & F_LOCKED) !== 0 };
       if (flags & F_TENSION_ONLY) look.slack = mL0[m] / mLen[m];
       if (!(flags & F_DECK) && decks.has(slotKey(a, b))) look.under = true;
       if (view !== 'off') {

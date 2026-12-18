@@ -95,6 +95,18 @@ export const LESSONS: Lesson[] = [
     takeaway: 'Le bon matériau au bon endroit : acier là où ça force, bois ailleurs, câble pour tout ce qui tire.',
   },
   {
+    id: 'diagnostic',
+    title: 'Lire les charges',
+    summary: 'Du vert au rouge : ce que chaque pièce supporte.',
+    body: [
+      'Pendant un test, chaque pièce du pont prend la couleur de sa charge : la part de sa résistance qu’elle utilise. Vert clair, elle ne fait presque rien. Jaune, elle travaille à la moitié de ce qu’elle peut donner. Orange, il est temps de s’en soucier. Rouge, elle est à sa limite : un peu plus, et elle casse.',
+      'La jauge, en bas de l’écran, suit la pièce la plus chargée ; un trait y reste là où elle est montée le plus haut. Touche une barre pour lire sa charge exacte, et savoir si elle est tirée, poussée ou fléchie.',
+      'Un pont casse par sa pièce la plus chargée. Mais la renforcer n’est pas toujours le bon remède : souvent, mieux vaut offrir aux efforts un autre chemin. Un appui de plus, une barre qui ferme un triangle… et la pièce qui souffrait repasse au vert.',
+    ],
+    takeaway: 'Cherche le rouge : c’est là que le pont cédera. Puis demande-toi comment soulager cette pièce, pas seulement comment la grossir.',
+    didYouKnow: 'Sur les grands ponts, des capteurs mesurent en permanence l’effort dans les câbles et les poutres : les ingénieurs lisent leur ouvrage comme toi, en couleurs sur un écran.',
+  },
+  {
     id: 'cables',
     title: 'Câbles et haubans',
     summary: 'Suspendre plutôt que soutenir.',
@@ -165,6 +177,19 @@ export const LESSONS: Lesson[] = [
     ],
     takeaway: 'Poussée = poids de l’eau déplacée. Plus de charge demande plus de volume immergé.',
     didYouKnow: 'Le bois flotte parce qu’il est moins dense que l’eau ; l’acier coule, sauf s’il a la forme d’une coque creuse.',
+  },
+  {
+    id: 'superposition',
+    title: 'Additionner les charges',
+    summary: 'Deux charges, deux fois l’effort : le pire moment.',
+    body: [
+      'Un pont ne porte presque jamais une seule charge. Quand deux véhicules s’y trouvent ensemble, chaque barre subit la somme de ce que chacun lui demanderait seul. Les ingénieurs appellent cela le principe de superposition.',
+      'Les efforts s’ajoutent avec leur sens. Quand deux camions se croisent au milieu, la membrure est tirée deux fois plus fort… mais les diagonales du milieu, elles, se reposent : ce que l’un leur demande, l’autre le défait.',
+      'Tout dépend donc de l’endroit où sont les charges. Pour la membrure d’une poutre posée sur deux appuis, le pire moment est celui où tout le monde est au milieu. Pour les diagonales proches d’une rive, c’est l’instant où les poids lourds pèsent ensemble sur le pont.',
+      'Un pont à double sens se calcule pour l’instant où deux camions s’y croisent, même si cela n’arrive qu’une fois par jour. Dans la vue Charge, la jauge garde la trace de ce pire moment : le trait qui reste là où elle est montée le plus haut.',
+    ],
+    takeaway: 'Un pont se calcule pour son pire moment, pas pour son quotidien. Cherche où et quand les charges s’ajoutent.',
+    didYouKnow: 'Avant son ouverture, en 2004, le viaduc de Millau a été éprouvé pour de bon : 28 camions chargés, 960 tonnes en tout, se sont arrêtés là où ils le faisaient plier le plus, pendant que des géomètres mesuraient sa flèche.',
   },
   {
     id: 'vent',

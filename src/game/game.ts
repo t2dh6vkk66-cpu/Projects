@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { sfx } from '../audio/sfx';
 import { haptic, sceneDrawn } from '../native';
-import { finishX, type LevelDef } from '../data/level-types';
+import { finishBackX, finishX, type LevelDef } from '../data/level-types';
 import { memberCost } from '../sim/design';
 import { MATERIALS, MATERIAL_LIST, compressionCapacity, type MaterialId } from '../sim/materials';
 import type { BreakMode, Design, DesignMember, FailReason, SimEvent, Vec2 } from '../sim/types';
@@ -31,7 +31,8 @@ export interface Outcome {
   peak: number;
   time: number;
   stars: { crossed: boolean; intact: boolean; thrifty: boolean };
-  firstBreak: { mode: BreakMode; mat: MaterialId; length: number; force: number; capacity: number } | null;
+  /** The first piece to give way; `old` when it belongs to the bridge that was there before the player. */
+  firstBreak: { mode: BreakMode; mat: MaterialId; length: number; force: number; capacity: number; old: boolean } | null;
 }
 
 /** What the HUD shows about a member the player tapped. */
@@ -47,6 +48,8 @@ export interface Probe {
   bending?: number;
   /** Index in the player's design while building. */
   index?: number;
+  /** A piece of the bridge that was there before the player. */
+  old?: boolean;
 }
 
 const FONT = 'Nunito, ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -56,7 +59,7 @@ type Gesture =
   | { kind: 'pan'; x: number; y: number; moved: number; startX: number; startY: number }
   | { kind: 'pinch'; dist: number; midX: number; midY: number }
   | { kind: 'draw'; from: Vec2; plan: Plan | null; mirror: Plan | null; x: number; y: number; moved: boolean; leashed: boolean }
-  | { kind: 'erase'; changed: boolean }
+  | { kind: 'erase'; changed: boolean; told?: boolean }
   | { kind: 'move'; from: Vec2; to: Vec2; issue: PlanIssue | null }
   | { kind: 'float'; x: number; y: number };
 
@@ -122,6 +125,8 @@ export class Game {
   private readonly pointers = new Map<number, { x: number; y: number; type: string }>();
   private gesture: Gesture | null = null;
   private selected = -1;
+  /** A piece of the bridge that was there before the player, picked to be read: index in the level's own members. */
+  private selectedOld = -1;
   private selectedSim = -1;
   private weakest = -1;
   private seenVersion = -1;
@@ -231,8 +236,10 @@ export class Game {
   /** The framing that shows the whole site between the bars of the interface. */
   private homeFraming(): Framing {
     // The flag flies to the right of its pole: the picture leaves room for the cloth.
+    // Where vehicles cross both ways, the other flag flies to the left of its own.
     const site = this.level.view;
-    const view = { ...site, maxX: Math.max(site.maxX, finishX(this.level) + 1.9) };
+    const back = finishBackX(this.level);
+    const view = { ...site, minX: back === null ? site.minX : Math.min(site.minX, back - 1.9), maxX: Math.max(site.maxX, finishX(this.level) + 1.9) };
     const cam = this.camera;
     const full = cam.framing(view, this.insets);
     this.zoomFloor = full.scale * 0.9;
@@ -243,6 +250,10 @@ export class Game {
     const left = Math.max(view.minX, this.scenery.gapMin - 2);
     const right = Math.min(view.maxX, this.scenery.gapMax + 3);
     const flag = Math.min(view.maxX, Math.max(right, finishX(this.level) + 1.9));
+    if (back !== null) {
+      // Vehicles cross both ways: each bank has its flag, close to the bridge, and both are worth seeing.
+      return cam.framing({ minX: Math.max(view.minX, Math.min(left, back - 1.9)), maxX: flag, minY: view.minY, maxY: view.maxY }, this.insets);
+    }
     const wide = cam.framing({ minX: left, maxX: flag, minY: view.minY, maxY: view.maxY }, this.insets);
     return wide.scale >= 20 ? wide : cam.framing({ minX: left, maxX: right, minY: view.minY, maxY: view.maxY }, this.insets);
   }
@@ -321,6 +332,7 @@ export class Game {
     this.pendingOutcome = null;
     this.probe.value = null;
     this.selected = -1;
+    this.selectedOld = -1;
     sfx.stopEngine();
   }
 
@@ -355,6 +367,7 @@ export class Game {
   setTool(tool: Tool): void {
     this.tool.value = tool;
     this.selected = -1;
+    this.selectedOld = -1;
     this.probe.value = null;
   }
 
@@ -362,6 +375,7 @@ export class Game {
     this.pick.value = pick;
     this.tool.value = 'build';
     this.selected = -1;
+    this.selectedOld = -1;
     this.probe.value = null;
   }
 
@@ -374,10 +388,13 @@ export class Game {
     if (!this.world) return;
     this.world.advance(seconds);
     this.world.events.length = 0;
+    // The events are skipped, not what they recorded: the first piece to give way still shows on the plan.
+    if (this.weakest < 0 && this.world.breaks.length) this.weakest = this.world.breaks[0].source;
   }
 
   private afterEdit(): void {
     this.selected = -1;
+    this.selectedOld = -1;
     this.probe.value = null;
     this.weakest = -1;
     this.sync();
@@ -499,6 +516,8 @@ export class Game {
     this.gesture = node ? { kind: 'draw', from: node, plan: null, mirror: null, x: p.x, y: p.y, moved: false, leashed: false } : pan;
     if (node) {
       this.selected = -1;
+      this.selectedOld = -1;
+    this.selectedOld = -1;
       this.probe.value = null;
     }
   };
@@ -637,11 +656,37 @@ export class Game {
       return;
     }
     const i = this.editor.memberNear(wx, wy, reach * 0.6);
-    if (i < 0) return;
+    if (i < 0) {
+      // Said once per stroke of the eraser, not at every point of it.
+      const told = g?.kind === 'erase' && g.told;
+      if (!told && this.oldNear(wx, wy, reach * 0.6) >= 0) {
+        this.say('Cette pièce fait partie du vieux pont : on n’y touche pas.');
+        if (g?.kind === 'erase') g.told = true;
+      }
+      return;
+    }
     this.editor.eraseMember(i);
     if (g?.kind === 'erase') g.changed = true;
     sfx.erase();
     this.sync();
+  }
+
+  /** Index of the piece of the level's own bridge nearest to a point, or -1. */
+  private oldNear(wx: number, wy: number, reach: number): number {
+    let best = reach;
+    let found = -1;
+    (this.level.preset ?? []).forEach((m, i) => {
+      const dx = m.x2 - m.x1;
+      const dy = m.y2 - m.y1;
+      let t = ((wx - m.x1) * dx + (wy - m.y1) * dy) / (dx * dx + dy * dy);
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = Math.hypot(wx - m.x1 - t * dx, wy - m.y1 - t * dy);
+      if (d < best) {
+        best = d;
+        found = i;
+      }
+    });
+    return found;
   }
 
   private updateDraw(g: Extract<Gesture, { kind: 'draw' }>, wx: number, wy: number, reach: number): void {
@@ -695,11 +740,20 @@ export class Game {
     }
     const i = this.editor.memberNear(wx, wy, reach * 0.6);
     this.selected = i;
-    if (i < 0) {
+    this.selectedOld = i < 0 ? this.oldNear(wx, wy, reach * 0.6) : -1;
+    if (i < 0 && this.selectedOld < 0) {
       this.probe.value = null;
       return;
     }
     sfx.tap();
+    if (i < 0) {
+      // A piece of the bridge that was there already: it can be read, not removed.
+      const old = this.level.preset![this.selectedOld];
+      const spec = MATERIALS[old.mat];
+      const span = Math.hypot(old.x2 - old.x1, old.y2 - old.y1);
+      this.probe.value = { mat: old.mat, length: span, cost: 0, tensionMax: spec.tensionMax, compressionMax: compressionCapacity(spec, span), old: true };
+      return;
+    }
     const m = this.editor.members[i];
     const mat = MATERIALS[m.mat];
     const length = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
@@ -849,7 +903,7 @@ export class Game {
       sfx.snap(e.mat);
       if (world.breaks.length <= 2) haptic.heavy();
       if (world.breaks.length === 1) {
-        this.weakest = world.breaks[0].source - (this.level.preset?.length ?? 0);
+        this.weakest = world.breaks[0].source;
         if (this.slowMotion && world.status === 'running') this.slowLeft = 0.9;
       }
     } else if (e.type === 'impact') {
@@ -914,7 +968,8 @@ export class Game {
     if (first) {
       const all: DesignMember[] = [...(this.level.preset ?? []), ...this.editor.members];
       const m = all[first.source];
-      if (m) firstBreak = { mode: first.mode, mat: m.mat, length: Math.hypot(m.x2 - m.x1, m.y2 - m.y1), force: first.force, capacity: first.capacity };
+      const old = first.source < (this.level.preset?.length ?? 0);
+      if (m) firstBreak = { mode: first.mode, mat: m.mat, length: Math.hypot(m.x2 - m.x1, m.y2 - m.y1), force: first.force, capacity: first.capacity, old };
     }
     return {
       success,
@@ -1026,17 +1081,20 @@ export class Game {
 
     if (world) {
       drawWorld(ctx, cam, world, this.view.value, this.selectedSim, this.gain, this.snow, 0.5 + 0.5 * Math.sin(this.clock * 15));
-      for (const v of world.vehicles) drawVehicle(ctx, cam, v);
+      // Those that drive from right to left are on the far lane: drawn first, the others pass in front.
+      for (const v of world.vehicles) if (v.dir === -1) drawVehicle(ctx, cam, v);
+      for (const v of world.vehicles) if (v.dir !== -1) drawVehicle(ctx, cam, v);
     } else {
       this.drawGrid(ctx);
       if (this.ghost.value) drawDesign(ctx, cam, level.solution.members, [], level.anchors, { ghost: true });
-      if (level.preset?.length) drawDesign(ctx, cam, level.preset, level.presetFloats ?? [], level.anchors, { snow: this.snow });
+      if (level.preset?.length) drawDesign(ctx, cam, level.preset, level.presetFloats ?? [], level.anchors, { snow: this.snow, old: true, selected: this.selectedOld });
       this.drawGone(ctx);
       drawDesign(ctx, cam, this.editor.members, this.editor.floats, level.anchors, { selected: this.selected, snow: this.snow });
       this.drawFresh(ctx);
       drawAnchors(ctx, cam, level.anchors);
       this.drawWeakest(ctx);
-      for (const v of this.preview.vehicles) drawVehicle(ctx, cam, v);
+      for (const v of this.preview.vehicles) if (v.dir === -1) drawVehicle(ctx, cam, v);
+      for (const v of this.preview.vehicles) if (v.dir !== -1) drawVehicle(ctx, cam, v);
       this.drawVehicleTags(ctx);
       this.drawGesture(ctx);
     }
@@ -1208,15 +1266,24 @@ export class Game {
     }
   }
 
-  /** The finish flag, just past the bridge. It flies with the wind, and turns green once every vehicle is across. */
+  /**
+   * The finish flag, just past the bridge. It flies with the wind, and turns green once every vehicle
+   * bound for it is across. Where vehicles cross both ways, each bank has its own.
+   */
   private drawFlags(ctx: CanvasRenderingContext2D, world: World | null, wind: number): void {
     const spawns = this.level.vehicles;
     if (!spawns.length) return;
+    const back = finishBackX(this.level);
+    if (back !== null) this.drawFlag(ctx, world, wind, back, -1);
+    if (back === null || spawns.some((v) => v.dir !== -1)) this.drawFlag(ctx, world, wind, finishX(this.level), back === null ? (spawns[0].dir ?? 1) : 1);
+  }
+
+  private drawFlag(ctx: CanvasRenderingContext2D, world: World | null, wind: number, goal: number, travel: 1 | -1): void {
     const cam = this.camera;
     const s = cam.scale;
-    const travel = spawns[0].dir ?? 1;
-    const goal = finishX(this.level);
-    const reached = !!world && world.vehicles.every((v) => v.state === 'arrived');
+    // With a single flag, every vehicle is bound for it.
+    const both = finishBackX(this.level) !== null;
+    const reached = !!world && world.vehicles.every((v) => (both && v.dir !== travel) || v.state === 'arrived');
     const x = cam.sx(goal);
     const y = cam.sy(this.preview.terrain.groundY(goal));
     const h = 2.4 * s;
@@ -1316,7 +1383,9 @@ export class Game {
   }
 
   private drawWeakest(ctx: CanvasRenderingContext2D): void {
-    const m = this.editor.members[this.weakest];
+    // The first piece to give way: one of the level's own, or one of the player's.
+    const own = this.level.preset ?? [];
+    const m = this.weakest < own.length ? own[this.weakest] : this.editor.members[this.weakest - own.length];
     if (!m) return;
     const cam = this.camera;
     const pulse = 0.5 + 0.5 * Math.sin(this.clock * 6);

@@ -89,10 +89,18 @@ function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** What to try after a break, in the terms of what the level offers: never a material it does not have. */
-export function breakTip(mode: BreakMode, broken: MaterialId, level: { materials: MaterialId[]; floats?: boolean }): string {
+/**
+ * What to try after a break, in the terms of what the level offers: never a material it does not have,
+ * and never to change a piece that is not the player's (`old`: it belongs to a bridge that was there already).
+ */
+export function breakTip(mode: BreakMode, broken: MaterialId, level: { materials: MaterialId[]; floats?: boolean }, old = false): string {
   const has = (m: MaterialId) => level.materials.includes(m);
   const bars = has('wood') || has('steel');
+  if (old && mode !== 'bending') {
+    const own = 'Cette pièce est d’origine : impossible de la remplacer.';
+    if (mode === 'tension') return `${own} Soulage-la : plus un treillis est court entre ses appuis, moins il tire sur sa membrure basse. Cherche où lui offrir un appui de plus.`;
+    return `${own} Ton renfort lui en demande trop à cet endroit : appuie-toi ailleurs, ou ajoute une barre qui prenne une part de son effort.`;
+  }
   const helps: string[] = [];
   if (bars) helps.push('une barre');
   if (has('cable')) helps.push('un câble');

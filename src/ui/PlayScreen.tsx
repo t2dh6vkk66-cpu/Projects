@@ -485,7 +485,7 @@ function ProbeChip({ game }: { game: Game }) {
         <Swatch pick={probe.mat} />
         <b>{MATERIAL_NAMES[probe.mat]}</b>
         <span>{metres(probe.length)}</span>
-        <span>{euros(probe.cost)}</span>
+        <span>{probe.old ? 'vieux pont' : euros(probe.cost)}</span>
         {!live && probe.index !== undefined && (
           <button class="btn-mini danger" onClick={() => game.deleteSelected()} aria-label="Supprimer cette barre">
             <IconTrash size={18} />
@@ -532,7 +532,7 @@ function Toast({ game }: { game: Game }) {
   );
 }
 
-export function VehicleBadge({ type }: { type: VehicleId }) {
+export function VehicleBadge({ type, oncoming = false }: { type: VehicleId; oncoming?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const spec = VEHICLE_SPECS[type];
   useEffect(() => {
@@ -545,8 +545,8 @@ export function VehicleBadge({ type }: { type: VehicleId }) {
     ctx.clearRect(0, 0, 96, 44);
     const scale = Math.min(84 / spec.length, 34 / (spec.bodyTop - spec.axleY + spec.wheelRadius + (type === 'scooter' ? 0.4 : 0)));
     const cy = 40 - (spec.wheelRadius - spec.axleY) * scale;
-    drawVehicleIcon(ctx, type, 48, cy, scale, spec.axles, spec.axleY, spec.wheelRadius);
-  }, [type]);
+    drawVehicleIcon(ctx, type, 48, cy, scale, spec.axles, spec.axleY, spec.wheelRadius, oncoming);
+  }, [type, oncoming]);
   return (
     <div class="vehicle-badge">
       <canvas ref={ref} />
@@ -558,8 +558,10 @@ export function VehicleBadge({ type }: { type: VehicleId }) {
 
 function BriefPanel({ level, number, onClose }: { level: LevelDef; number: number; onClose: () => void }) {
   const world = WORLDS.find((w) => w.id === level.world);
-  const types = [...new Set(level.vehicles.map((v) => v.type))];
+  // One badge per kind of vehicle and per direction of travel: those that come the other way are shown facing left.
+  const kinds = level.vehicles.filter((v, i, all) => all.findIndex((o) => o.type === v.type && (o.dir ?? 1) === (v.dir ?? 1)) === i);
   const extras: string[] = [];
+  if (level.vehicles.some((v) => v.dir === -1)) extras.push('Double sens');
   if (level.water?.waveAmp && level.water.waveAmp >= 0.1) extras.push('Houle');
   if (level.quake) extras.push('Secousse sismique');
   if (level.gravity && level.gravity < 5) extras.push('Pesanteur lunaire');
@@ -575,8 +577,8 @@ function BriefPanel({ level, number, onClose }: { level: LevelDef; number: numbe
           <p class="brief-text">{level.brief}</p>
           <div class="brief-grid">
             <div class="brief-vehicles">
-              {types.map((t) => (
-                <VehicleBadge key={t} type={t} />
+              {kinds.map((v) => (
+                <VehicleBadge key={v.type + (v.dir ?? 1)} type={v.type} oncoming={v.dir === -1} />
               ))}
             </div>
             <dl class="brief-facts">
@@ -968,7 +970,7 @@ function ResultPanel({
           <div class="diagnosis">
             <b>Pourquoi ?</b>
             <p>{breakSentence(outcome.firstBreak.mode, outcome.firstBreak.mat, outcome.firstBreak.length, outcome.firstBreak.force, outcome.firstBreak.capacity)}</p>
-            <p class="tip">{level.failTips?.[outcome.firstBreak.mode] ?? breakTip(outcome.firstBreak.mode, outcome.firstBreak.mat, level)}</p>
+            <p class="tip">{level.failTips?.[outcome.firstBreak.mode] ?? breakTip(outcome.firstBreak.mode, outcome.firstBreak.mat, level, outcome.firstBreak.old)}</p>
             <p class="muted">La pièce qui a lâché la première clignote en rouge sur ton plan.</p>
           </div>
         ) : (

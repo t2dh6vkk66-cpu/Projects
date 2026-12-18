@@ -25,7 +25,7 @@ final class GameCheck: XCTestCase {
         let play = button(startingWith: "Jouer")
         XCTAssertTrue(play.waitForExistence(timeout: 30), "the home screen did not appear")
         XCTAssertTrue(play.label.contains("Niveau 1 · Premiers pas"), "the home button reads \"\(play.label)\"")
-        XCTAssertTrue(writing.contains("0 / 66"), "a first launch must show 0 stars out of 66")
+        XCTAssertTrue(writing.contains("0 / 72"), "a first launch must show 0 stars out of 72")
         shot("accueil")
 
         // A game is not a web page: holding a finger on a text selects nothing and raises no menu,
@@ -109,7 +109,7 @@ final class GameCheck: XCTestCase {
         let resume = button(startingWith: "Continuer")
         XCTAssertTrue(resume.waitForExistence(timeout: 30), "after a win and a relaunch the home button must read Continuer")
         XCTAssertTrue(resume.label.contains("Niveau 2 · La pile"), "the home button reads \"\(resume.label)\"")
-        XCTAssertTrue(writing.contains("3 / 66"), "the three stars were lost when the app was closed")
+        XCTAssertTrue(writing.contains("3 / 72"), "the three stars were lost when the app was closed")
         shot("retour")
     }
 
@@ -124,7 +124,7 @@ final class GameCheck: XCTestCase {
     }
 
     /// Everything written on the screen, in reading order: a figure and what follows it are often
-    /// separate pieces of text for accessibility ("0", "/", "66").
+    /// separate pieces of text for accessibility ("0", "/", "72").
     private var writing: String {
         app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
     }

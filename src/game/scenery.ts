@@ -1,4 +1,4 @@
-import { finishX, type LevelDef } from '../data/level-types';
+import { finishBackX, finishX, type LevelDef } from '../data/level-types';
 import { signedArea } from '../sim/terrain';
 import type { Vec2 } from '../sim/types';
 import { waterSurface } from '../sim/world';
@@ -288,6 +288,8 @@ export class Scenery {
     // The finish flag stands at the nearest goal: nothing must grow around it.
     const keepOut: number[] = [];
     if (level.vehicles.length) keepOut.push(finishX(level));
+    const back = finishBackX(level);
+    if (back !== null) keepOut.push(back);
     const place = (from: number, to: number) => {
       let x = from + 1.5 + rnd() * 2.5;
       while (x < to) {

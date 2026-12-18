@@ -36,6 +36,18 @@ describe('advice after a break', () => {
     expect(breakTip('compression', 'wood', level)).toMatch(/acier/);
   });
 
+  it('never tells the player to change a piece that is not theirs', () => {
+    const level = { materials: ['wood', 'steel'] as ('wood' | 'steel')[] };
+    for (const mode of ['tension', 'compression', 'buckling'] as BreakMode[]) {
+      const tip = breakTip(mode, 'wood', level, true);
+      expect(tip, mode).toMatch(/d’origine/);
+      expect(tip, mode).not.toMatch(/passe à l’acier|Raccourcis|coupe-la/);
+    }
+    // The same piece, had the player built it: there the usual advice applies.
+    expect(breakTip('tension', 'wood', level)).toMatch(/passe à l’acier/);
+    expect(breakTip('buckling', 'wood', level)).toMatch(/Raccourcis/);
+  });
+
   it('lists every support a sagging deck can be given', () => {
     expect(breakTip('bending', 'road', { materials: ['road', 'wood'] })).toContain('une barre de plus');
     expect(breakTip('bending', 'road', { materials: ['road', 'wood', 'cable'] })).toContain('une barre ou un câble de plus');

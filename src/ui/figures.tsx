@@ -1,4 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact';
+import { LOAD_STOPS, loadColor } from '../game/themes';
 
 const INK = '#14213d';
 const PULL = '#2f6fed';
@@ -431,6 +432,93 @@ const FIGURES: Record<string, () => JSX.Element> = {
       </Label>
     </Frame>
   ),
+  diagnostic: () => {
+    // A small truss under a load at mid-span, every piece in the colour of what it carries.
+    const top = [40, 100, 160, 220, 280];
+    const low = [70, 130, 190, 250];
+    const pieces: [number, number, number, number, number][] = [];
+    [0.22, 0.48, 0.48, 0.22].forEach((u, i) => pieces.push([top[i], 44, top[i + 1], 44, u]));
+    [0.3, 0.28, 0.5, 0.46, 0.46, 0.5, 0.28, 0.3].forEach((u, i) => {
+      const k = i >> 1;
+      pieces.push(i % 2 ? [low[k], 92, top[k + 1], 44, u] : [top[k], 44, low[k], 92, u]);
+    });
+    [0.62, 0.97, 0.62].forEach((u, i) => pieces.push([low[i], 92, low[i + 1], 92, u]));
+    return (
+      <Frame>
+        <defs>
+          <linearGradient id="load-scale">
+            {LOAD_STOPS.map(([at, r, g, b]) => (
+              <stop key={at} offset={at} stop-color={`rgb(${r}, ${g}, ${b})`} />
+            ))}
+          </linearGradient>
+        </defs>
+        <Support x={40} y={50} />
+        <Support x={280} y={50} />
+        {pieces.map(([x1, y1, x2, y2, u], i) => (
+          <g key={i}>
+            <Bar x1={x1} y1={y1} x2={x2} y2={y2} color={INK} width={9} />
+            <Bar x1={x1} y1={y1} x2={x2} y2={y2} color={loadColor(u)} width={5.5} />
+          </g>
+        ))}
+        {top.map((x) => (
+          <Joint key={x} x={x} y={44} anchor={x === 40 || x === 280} />
+        ))}
+        {low.map((x) => (
+          <Joint key={x} x={x} y={92} />
+        ))}
+        <Arrow x1={160} y1={6} x2={160} y2={32} color={LOAD} width={5} />
+        <rect x={70} y={118} width={180} height={9} rx={4.5} fill="url(#load-scale)" stroke={INK} stroke-width="1.5" />
+        <Label x={64} y={127} anchor="end" size={11} color="#1f8a4c">
+          à l’aise
+        </Label>
+        <Label x={256} y={127} anchor="start" size={11} color={PUSH}>
+          à la limite
+        </Label>
+        <Label x={160} y={145} size={11}>
+          la charge de chaque pièce
+        </Label>
+      </Frame>
+    );
+  },
+  superposition: () => {
+    // Two lorries meeting at mid-span: what each one asks of the beam, and the sum.
+    const lorry = (x: number, dir: 1 | -1, color: string) => (
+      <g transform={`translate(${x} 0) scale(${dir} 1)`}>
+        <rect x={-30} y={18} width={40} height={24} rx={3} fill="#eef1f6" stroke={INK} stroke-width="2" />
+        <path d="M12 24h12l8 9v9H12z" fill={color} stroke={INK} stroke-width="2" stroke-linejoin="round" />
+        <circle cx={-18} cy={44} r={6} fill={INK} />
+        <circle cx={20} cy={44} r={6} fill={INK} />
+      </g>
+    );
+    return (
+      <Frame>
+        <Bar x1={30} y1={54} x2={290} y2={54} color="#3b4252" width={8} />
+        <Support x={36} y={60} />
+        <Support x={284} y={60} />
+        {lorry(122, 1, PULL)}
+        {lorry(198, -1, BEND)}
+        <path d="M36 138L160 110L284 138z" fill={PULL} opacity="0.75" />
+        <path d="M36 138L160 110L284 138L160 82z" fill={BEND} opacity="0.8" />
+        <path d="M36 138L160 82L284 138" fill="none" stroke={PUSH} stroke-width="3" stroke-linejoin="round" />
+        <line x1={36} y1={138} x2={284} y2={138} stroke={INK} stroke-width="2" />
+        <Label x={292} y={128} anchor="start" size={11} color={PULL}>
+          1
+        </Label>
+        <Label x={292} y={104} anchor="start" size={11} color="#b87400">
+          + 1
+        </Label>
+        <Label x={160} y={76} color={PUSH} size={11}>
+          la somme
+        </Label>
+        <Label x={28} y={112} anchor="start" size={10}>
+          effort dans
+        </Label>
+        <Label x={28} y={124} anchor="start" size={10}>
+          la membrure
+        </Label>
+      </Frame>
+    );
+  },
   securite: () => (
     <Frame>
       <rect x={20} y={56} width={130} height={26} rx={8} fill={OK} />
