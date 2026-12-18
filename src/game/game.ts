@@ -835,7 +835,9 @@ export class Game {
       if (wet && !this.wetVehicles[i]) {
         const speed = Math.hypot(v.vx, v.vy);
         this.effects.splash(v.x, waterSurface(water, v.x, t), 2 + speed * 0.5);
-        this.effects.splash(v.x + v.spec.length * 0.3, waterSurface(water, v.x, t), 1.5 + speed * 0.3);
+        // A second sheet of spray beside the first, unless the bank stands there.
+        const beside = v.x + v.spec.length * 0.3;
+        if (world.terrain.groundY(beside) < water.level) this.effects.splash(beside, waterSurface(water, beside, t), 1.5 + speed * 0.3);
         sfx.splash(3 + speed);
       }
       this.wetVehicles[i] = wet;

@@ -75,6 +75,20 @@ export class WeatherFx {
     return this.seed / 4294967296;
   }
 
+  /** Whether a point lies inside the ground. */
+  private inGround(x: number, y: number): boolean {
+    for (const poly of this.level.terrain) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const a = poly[i];
+        const b = poly[j];
+        if (a.y > y !== b.y > y && x < a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y)) inside = !inside;
+      }
+      if (inside) return true;
+    }
+    return false;
+  }
+
   /** Keeps `count` motes scattered over the visible part of the world. */
   private fill(list: Mote[], count: number, cam: Camera): void {
     if (list.length > count) list.length = count;
@@ -126,7 +140,9 @@ export class WeatherFx {
         this.rippleDue += dt * look.rain * Math.min(60, (cam.width / cam.scale) * 1.4);
         while (this.rippleDue >= 1) {
           this.rippleDue -= 1;
-          if (this.ripples.length < 90) this.ripples.push({ x: cam.wx(this.random() * cam.width), age: 0 });
+          const x = cam.wx(this.random() * cam.width);
+          // Rings form on open water only: where the bank stands, the drop lands on earth.
+          if (this.ripples.length < 90 && !this.inGround(x, water.level)) this.ripples.push({ x, age: 0 });
         }
       }
       const s = this.surfaces;
