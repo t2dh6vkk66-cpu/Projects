@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { sfx } from '../audio/sfx';
 import { haptic } from '../native';
-import type { LevelDef } from '../data/level-types';
+import { finishX, type LevelDef } from '../data/level-types';
 import { memberCost } from '../sim/design';
 import { MATERIALS, MATERIAL_LIST, compressionCapacity, type MaterialId } from '../sim/materials';
 import type { BreakMode, Design, DesignMember, FailReason, SimEvent, Vec2 } from '../sim/types';
@@ -128,6 +128,7 @@ export class Game {
   private readonly wind = new Float64Array(2);
   private probeTick = 0;
   private fitted = false;
+  private zoomFloor = Infinity;
   /** While set, the camera tracks a vehicle that starts off-screen, until it reaches its usual framing. */
   private follow: { home: number; lead: number } | null = null;
   /** Shows a moving fingertip that demonstrates the building gesture. */
@@ -205,27 +206,38 @@ export class Game {
     const was = this.insets;
     if (Math.abs(was.top - insets.top) < 1 && Math.abs(was.bottom - insets.bottom) < 1 && Math.abs(was.left - insets.left) < 1 && Math.abs(was.right - insets.right) < 1) return;
     this.insets = insets;
-    if (this.fitted) this.camera.glideTo(this.homeFraming());
+    if (this.fitted) this.frameHome(true);
+  }
+
+  /** Goes to the view of the site: gliding, or at once (after the screen has turned). */
+  private frameHome(glide: boolean): void {
+    const home = this.homeFraming();
+    if (glide) this.camera.glideTo(home);
+    else this.camera.apply(home);
+    // Whatever the framing, the player can zoom out far enough to see the whole site.
+    this.camera.minScale = Math.min(this.camera.minScale, this.zoomFloor);
   }
 
   /** The framing that shows the whole site between the bars of the interface. */
   private homeFraming(): Framing {
     const view = this.level.view;
     const cam = this.camera;
-    let f = cam.framing(view, this.insets);
-    if (cam.height > cam.width && f.scale < 24) {
-      // Upright phone: frame the gap itself rather than the whole site.
-      const minX = this.scenery.gapMin;
-      const maxX = this.scenery.gapMax;
-      f = cam.framing({ minX: Math.max(view.minX, minX - 2), maxX: Math.min(view.maxX, maxX + 2), minY: view.minY, maxY: view.maxY }, this.insets);
-    }
-    return f;
+    const full = cam.framing(view, this.insets);
+    this.zoomFloor = full.scale * 0.9;
+    if (cam.height <= cam.width || full.scale >= 24) return full;
+    // Held upright, the whole site would be tiny: frame the bridge and the
+    // finish flag if they fit comfortably, the bridge alone on a phone.
+    const left = Math.max(view.minX, this.scenery.gapMin - 2);
+    const right = Math.min(view.maxX, this.scenery.gapMax + 2);
+    const flag = Math.min(view.maxX, Math.max(right, finishX(this.level) + 1.7));
+    const wide = cam.framing({ minX: left, maxX: flag, minY: view.minY, maxY: view.maxY }, this.insets);
+    return wide.scale >= 20 ? wide : cam.framing({ minX: left, maxX: right, minY: view.minY, maxY: view.maxY }, this.insets);
   }
 
   /** Glides back to the view of the whole site. */
   recenter(): void {
     this.follow = null;
-    this.camera.glideTo(this.homeFraming());
+    this.frameHome(true);
   }
 
   zoom(factor: number): void {
@@ -391,14 +403,13 @@ export class Game {
     this.ui = Math.max(0.9, Math.min(1.3, parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1));
     if (!this.fitted) {
       // Open slightly close, then ease back: the site settles into view.
-      const home = this.homeFraming();
-      this.camera.apply(home);
-      this.camera.scale = home.scale * 1.1;
-      this.camera.glideTo(home);
+      this.frameHome(false);
+      this.camera.scale *= 1.1;
+      this.frameHome(true);
       this.fitted = true;
     } else if (changed) {
       this.follow = null;
-      this.camera.apply(this.homeFraming());
+      this.frameHome(false);
     }
   }
 
@@ -1111,8 +1122,7 @@ export class Game {
     const cam = this.camera;
     const s = cam.scale;
     const travel = spawns[0].dir ?? 1;
-    let goal = spawns[0].goalX;
-    for (const v of spawns) goal = travel > 0 ? Math.min(goal, v.goalX) : Math.max(goal, v.goalX);
+    const goal = finishX(this.level);
     const reached = !!world && world.vehicles.every((v) => v.state === 'arrived');
     const x = cam.sx(goal);
     const y = cam.sy(this.preview.terrain.groundY(goal));

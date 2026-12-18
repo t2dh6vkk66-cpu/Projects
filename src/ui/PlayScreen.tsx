@@ -916,7 +916,7 @@ function ResultPanel({
           <div class="diagnosis">
             <b>Pourquoi ?</b>
             <p>{breakSentence(outcome.firstBreak.mode, outcome.firstBreak.mat, outcome.firstBreak.length, outcome.firstBreak.force, outcome.firstBreak.capacity)}</p>
-            <p class="tip">{BREAK_TIP[outcome.firstBreak.mode]}</p>
+            <p class="tip">{level.failTips?.[outcome.firstBreak.mode] ?? BREAK_TIP[outcome.firstBreak.mode]}</p>
             <p class="muted">La pièce qui a lâché la première clignote en rouge sur ton plan.</p>
           </div>
         ) : (

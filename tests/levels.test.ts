@@ -1,10 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { LESSONS } from '../src/data/lessons';
+import type { LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
 import { EditorModel } from '../src/game/editor';
 import { designCost } from '../src/sim/design';
 import { runDesign } from '../src/sim/run';
+import type { Design } from '../src/sim/types';
 import { VEHICLE_SPECS } from '../src/sim/vehicles';
+import expertDesigns from './expert-designs.json';
+
+/** Bridges that prove the third star can be won where the reference bridge is too dear for it. */
+const EXPERT = expertDesigns as Record<string, Design>;
+
+function expectBuildable(level: LevelDef, design: Design): void {
+  const editor = new EditorModel(level);
+  for (const m of design.members) {
+    expect(level.materials).toContain(m.mat);
+    const plan = editor.plan(m.mat, m.x1, m.y1, m.x2, m.y2);
+    expect(plan.ok, `${m.mat} ${m.x1},${m.y1} → ${m.x2},${m.y2}: ${plan.issue}`).toBe(true);
+    editor.commit([plan]);
+  }
+  for (const f of design.floats) expect(editor.toggleFloat(f.x, f.y)).toBe(true);
+  expect(editor.members.length).toBe(design.members.length);
+  expect(editor.cost).toBe(designCost(design));
+}
 
 describe('levels', () => {
   it('have unique ids and a notebook page that exists', () => {
@@ -52,16 +71,18 @@ describe('levels', () => {
       });
 
       it('lets the player build its reference bridge with the tools provided', () => {
-        const editor = new EditorModel(level);
-        for (const m of level.solution.members) {
-          expect(level.materials).toContain(m.mat);
-          const plan = editor.plan(m.mat, m.x1, m.y1, m.x2, m.y2);
-          expect(plan.ok, `${m.mat} ${m.x1},${m.y1} → ${m.x2},${m.y2}: ${plan.issue}`).toBe(true);
-          editor.commit([plan]);
-        }
-        for (const f of level.solution.floats) expect(editor.toggleFloat(f.x, f.y)).toBe(true);
-        expect(editor.members.length).toBe(level.solution.members.length);
-        expect(editor.cost).toBe(designCost(level.solution));
+        expectBuildable(level, level.solution);
+      });
+
+      it('can be won with three stars', () => {
+        const design = designCost(level.solution) <= level.expertBudget ? level.solution : EXPERT[level.id];
+        expect(design, 'no bridge on file within the expert budget').toBeDefined();
+        expect(designCost(design)).toBeLessThanOrEqual(level.expertBudget);
+        if (design === level.solution) return;
+        const result = runDesign(level, design, 80);
+        expect(result.status).toBe('success');
+        expect(result.breaks.length).toBe(0);
+        expectBuildable(level, design);
       });
     });
   }

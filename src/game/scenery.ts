@@ -1,4 +1,4 @@
-import type { LevelDef } from '../data/level-types';
+import { finishX, type LevelDef } from '../data/level-types';
 import { signedArea } from '../sim/terrain';
 import type { Vec2 } from '../sim/types';
 import { waterSurface } from '../sim/world';
@@ -188,21 +188,28 @@ export class Scenery {
       this.clouds.sort((a, b) => a.speed - b.speed);
     }
 
-    let gapMin = Infinity;
-    let gapMax = -Infinity;
-    for (const a of level.anchors) {
-      gapMin = Math.min(gapMin, a.x);
-      gapMax = Math.max(gapMax, a.x);
-    }
-    this.gapMin = gapMin;
-    this.gapMax = gapMax;
-
     const heights: number[] = [];
     for (const x of [level.view.minX - 1, level.view.maxX + 1]) {
       const y = this.groundAt(x);
       if (isFinite(y)) heights.push(y);
     }
     this.rim = heights.length ? Math.min(...heights) : 0;
+
+    // What the bridge has to cross: from the first anchor or drop to the last.
+    let gapMin = Infinity;
+    let gapMax = -Infinity;
+    for (const a of level.anchors) {
+      gapMin = Math.min(gapMin, a.x);
+      gapMax = Math.max(gapMax, a.x);
+    }
+    for (let x = level.view.minX; x <= level.view.maxX; x += 0.25) {
+      if (this.groundAt(x) < this.rim - 0.5) {
+        gapMin = Math.min(gapMin, x);
+        gapMax = Math.max(gapMax, x);
+      }
+    }
+    this.gapMin = gapMin;
+    this.gapMax = gapMax;
 
     const drive: number[] = [];
     for (const v of level.vehicles) drive.push(v.x, v.goalX);
@@ -270,7 +277,7 @@ export class Scenery {
     const { level } = this;
     // The finish flag stands at the nearest goal: nothing must grow around it.
     const keepOut: number[] = [];
-    if (level.vehicles.length) keepOut.push(Math.min(...level.vehicles.map((v) => v.goalX)));
+    if (level.vehicles.length) keepOut.push(finishX(level));
     const place = (from: number, to: number) => {
       let x = from + 1.5 + rnd() * 2.5;
       while (x < to) {

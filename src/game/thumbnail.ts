@@ -22,10 +22,11 @@ export function drawThumbnail(canvas: HTMLCanvasElement, level: LevelDef): void 
   const cam = new Camera();
   cam.width = width;
   cam.height = height;
-  // The gap and a little of each bank across the picture, with the road a third of the way down.
-  const pad = 3;
+  // The gap and a little of each bank across the picture, with the road a little
+  // below the middle: the anchors stay clear of the badges in the top corners.
+  const pad = 3.5;
   const scale = width / (scenery.gapMax - scenery.gapMin + 2 * pad);
-  cam.apply({ scale, cx: (scenery.gapMin + scenery.gapMax) / 2, cy: scenery.rim - (height * 0.14) / scale });
+  cam.apply({ scale, cx: (scenery.gapMin + scenery.gapMax) / 2, cy: scenery.rim + (height * 0.08) / scale });
 
   scenery.drawSky(ctx, cam, 0, 0);
   scenery.drawHills(ctx, cam);

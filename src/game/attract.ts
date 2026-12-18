@@ -87,7 +87,8 @@ export class Attract {
     cam.width = rect.width;
     cam.height = rect.height;
     // Cover the screen, keeping the bridge in the lower part where the menu leaves it visible.
-    cam.scale = Math.max(rect.width / 34, rect.height / 30);
+    // Upright, the whole bridge is kept in the picture; sideways, the scene fills it.
+    cam.scale = rect.height > rect.width ? rect.width / 31 : Math.max(rect.width / 34, rect.height / 30);
     cam.cx = 12;
     // The deck sits three quarters of the way down, clear of the menu.
     cam.cy = (rect.height * 0.75 - rect.height / 2) / cam.scale;

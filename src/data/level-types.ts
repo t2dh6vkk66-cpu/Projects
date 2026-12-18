@@ -1,5 +1,5 @@
 import type { MaterialId } from '../sim/materials';
-import type { Bounds, Design, LevelSim, Vec2 } from '../sim/types';
+import type { Bounds, BreakMode, Design, LevelSim, Vec2 } from '../sim/types';
 import type { WeatherKind } from './weather';
 
 export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon';
@@ -34,6 +34,10 @@ export interface LevelDef extends LevelSim {
   lesson?: string;
   /** Scenery standing behind the road (cliffs carrying high anchors); nothing collides with it. */
   backdrop?: Vec2[][];
+  /** Where the finish flag stands; by default, at the nearest vehicle goal. */
+  finish?: number;
+  /** Advice shown after a failure, when the level calls for something more specific than the general rule. */
+  failTips?: Partial<Record<BreakMode, string>>;
   /** Abscissa of the level's axis of symmetry, when it has one: enables mirrored building. */
   axis?: number;
   /** Areas that must stay clear (shipping channels…). */
@@ -104,6 +108,14 @@ const MESA: [number, number][] = [
  */
 export function mesa(side: 'left' | 'right', edge: number): Vec2[] {
   return MESA.map(([x, y]) => ({ x: side === 'left' ? edge + x : edge - x, y }));
+}
+
+/** Abscissa of the finish flag. */
+export function finishX(level: LevelDef): number {
+  if (level.finish !== undefined) return level.finish;
+  let x = Infinity;
+  for (const v of level.vehicles) x = Math.min(x, v.goalX);
+  return x;
 }
 
 export function points(...pts: [number, number][]): Vec2[] {

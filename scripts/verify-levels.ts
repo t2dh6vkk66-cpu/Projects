@@ -3,7 +3,11 @@
  *   npx tsx scripts/verify-levels.ts            all levels
  *   npx tsx scripts/verify-levels.ts <id>       one level, with details
  *   npx tsx scripts/verify-levels.ts <id> prune look for a cheaper bridge by removing members
+ *   npx tsx scripts/verify-levels.ts all expert  refresh tests/expert-designs.json: for every level
+ *                                                whose reference bridge costs more than the expert
+ *                                                budget, a bridge that proves three stars can be won
  */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { LEVELS } from '../src/data/levels';
 import type { LevelDef } from '../src/data/level-types';
 import { designCost, memberLength } from '../src/sim/design';
@@ -36,7 +40,7 @@ function describe(level: LevelDef, design: Design, label: string, detail: boolea
 }
 
 /** Greedy search for a cheaper working bridge: drop the priciest members that are not needed. */
-function prune(level: LevelDef): void {
+function prune(level: LevelDef, quiet = false): Design {
   let members = level.solution.members.slice();
   const floats = level.solution.floats.slice();
   const works = (list: DesignMember[]) => {
@@ -55,7 +59,7 @@ function prune(level: LevelDef): void {
       if (works(trial)) {
         members = trial;
         improved = true;
-        console.log(`   removed ${name(m)} → ${designCost({ members, floats })}€`);
+        if (!quiet) console.log(`   removed ${name(m)} → ${designCost({ members, floats })}€`);
         break;
       }
       // A steel member might be enough in wood.
@@ -64,18 +68,53 @@ function prune(level: LevelDef): void {
         if (works(swapped)) {
           members = swapped;
           improved = true;
-          console.log(`   ${name(m)} → wood → ${designCost({ members, floats })}€`);
+          if (!quiet) console.log(`   ${name(m)} → wood → ${designCost({ members, floats })}€`);
           break;
         }
       }
     }
   }
-  console.log('   pruned design: ' + members.filter((m) => m.mat !== 'road').map(name).join(' '));
-  describe(level, { members, floats }, 'pruned', true);
+  if (!quiet) console.log('   pruned design: ' + members.filter((m) => m.mat !== 'road').map(name).join(' '));
+  describe(level, { members, floats }, 'pruned', !quiet);
+  return { members, floats };
 }
 
-const only = process.argv[2];
+const EXPERT_FILE = new URL('../tests/expert-designs.json', import.meta.url);
+
+/** Keeps a proven three-star bridge on file for each level whose reference bridge is too dear. */
+function refreshExpert(): number {
+  const saved: Record<string, Design> = existsSync(EXPERT_FILE) ? JSON.parse(readFileSync(EXPERT_FILE, 'utf8')) : {};
+  const next: Record<string, Design> = {};
+  let missing = 0;
+  const wins = (level: LevelDef, design: Design) => {
+    const r = runDesign(level, design, 80);
+    return r.status === 'success' && r.breaks.length === 0 && designCost(design) <= level.expertBudget;
+  };
+  for (const level of LEVELS) {
+    if (designCost(level.solution) <= level.expertBudget) continue;
+    const kept = saved[level.id];
+    if (kept && wins(level, kept)) {
+      next[level.id] = kept;
+      console.log(`${level.id}: kept, ${designCost(kept)}€ ≤ ${level.expertBudget}€`);
+      continue;
+    }
+    console.log(`${level.id}: searching…`);
+    const found = prune(level, true);
+    if (wins(level, found)) {
+      next[level.id] = found;
+      console.log(`${level.id}: found, ${designCost(found)}€ ≤ ${level.expertBudget}€`);
+    } else {
+      console.log(`${level.id}: !! no bridge within ${level.expertBudget}€ (best ${designCost(found)}€); add one by hand`);
+      missing++;
+    }
+  }
+  writeFileSync(EXPERT_FILE, JSON.stringify(next, null, 1) + '\n');
+  return missing;
+}
+
+const only = process.argv[2] === 'all' ? undefined : process.argv[2];
 const mode = process.argv[3];
+if (mode === 'expert') process.exit(refreshExpert() ? 1 : 0);
 let failures = 0;
 LEVELS.forEach((level, i) => {
   if (only && level.id !== only) return;

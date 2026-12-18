@@ -82,6 +82,7 @@ export function sandboxLevel(input: SandboxConfig): LevelDef {
     vehicles,
     bounds: { minX: -100, maxX: 140, minY: -40, maxY: 40 },
     axis: mid,
+    finish: span + 5,
     budget: 0,
     expertBudget: 0,
     hints: [],

@@ -262,7 +262,7 @@ function Levels({ go }: { go: Go }) {
                         <span class="level-number">{number}</span>
                         {weatherMatters(level) && (
                           <span class="level-weather" title={WEATHER_NAMES[level.weather]}>
-                            <WeatherIcon kind={level.weather} size={16} />
+                            <WeatherIcon kind={level.weather} size={14} />
                           </span>
                         )}
                         {!unlocked && (
