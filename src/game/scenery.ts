@@ -217,19 +217,29 @@ export class Scenery {
       // Walk every polygon clockwise, so that upward-facing edges run left to right.
       const poly = signedArea(source) > 0 ? source.slice().reverse() : source;
       const tops: number[] = [];
+      // Stretches of ground a vehicle can drive along: gentle slopes that follow one another.
+      const stretches: { edges: number[]; driven: boolean }[] = [];
+      let stretch: { edges: number[]; driven: boolean } | null = null;
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i];
         const b = poly[(i + 1) % poly.length];
+        const drivable = b.x - a.x > 0.01 && Math.abs(b.y - a.y) < 0.75 * (b.x - a.x);
+        if (!drivable) stretch = null;
+        else {
+          if (!stretch) stretches.push((stretch = { edges: [], driven: false }));
+          stretch.edges.push(a.x, a.y, b.x, b.y);
+          if (drive.some((x) => x >= a.x && x <= b.x)) stretch.driven = true;
+        }
         if (b.x - a.x <= 0.01) continue;
         if (Math.abs(b.y - a.y) > (b.x - a.x) * 1.2) continue;
         // Nothing grows on a river bed.
         if (level.water && Math.max(a.y, b.y) < level.water.level + 0.3) continue;
-        const road = drive.some((x) => x >= a.x && x <= b.x) && Math.abs(b.y - a.y) < 0.6 * (b.x - a.x);
-        if (road) this.roads.push(a.x, a.y, b.x, b.y);
         // …nor at the bottom of a gorge.
         if (Math.max(a.y, b.y) < this.rim - 4.5) continue;
         tops.push(a.x, a.y, b.x, b.y);
       }
+      // The road covers the whole stretch the vehicles set off from or arrive on: its rises and its slopes too.
+      for (const st of stretches) if (st.driven) this.roads.push(...st.edges);
       this.topEdges[pi] = tops;
     });
 
@@ -811,24 +821,23 @@ export class Scenery {
     const road = this.roads;
     const snowy = this.look.snowCover;
     ctx.lineCap = 'butt';
-    for (let i = 0; i < road.length; i += 4) {
-      const x1 = cam.sx(road[i]);
-      const x2 = cam.sx(road[i + 2]);
-      const y1 = cam.sy(road[i + 1]);
-      const y2 = cam.sy(road[i + 3]);
-      ctx.strokeStyle = '#3b4252';
-      ctx.lineWidth = s * 0.3;
+    ctx.lineJoin = 'round';
+    // One line per stretch of road, `drop` below the ground line: its bends stay closed.
+    const trace = (drop: number) => {
       ctx.beginPath();
-      ctx.moveTo(x1, y1 + s * 0.15);
-      ctx.lineTo(x2, y2 + s * 0.15);
+      for (let i = 0; i < road.length; i += 4) {
+        const joined = i > 0 && road[i] === road[i - 2] && road[i + 1] === road[i - 1];
+        if (!joined) ctx.moveTo(cam.sx(road[i]), cam.sy(road[i + 1]) + drop);
+        ctx.lineTo(cam.sx(road[i + 2]), cam.sy(road[i + 3]) + drop);
+      }
       ctx.stroke();
-      ctx.strokeStyle = snowy ? 'rgba(247, 250, 253, 0.92)' : 'rgba(255, 255, 255, 0.35)';
-      ctx.lineWidth = snowy ? Math.max(2, s * 0.1) : Math.max(1, s * 0.04);
-      ctx.beginPath();
-      ctx.moveTo(x1, y1 + s * 0.02);
-      ctx.lineTo(x2, y2 + s * 0.02);
-      ctx.stroke();
-    }
+    };
+    ctx.strokeStyle = '#3b4252';
+    ctx.lineWidth = s * 0.3;
+    trace(s * 0.15);
+    ctx.strokeStyle = snowy ? 'rgba(247, 250, 253, 0.92)' : 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = snowy ? Math.max(2, s * 0.1) : Math.max(1, s * 0.04);
+    trace(s * 0.02);
   }
 
   /** Screen height of the water's surface at a screen abscissa, ripples included. */

@@ -646,32 +646,46 @@ function coupDeVent(): LevelDef {
 
 // ───────────────────────────── 5. Défis ─────────────────────────────
 
+/**
+ * The landing hill of the jump, from its top to the road below: heights every metre from x = 15.
+ * It runs just under the flight of a car thrown by a two-piece ramp, 0.9 m below it at the top and
+ * meeting it nine metres further, so that the wheels come down almost along the slope. Then it
+ * straightens and flattens out gently: a car arriving at 60 km/h must not be squashed into a hollow.
+ */
+const LANDING = [
+  4.39, 4.41, 4.37, 4.18, 3.93, 3.63, 3.26, 2.84, 2.37, 1.84, 1.31, 0.77, 0.24, -0.3, -0.82, -1.3, -1.76, -2.17, -2.56, -2.91, -3.23, -3.51, -3.77, -3.98, -4.17,
+  -4.32, -4.43, -4.52, -4.57, -4.59,
+];
+
 function leSaut(): LevelDef {
-  const anchors = points([0, 0], [0, -3], [20, 0], [20, -3]);
-  const b = new Blueprint(anchors).road(0, 0, 4, 2).steel([0, -3], [2, -1], [0, 0]).steel([2, -1], [2, 1]).steel([2, -1], [4, 2]);
+  const anchors = points([0, 1], [0, -2]);
+  const b = new Blueprint(anchors).road(0, 1, 4, 3).wood([0, -2], [2, 0], [0, 1]).wood([2, 0], [2, 2]).wood([2, 0], [4, 3]);
+  // The road rises towards the edge in a smooth curve: one metre over the last six.
+  const runUp: [number, number][] = [-6, -5, -4, -3, -2, -1].map((x) => [x, Math.round(((x + 6) / 6) ** 2 * 100) / 100]);
+  const hill: [number, number][] = LANDING.map((y, i) => [15 + i, y]);
   return {
     id: 'le-saut',
     world: 5,
     name: 'Le saut',
-    concept: 'La trajectoire',
+    concept: 'Vitesse et trajectoire',
     brief:
-      'Une ligne à haute tension traverse le milieu du canyon : interdiction d’y construire. Reste une solution de cascadeur. La voiture arrive lancée à près de 60 km/h : donne-lui un tremplin, la pesanteur fera le reste.',
-    terrain: [ground([0, 0], [0, -4], [0.5, -9], [0, -34], [20, -34], [19.5, -9], [20, -4], [20, 0])],
+      'Une ligne à haute tension traverse le canyon : interdiction d’y construire. Reste une solution de cascadeur. La voiture arrive lancée à près de 60 km/h : donne-lui un tremplin, la pesanteur fera le reste. En face, la route redescend le long d’une butte : de quoi se recevoir en douceur.',
+    terrain: [ground(...runUp, [0, 1], [0, -4], [0.5, -9], [0, -34], [15, -34], [14.5, -9], [15, -3], ...hill)],
     anchors,
-    vehicles: [car(-34, 26, 0, 16)],
+    vehicles: [car(-34, 50, 0, 16)],
     bounds,
-    view: viewBox(-8, 28, -4, 8),
-    noBuild: [{ x1: 5, y1: -4, x2: 15, y2: 8, label: 'Ligne à haute tension' }],
+    view: viewBox(-8, 54, -6, 9),
+    noBuild: [{ x1: 5, y1: -6, x2: 15, y2: 9, label: 'Ligne à haute tension' }],
     materials: ['road', 'wood', 'steel'],
-    budget: 5500,
-    expertBudget: 4200,
+    budget: 3000,
+    expertBudget: 1200,
     hints: [
       'Une fois en l’air, la voiture suit une parabole : elle garde sa vitesse horizontale pendant que la pesanteur la ramène vers le sol. Plus elle décolle vite et haut, plus elle va loin.',
-      'Le tablier peut monter : chaque tronçon avance de 2 m et s’élève de 1 m. À l’impact des roues, le tremplin encaisse bien plus que le poids de la voiture : le bois ne suffira pas.',
-      'Deux tronçons de tablier qui montent depuis la rive gauche jusqu’à 2 m de haut. Dessous, en acier : de l’ancrage bas vers un joint situé 2 m plus loin et 1 m sous la route, puis de ce joint vers la rive et vers les deux joints du tremplin.',
+      'Le tablier peut monter : chaque tronçon avance de 2 m et s’élève de 1 m. Seul, il basculerait sous la voiture : tiens chacun de ses joints par des barres qui forment des triangles avec la falaise. Et fais solide : au pied du tremplin, la route change de pente d’un coup, et les roues appuient un instant près de quatre fois plus fort que le poids de la voiture.',
+      'Deux tronçons de tablier qui montent depuis le bord de la falaise. Dessous, en bois : de l’ancrage bas vers un joint situé 2 m plus loin et 1 m sous le bord, puis de ce joint vers le bord et vers les deux joints du tremplin.',
     ],
     solution: b.build(),
-    lesson: 'securite',
+    lesson: 'vitesse',
     ...sky.clear(),
     theme: 'dusk',
   };

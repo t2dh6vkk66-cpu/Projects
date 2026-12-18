@@ -398,6 +398,39 @@ const FIGURES: Record<string, () => JSX.Element> = {
       </Label>
     </Frame>
   ),
+  vitesse: () => (
+    <Frame>
+      <path d="M8 86C40 86 52 118 86 118C120 118 132 86 160 86C190 86 200 58 234 58C268 58 280 86 312 86V150H8z" fill={GROUND} opacity="0.45" />
+      <path d="M8 86C40 86 52 118 86 118C120 118 132 86 160 86C190 86 200 58 234 58C268 58 280 86 312 86" fill="none" stroke="#3b4252" stroke-width="7" stroke-linecap="round" />
+      {[
+        [86, 118],
+        [234, 58],
+      ].map(([x, y]) => (
+        <g key={x}>
+          <rect x={x - 22} y={y - 30} width={44} height={17} rx={5} fill="#e5484d" />
+          <circle cx={x - 12} cy={y - 11} r={6} fill={INK} />
+          <circle cx={x + 12} cy={y - 11} r={6} fill={INK} />
+        </g>
+      ))}
+      <Arrow x1={86} y1={20} x2={86} y2={78} color={LOAD} width={7} />
+      <Arrow x1={234} y1={6} x2={234} y2={20} color={LOAD} width={3} />
+      <Label x={100} y={34} color={LOAD} anchor="start">
+        plus lourd
+      </Label>
+      <Label x={100} y={50} color={LOAD} anchor="start" size={11}>
+        g + v²/R
+      </Label>
+      <Label x={248} y={16} color={LOAD} anchor="start">
+        plus léger
+      </Label>
+      <Label x={86} y={140} size={11}>
+        creux
+      </Label>
+      <Label x={234} y={102} size={11}>
+        bosse
+      </Label>
+    </Frame>
+  ),
   securite: () => (
     <Frame>
       <rect x={20} y={56} width={130} height={26} rx={8} fill={OK} />

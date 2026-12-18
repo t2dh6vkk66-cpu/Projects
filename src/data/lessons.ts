@@ -191,6 +191,18 @@ export const LESSONS: Lesson[] = [
     didYouKnow: 'La neige fraîche pèse environ 100 kg par mètre cube ; mouillée, jusqu’à 500. En montagne, on calcule les toits et les ponts pour en porter plusieurs centaines de kilos par mètre carré.',
   },
   {
+    id: 'vitesse',
+    title: 'La vitesse',
+    summary: 'Une charge qui bouge peut peser bien plus que son poids.',
+    body: [
+      'Un véhicule arrêté appuie sur la route de tout son poids, pas davantage. Quand il roule, tout dépend du chemin qu’il suit. Sur une route droite et lisse, rien ne change. Mais au fond d’un creux, la route doit le faire remonter : elle le pousse vers le haut plus fort que son poids. Au sommet d’une bosse, c’est l’inverse : il s’allège.',
+      'Ce supplément grandit comme le carré de la vitesse : deux fois plus vite, quatre fois plus fort. Dans un creux de rayon R pris à la vitesse v, tout se passe comme si la pesanteur valait g + v²/R au lieu de g. À 60 km/h dans un creux de 30 m de rayon, une voiture appuie presque deux fois son poids.',
+      'Une cassure de la route est un creux de rayon presque nul : c’est un choc. Au pied d’un tremplin, les roues d’une voiture lancée appuient plusieurs fois son poids pendant un instant. Et sur une bosse prise plus vite que √(g × R), elles quittent le sol : la voiture s’envole.',
+    ],
+    takeaway: 'Un pont porte des charges en mouvement. Vite sur une bosse, on s’allège ; vite dans un creux ou sur une cassure, on pèse bien plus lourd.',
+    didYouKnow: 'Pour calculer un pont, les ingénieurs majorent le poids des camions d’un coefficient dynamique, souvent 10 à 30 %, qui tient compte des cahots de la route.',
+  },
+  {
     id: 'securite',
     title: 'La marge de sécurité',
     summary: 'Un vrai pont ne travaille jamais à 100 %.',

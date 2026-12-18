@@ -137,6 +137,10 @@ export class Game {
   private zoomFloor = Infinity;
   /** While set, the camera tracks a vehicle that starts off-screen, until it reaches its usual framing. */
   private follow: { home: number; lead: number } | null = null;
+  /** Set once the camera has left its framing to go with the last vehicle: where to come back to. */
+  private chase: { home: number } | null = null;
+  /** The player has moved the view during this test: the camera no longer moves by itself. */
+  private handsOn = false;
   /** Shows a moving fingertip that demonstrates the building gesture. */
   guide = false;
   /** Size of the text drawn on the canvas, relative to 16 px type. */
@@ -246,7 +250,14 @@ export class Game {
   /** Glides back to the view of the whole site. */
   recenter(): void {
     this.follow = null;
+    this.tookOver();
     this.frameHome(true);
+  }
+
+  /** The player has moved the view: it stays where they put it, and the camera stops going with the vehicles. */
+  private tookOver(): void {
+    this.chase = null;
+    this.handsOn = true;
   }
 
   zoom(factor: number): void {
@@ -283,6 +294,10 @@ export class Game {
 
     this.camera.hold();
     this.follow = null;
+    // A test started again from its result: back to where the last one was watched from.
+    if (this.chase) this.camera.cx = this.chase.home;
+    this.chase = null;
+    this.handsOn = false;
     let lead = 0;
     this.world.vehicles.forEach((v, i) => {
       if (v.startTime < this.world!.vehicles[lead].startTime) lead = i;
@@ -297,7 +312,9 @@ export class Game {
   /** Back to the drawing board. */
   stopTest(): void {
     if (this.follow) this.camera.cx = this.follow.home;
+    else if (this.chase) this.camera.cx = this.chase.home;
     this.follow = null;
+    this.chase = null;
     this.world = null;
     this.mode.value = 'build';
     this.outcome.value = null;
@@ -421,6 +438,7 @@ export class Game {
       this.fitted = true;
     } else if (changed) {
       this.follow = null;
+      this.chase = null;
       this.frameHome(false);
     }
     // Resizing wipes the canvas: it is redrawn at once, so that no empty frame is ever shown.
@@ -499,6 +517,7 @@ export class Game {
       const midY = (a.y + b.y) / 2;
       if (g.dist > 0) this.camera.zoomAt(midX, midY, dist / g.dist);
       this.camera.pan(midX - g.midX, midY - g.midY);
+      this.tookOver();
       g.dist = dist;
       g.midX = midX;
       g.midY = midY;
@@ -517,6 +536,7 @@ export class Game {
       if (g.moved > 6) {
         this.camera.pan(dx, dy);
         this.clampCamera();
+        this.tookOver();
       }
     } else if (g.kind === 'draw') {
       if (Math.hypot(p.x - g.x, p.y - g.y) > 8) g.moved = true;
@@ -596,6 +616,7 @@ export class Game {
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
     this.follow = null;
+    this.tookOver();
     this.camera.hold();
     const p = this.local(e);
     this.camera.zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0016));
@@ -730,7 +751,7 @@ export class Game {
         this.camera.cx = this.follow.home;
         this.follow = null;
       } else if (target > this.camera.cx) this.camera.cx = target;
-    }
+    } else if (!this.handsOn && world.status === 'running') this.chaseLast(world);
     this.detectSplashes(world);
 
     let fastest = 0;
@@ -767,6 +788,31 @@ export class Game {
     this.updateProbe(world, dt);
     this.updateLoad(world, dt);
     return (steps / PHYSICS_HZ) || (rate > 0 ? dt * rate : 0);
+  }
+
+  /**
+   * On a site wider than the screen, the camera goes with the last vehicle once it nears the right-hand
+   * edge: the end of its journey is worth seeing too. It never shows more than the site has.
+   */
+  private chaseLast(world: World): void {
+    const cam = this.camera;
+    let last = Infinity;
+    for (const v of world.vehicles) {
+      if (v.state === 'arrived') continue;
+      // Someone has yet to set off, or drives the other way: the view stays on the bridge.
+      if (v.state !== 'driving' || v.dir !== 1) return;
+      if (v.x < last) last = v.x;
+    }
+    if (last === Infinity) return;
+    const free = cam.width - this.insets.left - this.insets.right;
+    // The vehicle is kept at seven tenths of the way across the free part of the screen.
+    const target = last - (this.insets.left + 0.7 * free - cam.width / 2) / cam.scale;
+    // Where the right-hand end of the site, flag included, reaches the edge of the screen.
+    const end = Math.max(this.level.view.maxX, finishX(this.level) + 1.9) - (cam.width / 2 - this.insets.right) / cam.scale;
+    const cx = Math.min(target, end);
+    if (cx <= cam.cx + 1e-6) return;
+    if (!this.chase) this.chase = { home: cam.cx };
+    cam.cx = cx;
   }
 
   /** Spray behind the wheels on a wet road, and a puff where a wheel lands after leaving the ground. */
