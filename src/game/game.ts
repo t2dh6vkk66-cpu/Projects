@@ -517,7 +517,6 @@ export class Game {
     if (node) {
       this.selected = -1;
       this.selectedOld = -1;
-    this.selectedOld = -1;
       this.probe.value = null;
     }
   };
