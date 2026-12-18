@@ -14,6 +14,7 @@
     "check:play": "node scripts/play-all.mjs",
     "check:layout": "node scripts/layout-check.mjs",
     "check:native": "node scripts/native-smoke.mjs",
+    "check:turn": "node scripts/turn-check.mjs",
     "check:ios": "bash scripts/ios-check.sh",
     "ios:sync": "npm run build && cap sync ios",
     "ios": "npm run build && cap sync ios && cap open ios",

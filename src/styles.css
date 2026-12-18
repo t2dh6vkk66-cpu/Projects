@@ -248,6 +248,35 @@ svg {
   inset: 0;
 }
 
+/* Two invisible rulers, the size of the device's margins: watching them tells when the margins change. */
+.safe-rulers {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.safe-rulers i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+}
+
+.safe-rulers i:first-child {
+  width: var(--sal);
+  height: var(--sat);
+}
+
+.safe-rulers i:last-child {
+  width: var(--sar);
+  height: var(--sab);
+}
+
 /* Between two scenes the screen dips to dark, so that neither shows through the other. */
 .curtain {
   position: absolute;

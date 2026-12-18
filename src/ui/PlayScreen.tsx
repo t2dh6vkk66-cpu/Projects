@@ -73,6 +73,7 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const bottomRef = useRef<HTMLElement>(null);
+  const rulersRef = useRef<HTMLDivElement>(null);
   const [game, setGame] = useState<Game | null>(null);
   const sandbox = !!level.sandbox;
   const firstVisit = !sandbox && levelProgress(level.id).attempts === 0 && !loadDesign(level.id);
@@ -104,7 +105,7 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
   // Tell the camera how much of the screen the interface covers. The building
   // bars are the reference: the view must not shift when a test starts.
   useLayoutEffect(() => {
-    if (!game || mode !== 'build') return;
+    if (!game) return;
     const measure = () => {
       // Where the bars lie once they are in place: their place in the layout, not where they are
       // on the screen right now. They slide in when the screen opens and when a test ends, and a
@@ -116,10 +117,23 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
       const bottom = bottomBar ? room - bottomBar.offsetTop : 90;
       game.setInsets({ top: top + 6, bottom: bottom + 6, left: cssInset('--sal') + 8, right: cssInset('--sar') + 8 });
     };
-    measure();
+    if (mode === 'build') measure();
+    // When the device turns, the screen changes size and, a few frames later and without a word,
+    // so do its margins (the camera housing, the home indicator): the bars then move once more.
+    // The screen and two rulers the size of those margins are watched, so that the last measure
+    // is always taken on the layout that stays. During a test only such a change moves the view.
+    let stated = mode === 'build';
+    const watcher = new ResizeObserver(() => {
+      // An observer first states the sizes as they are: during a test that is no change.
+      if (stated) measure();
+      stated = true;
+    });
+    const screen = topRef.current?.offsetParent;
+    for (const el of [screen, ...(rulersRef.current?.children ?? [])]) if (el) watcher.observe(el);
     window.addEventListener('resize', measure);
     window.addEventListener('orientationchange', measure);
     return () => {
+      watcher.disconnect();
       window.removeEventListener('resize', measure);
       window.removeEventListener('orientationchange', measure);
     };
@@ -185,6 +199,10 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
   return (
     <div class={'play theme-' + level.theme}>
       <canvas ref={canvasRef} class="play-canvas" />
+      <div class="safe-rulers" ref={rulersRef} aria-hidden="true">
+        <i />
+        <i />
+      </div>
 
       <header class="hud-top" ref={topRef}>
         <button class="btn-round" onClick={onExit} aria-label={sandbox ? 'Retour à l’atelier' : 'Retour aux niveaux'}>

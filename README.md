@@ -66,7 +66,7 @@ Quatre défauts propres à iOS y sont apparus, qu’aucun navigateur ne montrait
 
 L’ouverture a été enregistrée image par image dans les deux simulateurs, au premier lancement et à la relance, et sur l’iPad depuis l’icône : entre l’écran de lancement et l’écran d’accueil complet, aucune des images enregistrées ne montre autre chose.
 
-La dernière série de vérifications dans les simulateurs a fait voir trois autres défauts, qui n’avaient rien de propre à iOS. Ils sont corrigés eux aussi : au retour d’un premier test, le chantier se retrouvait onze points plus bas ; un camion en attente au bord du site avait l’arrière coupé par l’écran ; la fiche d’un pont qui cède donnait deux fois le même chiffre (« 80 kN, pour une résistance de 80 kN »). Elle a aussi montré que la vérification elle-même partait parfois trop tôt, quand l’écran de lancement couvrait encore l’écran d’accueil : elle attend maintenant de le voir à l’écran.
+La dernière série de vérifications dans les simulateurs a fait voir trois autres défauts, qui n’avaient rien de propre à iOS. Ils sont corrigés eux aussi : au retour d’un premier test, le chantier se retrouvait onze points plus bas ; un camion en attente au bord du site avait l’arrière coupé par l’écran ; la fiche d’un pont qui cède donnait deux fois le même chiffre (« 80 kN, pour une résistance de 80 kN »). Une fois, sur un simulateur surchargé, le chantier est aussi sorti de l’écran après un demi-tour de l’iPhone. La cause probable est corrigée : quand l’appareil tourne, iOS change les marges de l’écran un peu après sa taille, sans prévenir, et le jeu cadre désormais le chantier sur la mise en page qui reste. Le défaut lui-même n’a pas été revu, ni donc sa disparition constatée sur un simulateur. Elle a aussi montré que la vérification elle-même partait parfois trop tôt, quand l’écran de lancement couvrait encore l’écran d’accueil : elle attend maintenant de le voir à l’écran.
 
 Une différence reste visible dans le simulateur : l’écran de lancement que dessine iOS a un ciel plus vif que sa copie dans l’application, qui prend le relais un instant plus tard. Les images sont justes ; c’est iOS qui, dans le simulateur, les affiche comme si leurs couleurs étaient celles d’un écran à large gamme. Rien dans l’application n’y change quoi que ce soit, et seul un vrai appareil dira s’il en fait autant.
 
@@ -178,15 +178,16 @@ npm run ios:sync       # build, puis copie dans le projet iOS (Node 24 ou plus r
 npm run ios:testflight # sur un Mac : compile, fait signer par Apple et envoie à TestFlight (voir plus haut)
 ```
 
-Trois vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
+Quatre vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
 
 ```bash
 npm run check:play     # joue les 24 niveaux à travers l'interface
 npm run check:layout   # parcourt tous les écrans à six tailles (ajouter -- --engine webkit pour le moteur de Safari)
 npm run check:native   # fait tourner le jeu comme dans l'application iOS, face à une doublure du système
+npm run check:turn     # tourne l'écran d'un téléphone six fois de suite : le chantier doit chaque fois retrouver son cadrage
 ```
 
-Une quatrième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
+Une cinquième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
 
 ```bash
 npm run check:ios      # compile l'application, l'installe dans les simulateurs d'un iPad et d'un iPhone, et y joue le premier niveau
