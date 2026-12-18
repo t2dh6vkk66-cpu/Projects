@@ -2,7 +2,7 @@
 
 Un jeu de construction de ponts pour apprendre la mécanique des forces. C’est une application pour iPad et iPhone (Android possible avec le même code) : elle se joue au doigt, en plein écran, sans connexion.
 
-Le joueur dessine un pont barre par barre, lance des véhicules dessus et regarde, en couleurs, où passent les efforts : bleu pour la traction, rouge pour la compression, orange pour la flexion. Quand ça casse, le jeu ralentit, montre la pièce qui a cédé la première et explique pourquoi.
+Le joueur dessine un pont barre par barre, lance des véhicules dessus et regarde chaque pièce prendre la couleur de sa charge : vert tant qu’elle a de la réserve, puis jaune, orange, et rouge quand elle arrive à sa limite. Un peu plus, et elle casse : le jeu ralentit alors, montre la pièce qui a cédé la première et explique pourquoi.
 
 <p>
   <img src="captures/jeu/accueil-ipad.png" alt="L’écran d’accueil sur iPad" width="49%">
@@ -13,7 +13,8 @@ D’autres captures et quatre vidéos sont dans [`captures/`](captures/README.md
 
 ## Ce qu’il contient
 
-- **22 niveaux, 5 mondes** : les bases (appuis, flexion, triangles, treillis, flambement), l’acier et les câbles (haubans, pont suspendu, arc, porte-à-faux), l’eau (flotteurs, houle, chenal de navigation), les sommets (vent, neige, orage), puis des défis (saut, séisme, Lune, grand pont).
+- **24 niveaux, 5 mondes** : les bases (appuis, flexion, triangles, treillis, flambement), l’acier et les câbles (haubans, pont suspendu, arc, porte-à-faux), l’eau (flotteurs, houle, chenal de navigation), les sommets (vent, neige, orage), puis des défis (saut, séisme, Lune, grand pont).
+- **Des niveaux qui sortent du rang** : un vieux pont de bois, classé, qu’il faut renforcer sans lui retirer une pièce, en lisant ses charges ; un pont à double sens où deux camions partis de chaque rive se croisent au milieu ; un tremplin d’où la voiture s’envole par-dessus une faille.
 - **Un atelier libre** : on choisit le site (ravin, canyon, fleuve), la portée (8 à 30 m), la météo et les véhicules, sans budget ni étoiles.
 - **Une météo qui compte** : beau temps, nuages, grand vent, pluie, orage, neige. Elle change le décor (ciel, lumière, nuages, pluie ou neige inclinées par le vent, éclairs, arbres et manche à air qui plient, phares, neige au sol), le son, et la physique :
   - le vent pousse sur chaque barre, par rafales ;
@@ -23,8 +24,13 @@ D’autres captures et quatre vidéos sont dans [`captures/`](captures/README.md
 - **5 véhicules**, du scooter (186 kg) à l’autobus (12,9 t), qui gardent leurs distances.
 - **3 étoiles par niveau** : traverser dans le budget, sans rien casser, et pour un coût d’expert.
 - **3 indices progressifs par niveau**, le dernier pouvant afficher le plan d’un pont qui marche.
-- **Un carnet de l’ingénieur** : 18 leçons illustrées, débloquées au fil des niveaux.
-- Pendant un test : ralenti, pause, accéléré, vue des efforts, flèches des forces (poids des essieux, réactions des appuis), sonde pour lire l’effort dans une barre.
+- **Un carnet de l’ingénieur** : 21 leçons illustrées, débloquées au fil des niveaux.
+- Pendant un test :
+  - la **charge** de chaque pièce, du vert au rouge, et une jauge qui suit la pièce la plus chargée en gardant la trace du pire moment ;
+  - la vue **Efforts**, qui dit de quelle façon chaque pièce travaille : bleu pour la traction, rouge pour la compression, orange pour la flexion ;
+  - les flèches des **forces** : poids des essieux, réactions des appuis ;
+  - une sonde : on touche une barre pour lire son effort en kilonewtons et sa charge en pour cent ;
+  - ralenti, pause, accéléré.
 - Pendant la construction : gomme, déplacement des joints, miroir, annuler / rétablir, tronçonnage automatique des longues barres.
 
 ## L’application iPad et iPhone
@@ -64,7 +70,7 @@ Une différence reste visible dans le simulateur : l’écran de lancement que d
 
 Le reste est vérifié dans des navigateurs, par des outils qui se relancent à volonté (voir [Développement](#développement)) :
 
-- les 22 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
+- les 24 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
 - chaque écran, chaque panneau et chaque niveau (1 194 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ;
 - la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, écran de lancement levé une seule fois et sur un écran déjà dessiné, démarrage même si le système ne répond pas.
 
@@ -133,22 +139,37 @@ Le moteur est écrit pour ce jeu (`src/sim`). Il n’utilise aucune bibliothèqu
 - Le tablier est continu d’un tronçon à l’autre : il résiste à la flexion, et casse quand le moment fléchissant dépasse sa résistance.
 - Une barre casse en traction, en compression, ou par flambement : sa résistance en compression suit la formule d’Euler, π²·E·I / L².
 - Les câbles ne travaillent qu’en traction.
-- Les véhicules sont des corps rigides sur roues suspendues, avec pneus élastiques et frottement. Ils gardent leurs distances sur la route, et sont solides les uns pour les autres : quand un pont cède, ils s’entassent au lieu de se traverser. La poussière et le bruit d’une chute partent de l’endroit où la carrosserie touche le sol.
-- Un véhicule a échoué dès qu’il est au fond du trou ou dans l’eau et qu’il n’avance plus : le verdict n’attend pas. Les suivants freinent aussitôt : personne ne le suit dans le vide.
+- Les véhicules sont des corps rigides sur roues suspendues, avec pneus élastiques et frottement. Chaque pneu appuie sur le tablier là où il le touche, et sa force se partage entre les deux joints du tronçon selon la règle du bras de levier : la charge se déplace avec la roue, sans à-coup d’un joint au suivant.
+- Le poids n’est pas tout : dans un creux, la route doit aussi faire tourner le véhicule vers le haut et porte m·(g + v²/R) ; sur une bosse, m·(g − v²/R), et plus rien au-delà de √(g·R) : il décolle. Un véhicule qui freine pousse le pont vers l’avant.
+- Les véhicules gardent leurs distances sur la route, et sont solides les uns pour les autres : quand un pont cède, ils s’entassent au lieu de se traverser. Ceux qui roulent en sens inverse ont chacun leur voie : ils se croisent sans se toucher, et le pont porte la somme de leurs poids. La poussière et le bruit d’une chute partent de l’endroit où la carrosserie touche le sol.
+- Un véhicule est arrivé quand il a passé la ligne sur ses roues, pas en la survolant ni en faisant des tonneaux. Il a échoué dès qu’il est au fond du trou ou dans l’eau et qu’il n’avance plus : le verdict n’attend pas. Les suivants freinent aussitôt : personne ne le suit dans le vide.
+- La charge affichée pour une pièce est la part de sa résistance qu’elle utilise : son effort divisé par ce qu’elle supporte dans ce sens (traction, écrasement ou flambement), ou le moment fléchissant du tablier divisé par celui qui le casse. À 100 %, elle casse : la couleur et la rupture disent la même chose.
 - Eau : poussée d’Archimède sur les flotteurs, les barres et les véhicules ; traînée ; houle.
 - Vent : pression dynamique ½·ρ·C·v² sur chaque barre, avec rafales.
 - Neige : masse ajoutée à chaque mètre de tablier. Pluie et neige : coefficient de frottement des pneus réduit.
 - Séisme : forces d’inertie dans le repère du sol.
 - Intégration à pas fixe de 1/2400 s : le même pont donne toujours le même résultat.
 
-Les tests (`npm test`) comparent le moteur à des résultats connus : méthode des nœuds, méthode des déplacements sur un treillis Warren, tension d’un câble selon sa flèche, charge critique d’Euler, moment W·L/4 d’une poutre, période et énergie d’un pendule, trajectoire parabolique, poussée d’Archimède, pression du vent, poids de la neige repris par les appuis, accélération limitée à µ·g sur route mouillée, véhicules qui se repoussent sans jamais s’interpénétrer, verdict d’une chute dans un fossé peu profond. Ils vérifient aussi que chaque niveau est résolu par son pont de référence, qu’un tablier nu n’y suffit pas, que les trois étoiles peuvent y être gagnées, que la météo affichée et la météo simulée concordent, et que tous les sites de l’atelier libre sont praticables.
+Les tests (`npm test`) comparent le moteur à des résultats connus : méthode des nœuds, méthode des déplacements sur un treillis Warren, tension d’un câble selon sa flèche, charge critique d’Euler, moment W·L/4 d’une poutre, période et énergie d’un pendule, trajectoire parabolique, poussée d’Archimède, pression du vent, poids de la neige repris par les appuis, accélération limitée à µ·g sur route mouillée, véhicules qui se repoussent sans jamais s’interpénétrer, verdict d’une chute dans un fossé peu profond.
+
+Les charges roulantes ont leurs propres tests :
+
+- le poids d’une roue se partage entre les deux joints d’un tronçon selon le bras de levier, à chaque instant de la traversée ;
+- pendant qu’une voiture traverse un treillis, l’effort de chaque barre suit, à 2 % près, celui que donne la statique pour la position des roues à cet instant ;
+- un véhicule deux fois plus lourd charge chaque barre deux fois plus ;
+- un freinage rend au pont, vers l’avant, exactement la quantité de mouvement que le véhicule a perdue ;
+- dans un creux et sur une bosse, la route porte m·(g ± v²/R), et la voiture décolle au-dessus de √(g·R) ;
+- deux camions qui se croisent : l’effort de la membrure, au milieu, est presque doublé, et celui des diagonales du milieu s’annule, parce que les efforts s’ajoutent avec leur signe ;
+- calculé deux fois plus finement (4 800 pas par seconde au lieu de 2 400), chacun des 24 niveaux donne le même résultat, et la charge de chacune de ses pièces ne change pas de plus de deux points.
+
+Les tests vérifient aussi que chaque niveau est résolu par son pont de référence, qu’un tablier nu n’y suffit pas, que les trois étoiles peuvent y être gagnées, que la météo affichée et la météo simulée concordent, que tous les sites de l’atelier libre sont praticables, et que la couleur d’une pièce correspond à sa charge jusqu’à la rupture.
 
 ## Développement
 
 ```bash
 npm install
 npm run dev            # le jeu dans un navigateur, sur http://127.0.0.1:5173 : pratique pour développer
-npm test               # physique, niveaux, atelier, conseils après une rupture, typographie, régulateur d'affichage
+npm test               # physique, charges roulantes, niveaux, atelier, conseils après une rupture, typographie, régulateur d'affichage
 npm run build          # vérification des types puis build de production dans dist/
 npm run verify-levels  # résultat du pont de référence de chaque niveau
 npm run ios:sync       # build, puis copie dans le projet iOS (Node 24 ou plus récent)
@@ -158,7 +179,7 @@ npm run ios:testflight # sur un Mac : compile, fait signer par Apple et envoie �
 Trois vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
 
 ```bash
-npm run check:play     # joue les 22 niveaux à travers l'interface
+npm run check:play     # joue les 24 niveaux à travers l'interface
 npm run check:layout   # parcourt tous les écrans à six tailles (ajouter -- --engine webkit pour le moteur de Safari)
 npm run check:native   # fait tourner le jeu comme dans l'application iOS, face à une doublure du système
 ```
@@ -195,6 +216,6 @@ Outils de mise au point, dans `scripts/` :
 | `src/assets/fonts` | La police Nunito et sa licence (SIL Open Font License 1.1) |
 | `ios/App` | Projet Xcode de l’application (Capacitor) |
 | `ios/Check` | Test qui joue le premier niveau dans les simulateurs iOS |
-| `tests` | Tests de la physique, des niveaux, de l’atelier, de la typographie, du régulateur d’affichage, de l’écran de lancement, des appuis qui glissent hors d’un bouton et de la clé d’accès à Apple |
+| `tests` | Tests de la physique, des charges roulantes, du pas de temps, des niveaux, de l’affichage des charges, de l’atelier, de la typographie, du régulateur d’affichage, de l’écran de lancement, des appuis qui glissent hors d’un bouton et de la clé d’accès à Apple |
 | `scripts` | Vérifications et outils de mise au point |
 | `captures` | Captures d’écran et vidéos du jeu |
