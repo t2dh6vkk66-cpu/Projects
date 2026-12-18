@@ -54,6 +54,59 @@ export async function restoreBackup(key: string): Promise<void> {
 
 let launching = isNative;
 
+/** Insets that have not come: the launch screen asks this many times, a frame apart, and waits this long (ms). */
+export const INSETS_LOOKS = 4;
+export const INSETS_WAIT = 250;
+/** Insets that have just come: frames and time (ms) for the screen laid out again with them to reach the glass. */
+export const SETTLE_LOOKS = 3;
+export const SETTLE_WAIT = 150;
+
+/** When the page got its safe-area insets; null as long as they are all 0. */
+let insetsAt: number | null = null;
+
+/**
+ * WebKit hands the page its safe-area insets only once the page has put a first screen on the glass and
+ * is free to listen: until then env(safe-area-inset-*) is 0. They often come just after the first scene
+ * is drawn, and the launch screen used to lift on a home card tucked under the sensor housing, which
+ * then jumped down by the top inset. The page cannot ask for its insets: it can only watch an element
+ * sized with them.
+ */
+function watchInsets(): void {
+  const probe = document.createElement('div');
+  probe.style.cssText =
+    'position:fixed;visibility:hidden;pointer-events:none;' +
+    'width:calc(env(safe-area-inset-left,0px) + env(safe-area-inset-right,0px));' +
+    'height:calc(env(safe-area-inset-top,0px) + env(safe-area-inset-bottom,0px))';
+  const watcher = new ResizeObserver(() => {
+    const { width, height } = probe.getBoundingClientRect();
+    if (width + height === 0) return;
+    insetsAt = performance.now();
+    watcher.disconnect();
+    probe.remove();
+  });
+  document.body.append(probe);
+  watcher.observe(probe);
+}
+
+/**
+ * Says, each time it is asked (once a frame, from the frame after the first scene), whether the launch
+ * screen may lift: not before the screen laid out with the insets is on the glass. The first frames of a
+ * launch can last a quarter of a second each, so the waits count frames as well as time. A device
+ * without insets never gets any: that wait is bounded.
+ */
+export function launchGate(sceneAt: number): (now: number, insets: number | null) => boolean {
+  let looks = 0;
+  let sinceInsets = 0;
+  return (now, insets) => {
+    looks++;
+    if (insets === null) return looks >= INSETS_LOOKS && now - sceneAt >= INSETS_WAIT;
+    // Insets that were there before the first scene: it was laid out with them.
+    if (insets <= sceneAt) return true;
+    sinceInsets++;
+    return sinceInsets > SETTLE_LOOKS && now - insets >= SETTLE_WAIT;
+  };
+}
+
 /**
  * The launch screen stays up until the game has drawn something to put in its place.
  * Whatever draws the first scene says so here, every frame if it likes: only the first call counts.
@@ -61,10 +114,13 @@ let launching = isNative;
 export function sceneDrawn(): void {
   if (!launching) return;
   launching = false;
+  const mayLift = launchGate(performance.now());
+  const look = (): void => {
+    if (mayLift(performance.now(), insetsAt)) SplashScreen.hide().catch(() => {});
+    else requestAnimationFrame(look);
+  };
   // One more frame, and what was just drawn is on the glass.
-  requestAnimationFrame(() => {
-    SplashScreen.hide().catch(() => {});
-  });
+  requestAnimationFrame(look);
 }
 
 let pending: { key: string; value: string } | null = null;
@@ -96,6 +152,7 @@ export function initNative(handlers: { onBack: () => boolean; onPause: () => voi
   });
   if (!isNative) return;
   document.documentElement.classList.add('native');
+  watchInsets();
   // The system's own word on the app leaving and returning, in case the page is not told.
   App.addListener('pause', pause).catch(() => {});
   App.addListener('resume', handlers.onResume).catch(() => {});

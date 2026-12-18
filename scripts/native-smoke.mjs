@@ -130,7 +130,8 @@ class Device {
 
   /** The launch screen is lifted once, and only over a screen that is already drawn. */
   async splashLifted() {
-    // The request leaves one frame after the first scene is drawn: it is given the time to arrive.
+    // The request leaves once the first scene is drawn and the safe-area insets are in, or a quarter of a
+    // second later where there are none (as here): it is given the time to arrive.
     for (let k = 0; k < 40 && !this.count('SplashScreen', 'hide'); k++) await this.page.waitForTimeout(50);
     const lifts = this.calls.filter((c) => c.plugin === 'SplashScreen' && c.method === 'hide');
     return { ok: lifts.length === 1 && lifts[0].behind.screen && lifts[0].behind.drawn, detail: lifts.length === 1 ? JSON.stringify(lifts[0].behind) : `${lifts.length} calls` };
