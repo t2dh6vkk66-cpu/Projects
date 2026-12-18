@@ -1376,7 +1376,8 @@ export class World {
         if (gap < -1 || gap > 14) continue;
         limit = Math.min(limit, Math.max(0, o.vx * v.dir + (gap - 2.5) * 1.5));
       }
-      v.speedLimit = limit;
+      // And once one of them has come to grief, the others brake: nobody follows it into the gap.
+      v.speedLimit = this.status === 'failed' ? 0 : limit;
       if (v.state === 'arrived') {
         arrived++;
         continue;

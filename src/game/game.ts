@@ -658,7 +658,11 @@ export class Game {
       this.selectedSim = pickWorldMember(this.world, wx, wy, reach * 0.7);
       this.probeTick = 0;
       if (this.selectedSim < 0) this.probe.value = null;
-      else sfx.tap();
+      else {
+        sfx.tap();
+        // The tip that says bars can be touched has done its job.
+        this.toast.value = null;
+      }
       return;
     }
     const i = this.editor.memberNear(wx, wy, reach * 0.6);

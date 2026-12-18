@@ -72,7 +72,7 @@ Le moteur est écrit pour ce jeu (`src/sim`). Il n’utilise aucune bibliothèqu
 - Une barre casse en traction, en compression, ou par flambement : sa résistance en compression suit la formule d’Euler, π²·E·I / L².
 - Les câbles ne travaillent qu’en traction.
 - Les véhicules sont des corps rigides sur roues suspendues, avec pneus élastiques et frottement. Ils gardent leurs distances sur la route, et sont solides les uns pour les autres : quand un pont cède, ils s’entassent au lieu de se traverser. La poussière et le bruit d’une chute partent de l’endroit où la carrosserie touche le sol.
-- Un véhicule a échoué dès qu’il est au fond du trou ou dans l’eau et qu’il n’avance plus : le verdict n’attend pas.
+- Un véhicule a échoué dès qu’il est au fond du trou ou dans l’eau et qu’il n’avance plus : le verdict n’attend pas. Les suivants freinent aussitôt : personne ne le suit dans le vide.
 - Eau : poussée d’Archimède sur les flotteurs, les barres et les véhicules ; traînée ; houle.
 - Vent : pression dynamique ½·ρ·C·v² sur chaque barre, avec rafales.
 - Neige : masse ajoutée à chaque mètre de tablier. Pluie et neige : coefficient de frottement des pneus réduit.
@@ -86,7 +86,7 @@ Les tests (`npm test`) comparent le moteur à des résultats connus : méthode d
 ```bash
 npm install
 npm run dev            # le jeu dans un navigateur, sur http://127.0.0.1:5173 : pratique pour développer
-npm test               # physique, niveaux, atelier, typographie, régulateur d'affichage
+npm test               # physique, niveaux, atelier, conseils après une rupture, typographie, régulateur d'affichage
 npm run build          # vérification des types puis build de production dans dist/
 npm run verify-levels  # résultat du pont de référence de chaque niveau
 npm run ios:sync       # build, puis copie dans le projet iOS (Node 24 ou plus récent)

@@ -838,7 +838,11 @@ export class Scenery {
     return cam.sy(waterSurface(this.level.water!, x, simTime) + ripple);
   }
 
-  /** Translucent water drawn over whatever lies below the surface. */
+  /**
+   * Translucent water drawn over whatever lies below the surface. The site is seen in
+   * section: the water fills the bed the ground leaves it and stops at the banks, which
+   * stay earth all the way down, as they do around a dry ravine.
+   */
   drawWater(ctx: Ctx, cam: Camera, time: number, simTime: number): void {
     const water = this.level.water;
     if (!water) return;
@@ -848,6 +852,17 @@ export class Scenery {
     const step = Math.max(6, Math.min(16, cam.scale * 0.5));
     const top = cam.sy(water.level + (water.waveAmp ?? 0) + 0.1);
     if (top > h) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-10, -10, w + 20, h + 20);
+    for (const poly of this.level.terrain) {
+      for (let i = 0; i < poly.length; i++) {
+        if (i === 0) ctx.moveTo(cam.sx(poly[i].x), cam.sy(poly[i].y));
+        else ctx.lineTo(cam.sx(poly[i].x), cam.sy(poly[i].y));
+      }
+      ctx.closePath();
+    }
+    ctx.clip('evenodd');
     ctx.beginPath();
     ctx.moveTo(0, h);
     for (let x = 0; x <= w + step; x += step) ctx.lineTo(x, this.surfaceY(cam, x, time, simTime));
@@ -885,6 +900,7 @@ export class Scenery {
       ctx.lineTo(x + len, y);
     }
     ctx.stroke();
+    ctx.restore();
   }
 
   /**

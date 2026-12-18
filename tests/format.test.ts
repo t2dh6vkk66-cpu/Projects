@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { LEVELS } from '../src/data/levels';
+import { SITES, sandboxLevel } from '../src/data/sandbox';
+import type { BreakMode } from '../src/sim/types';
+import { breakTip } from '../src/ui/format';
+
+const MODES: BreakMode[] = ['tension', 'compression', 'buckling', 'bending'];
+
+describe('advice after a break', () => {
+  const sites = [...LEVELS, ...SITES.map((s) => sandboxLevel({ site: s.id, span: 12, weather: 'clear', vehicles: ['car'] }))];
+
+  it('never names a material the level does not offer', () => {
+    for (const level of sites) {
+      for (const mode of MODES) {
+        for (const broken of level.materials) {
+          if (mode === 'bending' && broken !== 'road') continue;
+          if (mode !== 'tension' && broken === 'cable') continue;
+          const tip = breakTip(mode, broken, level);
+          const where = `${level.id}, ${broken} in ${mode}`;
+          if (!level.materials.includes('steel')) expect(tip, where).not.toMatch(/acier/);
+          if (!level.materials.includes('cable')) expect(tip, where).not.toMatch(/câble/);
+          if (!level.floats) expect(tip, where).not.toMatch(/flotteur/);
+          if (!level.materials.includes('wood') && !level.materials.includes('steel')) expect(tip, where).not.toMatch(/barre|treillis/);
+        }
+      }
+    }
+  });
+
+  it('never suggests the material that has just failed as the stronger one', () => {
+    const everything = { materials: ['road', 'wood', 'steel', 'cable'] as const, floats: true };
+    const level = { materials: [...everything.materials], floats: true };
+    expect(breakTip('tension', 'steel', level)).not.toMatch(/acier/);
+    expect(breakTip('compression', 'steel', level)).not.toMatch(/acier/);
+    expect(breakTip('tension', 'wood', level)).toMatch(/acier/);
+    expect(breakTip('compression', 'wood', level)).toMatch(/acier/);
+  });
+
+  it('lists every support a sagging deck can be given', () => {
+    expect(breakTip('bending', 'road', { materials: ['road', 'wood'] })).toContain('une barre de plus');
+    expect(breakTip('bending', 'road', { materials: ['road', 'wood', 'cable'] })).toContain('une barre ou un câble de plus');
+    expect(breakTip('bending', 'road', { materials: ['road', 'wood', 'steel', 'cable'], floats: true })).toContain('une barre, un câble ou un flotteur de plus');
+    expect(breakTip('bending', 'road', { materials: ['road'], floats: true })).toContain('un flotteur de plus');
+    expect(breakTip('bending', 'road', { materials: ['road'] })).toContain('au plus court');
+  });
+});

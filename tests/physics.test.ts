@@ -634,6 +634,25 @@ describe('a vehicle that goes down', () => {
     for (let i = 1; i < knocks.length; i++) expect(knocks[i].t - knocks[i - 1].t).toBeGreaterThan(0.25);
   });
 
+  it('is not followed into the gap: the vehicle behind brakes and stays on the bank', () => {
+    const level = gapLevel(6, 30, {
+      vehicles: [
+        { type: 'car', x: -6, goalX: 20 },
+        { type: 'van', x: -24, goalX: 20 },
+      ],
+    });
+    const world = new World(level, design([]));
+    run(world, 6);
+    const [car, van] = world.vehicles;
+    expect(world.status).toBe('failed');
+    expect(car.state).toBe('failed');
+    // The van had set off, and has stopped short of the edge with its wheels on the road.
+    expect(van.x).toBeGreaterThan(-23);
+    expect(van.x + van.spec.length / 2).toBeLessThan(0);
+    expect(Math.abs(van.vx)).toBeLessThan(0.05);
+    expect(van.state).toBe('driving');
+  });
+
   it('knocks nothing on a sound bridge', () => {
     const world = new World(ditch(3.5), design([member(0, 0, 2, 0, 'road'), member(2, 0, 4, 0, 'road'), member(0, 0, 2, -1, 'wood'), member(2, -1, 4, 0, 'wood'), member(2, -1, 2, 0, 'wood')]));
     const events = run(world);

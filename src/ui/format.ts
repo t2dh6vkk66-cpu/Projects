@@ -83,9 +83,24 @@ function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export const BREAK_TIP: Record<BreakMode, string> = {
-  tension: 'Soulage cette pièce : ajoute une barre qui partage l’effort, augmente la hauteur du treillis, ou choisis un matériau plus résistant.',
-  compression: 'Soulage cette pièce : ajoute une barre qui partage l’effort, ou passe à l’acier.',
-  buckling: 'Raccourcis cette barre, ou coupe-la en deux et tiens le joint du milieu par un triangle. Deux fois plus courte, elle résiste quatre fois mieux.',
-  bending: 'Soutiens le joint qui a lâché : une barre, un câble ou un flotteur de plus, pour qu’aucun point du tablier ne s’enfonce plus que ses voisins.',
-};
+/** What to try after a break, in the terms of what the level offers: never a material it does not have. */
+export function breakTip(mode: BreakMode, broken: MaterialId, level: { materials: MaterialId[]; floats?: boolean }): string {
+  const has = (m: MaterialId) => level.materials.includes(m);
+  const bars = has('wood') || has('steel');
+  const helps: string[] = [];
+  if (bars) helps.push('une barre');
+  if (has('cable')) helps.push('un câble');
+  if (level.floats) helps.push('un flotteur');
+  if (!helps.length) return 'Le tablier ne se soutient pas tout seul : fais-le passer au plus court, d’un ancrage à l’autre.';
+  const last = helps.pop()!;
+  const support = (helps.length ? helps.join(', ') + ' ou ' + last : last) + ' de plus';
+  if (mode === 'bending') return `Soutiens le joint qui a lâché : ${support}, pour qu’aucun point du tablier ne s’enfonce plus que ses voisins.`;
+  if (!bars) return `Soulage cette pièce : ${support}, pour partager l’effort.`;
+  if (mode === 'buckling') return 'Raccourcis cette barre, ou coupe-la en deux et tiens le joint du milieu par un triangle. Deux fois plus courte, elle résiste quatre fois mieux.';
+  if (mode === 'tension' && broken === 'cable') return 'Soulage ce câble : ajoutes-en un autre qui partage l’effort, ou donne-lui plus de pente. Plus un câble est à plat, plus il doit tirer fort.';
+  // Steel is only an answer for a wooden bar, and only where there is steel.
+  const steel = broken === 'wood' && has('steel');
+  if (steel && mode === 'tension') return 'Soulage cette pièce : ajoute une barre qui partage l’effort, augmente la hauteur du treillis, ou passe à l’acier.';
+  if (steel) return 'Soulage cette pièce : ajoute une barre qui partage l’effort, ou passe à l’acier.';
+  return 'Soulage cette pièce : ajoute une barre qui partage l’effort, ou augmente la hauteur du treillis.';
+}

@@ -10,7 +10,7 @@ import { FLOAT_COST, MATERIALS, compressionCapacity, type MaterialId } from '../
 import type { VehicleId } from '../sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../sim/vehicles';
 import { countAttempt, firstTime, levelProgress, loadDesign, markLessonSeen, recordResult, revealHint, saveDesign, settings } from '../state/progress';
-import { BREAK_TIP, FAIL_TEXT, FAIL_TITLES, MATERIAL_BLURB, MATERIAL_NAMES, breakSentence, euros, kilonewtons, metres, percent, tonnes } from './format';
+import { FAIL_TEXT, FAIL_TITLES, MATERIAL_BLURB, MATERIAL_NAMES, breakSentence, breakTip, euros, kilonewtons, metres, percent, tonnes } from './format';
 import {
   IconArrows,
   IconBack,
@@ -156,7 +156,10 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
   useEffect(() => {
     if (!game || mode !== 'sim') return;
     const timer = setTimeout(() => {
-      if (game.mode.value === 'sim' && !game.outcome.value && firstTime('probe')) game.say('Touche une barre pour lire l’effort qu’elle porte.');
+      if (game.mode.value !== 'sim' || game.outcome.value) return;
+      // Whoever is already reading a bar has found out alone: the tip is never shown.
+      const found = !!game.probe.value;
+      if (firstTime('probe') && !found) game.say('Touche une barre pour lire l’effort qu’elle porte.');
     }, 2600);
     return () => clearTimeout(timer);
   }, [game, mode]);
@@ -476,8 +479,8 @@ function Toast({ game }: { game: Game }) {
   const toast = game.toast.value;
   const [shown, setShown] = useState<{ text: string; id: number } | null>(null);
   useEffect(() => {
-    if (!toast) return;
     setShown(toast);
+    if (!toast) return;
     const timer = setTimeout(() => setShown(null), 2800);
     return () => clearTimeout(timer);
   }, [toast?.id]);
@@ -925,7 +928,7 @@ function ResultPanel({
           <div class="diagnosis">
             <b>Pourquoi ?</b>
             <p>{breakSentence(outcome.firstBreak.mode, outcome.firstBreak.mat, outcome.firstBreak.length, outcome.firstBreak.force, outcome.firstBreak.capacity)}</p>
-            <p class="tip">{level.failTips?.[outcome.firstBreak.mode] ?? BREAK_TIP[outcome.firstBreak.mode]}</p>
+            <p class="tip">{level.failTips?.[outcome.firstBreak.mode] ?? breakTip(outcome.firstBreak.mode, outcome.firstBreak.mat, level)}</p>
             <p class="muted">La pièce qui a lâché la première clignote en rouge sur ton plan.</p>
           </div>
         ) : (
