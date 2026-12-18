@@ -37,6 +37,14 @@ final class GameCheck: XCTestCase {
         title.doubleTap()
         XCTAssertEqual(play.frame, before, "a double tap moved the page")
 
+        // A finger that rests on a tile, then slides far away from it, has changed its mind. The web view
+        // would press the tile all the same when the finger lifts, if it has rested a tenth of a second.
+        let workshop = button(startingWith: "Atelier libre")
+        let onTile = workshop.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        onTile.press(forDuration: 0.6, thenDragTo: onTile.withOffset(CGVector(dx: 0, dy: 300)), withVelocity: XCUIGestureVelocity(600), thenHoldForDuration: 1)
+        sleep(1)
+        XCTAssertTrue(play.exists, "a finger that slid away from the Atelier libre tile opened the workshop when it lifted")
+
         // Into the first level.
         play.tap()
         tap("Construire")
