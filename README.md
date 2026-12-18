@@ -22,27 +22,40 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 
 ## L’application iPad et iPhone
 
-Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://capacitorjs.com) l’embarque dans une application native. Le projet Xcode est dans `ios/`. L’application masque la barre d’état, garde une copie de la progression dans les préférences de l’appareil, se tait quand on la quitte et fait vibrer les iPhone quand une barre se pose ou casse. Elle embarque sa police (Nunito) : le texte a la même allure sur tous les appareils. Si un appareil peine à remplir son écran (moins de 25 images par seconde), elle dessine moins de pixels plutôt que moins d’images. Sous son icône, elle s’appelle « Ponts » : l’écran d’accueil d’un iPhone couperait un nom plus long.
+Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://capacitorjs.com) l’embarque dans une application native. Le projet Xcode est dans `ios/App`. L’application masque la barre d’état, garde une copie de la progression dans les préférences de l’appareil, se tait quand on la quitte et fait vibrer les iPhone quand une barre se pose ou casse. Elle embarque sa police (Nunito) : le texte a la même allure sur tous les appareils. Si un appareil peine à remplir son écran (moins de 25 images par seconde), elle dessine moins de pixels plutôt que moins d’images. Sous son icône, elle s’appelle « Ponts » : l’écran d’accueil d’un iPhone couperait un nom plus long.
 
 ### Ce qui a été vérifié, et ce qui ne l’a pas été
 
-Le projet Xcode a été généré sur Linux, où Xcode n’existe pas : **il n’a encore jamais été compilé, et le jeu n’a jamais tourné sur un iPad ou un iPhone.** C’est le modèle standard de Capacitor 9, avec l’icône, l’écran de lancement et quelques réglages ; aucun code Swift n’a été modifié.
+Le projet Xcode a été généré sur Linux, puis compilé sur un Mac (macOS 26, Xcode 27.2) : il compile du premier coup, pour le simulateur comme en version de distribution, sans avertissement dans ses propres fichiers. C’est le modèle standard de Capacitor 9, avec l’icône, l’écran de lancement et quelques réglages ; aucun code Swift n’a été modifié.
 
-Tout le reste est vérifié par des outils qui se relancent à volonté (voir [Développement](#développement)) :
+L’application a ensuite tourné dans les simulateurs d’un iPad Pro 13 pouces et d’un iPhone, sous iOS 27.2. `npm run check:ios` y rejoue le premier niveau à chaque fois qu’on le lance :
+
+- le doigt glisse d’un ancrage à l’autre et le tablier se pose, la voiture traverse, les trois étoiles s’affichent ;
+- la progression est toujours là après avoir fermé puis rouvert l’application ;
+- un passage par l’écran d’accueil de l’appareil en plein test met le test en pause, et il reprend au retour ;
+- l’appareil tourne dans les deux sens, l’interface suit et le chantier est redessiné ;
+- un appui long ne sélectionne rien, un double appui ne zoome pas, un glissement depuis le bord de l’écran ne quitte pas le niveau.
+
+C’est là qu’est apparu le premier défaut propre à iOS : un écran noir à l’ouverture. iOS dessine lui-même l’écran de lancement et y renonce quand une de ses images dépasse 25 Mo une fois décodée ; celle de Capacitor en pesait 30. L’écran de lancement est maintenant fait de deux petites images, une bande de ciel étirée sur tout l’écran et l’emblème au milieu, et un test surveille leur taille.
+
+Le reste est vérifié dans des navigateurs, par des outils qui se relancent à volonté (voir [Développement](#développement)) :
 
 - les 22 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
 - chaque écran, chaque panneau et chaque niveau (1 194 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ;
 - la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, démarrage même si le système ne répond pas.
 
-Ce que ces outils ne peuvent pas dire : si Xcode compile le projet du premier coup, et ce que donnent le toucher, la fluidité et le son sur un vrai appareil.
+Ce qui n’a pas été vérifié :
+
+- **le jeu n’a encore tourné sur aucun vrai iPad ni iPhone.** Un simulateur ne dit rien de la fluidité, du son ni des vibrations, et le doigt y est simulé ;
+- la signature et l’envoi à TestFlight n’ont jamais été exécutés : il y faut un compte de développeur Apple. Tout ce qui les précède l’a été, jusqu’à l’archive de distribution.
 
 ### L’installer sur un iPad depuis un Mac
 
 Il faut un Mac avec Xcode 16 ou plus récent (gratuit sur le Mac App Store, dont la version courante convient), [Node.js 24](https://nodejs.org) ou plus récent, un câble, et un identifiant Apple. L’iPad doit être sous iPadOS 16 ou plus récent. Au premier lancement, Xcode propose de télécharger la plateforme iOS : il faut accepter, et compter plusieurs gigaoctets.
 
 ```bash
-git clone https://origin.cursor.com/h-teisseire/atelier-des-ponts.git
-cd atelier-des-ponts
+git clone https://github.com/t2dh6vkk66-cpu/Projects.git
+cd Projects
 git checkout cursor/bridge-builder-game-0bee
 npm install
 npm run ios        # construit le jeu, le copie dans le projet iOS et ouvre Xcode
@@ -67,8 +80,8 @@ Une fois pour toutes :
 
 1. S’inscrire au programme, comme particulier, avec l’application *Apple Developer* de l’iPad. Apple valide l’inscription en un ou deux jours.
 2. Déclarer l’identifiant de l’application : sur [developer.apple.com/account](https://developer.apple.com/account), *Certificates, Identifiers & Profiles* → *Identifiers* → **+** → *App IDs* → *App*, avec le *Bundle ID* `com.hteisseire.atelierdesponts` (*Explicit*).
-3. Créer la fiche de l’application : sur [appstoreconnect.apple.com](https://appstoreconnect.apple.com), *Apps* → **+** → *New App* : plateforme iOS, un nom encore libre sur l’App Store, le français comme langue principale, le *Bundle ID* de l’étape 2, et un *SKU* au choix, par exemple `atelier-des-ponts`.
-4. Créer une clé d’accès : dans App Store Connect, *Users and Access* → *Integrations* → *App Store Connect API* → *Team Keys* → **+**, avec le rôle **Admin** : Apple refuse de signer pour tout autre rôle. Télécharger le fichier `AuthKey_….p8`, qu’Apple ne propose qu’une fois, et noter le *Key ID* de la clé et l’*Issuer ID* affiché au-dessus de la liste.
+3. Créer la fiche de l’application : sur [appstoreconnect.apple.com](https://appstoreconnect.apple.com), *Apps* → **+** → *New App* : plateforme iOS, un nom encore libre sur l’App Store, le français comme langue principale, le *Bundle ID* de l’étape 2, un *SKU* au choix, par exemple `atelier-des-ponts`, et *Full Access*.
+4. Créer une clé d’accès : dans App Store Connect, *Users and Access* → *Integrations* → *App Store Connect API* → *Team Keys* → **+**, avec le rôle **Admin** : Apple refuse de signer pour tout autre rôle. Télécharger le fichier `AuthKey_….p8` par *Download API Key* : Apple ne le propose qu’une fois. Noter le *Key ID* de la clé et l’*Issuer ID* affiché au-dessus de la liste.
 5. Relever l’identifiant de l’équipe (*Team ID*, dix caractères) : sur developer.apple.com/account, *Membership details*.
 6. Confier ces quatre valeurs à la machine qui compile, comme secrets : `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` (le contenu du fichier `.p8`, collé tel quel) et `APPLE_TEAM_ID`. Pour un agent Cursor : Dashboard → Cloud Agents → Secrets.
 
@@ -81,7 +94,7 @@ npm run ios:testflight
 
 Le script demande d’abord à Apple, en quelques secondes, si la clé est acceptée et si la fiche existe. Il construit ensuite le jeu, compile l’application sans la signer, laisse Apple la signer à l’export avec le certificat de distribution qu’Apple garde pour l’équipe, la fait valider, puis l’envoie. Rien n’est installé dans un trousseau, et le fichier de la clé est effacé à la fin. Deux variantes : `npm run ios:testflight -- --no-upload` s’arrête après la validation d’Apple, et `-- --archive-only` ne demande aucun compte : elle prouve seulement que la version de distribution compile.
 
-Un quart d’heure après l’envoi, la version apparaît dans App Store Connect, à l’onglet *TestFlight* de l’application. La première fois, y créer un groupe dans *Internal Testing* et s’y ajouter comme testeur. Sur l’iPad, installer l’application *TestFlight* depuis l’App Store et s’y connecter avec le même identifiant Apple : « Ponts » y est proposé. Une version reste valable 90 jours.
+Un quart d’heure après l’envoi, la version apparaît dans App Store Connect, à l’onglet *TestFlight* de l’application. La première fois, y créer un groupe avec le **+** de *Internal Testing*, en cochant *Enable automatic distribution* pour que chaque version lui soit remise d’elle-même, puis s’y ajouter par *Invite Testers*. Sur l’iPad, installer l’application *TestFlight* depuis l’App Store et s’y connecter avec le même identifiant Apple : « Ponts » y est proposé. Une version reste valable 90 jours.
 
 ### Android
 
@@ -114,6 +127,7 @@ npm test               # physique, niveaux, atelier, conseils après une rupture
 npm run build          # vérification des types puis build de production dans dist/
 npm run verify-levels  # résultat du pont de référence de chaque niveau
 npm run ios:sync       # build, puis copie dans le projet iOS (Node 24 ou plus récent)
+npm run ios:testflight # sur un Mac : compile, fait signer par Apple et envoie à TestFlight (voir plus haut)
 ```
 
 Trois vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
@@ -124,13 +138,21 @@ npm run check:layout   # parcourt tous les écrans à six tailles (ajouter -- --
 npm run check:native   # fait tourner le jeu comme dans l'application iOS, face à une doublure du système
 ```
 
+Une quatrième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
+
+```bash
+npm run check:ios      # compile l'application, l'installe dans les simulateurs d'un iPad et d'un iPhone, et y joue le premier niveau
+```
+
+Elle laisse une capture de chaque étape dans `build/ios/check/`. Le test est dans `ios/Check`, un projet Xcode à part qui pilote l’application installée : celui de Capacitor reste tel quel.
+
 Outils de mise au point, dans `scripts/` :
 
 - `npx tsx scripts/verify-levels.ts <id> prune` cherche un pont moins cher pour un niveau, en retirant des barres une à une ; c’est ce qui a servi à fixer les budgets d’expert.
 - `npx tsx scripts/verify-levels.ts all expert` met à jour `tests/expert-designs.json` : pour chaque niveau dont le pont de référence dépasse le budget d’expert, un pont qui prouve que la troisième étoile est à portée. Les tests le rejouent.
 - `node scripts/shot.mjs` prend des captures du jeu dans un navigateur sans affichage (Chromium ou WebKit), `node scripts/sheet.mjs` en assemble plusieurs en une planche.
 - `node scripts/perf.mjs` mesure le temps de dessin d’une image, niveau par niveau.
-- `node scripts/make-icons.mjs` régénère l’icône et l’écran de lancement à partir de `public/icons/icon.svg`.
+- `node scripts/make-icons.mjs` régénère l’icône, à partir de `public/icons/icon.svg`, et les deux images de l’écran de lancement.
 
 ## Organisation du code
 
@@ -144,6 +166,7 @@ Outils de mise au point, dans `scripts/` :
 | `src/state` | Progression enregistrée sur l’appareil |
 | `src/native.ts` | Ce qui dépend de l’application native : vibrations, sauvegarde, cycle de vie |
 | `src/assets/fonts` | La police Nunito et sa licence (SIL Open Font License 1.1) |
-| `ios` | Projet Xcode (Capacitor) |
-| `tests` | Tests de la physique, des niveaux, de l’atelier, de la typographie et du régulateur d’affichage |
+| `ios/App` | Projet Xcode de l’application (Capacitor) |
+| `ios/Check` | Test qui joue le premier niveau dans les simulateurs iOS |
+| `tests` | Tests de la physique, des niveaux, de l’atelier, de la typographie, du régulateur d’affichage, de l’écran de lancement, des appuis qui glissent hors d’un bouton et de la clé d’accès à Apple |
 | `scripts` | Vérifications et outils de mise au point |
