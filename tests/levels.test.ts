@@ -266,13 +266,18 @@ describe('the crossing', () => {
 
   it('has a flag on each bank, where every other level has one', () => {
     // Just past the bridge, in front of the lorry that waits there for its own start.
-    expect(finishX(level)).toBe(16.5);
-    expect(finishBackX(level)).toBe(-2.5);
+    const right = finishX(level);
+    const left = finishBackX(level)!;
+    expect(right).toBeGreaterThan(14 + 1);
+    expect(right).toBeLessThan(14 + 2.5);
+    expect(left + right).toBe(14);
+    // The cloth is 1.15 m long and flies away from the bridge, towards the lorry that waits: it must not
+    // be tucked behind its cab.
+    const cloth = 1.15;
     for (const v of level.vehicles) {
       const nose = v.x + ((v.dir ?? 1) * VEHICLE_SPECS[v.type].length) / 2;
-      const flag = v.dir === -1 ? finishX(level) : finishBackX(level)!;
-      expect(Math.abs(nose - flag)).toBeGreaterThan(0.4);
-      expect(Math.abs(nose - flag)).toBeLessThan(1.5);
+      const flag = v.dir === -1 ? right : left;
+      expect(Math.abs(nose - flag)).toBeGreaterThan(cloth + 0.25);
     }
     for (const other of LEVELS) {
       if (other === level) continue;

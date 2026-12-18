@@ -599,9 +599,10 @@ function leCroisement(): LevelDef {
     terrain: [ground([0, 0], [0, -3], [1, -7], [13, -7], [14, -3], [14, 0])],
     anchors,
     vehicles: [truck(-7, 21), { ...truck(21, -7), dir: -1 }],
-    // A flag on each bank, just past the bridge: each lorry waits behind the other one's.
-    finish: 16.5,
-    finishBack: -2.5,
+    // A flag on each bank, just past the bridge. Each lorry waits behind the other one's, far enough
+    // for the cloth, which flies away from the bridge, to stay clear of its cab.
+    finish: 15.6,
+    finishBack: -1.6,
     bounds,
     view: viewBox(-11, 25, -5, 5),
     axis: 7,
