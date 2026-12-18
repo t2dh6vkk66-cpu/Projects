@@ -12,6 +12,11 @@ export function metres(n: number): string {
   return n.toFixed(1).replace('.', ',') + NBSP + 'm';
 }
 
+/** A length to the decimetre below, without a needless ",0": 2,3 m, 4 m. */
+export function length(n: number): string {
+  return String(Math.floor(n * 10 + 1e-9) / 10).replace('.', ',') + NBSP + 'm';
+}
+
 export function kilonewtons(n: number): string {
   const kn = Math.abs(n) / 1000;
   return (kn < 10 ? kn.toFixed(1) : kn.toFixed(0)).replace('.', ',') + NBSP + 'kN';

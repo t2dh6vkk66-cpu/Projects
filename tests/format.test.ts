@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/data/levels';
 import { SITES, sandboxLevel } from '../src/data/sandbox';
 import type { BreakMode } from '../src/sim/types';
-import { breakTip } from '../src/ui/format';
+import { MATERIAL_LIST } from '../src/sim/materials';
+import { breakTip, euros, kilonewtons, length, metres, tonnes } from '../src/ui/format';
 
 const MODES: BreakMode[] = ['tension', 'compression', 'buckling', 'bending'];
 
@@ -41,5 +42,20 @@ describe('advice after a break', () => {
     expect(breakTip('bending', 'road', { materials: ['road', 'wood', 'steel', 'cable'], floats: true })).toContain('une barre, un câble ou un flotteur de plus');
     expect(breakTip('bending', 'road', { materials: ['road'], floats: true })).toContain('un flotteur de plus');
     expect(breakTip('bending', 'road', { materials: ['road'] })).toContain('au plus court');
+  });
+});
+
+describe('figures shown to the player', () => {
+  const NBSP = '\u00a0';
+
+  it('use the French decimal comma, never a point', () => {
+    expect(length(2.3)).toBe(`2,3${NBSP}m`);
+    expect(length(4.01)).toBe(`4${NBSP}m`);
+    expect(length(14.01)).toBe(`14${NBSP}m`);
+    expect(metres(2)).toBe(`2,0${NBSP}m`);
+    expect(kilonewtons(5300)).toBe(`5,3${NBSP}kN`);
+    expect(tonnes(1200)).toBe(`1,2${NBSP}t`);
+    expect(euros(24818)).toBe(`24${NBSP}818${NBSP}€`);
+    for (const mat of MATERIAL_LIST) expect(length(mat.maxLength)).not.toMatch(/\./);
   });
 });

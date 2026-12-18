@@ -10,7 +10,7 @@ import { FLOAT_COST, MATERIALS, compressionCapacity, type MaterialId } from '../
 import type { VehicleId } from '../sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../sim/vehicles';
 import { countAttempt, firstTime, levelProgress, loadDesign, markLessonSeen, recordResult, revealHint, saveDesign, settings } from '../state/progress';
-import { FAIL_TEXT, FAIL_TITLES, MATERIAL_BLURB, MATERIAL_NAMES, breakSentence, breakTip, euros, kilonewtons, metres, percent, tonnes } from './format';
+import { FAIL_TEXT, FAIL_TITLES, MATERIAL_BLURB, MATERIAL_NAMES, breakSentence, breakTip, euros, length, kilonewtons, metres, percent, tonnes } from './format';
 import {
   IconArrows,
   IconBack,
@@ -55,7 +55,8 @@ type Panel = { kind: 'brief' } | { kind: 'hints' } | { kind: 'conditions' } | { 
 
 type Gained = { crossed: boolean; intact: boolean; thrifty: boolean } | null;
 
-let rotateTipShown = false;
+/** Sites at least this wide between their outermost anchors are cramped on a phone held upright, m. */
+const WIDE_SITE = 12;
 
 function cssInset(name: string): number {
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
@@ -80,10 +81,6 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
     const g = new Game(canvasRef.current!, level, loadDesign(level.id));
     g.slowMotion = settings.value.slowMotion;
     g.guide = number === 1 && !levelProgress(level.id).stars.crossed;
-    if (window.innerHeight > window.innerWidth && window.innerWidth < 520 && !rotateTipShown) {
-      rotateTipShown = true;
-      setTimeout(() => g.say('Astuce : tourne ton téléphone pour voir plus large.'), 900);
-    }
     g.onChange = (design) => saveDesign(level.id, design);
     g.onOutcome = (outcome) => {
       if (sandbox) setGained(null);
@@ -151,6 +148,18 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
   useEffect(() => {
     if (game) game.frozen = panel !== null;
   }, [game, panel]);
+
+  // A wide site on a phone held upright: say once, when nothing hides it, that turning the phone shows more.
+  useEffect(() => {
+    if (!game || panel !== null || mode !== 'build') return;
+    if (!(window.innerHeight > window.innerWidth && window.innerWidth < 520)) return;
+    const xs = level.anchors.map((a) => a.x);
+    if (Math.max(...xs) - Math.min(...xs) < WIDE_SITE) return;
+    const timer = setTimeout(() => {
+      if (firstTime('rotate')) game.say('Astuce : tourne ton téléphone pour voir plus large.');
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [game, panel, mode, level]);
 
   // The first test ever: point out that bars can be probed.
   useEffect(() => {
@@ -714,7 +723,7 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
             </div>
             <div>
               <dt>Longueur maximale</dt>
-              <dd>{Math.floor(mat.maxLength * 10) / 10} m</dd>
+              <dd>{length(mat.maxLength)}</dd>
             </div>
             <div>
               <dt>Résistance en traction</dt>
