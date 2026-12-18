@@ -37,9 +37,14 @@ if (existsSync(assets)) {
   await render(`${assets}/AppIcon.appiconset/AppIcon-512@2x.png`, 1024, icon(1024, 0));
 
   // Launch image: the game's sky with the bridge emblem, so that the app opens straight onto its own colours.
-  const size = 2732;
+  // iOS draws the launch screen itself, before the app runs, and gives up (a black screen) when its images
+  // take more than 25 MB once decoded, at 4 bytes per pixel. Capacitor's usual 2732 px square takes 30 MB.
+  // At 2048 px it takes 17 MB, and iOS stretches it to fill the largest iPad.
+  const size = 2048;
+  // The emblem was drawn 560 × 300 on a 2732 px picture: it keeps the same share of this one.
+  const emblem = { width: Math.round((560 * size) / 2732), height: Math.round((300 * size) / 2732) };
   const splash = `<body style="margin:0;width:${size}px;height:${size}px;display:grid;place-items:center;background:linear-gradient(#6fb7ee 0%, #6fb7ee 30%, #dff2ff 78%, #dff2ff 100%)">
-    <svg width="560" height="300" viewBox="0 0 120 64">
+    <svg width="${emblem.width}" height="${emblem.height}" viewBox="0 0 120 64">
       <path d="M6 46H114" stroke="#14213d" stroke-width="7" stroke-linecap="round"/>
       <path d="M12 44Q60 -22 108 44" fill="none" stroke="#ff6b4a" stroke-width="7" stroke-linecap="round"/>
       ${[30, 45, 60, 75, 90]
@@ -51,7 +56,7 @@ if (existsSync(assets)) {
       <circle cx="12" cy="46" r="6" fill="#ff6b4a" stroke="#14213d" stroke-width="3"/>
       <circle cx="108" cy="46" r="6" fill="#ff6b4a" stroke="#14213d" stroke-width="3"/>
     </svg></body>`;
-  for (const name of ['splash-2732x2732.png', 'splash-2732x2732-1.png', 'splash-2732x2732-2.png']) {
+  for (const name of [`splash-${size}x${size}.png`, `splash-${size}x${size}-1.png`, `splash-${size}x${size}-2.png`]) {
     await render(`${assets}/Splash.imageset/${name}`, size, splash);
   }
 }
