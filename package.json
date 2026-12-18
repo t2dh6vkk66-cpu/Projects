@@ -15,7 +15,8 @@
     "check:layout": "node scripts/layout-check.mjs",
     "check:native": "node scripts/native-smoke.mjs",
     "ios:sync": "npm run build && cap sync ios",
-    "ios": "npm run build && cap sync ios && cap open ios"
+    "ios": "npm run build && cap sync ios && cap open ios",
+    "ios:testflight": "bash scripts/ios-testflight.sh"
   },
   "dependencies": {
     "@capacitor/app": "^9.0.2",
