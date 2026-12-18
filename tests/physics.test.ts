@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FLOAT_DROP, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, compressionCapacity } from '../src/sim/materials';
-import type { DesignMember } from '../src/sim/types';
+import type { DesignMember, LevelSim, SimEvent } from '../src/sim/types';
 import { vehicleMass, type Vehicle } from '../src/sim/vehicles';
 import { GRAVITY, PHYSICS_HZ, RHO_WATER, World } from '../src/sim/world';
 import { design, emptyLevel, gapLevel, member, staticForces, totalEnergy } from './helpers';
@@ -537,5 +537,107 @@ describe('vehicles against each other', () => {
     expect(worst).toBeLessThan(0.12);
     // And the van is still standing on the road.
     expect(Math.abs(van.y - world.vehicles[0].spec.wheelRadius + van.spec.axleY)).toBeLessThan(0.3);
+  });
+});
+
+describe('a vehicle that goes down', () => {
+  /** A ditch 4 m wide with a floor `depth` below the road, and a car driving at it. */
+  const ditch = (depth: number): LevelSim => ({
+    terrain: [
+      [
+        { x: -60, y: 0 },
+        { x: 0, y: 0 },
+        { x: 0, y: -depth },
+        { x: 4, y: -depth },
+        { x: 4, y: 0 },
+        { x: 60, y: 0 },
+        { x: 60, y: -40 },
+        { x: -60, y: -40 },
+      ],
+    ],
+    anchors: [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+    ],
+    vehicles: [{ type: 'car', x: -8, goalX: 12 }],
+    bounds: { minX: -60, maxX: 60, minY: -40, maxY: 15 },
+  });
+  /** Runs to the verdict and `after` seconds beyond it; returns what the simulation reported. */
+  const run = (world: World, after = 0): SimEvent[] => {
+    const events: SimEvent[] = [];
+    let end = Infinity;
+    while (world.time < 40 && world.time < end + after) {
+      world.step();
+      if (world.status !== 'running' && end === Infinity) end = world.time;
+      events.push(...world.events);
+      world.events.length = 0;
+    }
+    return events;
+  };
+
+  it('has fallen once it lies in a ditch, even one too shallow to disappear into', () => {
+    const world = new World(ditch(3.5), design([]));
+    run(world);
+    expect(world.status).toBe('failed');
+    expect(world.failReason).toBe('fall');
+    const car = world.vehicles[0];
+    // It is in the ditch, far above the depth at which a fall used to be the only verdict.
+    expect(car.y).toBeGreaterThan(world.failY);
+    expect(car.y).toBeLessThan(world.downY);
+    // No waiting for it to be declared stuck: the verdict follows the fall.
+    expect(world.endTime).toBeLessThan(6);
+  });
+
+  it('is not written off for sagging below the road while it keeps moving', () => {
+    // A road that dips two and a half metres into a wide hollow and comes back up.
+    const level: LevelSim = {
+      terrain: [
+        [
+          { x: -60, y: 0 },
+          { x: 0, y: 0 },
+          { x: 8, y: -2.5 },
+          { x: 16, y: -2.5 },
+          { x: 24, y: 0 },
+          { x: 80, y: 0 },
+          { x: 80, y: -40 },
+          { x: -60, y: -40 },
+        ],
+      ],
+      anchors: [{ x: 0, y: 0 }],
+      vehicles: [{ type: 'car', x: -8, goalX: 32 }],
+      bounds: { minX: -60, maxX: 80, minY: -40, maxY: 15 },
+    };
+    const world = new World(level, design([]));
+    let lowest = Infinity;
+    while (world.status === 'running' && world.time < 40) {
+      world.step();
+      lowest = Math.min(lowest, world.vehicles[0].y);
+    }
+    expect(lowest).toBeLessThan(world.downY);
+    expect(world.status).toBe('success');
+  });
+
+  it('reports the knock of its body where it lands, once per knock', () => {
+    const world = new World(ditch(3.5), design([]));
+    const knocks = run(world, 3).filter((e) => e.type === 'impact');
+    expect(knocks.length).toBeGreaterThan(0);
+    expect(knocks.length).toBeLessThan(10);
+    for (const k of knocks) {
+      if (k.type !== 'impact') continue;
+      expect(k.ground).toBe(true);
+      expect(k.strength).toBeGreaterThan(2.5);
+      // In the ditch or on the edge its belly drops onto, never on the open road.
+      expect(k.x).toBeGreaterThan(-1.5);
+      expect(k.x).toBeLessThan(4.2);
+      expect(k.y).toBeLessThan(0.2);
+    }
+    for (let i = 1; i < knocks.length; i++) expect(knocks[i].t - knocks[i - 1].t).toBeGreaterThan(0.25);
+  });
+
+  it('knocks nothing on a sound bridge', () => {
+    const world = new World(ditch(3.5), design([member(0, 0, 2, 0, 'road'), member(2, 0, 4, 0, 'road'), member(0, 0, 2, -1, 'wood'), member(2, -1, 4, 0, 'wood'), member(2, -1, 2, 0, 'wood')]));
+    const events = run(world);
+    expect(world.status).toBe('success');
+    expect(events.filter((e) => e.type === 'impact').length).toBe(0);
   });
 });

@@ -222,8 +222,11 @@ export const MATERIAL_STYLE = {
  */
 export function stressColor(util: number, sign: number, gain: readonly [number, number, number] | null = null): string {
   const u = Math.max(0, Math.min(1, util));
-  // Neutral grey fades into a saturated hue as the member approaches its limit.
-  const k = Math.pow(u, 0.75);
+  // Neutral grey fades into a saturated hue as the member approaches its limit. A bar that
+  // carries anything at all takes a first tint at once: pulled or pushed must be told apart
+  // at a glance, even on a bridge with strength to spare.
+  const first = Math.min(1, u / 0.04);
+  const k = 0.2 * first * first * (3 - 2 * first) + 0.8 * Math.pow(u, 0.75);
   const from = sign > 0 ? TENSION_FROM : sign < 0 ? COMPRESSION_FROM : BENDING_FROM;
   const to = sign > 0 ? TENSION_TO : sign < 0 ? COMPRESSION_TO : BENDING_TO;
   let r = from[0] + (to[0] - from[0]) * k;

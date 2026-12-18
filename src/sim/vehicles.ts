@@ -162,6 +162,8 @@ export class Vehicle {
   progressTime = 0;
   flippedTime = 0;
   wetTime = 0;
+  /** When its body last hit something hard, s. */
+  knockTime = -1;
   /** Speed the driver allows himself, m/s: lower than the cruise speed when close behind another vehicle. */
   speedLimit = Infinity;
   /** Where the vehicle pulls over once it has arrived. */

@@ -4,7 +4,8 @@
  *   node scripts/shot.mjs --size 844x390 --hash '#/jouer/le-triangle' \
  *        --step 'solve' --step 'test' --step 'wait:2500' --step 'shot:shots/a.png'
  *
- * Options: --size WxH, --dpr N, --engine chromium|webkit, --storage <json>, --clip x,y,w,h (crop of every shot)
+ * Options: --size WxH, --dpr N, --engine chromium|webkit, --storage <json>, --clip x,y,w,h (crop of every shot),
+ *          --safe top,right,bottom,left (the device's safe-area margins, in points)
  * Steps: click:<css> | tap:<x>,<y> | drag:<x1>,<y1>,<x2>,<y2> | wait:<ms> |
  *        eval:<js> | solve | test | forward:<seconds> | shot:<file>
  */
@@ -40,6 +41,16 @@ page.on('console', (m) => {
   if (m.type() === 'error') errors.push('console: ' + m.text());
 });
 if (opt('storage')) await page.addInitScript((data) => localStorage.setItem('atelier-des-ponts.v1', data), opt('storage'));
+// The margins a device reserves (camera housing, home indicator), which a browser does not have.
+if (opt('safe')) {
+  await page.addInitScript(([top, right, bottom, left]) => {
+    const style = document.createElement('style');
+    style.textContent = `:root { --sat: ${top}px !important; --sar: ${right}px !important; --sab: ${bottom}px !important; --sal: ${left}px !important; }`;
+    const add = () => document.head.append(style);
+    if (document.head) add();
+    else document.addEventListener('DOMContentLoaded', add);
+  }, opt('safe').split(',').map(Number));
+}
 await page.goto(base + opt('hash', ''));
 await page.waitForTimeout(Number(opt('settle', '700')));
 

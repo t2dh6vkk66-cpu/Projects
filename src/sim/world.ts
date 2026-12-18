@@ -23,6 +23,8 @@ const FORCE_TAU = 0.025;
 const TIRE_FRICTION = 0.9;
 const HULL_FRICTION = 0.5;
 const HULL_RADIUS = 0.05;
+/** Closing speed above which a body hitting something counts as a knock, m/s. */
+const KNOCK_SPEED = 2.5;
 /** Heave damping of a float (wave radiation), N·s/m when half submerged. */
 const FLOAT_DAMPING = 8000;
 
@@ -166,6 +168,8 @@ export class World {
   readonly wind = new Float64Array(2);
   quakeAccel = 0;
   readonly failY: number;
+  /** Below this height a vehicle that has stopped getting anywhere will not come back up. */
+  readonly downY: number;
 
   private readonly nodeIndex = new Map<string, number>();
   private deckList: number[] = [];
@@ -375,6 +379,7 @@ export class World {
       this.vehicles.push(v);
     });
     this.failY = level.failY ?? (isFinite(spawnGround) ? spawnGround - 4.5 : level.bounds.minY - 5);
+    this.downY = level.failY ?? (isFinite(spawnGround) ? spawnGround - 1.5 : this.failY);
 
     // Once across, vehicles drive on and pull over one behind the other, the
     // last of the convoy just past the finish line: the bridgehead stays clear.
@@ -966,9 +971,11 @@ export class World {
         }
         const rvx = pvx - svx;
         const rvy = pvy - svy;
+        const closing = -(rvx * nx + rvy * ny);
         const crush = pen / 0.15;
-        const N = hullK * pen * (1 + crush * crush) - hullC * (rvx * nx + rvy * ny);
+        const N = hullK * pen * (1 + crush * crush) + hullC * closing;
         if (N <= 0) continue;
+        if (closing > KNOCK_SPEED) this.knock(v, px, py, closing, m < 0);
         const tx = ny;
         const ty = -nx;
         let ft = -hullSlip * (rvx * tx + rvy * ty);
@@ -1020,6 +1027,12 @@ export class World {
     }
   }
 
+  /** A body hits something hard: reported once per knock, not at every step of the contact. */
+  private knock(v: Vehicle, x: number, y: number, speed: number, ground: boolean): void {
+    if (this.time - v.knockTime > 0.3) this.events.push({ type: 'impact', t: this.time, vehicle: v.index, x, y, strength: speed, ground });
+    v.knockTime = this.time;
+  }
+
   /** Pushes the corners and the wheels of `p` out of the body of `q`, and `q` back with the same force. */
   private pushOut(p: Vehicle, q: Vehicle): void {
     const cosP = Math.cos(p.angle);
@@ -1029,12 +1042,12 @@ export class World {
     const half = q.spec.length / 2;
     const bottom = q.spec.bodyBottom;
     const top = q.spec.bodyTop;
-    // The lighter of the two sets the stiffness: it sinks 2 cm into the other under its own weight.
+    // The lighter of the two sets the stiffness: it sinks 6 mm into the other under its own weight.
     const light = Math.min(p.spec.mass, q.spec.mass);
-    const k = (light * 9.81) / 0.02;
+    const k = (light * 9.81) / 0.006;
     const c = Math.sqrt((k * light) / 4);
     const slip = (0.25 * (light / 4)) / this.dt;
-    const most = 40 * light * 9.81;
+    const most = 80 * light * 9.81;
     const hull = p.hull;
     const points = hull.length / 2;
     for (let h = 0; h < points + p.n; h++) {
@@ -1093,9 +1106,11 @@ export class World {
       const ny = sinQ * nqx + cosQ * nqy;
       const rvx = pvx - (q.vx - q.w * ry);
       const rvy = pvy - (q.vy + q.w * rx);
-      let N = k * Math.min(pen, 0.4) - c * (rvx * nx + rvy * ny);
+      const closing = -(rvx * nx + rvy * ny);
+      let N = k * Math.min(pen, 0.4) + c * closing;
       if (N <= 0) continue;
       if (N > most) N = most;
+      if (closing > KNOCK_SPEED) this.knock(p, px, py, closing, false);
       const tx = ny;
       const ty = -nx;
       let ft = -slip * (rvx * tx + rvy * ty);
@@ -1388,14 +1403,19 @@ export class World {
       let reason: FailReason | null = null;
       const tilt = Math.abs(Math.atan2(Math.sin(v.angle), Math.cos(v.angle)));
       v.flippedTime = tilt > 1.9 ? v.flippedTime + interval : 0;
+      const stalled = t - v.progressTime;
+      const soaked = v.submerged > 0.15;
       if (this.water) {
+        // In the water: its centre is under the surface, or part of its body is and it has
+        // stopped getting anywhere (a long vehicle, nose down against a bank).
         const eta = waterSurface(this.water, v.x, t);
-        v.wetTime = v.y < eta ? v.wetTime + interval : 0;
+        v.wetTime = v.y < eta || (soaked && stalled > 1) ? v.wetTime + interval : 0;
         if (v.wetTime > 0.4) reason = 'water';
       }
-      if (!reason && v.y < this.failY) reason = 'fall';
+      // Fallen: far below the road, or down in the gap and no longer getting anywhere.
+      if (!reason && (v.y < this.failY || (v.y < this.downY && stalled > 1.2))) reason = soaked ? 'water' : 'fall';
       if (!reason && v.flippedTime > 1.5) reason = 'flipped';
-      if (!reason && t - v.progressTime > 5) reason = 'stuck';
+      if (!reason && stalled > 5) reason = 'stuck';
       if (reason) {
         v.state = 'failed';
         this.events.push({ type: 'fail', t, vehicle: v.index, reason });

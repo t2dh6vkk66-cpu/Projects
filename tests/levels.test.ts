@@ -72,6 +72,14 @@ describe('levels', () => {
         expect(runDesign(level, bare, 80).status).toBe('failed');
       });
 
+      it('ends at once when nothing is built: the vehicle falls or sinks, it does not sit there', () => {
+        const result = runDesign(level, { members: [], floats: [] }, 80);
+        expect(result.status).toBe('failed');
+        expect(result.world.failReason).toBe(level.water ? 'water' : 'fall');
+        // Seconds from the start of the test, on the Moon included, where things fall slowly.
+        expect(result.world.endTime).toBeLessThan(8);
+      });
+
       it('lets the player build its reference bridge with the tools provided', () => {
         expectBuildable(level, level.solution);
       });

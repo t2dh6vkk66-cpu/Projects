@@ -221,16 +221,19 @@ export class Game {
 
   /** The framing that shows the whole site between the bars of the interface. */
   private homeFraming(): Framing {
-    const view = this.level.view;
+    // The flag flies to the right of its pole: the picture leaves room for the cloth.
+    const site = this.level.view;
+    const view = { ...site, maxX: Math.max(site.maxX, finishX(this.level) + 1.9) };
     const cam = this.camera;
     const full = cam.framing(view, this.insets);
     this.zoomFloor = full.scale * 0.9;
     if (cam.height <= cam.width || full.scale >= 24) return full;
     // Held upright, the whole site would be tiny: frame the bridge and the
     // finish flag if they fit comfortably, the bridge alone on a phone.
+    // Three metres on the far bank: the windsock stands there, and must not be cut in half.
     const left = Math.max(view.minX, this.scenery.gapMin - 2);
-    const right = Math.min(view.maxX, this.scenery.gapMax + 2);
-    const flag = Math.min(view.maxX, Math.max(right, finishX(this.level) + 1.7));
+    const right = Math.min(view.maxX, this.scenery.gapMax + 3);
+    const flag = Math.min(view.maxX, Math.max(right, finishX(this.level) + 1.9));
     const wide = cam.framing({ minX: left, maxX: flag, minY: view.minY, maxY: view.maxY }, this.insets);
     return wide.scale >= 20 ? wide : cam.framing({ minX: left, maxX: right, minY: view.minY, maxY: view.maxY }, this.insets);
   }
@@ -394,7 +397,8 @@ export class Game {
     this.dpr = Math.min(3, window.devicePixelRatio || 1) * governor.scale;
     const w = Math.round(rect.width * this.dpr);
     const h = Math.round(rect.height * this.dpr);
-    if (this.canvas.width !== w || this.canvas.height !== h) {
+    const wiped = this.canvas.width !== w || this.canvas.height !== h;
+    if (wiped) {
       this.canvas.width = w;
       this.canvas.height = h;
     }
@@ -412,6 +416,8 @@ export class Game {
       this.follow = null;
       this.frameHome(false);
     }
+    // Resizing wipes the canvas: it is redrawn at once, so that no empty frame is ever shown.
+    if (wiped && this.raf) this.render(0);
   }
 
   private local(e: PointerEvent | WheelEvent): { x: number; y: number } {
@@ -768,7 +774,7 @@ export class Game {
           const x = v.wx[i];
           const y = v.wy[i] - v.spec.wheelRadius;
           if (this.look.wet) for (let n = 0; n < 4; n++) this.effects.spray(x, y, n % 2 ? 1 : -1, 9);
-          else this.effects.dust(x, y, 6, this.look.snowCover ? 'rgba(247, 250, 253, 0.8)' : undefined);
+          else this.effects.dust(x, y, 6, this.dustColor());
           sfx.thud(Math.min(4, load / rest));
         } else if (load > 0.6 * rest) this.landed[k] = 1;
         if (spray && v.state === 'driving' && load > 0.3 * rest && Math.abs(v.vx) > 2) {
@@ -787,12 +793,21 @@ export class Game {
         this.weakest = world.breaks[0].source - (this.level.preset?.length ?? 0);
         if (this.slowMotion && world.status === 'running') this.slowLeft = 0.9;
       }
-    } else if (e.type === 'fail') {
-      if (e.reason === 'fall' || e.reason === 'flipped') {
-        const v = world.vehicles[e.vehicle];
-        this.effects.dust(v.x, v.y - 0.5, 10);
-      }
+    } else if (e.type === 'impact') {
+      // Muffled under water: no dust, no thud.
+      const water = this.level.water;
+      if (water && e.y < waterSurface(water, e.x, world.time)) return;
+      const hard = Math.min(1, e.strength / 12);
+      if (e.ground) this.effects.dust(e.x, e.y, 5 + Math.round(9 * hard), this.dustColor());
+      sfx.thud(1 + 5 * hard);
+      if (hard > 0.3) haptic.heavy();
     }
+  }
+
+  /** What a knock raises from the ground: snow where it has settled, grey dust on the Moon, earth elsewhere. */
+  private dustColor(): string | undefined {
+    if (this.look.snowCover) return 'rgba(247, 250, 253, 0.8)';
+    return this.look.kind === 'space' ? 'rgba(206, 210, 220, 0.5)' : undefined;
   }
 
   private detectSplashes(world: World): void {
@@ -926,7 +941,7 @@ export class Game {
     scenery.drawSky(ctx, cam, now, wind);
     fx.drawBolt(ctx, cam);
     scenery.drawHills(ctx, cam);
-    scenery.drawGorge(ctx, cam);
+    scenery.drawGorge(ctx, cam, now, simTime);
     scenery.drawBackdrop(ctx, cam);
     scenery.drawTerrain(ctx, cam);
     scenery.drawProps(ctx, cam, now, wind);
@@ -959,7 +974,7 @@ export class Game {
     fx.drawLight(ctx, cam);
     if (this.lights) {
       for (const v of world ? world.vehicles : this.preview.vehicles) {
-        if (v.state !== 'failed' || v.submerged < 0.3) drawHeadlights(ctx, cam, v);
+        if (v.state !== 'failed' || v.submerged < 0.3) drawHeadlights(ctx, cam, v, this.look.kind !== 'space');
       }
     }
     fx.drawAir(ctx, cam, scenery, wind);

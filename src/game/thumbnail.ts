@@ -25,7 +25,11 @@ export function drawThumbnail(canvas: HTMLCanvasElement, level: LevelDef): void 
   // The gap and a little of each bank across the picture, with the road a little
   // below the middle: the anchors stay clear of the badges in the top corners.
   const pad = 3.5;
-  const scale = width / (scenery.gapMax - scenery.gapMin + 2 * pad);
+  let scale = width / (scenery.gapMax - scenery.gapMin + 2 * pad);
+  // No anchor may be cut by the edge of the picture: a site with high towers is seen from further away.
+  const above = Math.max(0, ...level.anchors.map((a) => a.y - scenery.rim)) + 1;
+  const below = Math.max(0, ...level.anchors.map((a) => scenery.rim - a.y)) + 1;
+  scale = Math.min(scale, (height * 0.58) / above, (height * 0.42) / below);
   cam.apply({ scale, cx: (scenery.gapMin + scenery.gapMax) / 2, cy: scenery.rim + (height * 0.08) / scale });
 
   scenery.drawSky(ctx, cam, 0, 0);

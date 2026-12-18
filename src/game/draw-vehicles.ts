@@ -188,8 +188,11 @@ export function drawVehicle(ctx: Ctx, cam: Camera, v: Vehicle): void {
   }
 }
 
-/** Headlight beams: light is added to the picture, so this is drawn after the weather has dimmed it. */
-export function drawHeadlights(ctx: Ctx, cam: Camera, v: Vehicle): void {
+/**
+ * Headlights: light is added to the picture, so this is drawn after the weather has dimmed it.
+ * A beam is only seen where there is air to scatter it: none in a vacuum.
+ */
+export function drawHeadlights(ctx: Ctx, cam: Camera, v: Vehicle, air = true): void {
   const spec = v.spec;
   const x0 = spec.length / 2 - 0.05;
   const y0 = spec.bodyBottom + (spec.bodyTop - spec.bodyBottom) * (spec.id === 'scooter' ? 0.62 : 0.3);
@@ -199,17 +202,19 @@ export function drawHeadlights(ctx: Ctx, cam: Camera, v: Vehicle): void {
   ctx.rotate(-v.angle);
   ctx.scale(cam.scale * v.dir, -cam.scale);
   ctx.globalCompositeOperation = 'lighter';
-  const beam = ctx.createLinearGradient(x0, 0, x0 + reach, 0);
-  beam.addColorStop(0, 'rgba(255, 238, 180, 0.32)');
-  beam.addColorStop(1, 'rgba(255, 238, 180, 0)');
-  ctx.fillStyle = beam;
-  ctx.beginPath();
-  ctx.moveTo(x0, y0 + 0.06);
-  ctx.lineTo(x0 + reach, y0 + 0.5);
-  ctx.lineTo(x0 + reach, y0 - 1.25);
-  ctx.lineTo(x0, y0 - 0.06);
-  ctx.closePath();
-  ctx.fill();
+  if (air) {
+    const beam = ctx.createLinearGradient(x0, 0, x0 + reach, 0);
+    beam.addColorStop(0, 'rgba(255, 238, 180, 0.32)');
+    beam.addColorStop(1, 'rgba(255, 238, 180, 0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + 0.06);
+    ctx.lineTo(x0 + reach, y0 + 0.5);
+    ctx.lineTo(x0 + reach, y0 - 1.25);
+    ctx.lineTo(x0, y0 - 0.06);
+    ctx.closePath();
+    ctx.fill();
+  }
   const lamp = ctx.createRadialGradient(x0, y0, 0, x0, y0, 0.42);
   lamp.addColorStop(0, 'rgba(255, 248, 215, 0.95)');
   lamp.addColorStop(1, 'rgba(255, 248, 215, 0)');

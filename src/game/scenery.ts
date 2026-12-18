@@ -430,23 +430,43 @@ export class Scenery {
   }
 
   /** The far side of the gorge, seen through the gap the bridge has to cross. */
-  drawGorge(ctx: Ctx, cam: Camera): void {
+  /**
+   * What lies between the banks: the far wall of a ravine, or, on a river, the depths under
+   * the surface. Above the water a river is open: the hills and the sky show between its banks.
+   */
+  drawGorge(ctx: Ctx, cam: Camera, time = 0, simTime = 0): void {
     const { theme } = this;
-    const top = cam.sy(this.rim - 0.15);
+    const water = this.level.water;
+    const top = cam.sy(water ? water.level + (water.waveAmp ?? 0) + 0.1 : this.rim - 0.15);
     if (top > cam.height) return;
     const fill = ctx.createLinearGradient(0, top, 0, top + cam.scale * 14);
-    fill.addColorStop(0, mixHex(theme.soilBottom, theme.skyBottom, 0.42));
-    fill.addColorStop(0.5, mixHex(theme.soilBottom, theme.skyBottom, 0.16));
-    fill.addColorStop(1, mixHex(theme.soilBottom, '#000000', 0.25));
+    if (water) {
+      fill.addColorStop(0, mixHex(theme.soilBottom, '#1d5c86', 0.6));
+      fill.addColorStop(0.5, mixHex(theme.soilBottom, '#123f63', 0.6));
+      fill.addColorStop(1, mixHex(theme.soilBottom, '#0a2740', 0.6));
+    } else {
+      fill.addColorStop(0, mixHex(theme.soilBottom, theme.skyBottom, 0.42));
+      fill.addColorStop(0.5, mixHex(theme.soilBottom, theme.skyBottom, 0.16));
+      fill.addColorStop(1, mixHex(theme.soilBottom, '#000000', 0.25));
+    }
     ctx.fillStyle = fill;
-    ctx.fillRect(0, top, cam.width, cam.height - top);
+    if (water) {
+      // It stops at the surface itself, waves included.
+      const step = Math.max(6, Math.min(16, cam.scale * 0.5));
+      ctx.beginPath();
+      ctx.moveTo(0, cam.height);
+      for (let x = 0; x <= cam.width + step; x += step) ctx.lineTo(x, this.surfaceY(cam, x, time, simTime));
+      ctx.lineTo(cam.width + step, cam.height);
+      ctx.closePath();
+      ctx.fill();
+    } else ctx.fillRect(0, top, cam.width, cam.height - top);
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.07)';
     ctx.lineWidth = Math.max(1, cam.scale * 0.08);
     ctx.beginPath();
     const left = Math.floor(cam.wx(0) / 4) * 4 - 4;
     const right = cam.wx(cam.width) + 4;
     const bottom = cam.wy(cam.height);
-    for (let y = this.rim - 2.2; y > bottom; y -= 2.6) {
+    for (let y = (water ? water.level - (water.waveAmp ?? 0) : this.rim) - 2.2; y > bottom; y -= 2.6) {
       for (let x = left; x <= right; x += 4) {
         const yy = y + Math.sin(x * 0.21 + y) * 0.5;
         if (x === left) ctx.moveTo(cam.sx(x), cam.sy(yy));

@@ -2032,7 +2032,6 @@ dd.with-icon {
   }
 }
 
-/* Phones held sideways: little height. */
 /* On the narrowest phones the icon says which weather it is: the figure is enough. */
 @media (max-height: 480px) and (max-width: 46rem) {
   .hud-weather-name {
@@ -2040,9 +2039,20 @@ dd.with-icon {
   }
 }
 
+/* Phones held sideways: little height. */
 @media (max-height: 480px) {
   :root {
     --bar: 2.95rem;
+  }
+
+  /* The bar of a test stays on one line: a second one would hide the foot of the bridge. */
+  .btn-edit {
+    padding: 0 1rem;
+  }
+
+  .btn-edit span,
+  .hud-bottom.sim .segmented button span {
+    display: none;
   }
 
   .segmented {
@@ -2308,7 +2318,7 @@ dd.with-icon {
 
   .toast,
   .probe {
-    top: calc(var(--sat) + var(--bar) + 4rem);
+    top: calc(var(--sat) + var(--bar) + 4.6rem);
   }
 
   .level-grid,

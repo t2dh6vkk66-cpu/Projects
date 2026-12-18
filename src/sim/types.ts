@@ -112,7 +112,8 @@ export type SimEvent =
   | { type: 'depart'; t: number; vehicle: number }
   | { type: 'arrive'; t: number; vehicle: number }
   | { type: 'fail'; t: number; vehicle: number; reason: FailReason }
-  | { type: 'impact'; t: number; x: number; y: number; strength: number };
+  /** The body of a vehicle hits the ground (`ground`), the bridge or another vehicle; `strength` is the closing speed, m/s. */
+  | { type: 'impact'; t: number; vehicle: number; x: number; y: number; strength: number; ground: boolean };
 
 export function nodeKey(x: number, y: number): string {
   return x + ',' + y;

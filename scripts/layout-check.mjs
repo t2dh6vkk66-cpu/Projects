@@ -105,6 +105,14 @@ function audit(safe) {
     }
   }
 
+  // Held sideways, a screen has no height to spare: each bar of the interface keeps to one line.
+  if (vw > vh) {
+    for (const bar of document.querySelectorAll('.hud-top, .hud-bottom')) {
+      const tops = [...bar.children].filter(shown).map((c) => c.getBoundingClientRect().top);
+      if (tops.length && Math.max(...tops) - Math.min(...tops) > 12) say('takes two lines', bar);
+    }
+  }
+
   const hud = [...document.querySelectorAll('.hud-top > *, .hud-bottom > *, .toast, .probe')].filter(shown);
   for (let i = 0; i < hud.length; i++) {
     for (let j = i + 1; j < hud.length; j++) {

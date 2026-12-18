@@ -28,10 +28,11 @@ function showcase(): LevelDef {
     brief: '',
     terrain: [ground([0, 0], [0, -4], [1.5, -9], [22.5, -9], [24, -4], [24, 0])],
     anchors,
+    // They set off from beyond the left edge of the picture, whatever its shape: nothing appears out of thin air.
     vehicles: [
-      { type: 'car', x: -6, goalX: 46 },
-      { type: 'van', x: -15, goalX: 52, delay: 0.4 },
-      { type: 'scooter', x: -22, goalX: 58, delay: 0.8 },
+      { type: 'car', x: -9, goalX: 46 },
+      { type: 'van', x: -18, goalX: 52, delay: 0.4 },
+      { type: 'scooter', x: -25, goalX: 58, delay: 0.8 },
     ],
     bounds: { minX: -60, maxX: 100, minY: -40, maxY: 40 },
     view: viewBox(-6, 30, -8, 10),
@@ -96,6 +97,8 @@ export class Attract {
     cam.cx = 12;
     // The deck sits three quarters of the way down, clear of the menu.
     cam.cy = (rect.height * 0.75 - rect.height / 2) / cam.scale;
+    // Resizing wipes the canvas: it is redrawn at once, so that no empty frame is ever shown.
+    if (this.active && this.raf) this.draw();
   }
 
   private frame = (now: number): void => {
@@ -111,24 +114,30 @@ export class Attract {
     const steps = Math.min(200, Math.round(dt * PHYSICS_HZ));
     for (let i = 0; i < steps; i++) world.step();
     world.events.length = 0;
-    if (world.status !== 'running') {
+    // Once the last vehicle has left the picture, the next crossing begins: an empty bridge is dull.
+    const gone = world.vehicles.every((v) => this.camera.sx(v.x - v.spec.length / 2) > this.camera.width + 20);
+    if (world.status !== 'running' || gone) {
       this.rest += dt;
-      if (this.rest > 2.5) {
+      if (this.rest > (world.status !== 'running' ? 2.5 : 0.2)) {
         this.rest = 0;
         this.world = new World(this.level, this.level.solution);
       }
     }
+    this.draw();
+  };
+
+  private draw(): void {
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const breeze = 1.5 + 0.5 * Math.sin(this.clock * 0.4);
     this.scenery.drawSky(ctx, this.camera, this.clock, breeze);
     this.scenery.drawHills(ctx, this.camera);
-    this.scenery.drawGorge(ctx, this.camera);
+    this.scenery.drawGorge(ctx, this.camera, this.clock, this.world.time);
     this.scenery.drawTerrain(ctx, this.camera);
     this.scenery.drawProps(ctx, this.camera, this.clock, breeze);
     this.scenery.drawRoads(ctx, this.camera);
     drawWorld(ctx, this.camera, this.world, false, -1);
     for (const v of this.world.vehicles) drawVehicle(ctx, this.camera, v);
     this.scenery.drawWater(ctx, this.camera, this.clock, this.world.time);
-  };
+  }
 }

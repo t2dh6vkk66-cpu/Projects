@@ -87,7 +87,7 @@ const FIGURES: Record<string, () => JSX.Element> = {
         dessous tendu
       </Label>
       <Label x={160} y={145} size={11}>
-        portée × 2 → flèche × 8
+        portée × 2 : flèche × 8
       </Label>
     </Frame>
   ),
@@ -164,21 +164,21 @@ const FIGURES: Record<string, () => JSX.Element> = {
   ),
   flambement: () => (
     <Frame>
-      <Bar x1={80} y1={126} x2={80} y2={76} color={OK} width={9} />
-      <Arrow x1={80} y1={36} x2={80} y2={66} color={LOAD} />
-      <Support x={80} y={130} />
-      <Label x={80} y={24} color={OK}>
+      <Bar x1={80} y1={110} x2={80} y2={68} color={OK} width={9} />
+      <Arrow x1={80} y1={30} x2={80} y2={58} color={LOAD} />
+      <Support x={80} y={114} />
+      <Label x={80} y={20} color={OK}>
         courte : elle tient
       </Label>
-      <path d="M230 126Q262 76 230 26" fill="none" stroke={PUSH} stroke-width="7" stroke-linecap="round" />
-      <path d="M230 126V26" stroke={INK} stroke-width="1.5" stroke-dasharray="5 5" opacity="0.4" />
-      <Arrow x1={230} y1={0} x2={230} y2={18} color={LOAD} />
-      <Support x={230} y={130} />
-      <Label x={284} y={80} color={PUSH} size={11}>
+      <path d="M230 110Q260 68 230 26" fill="none" stroke={PUSH} stroke-width="7" stroke-linecap="round" />
+      <path d="M230 110V26" stroke={INK} stroke-width="1.5" stroke-dasharray="5 5" opacity="0.4" />
+      <Arrow x1={230} y1={4} x2={230} y2={18} color={LOAD} />
+      <Support x={230} y={114} />
+      <Label x={284} y={72} color={PUSH} size={11}>
         elle flambe
       </Label>
       <Label x={160} y={146} size={11}>
-        longueur × 2 → résistance ÷ 4
+        longueur × 2 : résistance ÷ 4
       </Label>
     </Frame>
   ),
@@ -224,11 +224,11 @@ const FIGURES: Record<string, () => JSX.Element> = {
         angle
       </Label>
       <Arrow x1={40} y1={116} x2={40} y2={142} color={LOAD} width={3} />
-      <Label x={236} y={36} color={PULL} size={12}>
+      <Label x={314} y={15} color={PULL} size={12} anchor="end">
         T = P ÷ sin(angle)
       </Label>
-      <Label x={236} y={52} size={10}>
-        câble plat = câble très tendu
+      <Label x={314} y={29} size={10} anchor="end">
+        câble plat = très tendu
       </Label>
     </Frame>
   ),
@@ -242,8 +242,8 @@ const FIGURES: Record<string, () => JSX.Element> = {
       <Label x={100} y={100} color={LOAD} size={11} anchor="start">
         résultante
       </Label>
-      <Bar x1={236} y1={134} x2={236} y2={30} color={STEEL} width={8} />
-      <Support x={236} y={136} />
+      <Bar x1={236} y1={126} x2={236} y2={30} color={STEEL} width={8} />
+      <Support x={236} y={128} />
       <Arrow x1={236} y1={32} x2={190} y2={78} color={PULL} width={3.5} />
       <Arrow x1={236} y1={32} x2={282} y2={78} color={PULL} width={3.5} />
       <Arrow x1={236} y1={22} x2={198} y2={22} color={OK} width={3} />
@@ -322,19 +322,23 @@ const FIGURES: Record<string, () => JSX.Element> = {
     <Frame>
       <rect x={0} y={78} width={320} height={72} fill="#7cc4ea" opacity="0.6" />
       <path d="M0 78Q20 72 40 78T80 78T120 78T160 78T200 78T240 78T280 78T320 78" fill="none" stroke="#fff" stroke-width="2.5" />
-      <circle cx={110} cy={70} r={30} fill="#f5a524" stroke={INK} stroke-width="2.5" />
-      <Arrow x1={110} y1={64} x2={110} y2={16} color={OK} />
-      <Arrow x1={110} y1={76} x2={110} y2={106} color={LOAD} />
-      <Label x={122} y={24} color={OK} anchor="start">
+      {/* Each float is at rest: the water pushes up exactly as hard as the load pulls down. */}
+      <circle cx={100} cy={70} r={30} fill="#f5a524" stroke={INK} stroke-width="2.5" />
+      <Arrow x1={100} y1={64} x2={100} y2={34} color={OK} />
+      <Arrow x1={100} y1={76} x2={100} y2={106} color={LOAD} />
+      <Label x={112} y={32} color={OK} anchor="start">
         poussée
       </Label>
-      <circle cx={236} cy={88} r={30} fill="#f5a524" stroke={INK} stroke-width="2.5" />
-      <Arrow x1={236} y1={82} x2={236} y2={14} color={OK} />
-      <Arrow x1={236} y1={94} x2={236} y2={144} color={LOAD} />
-      <Label x={110} y={142} size={11}>
+      <Label x={112} y={112} color={LOAD} anchor="start">
+        poids
+      </Label>
+      <circle cx={226} cy={88} r={30} fill="#f5a524" stroke={INK} stroke-width="2.5" />
+      <Arrow x1={226} y1={82} x2={226} y2={36} color={OK} />
+      <Arrow x1={226} y1={94} x2={226} y2={140} color={LOAD} />
+      <Label x={100} y={142} size={11}>
         peu chargé
       </Label>
-      <Label x={290} y={136} size={11} anchor="end">
+      <Label x={240} y={136} size={11} anchor="start">
         très chargé
       </Label>
     </Frame>
@@ -375,8 +379,8 @@ const FIGURES: Record<string, () => JSX.Element> = {
       <Label x={80} y={12} color={LOAD} size={11}>
         charge ponctuelle
       </Label>
-      <path d="M28 104L80 138L132 104" fill="rgba(245, 165, 36, 0.25)" stroke={BEND} stroke-width="3" stroke-linejoin="round" />
-      <path d="M28 104H132" stroke={INK} stroke-width="1.5" opacity="0.4" />
+      <path d="M28 98L80 126L132 98" fill="rgba(245, 165, 36, 0.25)" stroke={BEND} stroke-width="3" stroke-linejoin="round" />
+      <path d="M28 98H132" stroke={INK} stroke-width="1.5" opacity="0.4" />
       <Bar x1={180} y1={64} x2={300} y2={64} color="#3b4252" width={8} />
       <rect x={184} y={50} width={112} height={9} rx={4} fill="#eef3f8" stroke="#b9c6d6" stroke-width="1.5" />
       <Support x={188} y={70} />
@@ -387,8 +391,8 @@ const FIGURES: Record<string, () => JSX.Element> = {
       <Label x={240} y={12} color={LOAD} size={11}>
         charge répartie
       </Label>
-      <path d="M188 104Q240 138 292 104" fill="rgba(245, 165, 36, 0.25)" stroke={BEND} stroke-width="3" />
-      <path d="M188 104H292" stroke={INK} stroke-width="1.5" opacity="0.4" />
+      <path d="M188 98Q240 126 292 98" fill="rgba(245, 165, 36, 0.25)" stroke={BEND} stroke-width="3" />
+      <path d="M188 98H292" stroke={INK} stroke-width="1.5" opacity="0.4" />
       <Label x={160} y={146} color="#b87400" size={11}>
         effort de flexion le long de la travée
       </Label>
@@ -440,7 +444,7 @@ const FIGURES: Record<string, () => JSX.Element> = {
       <Label x={96} y={24} color={LOAD} anchor="start">
         98 kN
       </Label>
-      <Label x={252} y={62} color={LOAD} anchor="start">
+      <Label x={260} y={60} color={LOAD} anchor="start">
         16 kN
       </Label>
       <Label x={84} y={140} color="#fff">

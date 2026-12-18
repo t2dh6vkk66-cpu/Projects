@@ -184,13 +184,13 @@ export class WeatherFx {
 
   private strike(): void {
     this.strikeAge = 0;
-    // The bolt is stored in fractions of the viewport: it belongs to the sky, not to the world.
+    // The bolt belongs to the sky, not to the world: abscissas are fractions of the width, and
+    // heights run from 0, above the screen, to 1, on the horizon where the hills hide its foot.
     const bolt: number[] = [];
     let x = 0.12 + this.random() * 0.76;
-    const end = 0.36 + this.random() * 0.16;
-    const steps = 9 + Math.floor(this.random() * 4);
+    const steps = 11 + Math.floor(this.random() * 4);
     for (let i = 0; i <= steps; i++) {
-      bolt.push(x, -0.02 + (end + 0.02) * (i / steps));
+      bolt.push(x, i / steps);
       x += (this.random() - 0.5) * 0.07;
     }
     this.bolt = bolt;
@@ -201,7 +201,7 @@ export class WeatherFx {
     const side = this.random() < 0.5 ? -1 : 1;
     for (let i = 0; i < 4; i++) {
       bx += side * (0.015 + this.random() * 0.03);
-      by += 0.025 + this.random() * 0.03;
+      by += 0.05 + this.random() * 0.06;
       branch.push(bx, by);
     }
     this.branch = branch;
@@ -214,11 +214,14 @@ export class WeatherFx {
     const w = cam.width;
     const h = cam.height;
     const alpha = Math.min(1, this.flash + 0.25);
+    // It comes down to the level of the road, which the hills and the banks always cover.
+    const top = -0.02 * h;
+    const foot = Math.max(0.3 * h, Math.min(h, cam.sy(0))) - top;
     const trace = (pts: number[]) => {
       ctx.beginPath();
       for (let i = 0; i < pts.length; i += 2) {
-        if (i === 0) ctx.moveTo(pts[i] * w, pts[i + 1] * h);
-        else ctx.lineTo(pts[i] * w, pts[i + 1] * h);
+        if (i === 0) ctx.moveTo(pts[i] * w, top + pts[i + 1] * foot);
+        else ctx.lineTo(pts[i] * w, top + pts[i + 1] * foot);
       }
       ctx.stroke();
     };
@@ -324,16 +327,23 @@ export class WeatherFx {
     }
 
     if (this.flakes.length) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.beginPath();
-      for (const f of this.flakes) {
-        const r = Math.max(1, (0.035 + 0.03 * f.depth) * s);
-        const x = cam.sx(f.x);
-        const y = cam.sy(f.y);
-        ctx.moveTo(x + r, y);
-        ctx.arc(x, y, r, 0, Math.PI * 2);
+      // A flake is white on a dark cliff but grey against a bright sky: the soft rim
+      // drawn first keeps it visible on both.
+      for (const [grow, color] of [
+        [Math.max(1, s * 0.022), 'rgba(96, 116, 150, 0.3)'],
+        [0, 'rgba(255, 255, 255, 0.95)'],
+      ] as [number, string][]) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        for (const f of this.flakes) {
+          const r = Math.max(1, (0.035 + 0.03 * f.depth) * s) + grow;
+          const x = cam.sx(f.x);
+          const y = cam.sy(f.y);
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
       }
-      ctx.fill();
     }
 
     if (this.streaks.length) {
