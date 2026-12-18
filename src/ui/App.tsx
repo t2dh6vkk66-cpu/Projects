@@ -74,12 +74,46 @@ function nextToPlay(): LevelDef {
 
 type Go = (route: Route) => void;
 
+/** The menus are one scene, each building site is another. */
+function sceneOf(route: Route): string {
+  return route.name === 'play' ? route.id : route.name === 'sandbox-play' ? 'sandbox' : 'menu';
+}
+
+/** How long the screen takes to darken before a change of scene, and to clear after it (ms). */
+const CURTAIN_DOWN = 110;
+const CURTAIN_UP = 260;
+
 export function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
+  const [curtain, setCurtain] = useState<'down' | 'up' | null>(null);
   useEffect(() => {
-    const onHash = () => setRoute(parseRoute(location.hash));
+    let shown = parseRoute(location.hash);
+    let timer = 0;
+    const show = (next: Route) => {
+      shown = next;
+      setRoute(next);
+    };
+    const onHash = () => {
+      const next = parseRoute(location.hash);
+      clearTimeout(timer);
+      if (sceneOf(next) === sceneOf(shown)) {
+        setCurtain(null);
+        show(next);
+        return;
+      }
+      // One scene never shows through another: the screen dips to dark between them.
+      setCurtain('down');
+      timer = window.setTimeout(() => {
+        show(next);
+        setCurtain('up');
+        timer = window.setTimeout(() => setCurtain(null), CURTAIN_UP);
+      }, CURTAIN_DOWN);
+    };
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('hashchange', onHash);
+    };
   }, []);
   useEffect(() => {
     sfx.setEnabled(settings.value.sound);
@@ -92,6 +126,15 @@ export function App() {
   // Re-render menus when progress changes.
   void progressVersion.value;
 
+  return (
+    <>
+      <Scene route={route} go={go} />
+      {curtain && <div class={'curtain ' + curtain} />}
+    </>
+  );
+}
+
+function Scene({ route, go }: { route: Route; go: Go }) {
   if (route.name === 'play') {
     const level = levelById(route.id)!;
     if (!isUnlocked(level)) return <Menu route={{ name: 'levels' }} go={go} />;

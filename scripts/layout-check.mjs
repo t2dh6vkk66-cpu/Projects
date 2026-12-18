@@ -150,6 +150,11 @@ async function run(device) {
 
   const look = async (state, settle = 420) => {
     await page.waitForTimeout(settle);
+    // A panel still sliding into place is not where it will be read.
+    await page.evaluate(() => {
+      const ending = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+      return Promise.race([Promise.allSettled(ending.map((a) => a.finished)), new Promise((r) => setTimeout(r, 1500))]);
+    });
     screens++;
     const found = await page.evaluate(audit, device.safe);
     if (shots) {

@@ -246,7 +246,23 @@ svg {
 .play {
   position: absolute;
   inset: 0;
-  animation: fade 0.3s ease;
+}
+
+/* Between two scenes the screen dips to dark, so that neither shows through the other. */
+.curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: #0f1a2f;
+}
+
+.curtain.down {
+  animation: fade 0.11s ease-out both;
+}
+
+.curtain.up {
+  pointer-events: none;
+  animation: fade-out 0.26s ease-in both;
 }
 
 .play-canvas,

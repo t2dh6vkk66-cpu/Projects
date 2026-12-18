@@ -62,6 +62,8 @@ describe('levels', () => {
         expect(result.status).toBe('success');
         expect(result.breaks.length).toBe(0);
         expect(designCost(level.solution)).toBeLessThanOrEqual(level.budget);
+        // On a bridge that holds, the vehicles keep their distance from start to finish.
+        expect(result.world.bumps).toBe(0);
       });
 
       it('cannot be crossed on a bare deck', () => {

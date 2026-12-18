@@ -160,6 +160,8 @@ export class World {
   breaks: BreakInfo[] = [];
   /** Highest utilisation reached by any member. */
   peakUtil = 0;
+  /** How many times one vehicle has pushed against another. */
+  bumps = 0;
 
   readonly wind = new Float64Array(2);
   quakeAccel = 0;
@@ -466,6 +468,7 @@ export class World {
     if (this.hasWind) this.windForces();
     if (this.water) this.waterForces(this.water, g, t);
     for (const v of this.vehicles) this.vehicleForces(v, g, ax);
+    if (this.vehicles.length > 1) this.vehicleContacts();
 
     // Integrate (semi-implicit Euler: velocities first, then positions).
     const settle = t < SETTLE_TIME ? SETTLE_DAMPING * (1 - smooth((t - 0.5 * SETTLE_TIME) / (0.5 * SETTLE_TIME))) : 0;
@@ -995,6 +998,125 @@ export class World {
       v.fy += gain * ry * 0.5;
     }
     if (this.water) this.vehicleWater(v, this.water, g, cosA, sinA);
+  }
+
+  /**
+   * Vehicles are solid to one another. On the road they keep their distance, so this only
+   * matters once something has gone wrong and they end up in a heap.
+   */
+  private vehicleContacts(): void {
+    const vs = this.vehicles;
+    for (let i = 1; i < vs.length; i++) {
+      const a = vs[i];
+      for (let j = 0; j < i; j++) {
+        const b = vs[j];
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const reach = a.reach + b.reach;
+        if (dx * dx + dy * dy > reach * reach) continue;
+        this.pushOut(a, b);
+        this.pushOut(b, a);
+      }
+    }
+  }
+
+  /** Pushes the corners and the wheels of `p` out of the body of `q`, and `q` back with the same force. */
+  private pushOut(p: Vehicle, q: Vehicle): void {
+    const cosP = Math.cos(p.angle);
+    const sinP = Math.sin(p.angle);
+    const cosQ = Math.cos(q.angle);
+    const sinQ = Math.sin(q.angle);
+    const half = q.spec.length / 2;
+    const bottom = q.spec.bodyBottom;
+    const top = q.spec.bodyTop;
+    // The lighter of the two sets the stiffness: it sinks 2 cm into the other under its own weight.
+    const light = Math.min(p.spec.mass, q.spec.mass);
+    const k = (light * 9.81) / 0.02;
+    const c = Math.sqrt((k * light) / 4);
+    const slip = (0.25 * (light / 4)) / this.dt;
+    const most = 40 * light * 9.81;
+    const hull = p.hull;
+    const points = hull.length / 2;
+    for (let h = 0; h < points + p.n; h++) {
+      // First the points of the body outline, then the wheels.
+      const wheel = h - points;
+      let px: number;
+      let py: number;
+      let pvx: number;
+      let pvy: number;
+      let lx = 0;
+      let ly = 0;
+      let r = 0;
+      if (wheel < 0) {
+        lx = cosP * hull[2 * h] - sinP * hull[2 * h + 1];
+        ly = sinP * hull[2 * h] + cosP * hull[2 * h + 1];
+        px = p.x + lx;
+        py = p.y + ly;
+        pvx = p.vx - p.w * ly;
+        pvy = p.vy + p.w * lx;
+      } else {
+        px = p.wx[wheel];
+        py = p.wy[wheel];
+        pvx = p.wvx[wheel];
+        pvy = p.wvy[wheel];
+        r = p.spec.wheelRadius;
+      }
+      // Where the point is in the frame of the other body.
+      const rx = px - q.x;
+      const ry = py - q.y;
+      const qx = cosQ * rx + sinQ * ry;
+      const qy = cosQ * ry - sinQ * rx;
+      const left = qx + half + r;
+      const right = half + r - qx;
+      const down = qy - bottom + r;
+      const up = top + r - qy;
+      if (left <= 0 || right <= 0 || down <= 0 || up <= 0) continue;
+      // It leaves through the nearest face.
+      let pen = left;
+      let nqx = -1;
+      let nqy = 0;
+      if (right < pen) {
+        pen = right;
+        nqx = 1;
+      }
+      if (down < pen) {
+        pen = down;
+        nqx = 0;
+        nqy = -1;
+      }
+      if (up < pen) {
+        pen = up;
+        nqx = 0;
+        nqy = 1;
+      }
+      const nx = cosQ * nqx - sinQ * nqy;
+      const ny = sinQ * nqx + cosQ * nqy;
+      const rvx = pvx - (q.vx - q.w * ry);
+      const rvy = pvy - (q.vy + q.w * rx);
+      let N = k * Math.min(pen, 0.4) - c * (rvx * nx + rvy * ny);
+      if (N <= 0) continue;
+      if (N > most) N = most;
+      const tx = ny;
+      const ty = -nx;
+      let ft = -slip * (rvx * tx + rvy * ty);
+      const limit = this.hullMu * N;
+      if (ft > limit) ft = limit;
+      else if (ft < -limit) ft = -limit;
+      const cx = N * nx + ft * tx;
+      const cy = N * ny + ft * ty;
+      if (wheel < 0) {
+        p.fx += cx;
+        p.fy += cy;
+        p.tq += lx * cy - ly * cx;
+      } else {
+        p.wfx[wheel] += cx;
+        p.wfy[wheel] += cy;
+      }
+      q.fx -= cx;
+      q.fy -= cy;
+      q.tq -= rx * cy - ry * cx;
+      this.bumps++;
+    }
   }
 
   /** Buoyancy of the body: the part of the hull below the waterline displaces water. */

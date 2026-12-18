@@ -151,8 +151,9 @@ export class Effects {
         max: 2.8,
         size: 0.1 + this.random() * 0.08,
         color: colors[Math.floor(this.random() * colors.length)],
-        gravity: 6,
-        drag: 1.4,
+        // Unequal paper: some pieces shoot high, others flutter down early.
+        gravity: 4.5 + this.random() * 3.5,
+        drag: 0.8 + this.random() * 1.5,
         kind: 2,
         spin: this.random() * 10,
       });

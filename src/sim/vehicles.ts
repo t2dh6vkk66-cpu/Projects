@@ -153,6 +153,8 @@ export class Vehicle {
   readonly motorGain: number;
   /** Sample points on the body outline (pairs of x, y in the body frame). */
   readonly hull: Float64Array;
+  /** Radius of the circle around the centre of mass that holds the whole vehicle, m. */
+  readonly reach: number;
 
   state: VehicleState = 'waiting';
   /** Furthest progress along the direction of travel, m. */
@@ -214,6 +216,7 @@ export class Vehicle {
     for (let i = 0; i < count; i++) pts.push(-half + (spec.length * i) / (count - 1), spec.bodyBottom);
     pts.push(-half, spec.bodyTop, half, spec.bodyTop, -half, (spec.bodyTop + spec.bodyBottom) / 2, half, (spec.bodyTop + spec.bodyBottom) / 2);
     this.hull = new Float64Array(pts);
+    this.reach = Math.hypot(half, Math.max(spec.bodyTop, spec.wheelRadius - spec.axleY)) + spec.wheelRadius;
 
     this.axleX = new Float64Array(n);
     this.x = x;

@@ -22,7 +22,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 
 ## L’application iPad et iPhone
 
-Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://capacitorjs.com) l’embarque dans une application native. Le projet Xcode est dans `ios/`. L’application masque la barre d’état, garde une copie de la progression dans les préférences de l’appareil, se tait quand on la quitte et fait vibrer les iPhone quand une barre se pose ou casse. Elle embarque sa police (Nunito) : le texte a la même allure sur tous les appareils. Si un appareil peine à remplir son écran (moins de 25 images par seconde), elle dessine moins de pixels plutôt que moins d’images.
+Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://capacitorjs.com) l’embarque dans une application native. Le projet Xcode est dans `ios/`. L’application masque la barre d’état, garde une copie de la progression dans les préférences de l’appareil, se tait quand on la quitte et fait vibrer les iPhone quand une barre se pose ou casse. Elle embarque sa police (Nunito) : le texte a la même allure sur tous les appareils. Si un appareil peine à remplir son écran (moins de 25 images par seconde), elle dessine moins de pixels plutôt que moins d’images. Sous son icône, elle s’appelle « Ponts » : l’écran d’accueil d’un iPhone couperait un nom plus long.
 
 ### Ce qui a été vérifié, et ce qui ne l’a pas été
 
@@ -38,17 +38,17 @@ Ce que ces outils ne peuvent pas dire : si Xcode compile le projet du premier co
 
 ### L’installer sur un iPad depuis un Mac
 
-Il faut un Mac avec Xcode (gratuit sur le Mac App Store), [Node.js 24](https://nodejs.org) ou plus récent, un câble, et un identifiant Apple. L’iPad doit être sous iPadOS 16 ou plus récent.
+Il faut un Mac avec Xcode (gratuit sur le Mac App Store), [Node.js 24](https://nodejs.org) ou plus récent, un câble, et un identifiant Apple. L’iPad doit être sous iPadOS 16 ou plus récent. Au premier lancement, Xcode propose de télécharger la plateforme iOS : il faut accepter, et compter plusieurs gigaoctets.
 
 ```bash
-git clone https://origin.cursor.com/git/h-teisseire/tmp-df54d1206d244506.git atelier-des-ponts
+git clone https://origin.cursor.com/h-teisseire/tmp-df54d1206d244506.git atelier-des-ponts
 cd atelier-des-ponts
 git checkout cursor/bridge-builder-game-0bee
 npm install
 npm run ios        # construit le jeu, le copie dans le projet iOS et ouvre Xcode
 ```
 
-Dans Xcode :
+Dans Xcode, une fois les dépendances chargées (une minute la première fois) :
 
 1. Cliquer sur **App** en haut de la colonne de gauche, puis sur l’onglet **Signing & Capabilities**. Cocher *Automatically manage signing* et choisir son identifiant Apple dans **Team** (*Add an Account…* la première fois). Si Xcode refuse l’identifiant de l’application, le changer dans **Bundle Identifier**, par exemple `com.monnom.atelierdesponts`.
 2. Brancher l’iPad, accepter « Faire confiance à cet ordinateur », puis le choisir comme destination dans la barre du haut.
@@ -71,14 +71,14 @@ Le moteur est écrit pour ce jeu (`src/sim`). Il n’utilise aucune bibliothèqu
 - Le tablier est continu d’un tronçon à l’autre : il résiste à la flexion, et casse quand le moment fléchissant dépasse sa résistance.
 - Une barre casse en traction, en compression, ou par flambement : sa résistance en compression suit la formule d’Euler, π²·E·I / L².
 - Les câbles ne travaillent qu’en traction.
-- Les véhicules sont des corps rigides sur roues suspendues, avec pneus élastiques et frottement.
+- Les véhicules sont des corps rigides sur roues suspendues, avec pneus élastiques et frottement. Ils gardent leurs distances sur la route, et sont solides les uns pour les autres : quand un pont cède, ils s’entassent au lieu de se traverser.
 - Eau : poussée d’Archimède sur les flotteurs, les barres et les véhicules ; traînée ; houle.
 - Vent : pression dynamique ½·ρ·C·v² sur chaque barre, avec rafales.
 - Neige : masse ajoutée à chaque mètre de tablier. Pluie et neige : coefficient de frottement des pneus réduit.
 - Séisme : forces d’inertie dans le repère du sol.
 - Intégration à pas fixe de 1/2400 s : le même pont donne toujours le même résultat.
 
-Les tests (`npm test`) comparent le moteur à des résultats connus : méthode des nœuds, méthode des déplacements sur un treillis Warren, tension d’un câble selon sa flèche, charge critique d’Euler, moment W·L/4 d’une poutre, période et énergie d’un pendule, trajectoire parabolique, poussée d’Archimède, pression du vent, poids de la neige repris par les appuis, accélération limitée à µ·g sur route mouillée. Ils vérifient aussi que chaque niveau est résolu par son pont de référence, qu’un tablier nu n’y suffit pas, que les trois étoiles peuvent y être gagnées, que la météo affichée et la météo simulée concordent, et que tous les sites de l’atelier libre sont praticables.
+Les tests (`npm test`) comparent le moteur à des résultats connus : méthode des nœuds, méthode des déplacements sur un treillis Warren, tension d’un câble selon sa flèche, charge critique d’Euler, moment W·L/4 d’une poutre, période et énergie d’un pendule, trajectoire parabolique, poussée d’Archimède, pression du vent, poids de la neige repris par les appuis, accélération limitée à µ·g sur route mouillée, véhicules qui se repoussent sans jamais s’interpénétrer. Ils vérifient aussi que chaque niveau est résolu par son pont de référence, qu’un tablier nu n’y suffit pas, que les trois étoiles peuvent y être gagnées, que la météo affichée et la météo simulée concordent, et que tous les sites de l’atelier libre sont praticables.
 
 ## Développement
 

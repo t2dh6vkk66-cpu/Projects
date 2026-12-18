@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FLOAT_DROP, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, compressionCapacity } from '../src/sim/materials';
 import type { DesignMember } from '../src/sim/types';
-import { vehicleMass } from '../src/sim/vehicles';
+import { vehicleMass, type Vehicle } from '../src/sim/vehicles';
 import { GRAVITY, PHYSICS_HZ, RHO_WATER, World } from '../src/sim/world';
 import { design, emptyLevel, gapLevel, member, staticForces, totalEnergy } from './helpers';
 
@@ -461,5 +461,81 @@ describe('wind', () => {
     const cos = (world.x[top] + 4) / Math.hypot(world.x[top] + 4, world.y[top]);
     expect((cable * cos) / (push / 2)).toBeGreaterThan(0.9);
     expect((cable * cos) / (push / 2)).toBeLessThan(1.25);
+  });
+});
+
+describe('vehicles against each other', () => {
+  /** How far the corners of `a` reach into the body of `b`, m. */
+  const overlap = (a: Vehicle, b: Vehicle): number => {
+    let deepest = 0;
+    for (let h = 0; h < a.hull.length; h += 2) {
+      const px = a.x + Math.cos(a.angle) * a.hull[h] - Math.sin(a.angle) * a.hull[h + 1] - b.x;
+      const py = a.y + Math.sin(a.angle) * a.hull[h] + Math.cos(a.angle) * a.hull[h + 1] - b.y;
+      const qx = Math.cos(b.angle) * px + Math.sin(b.angle) * py;
+      const qy = Math.cos(b.angle) * py - Math.sin(b.angle) * px;
+      const depth = Math.min(qx + b.spec.length / 2, b.spec.length / 2 - qx, qy - b.spec.bodyBottom, b.spec.bodyTop - qy);
+      if (depth > deepest) deepest = depth;
+    }
+    return deepest;
+  };
+  /** Two parked vehicles on a long flat road. */
+  const parked = () =>
+    new World(
+      gapLevel(4, 12, {
+        vehicles: [
+          { type: 'van', x: -20, goalX: 60, delay: 1000 },
+          { type: 'car', x: -30, goalX: 60, delay: 1000 },
+        ],
+      }),
+      design([]),
+    );
+  const shift = (v: Vehicle, dx: number, dy: number) => {
+    v.x += dx;
+    v.y += dy;
+    for (let i = 0; i < v.n; i++) {
+      v.wx[i] += dx;
+      v.wy[i] += dy;
+    }
+  };
+
+  it('never touch while they keep their distance', () => {
+    const world = parked();
+    world.advance(3);
+    expect(world.bumps).toBe(0);
+  });
+
+  it('are pushed apart when one is inside the other', () => {
+    const world = parked();
+    const [van, car] = world.vehicles;
+    world.advance(1);
+    // The nose of the car is put half a metre inside the back of the van.
+    shift(car, van.x - van.spec.length / 2 - car.spec.length / 2 + 0.5 - car.x, 0);
+    expect(overlap(car, van)).toBeGreaterThan(0.3);
+    world.advance(3);
+    expect(world.bumps).toBeGreaterThan(0);
+    expect(overlap(car, van)).toBeLessThan(0.03);
+    expect(overlap(van, car)).toBeLessThan(0.03);
+    // Parked with their brakes on, they have not been thrown about.
+    expect(Math.abs(car.vx) + Math.abs(van.vx)).toBeLessThan(0.3);
+    expect(Math.abs(car.angle)).toBeLessThan(0.1);
+  });
+
+  it('land on one another instead of passing through', () => {
+    const world = parked();
+    const [van, car] = world.vehicles;
+    world.advance(1);
+    // The car is let go two metres above the roof of the van.
+    shift(car, van.x - car.x, van.spec.bodyTop - car.spec.bodyBottom + car.spec.wheelRadius + 2);
+    let worst = 0;
+    for (let i = 0; i < 400; i++) {
+      world.advance(0.01);
+      worst = Math.max(worst, overlap(car, van), overlap(van, car));
+      expect(Number.isFinite(car.x + car.y + car.angle + van.x + van.y + van.angle)).toBe(true);
+    }
+    expect(world.bumps).toBeGreaterThan(0);
+    // The wheels sink a little into the roof on impact, the body never.
+    expect(worst).toBeLessThan(0.12);
+    // And the van is still standing on the road.
+    expect(Math.abs(van.y - world.vehicles[0].spec.wheelRadius + van.spec.axleY)).toBeLessThan(0.3);
   });
 });
