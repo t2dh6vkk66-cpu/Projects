@@ -66,6 +66,8 @@ Quatre défauts propres à iOS y sont apparus, qu’aucun navigateur ne montrait
 
 L’ouverture a été enregistrée image par image dans les deux simulateurs, au premier lancement et à la relance, et sur l’iPad depuis l’icône : entre l’écran de lancement et l’écran d’accueil complet, aucune des images enregistrées ne montre autre chose.
 
+La dernière série de vérifications dans les simulateurs a fait voir trois autres défauts, qui n’avaient rien de propre à iOS. Ils sont corrigés eux aussi : au retour d’un premier test, le chantier se retrouvait onze points plus bas ; un camion en attente au bord du site avait l’arrière coupé par l’écran ; la fiche d’un pont qui cède donnait deux fois le même chiffre (« 80 kN, pour une résistance de 80 kN »). Elle a aussi montré que la vérification elle-même partait parfois trop tôt, quand l’écran de lancement couvrait encore l’écran d’accueil : elle attend maintenant de le voir à l’écran.
+
 Une différence reste visible dans le simulateur : l’écran de lancement que dessine iOS a un ciel plus vif que sa copie dans l’application, qui prend le relais un instant plus tard. Les images sont justes ; c’est iOS qui, dans le simulateur, les affiche comme si leurs couleurs étaient celles d’un écran à large gamme. Rien dans l’application n’y change quoi que ce soit, et seul un vrai appareil dira s’il en fait autant.
 
 Le reste est vérifié dans des navigateurs, par des outils qui se relancent à volonté (voir [Développement](#développement)) :

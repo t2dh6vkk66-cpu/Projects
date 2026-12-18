@@ -3,7 +3,7 @@
 Les images et les vidéos du jeu prises pendant son développement. Elles viennent de deux endroits, et **aucune d’un vrai iPad ou iPhone** :
 
 - `jeu/` et les quatre premières vidéos : le jeu piloté dans un navigateur, aux dimensions d’un iPad Pro 13 pouces et d’un iPhone ;
-- `application-ios/` et les vidéos suivantes : l’application elle-même, dans les simulateurs iOS d’Apple (iPad Pro 13 pouces et iPhone 18 Pro, iOS 27.2), sur un Mac distant.
+- `application-ios/` et la dernière vidéo : l’application elle-même, dans les simulateurs iOS d’Apple (iPad Pro 13 pouces et iPhone 18 Pro, iOS 27.2), sur un Mac distant.
 
 Plusieurs montrent un pont qui marche (niveaux 1, 4, 8, 15, 16, 17, 19, 20 et 21) : pour chercher par soi-même, mieux vaut ne pas les regarder de trop près.
 
@@ -15,15 +15,15 @@ Plusieurs montrent un pont qui marche (niveaux 1, 4, 8, 15, 16, 17, 19, 20 et 21
 | [Construction et test d’un pont](videos/construction-et-test-d-un-pont.mp4) | 29 s | Niveau 4, « Par-dessus » : le tablier posé en glissant le doigt, des barres de bois ajoutées au-dessus pour former un treillis, puis le test, la charge de chaque barre en couleurs, la sonde sur une barre et la nouvelle page du carnet. |
 | [Neige, orage et effondrement](videos/meteo-neige-orage-et-effondrement.mp4) | 58 s | Le niveau 19 sous la neige, le niveau 20 sous l’orage, puis un tablier seul qui cède. |
 | [Pont flottant sous la pluie, puis atelier libre](videos/pont-flottant-sous-la-pluie-puis-atelier-libre.mp4) | 32 s | Niveau 15, « La houle » : un pont sur flotteurs traversé sous la pluie, avec les flèches des forces. Puis la liste des niveaux et l’atelier libre, réglé sur le fleuve sous la neige. |
-| [L’application iOS : le premier niveau sur iPad](videos/application-ios-premier-niveau-sur-ipad.mp4) | 63 s | Dans le simulateur d’un iPad Pro 13 pouces : ouverture, premier niveau joué au doigt, appareil tourné dans les deux sens, passage par l’écran d’accueil de l’iPad en plein test, trois étoiles, puis fermeture et réouverture avec la progression intacte. C’est le parcours que rejoue `npm run check:ios`. |
+| [L’application iOS : le premier niveau sur iPad](videos/application-ios-premier-niveau-sur-ipad.mp4) | 77 s | Dans le simulateur d’un iPad Pro 13 pouces : ouverture, premier niveau joué au doigt, appareil tourné dans les deux sens, passage par l’écran d’accueil de l’iPad en plein test, trois étoiles, puis fermeture et réouverture avec la progression intacte. C’est le parcours que rejoue `npm run check:ios`. |
 
-Deux précisions sur la dernière vidéo. L’image y est enregistrée dans le sens de départ : pendant que l’appareil tourne, l’écran apparaît de côté, puis à l’envers. Et elle date d’avant l’affichage des charges du vert au rouge et la refonte de l’écran de lancement : pendant le test, les barres y ont encore les couleurs de la vue « Efforts ».
+Une précision sur la dernière vidéo : l’image y est enregistrée dans le sens de départ. Pendant que l’appareil tourne, l’écran apparaît donc de côté, puis à l’envers.
 
 ## Le jeu
 
 <table>
   <tr>
-    <td width="50%"><img src="jeu/charge-du-vert-au-rouge-ipad.png" alt="Le vieux pont sous le camion, un instant avant de céder"><br>Niveau 8, « Le vieux pont », un instant avant qu’il cède : chaque pièce a la couleur de sa charge. Le tablier et la plupart des diagonales sont verts ; la membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. La jauge suit la pièce la plus chargée.</td>
+    <td width="50%"><img src="jeu/charge-du-vert-au-rouge-ipad.png" alt="Le vieux pont sous le camion, à l’instant d’avant la rupture"><br>Niveau 8, « Le vieux pont », à l’instant d’avant la rupture : chaque pièce a la couleur de sa charge. Le tablier et la plupart des diagonales sont verts ; la membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. La jauge suit la pièce la plus chargée : 100 %.</td>
     <td width="50%"><img src="jeu/le-vieux-pont-renforce-ipad.png" alt="Le vieux pont renforcé par deux jambes de force"><br>Le même instant une fois le pont renforcé : deux jambes de force en acier, et plus rien de rouge.</td>
   </tr>
   <tr>
@@ -50,7 +50,7 @@ Deux précisions sur la dernière vidéo. L’image y est enregistrée dans le s
 
 ## L’application dans les simulateurs iOS
 
-Ces captures datent d’avant l’affichage des charges du vert au rouge et l’ajout de deux niveaux : pendant les tests, les barres y ont les couleurs de la vue « Efforts », et les niveaux 14, 17 et 18 qu’elles montrent portent aujourd’hui les numéros 15, 19 et 20.
+Ces captures ont été prises au fil de la dernière série de vérifications, sur plusieurs versions successives de la branche ; celles des niveaux 8 et 17 viennent des dernières.
 
 ### iPad Pro 13 pouces
 
@@ -60,28 +60,44 @@ Ces captures datent d’avant l’affichage des charges du vert au rouge et l’
     <td width="50%"><img src="application-ios/ipad-niveau-1-tablier.png" alt="Le niveau 1 avec son tablier"><br>Niveau 1 : le tablier, posé en glissant le doigt d’un ancrage à l’autre.</td>
   </tr>
   <tr>
-    <td><img src="application-ios/ipad-niveau-1-essai.png" alt="Le test du niveau 1"><br>Le test : la voiture s’engage.</td>
-    <td><img src="application-ios/ipad-niveau-1-ouvrage-parfait.png" alt="La fiche de résultat aux trois étoiles"><br>« Ouvrage parfait ! » : les trois étoiles.</td>
+    <td><img src="application-ios/ipad-niveau-1-essai.png" alt="Le test du niveau 1"><br>Le test, au ralenti : la voiture s’engage, la jauge de charge est à 14 %.</td>
+    <td><img src="application-ios/ipad-niveau-1-ouvrage-parfait.png" alt="La fiche de résultat aux trois étoiles"><br>« Ouvrage parfait ! » : les trois étoiles, et une charge maximale de 76 %.</td>
   </tr>
   <tr>
     <td><img src="application-ios/ipad-accueil-apres-relance.png" alt="L’écran d’accueil après une relance"><br>Après avoir fermé puis rouvert l’application : « Continuer », et les trois étoiles gagnées.</td>
     <td><img src="application-ios/ipad-niveau-1-portrait.png" alt="Le niveau 1, iPad tenu en hauteur" width="75%"><br>L’iPad tenu en hauteur : l’interface suit.</td>
   </tr>
   <tr>
-    <td><img src="application-ios/ipad-niveau-14-la-houle-chantier.png" alt="Le chantier de « La houle » sous la pluie"><br>« La houle » : le chantier sous la pluie, avec la houle sur le lac.</td>
-    <td><img src="application-ios/ipad-niveau-14-la-houle-essai.png" alt="Le test de « La houle »"><br>Le même niveau pendant un test : les flotteurs dans la houle.</td>
+    <td><img src="application-ios/ipad-niveau-8-le-vieux-pont-chantier.png" alt="Le chantier du niveau 8"><br>Niveau 8, « Le vieux pont » : le chantier tel qu’on le trouve. Le pont de bois est déjà là, et on ne peut rien lui retirer.</td>
+    <td><img src="application-ios/ipad-niveau-8-le-vieux-pont-charge.png" alt="Le vieux pont sous le camion"><br>Testé tel quel : la membrure basse vire au rouge au milieu, la jauge est à 96 %.</td>
   </tr>
   <tr>
-    <td><img src="application-ios/ipad-niveau-17-premiere-neige-chantier.png" alt="Le chantier de « Première neige »"><br>« Première neige » : le chantier.</td>
-    <td><img src="application-ios/ipad-niveau-17-premiere-neige-essai.png" alt="Le test de « Première neige »"><br>Le même niveau pendant un test : la neige tient sur le tablier.</td>
+    <td><img src="application-ios/ipad-niveau-8-le-vieux-pont-rupture.png" alt="La fiche « Le pont a cédé »"><br>Un instant plus tard : « Le pont a cédé », avec la pièce en cause et la raison.</td>
+    <td><img src="application-ios/ipad-niveau-8-le-vieux-pont-renforce.png" alt="Le vieux pont renforcé"><br>Le même instant avec deux jambes de force en acier : 50 %.</td>
   </tr>
   <tr>
-    <td><img src="application-ios/ipad-niveau-18-coup-de-vent-essai.png" alt="Le test de « Coup de vent » sous l’orage"><br>« Coup de vent » : l’orage, la pluie couchée par le vent.</td>
-    <td><img src="application-ios/ipad-niveau-18-coup-de-vent-eclair.png" alt="Un éclair pendant « Coup de vent »"><br>Le même niveau à l’instant d’un éclair, derrière la fiche de résultat.</td>
+    <td><img src="application-ios/ipad-niveau-17-le-croisement-chantier.png" alt="Le chantier du niveau 17"><br>Niveau 17, « Le croisement » : un camion et un drapeau sur chaque rive.</td>
+    <td><img src="application-ios/ipad-niveau-17-le-croisement-essai.png" alt="Les deux camions se croisent"><br>Les deux camions se croisent au milieu du pont.</td>
   </tr>
   <tr>
+    <td><img src="application-ios/ipad-niveau-17-le-croisement-efforts.png" alt="Le croisement, vue Efforts"><br>Le même instant dans la vue « Efforts ».</td>
+    <td><img src="application-ios/ipad-niveau-15-la-houle-chantier.png" alt="Le chantier du niveau 15 sous la pluie"><br>Niveau 15, « La houle » : le chantier sous la pluie, avec la houle sur le lac.</td>
+  </tr>
+  <tr>
+    <td><img src="application-ios/ipad-niveau-15-la-houle-essai.png" alt="Le test du niveau 15"><br>Le même niveau pendant un test : les flotteurs dans la houle.</td>
+    <td><img src="application-ios/ipad-niveau-19-premiere-neige-chantier.png" alt="Le chantier du niveau 19 sous la neige"><br>Niveau 19, « Première neige » : le chantier.</td>
+  </tr>
+  <tr>
+    <td><img src="application-ios/ipad-niveau-19-premiere-neige-essai.png" alt="Le test du niveau 19"><br>Le même niveau pendant un test : la neige pèse sur le tablier, la jauge est à 79 %.</td>
+    <td><img src="application-ios/ipad-niveau-20-coup-de-vent-essai.png" alt="Le test du niveau 20 sous l’orage"><br>Niveau 20, « Coup de vent » : l’orage, la pluie couchée par le vent.</td>
+  </tr>
+  <tr>
+    <td><img src="application-ios/ipad-niveau-20-coup-de-vent-eclair.png" alt="Un éclair pendant le niveau 20"><br>Le même test à l’instant d’un éclair.</td>
     <td><img src="application-ios/ipad-icone.jpg" alt="L’icône de l’application sur l’écran d’accueil de l’iPad"><br>L’icône et le nom de l’application, « Ponts », sur l’écran d’accueil de l’iPad. « CheckUITests-R… » est l’outil de test : il ne fait pas partie de l’application.</td>
+  </tr>
+  <tr>
     <td><img src="application-ios/ipad-ecran-de-lancement.png" alt="L’écran de lancement sur iPad"><br>L’écran de lancement : le ciel de l’écran d’accueil et l’emblème, le temps que le jeu se charge.</td>
+    <td></td>
   </tr>
 </table>
 
@@ -92,10 +108,14 @@ Ces captures datent d’avant l’affichage des charges du vert au rouge et l’
     <td width="25%"><img src="application-ios/iphone-accueil.png" alt="L’écran d’accueil sur iPhone"><br>Le premier lancement.</td>
     <td width="25%"><img src="application-ios/iphone-niveau-1-tablier.png" alt="Le niveau 1 sur iPhone"><br>Niveau 1 : le tablier posé.</td>
     <td width="25%"><img src="application-ios/iphone-niveau-1-ouvrage-parfait.png" alt="La fiche de résultat sur iPhone"><br>« Ouvrage parfait ! »</td>
-    <td width="25%"><img src="application-ios/iphone-icone.jpg" alt="L’icône de l’application sur l’écran d’accueil de l’iPhone"><br>L’icône, « Ponts », à côté de l’outil de test.</td>
+    <td width="25%"><img src="application-ios/iphone-niveau-8-le-vieux-pont-charge.png" alt="Le vieux pont sur iPhone"><br>Niveau 8 : le vieux pont sous le camion, à 96 %.</td>
   </tr>
   <tr>
     <td colspan="3"><img src="application-ios/iphone-niveau-1-paysage.png" alt="Le niveau 1, iPhone tenu en largeur"><br>L’iPhone tenu en largeur.</td>
+    <td><img src="application-ios/iphone-icone.jpg" alt="L’icône de l’application sur l’écran d’accueil de l’iPhone"><br>L’icône, « Ponts », à côté de l’outil de test.</td>
+  </tr>
+  <tr>
+    <td colspan="3"><img src="application-ios/iphone-niveau-17-le-croisement-essai-paysage.png" alt="Le croisement, iPhone tenu en largeur"><br>Niveau 17 : les deux camions se croisent.</td>
     <td><img src="application-ios/iphone-ecran-de-lancement.png" alt="L’écran de lancement sur iPhone"><br>L’écran de lancement.</td>
   </tr>
 </table>
