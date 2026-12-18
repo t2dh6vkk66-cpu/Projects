@@ -56,6 +56,7 @@ describe('figures shown to the player', () => {
     expect(kilonewtons(5300)).toBe(`5,3${NBSP}kN`);
     expect(tonnes(1200)).toBe(`1,2${NBSP}t`);
     expect(euros(24818)).toBe(`24${NBSP}818${NBSP}€`);
+    expect([0, 800, 999.6, 1900, 100000, 1234567].map(euros)).toEqual([`0${NBSP}€`, `800${NBSP}€`, `1${NBSP}000${NBSP}€`, `1${NBSP}900${NBSP}€`, `100${NBSP}000${NBSP}€`, `1${NBSP}234${NBSP}567${NBSP}€`]);
     for (const mat of MATERIAL_LIST) expect(length(mat.maxLength)).not.toMatch(/\./);
   });
 });

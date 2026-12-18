@@ -59,6 +59,30 @@ Avec un identifiant Apple gratuit, l’application fonctionne sept jours ; il su
 
 Après chaque modification du jeu : `npm run ios:sync`, puis ▶ dans Xcode.
 
+### L’installer sans Mac, par TestFlight
+
+TestFlight est l’application d’Apple pour essayer une application avant sa sortie. Elle demande le programme pour développeurs d’Apple (99 € par an). La compilation se fait sur un Mac distant, et tout le reste se règle dans un navigateur : l’iPad suffit.
+
+Une fois pour toutes :
+
+1. S’inscrire au programme, comme particulier, avec l’application *Apple Developer* de l’iPad. Apple valide l’inscription en un ou deux jours.
+2. Déclarer l’identifiant de l’application : sur [developer.apple.com/account](https://developer.apple.com/account), *Certificates, Identifiers & Profiles* → *Identifiers* → **+** → *App IDs* → *App*, avec le *Bundle ID* `com.hteisseire.atelierdesponts` (*Explicit*).
+3. Créer la fiche de l’application : sur [appstoreconnect.apple.com](https://appstoreconnect.apple.com), *Apps* → **+** → *New App* : plateforme iOS, un nom encore libre sur l’App Store, le français comme langue principale, le *Bundle ID* de l’étape 2, et un *SKU* au choix, par exemple `atelier-des-ponts`.
+4. Créer une clé d’accès : dans App Store Connect, *Users and Access* → *Integrations* → *App Store Connect API* → *Team Keys* → **+**, avec le rôle **Admin** : Apple refuse de signer pour tout autre rôle. Télécharger le fichier `AuthKey_….p8`, qu’Apple ne propose qu’une fois, et noter le *Key ID* de la clé et l’*Issuer ID* affiché au-dessus de la liste.
+5. Relever l’identifiant de l’équipe (*Team ID*, dix caractères) : sur developer.apple.com/account, *Membership details*.
+6. Confier ces quatre valeurs à la machine qui compile, comme secrets : `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` (le contenu du fichier `.p8`, collé tel quel) et `APPLE_TEAM_ID`. Pour un agent Cursor : Dashboard → Cloud Agents → Secrets.
+
+Puis, à chaque version, sur un Mac qui a Xcode, Node.js 24 et ces quatre variables :
+
+```bash
+npm ci
+npm run ios:testflight
+```
+
+Le script demande d’abord à Apple, en quelques secondes, si la clé est acceptée et si la fiche existe. Il construit ensuite le jeu, compile l’application sans la signer, laisse Apple la signer à l’export avec le certificat de distribution qu’Apple garde pour l’équipe, la fait valider, puis l’envoie. Rien n’est installé dans un trousseau, et le fichier de la clé est effacé à la fin. Deux variantes : `npm run ios:testflight -- --no-upload` s’arrête après la validation d’Apple, et `-- --archive-only` ne demande aucun compte : elle prouve seulement que la version de distribution compile.
+
+Un quart d’heure après l’envoi, la version apparaît dans App Store Connect, à l’onglet *TestFlight* de l’application. La première fois, y créer un groupe dans *Internal Testing* et s’y ajouter comme testeur. Sur l’iPad, installer l’application *TestFlight* depuis l’App Store et s’y connecter avec le même identifiant Apple : « Ponts » y est proposé. Une version reste valable 90 jours.
+
 ### Android
 
 `npm install @capacitor/android`, `npx cap add android`, puis `npx cap sync android` : le même code donne une application Android. Rien d’autre n’est à changer, mais cela n’a pas été essayé.

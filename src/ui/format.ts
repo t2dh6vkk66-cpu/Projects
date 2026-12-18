@@ -4,8 +4,9 @@ import type { BreakMode, FailReason } from '../sim/types';
 /** A plain no-break space: the game's typeface has no narrow one. */
 const NBSP = '\u00a0';
 
+/** Thousands are grouped here rather than by the system: the same on every device, whatever its locale data. */
 export function euros(n: number): string {
-  return Math.round(n).toLocaleString('fr-FR').replace(/\s/g, NBSP) + NBSP + '€';
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, NBSP) + NBSP + '€';
 }
 
 export function metres(n: number): string {
