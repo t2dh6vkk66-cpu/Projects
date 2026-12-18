@@ -41,7 +41,7 @@ Ce que ces outils ne peuvent pas dire : si Xcode compile le projet du premier co
 Il faut un Mac avec Xcode 16 ou plus récent (gratuit sur le Mac App Store, dont la version courante convient), [Node.js 24](https://nodejs.org) ou plus récent, un câble, et un identifiant Apple. L’iPad doit être sous iPadOS 16 ou plus récent. Au premier lancement, Xcode propose de télécharger la plateforme iOS : il faut accepter, et compter plusieurs gigaoctets.
 
 ```bash
-git clone https://origin.cursor.com/h-teisseire/tmp-df54d1206d244506.git atelier-des-ponts
+git clone https://origin.cursor.com/h-teisseire/atelier-des-ponts.git
 cd atelier-des-ponts
 git checkout cursor/bridge-builder-game-0bee
 npm install
