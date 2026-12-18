@@ -198,6 +198,12 @@ export function drawVehicle(ctx: Ctx, cam: View, v: Vehicle): void {
 /** How much smaller a vehicle on the far lane is drawn, and the veil of air that lies in front of it. */
 const FAR_SCALE = 0.9;
 const FAR_HAZE = 'rgba(208, 226, 242, 0.22)';
+/**
+ * The far vehicle is painted on a picture of its own, never wider than this many pixels: zoomed in
+ * closer than that, the picture is enlarged instead. A phone or a tablet has no memory to spare for
+ * a second screenful, and iOS gives up on a canvas of more than sixteen million pixels.
+ */
+const FAR_LAYER_MAX = 2048;
 let farLayer: HTMLCanvasElement | null = null;
 
 /**
@@ -209,9 +215,11 @@ let farLayer: HTMLCanvasElement | null = null;
 export function drawFarVehicle(ctx: Ctx, cam: View, v: Vehicle): void {
   const spec = v.spec;
   const s = cam.scale * FAR_SCALE;
-  // Pixels of the canvas per point of the screen.
-  const density = ctx.getTransform().a;
-  const half = (spec.length / 2 + spec.bodyTop - spec.bodyBottom + 0.6) * s;
+  // Half the side of a square that holds the vehicle however it is tilted, wheels at the end of
+  // their travel included, in points of the screen.
+  const half = (v.reach + 0.5) * s;
+  // Pixels per point: those of the screen, or fewer when the view is zoomed in very close.
+  const density = Math.min(ctx.getTransform().a, FAR_LAYER_MAX / (2 * half));
   const size = Math.ceil(2 * half * density);
   const layer = (farLayer ??= document.createElement('canvas'));
   if (layer.width < size || layer.height < size) {
@@ -221,7 +229,7 @@ export function drawFarVehicle(ctx: Ctx, cam: View, v: Vehicle): void {
   const lc = layer.getContext('2d')!;
   lc.setTransform(1, 0, 0, 1, 0, 0);
   lc.globalCompositeOperation = 'source-over';
-  lc.clearRect(0, 0, layer.width, layer.height);
+  lc.clearRect(0, 0, size, size);
   lc.setTransform(density, 0, 0, density, 0, 0);
   drawVehicle(lc, { scale: s, sx: (x) => half + (x - v.x) * s, sy: (y) => half - (y - v.y) * s }, v);
   lc.globalCompositeOperation = 'source-atop';
@@ -231,7 +239,7 @@ export function drawFarVehicle(ctx: Ctx, cam: View, v: Vehicle): void {
   const foot = (spec.axleY - spec.wheelRadius) * (1 - FAR_SCALE);
   const x = cam.sx(v.x - Math.sin(v.angle) * foot) - half;
   const y = cam.sy(v.y + Math.cos(v.angle) * foot) - half;
-  ctx.drawImage(layer, 0, 0, size, size, x, y, size / density, size / density);
+  ctx.drawImage(layer, 0, 0, size, size, x, y, 2 * half, 2 * half);
 }
 
 /**
