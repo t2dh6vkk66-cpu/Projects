@@ -1278,6 +1278,8 @@ dd.with-icon {
 .checks li small {
   color: var(--ink-soft);
   font-weight: 600;
+  /* The aside in brackets goes to the next line whole, never cut in two. */
+  white-space: nowrap;
 }
 
 .checks li em {
@@ -1305,6 +1307,8 @@ dd.with-icon {
   background: var(--well);
   display: flex;
   flex-direction: column;
+  /* Figures on one line across the row, even when a label next door takes two. */
+  justify-content: space-between;
 }
 
 .stats span {
