@@ -1,0 +1,170 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 60;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		C4EC00012F10000000A1B2C3 /* GameCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4EC00022F10000000A1B2C3 /* GameCheck.swift */; };
+		C4EC000B2F10000000A1B2C3 /* Anchors.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4EC000C2F10000000A1B2C3 /* Anchors.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		C4EC00022F10000000A1B2C3 /* GameCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCheck.swift; sourceTree = "<group>"; };
+		C4EC000C2F10000000A1B2C3 /* Anchors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Anchors.swift; sourceTree = "<group>"; };
+		C4EC00032F10000000A1B2C3 /* CheckUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CheckUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C4EC00042F10000000A1B2C3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		C4EC00052F10000000A1B2C3 = {
+			isa = PBXGroup;
+			children = (
+				C4EC00062F10000000A1B2C3 /* CheckUITests */,
+				C4EC00072F10000000A1B2C3 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C4EC00062F10000000A1B2C3 /* CheckUITests */ = {
+			isa = PBXGroup;
+			children = (
+				C4EC00022F10000000A1B2C3 /* GameCheck.swift */,
+				C4EC000C2F10000000A1B2C3 /* Anchors.swift */,
+			);
+			path = CheckUITests;
+			sourceTree = "<group>";
+		};
+		C4EC00072F10000000A1B2C3 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C4EC00032F10000000A1B2C3 /* CheckUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C4EC00082F10000000A1B2C3 /* CheckUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C4EC00102F10000000A1B2C3 /* Build configuration list for PBXNativeTarget "CheckUITests" */;
+			buildPhases = (
+				C4EC00092F10000000A1B2C3 /* Sources */,
+				C4EC00042F10000000A1B2C3 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CheckUITests;
+			productName = CheckUITests;
+			productReference = C4EC00032F10000000A1B2C3 /* CheckUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		C4EC000A2F10000000A1B2C3 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					C4EC00082F10000000A1B2C3 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+				};
+			};
+			buildConfigurationList = C4EC000D2F10000000A1B2C3 /* Build configuration list for PBXProject "Check" */;
+			compatibilityVersion = "Xcode 15.3";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = C4EC00052F10000000A1B2C3;
+			productRefGroup = C4EC00072F10000000A1B2C3 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C4EC00082F10000000A1B2C3 /* CheckUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C4EC00092F10000000A1B2C3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C4EC00012F10000000A1B2C3 /* GameCheck.swift in Sources */,
+				C4EC000B2F10000000A1B2C3 /* Anchors.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		C4EC000E2F10000000A1B2C3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		C4EC000F2F10000000A1B2C3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hteisseire.atelierdesponts.check;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C4EC000D2F10000000A1B2C3 /* Build configuration list for PBXProject "Check" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C4EC000E2F10000000A1B2C3 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C4EC00102F10000000A1B2C3 /* Build configuration list for PBXNativeTarget "CheckUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C4EC000F2F10000000A1B2C3 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = C4EC000A2F10000000A1B2C3 /* Project object */;
+}
