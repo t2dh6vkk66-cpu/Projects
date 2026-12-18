@@ -16,7 +16,7 @@ Plusieurs montrent un pont qui marche (niveaux 1, 4, 14, 15, 17 et 18) : pour ch
 | [Pont flottant sous la pluie, puis atelier libre](videos/pont-flottant-sous-la-pluie-puis-atelier-libre.mp4) | 32 s | Niveau 14, « La houle » : un pont sur flotteurs traversé sous la pluie. Puis la liste des niveaux et l’atelier libre, réglé sur le fleuve sous la neige. |
 | [L’application iOS : le premier niveau sur iPad](videos/application-ios-premier-niveau-sur-ipad.mp4) | 63 s | Dans le simulateur d’un iPad Pro 13 pouces : ouverture, premier niveau joué au doigt, appareil tourné dans les deux sens, passage par l’écran d’accueil de l’iPad en plein test, trois étoiles, puis fermeture et réouverture avec la progression intacte. C’est le parcours que rejoue `npm run check:ios`. |
 
-Deux précisions sur la dernière vidéo. L’image y est enregistrée dans le sens de départ : pendant que l’appareil tourne, l’écran apparaît de côté, puis à l’envers. Et elle date d’avant la refonte de l’écran de lancement.
+Deux précisions sur la dernière vidéo. L’image y est enregistrée dans le sens de départ : pendant que l’appareil tourne, l’écran apparaît de côté, puis à l’envers. Et elle date d’avant la refonte de l’écran de lancement, que montrent deux captures plus bas.
 
 ## Le jeu
 
@@ -66,7 +66,7 @@ Deux précisions sur la dernière vidéo. L’image y est enregistrée dans le s
   </tr>
   <tr>
     <td><img src="application-ios/ipad-icone.jpg" alt="L’icône de l’application sur l’écran d’accueil de l’iPad"><br>L’icône et le nom de l’application, « Ponts », sur l’écran d’accueil de l’iPad. « CheckUITests-R… » est l’outil de test : il ne fait pas partie de l’application.</td>
-    <td></td>
+    <td><img src="application-ios/ipad-ecran-de-lancement.png" alt="L’écran de lancement sur iPad"><br>L’écran de lancement : le ciel de l’écran d’accueil et l’emblème, le temps que le jeu se charge.</td>
   </tr>
 </table>
 
@@ -80,6 +80,7 @@ Deux précisions sur la dernière vidéo. L’image y est enregistrée dans le s
     <td width="25%"><img src="application-ios/iphone-icone.jpg" alt="L’icône de l’application sur l’écran d’accueil de l’iPhone"><br>L’icône, « Ponts », à côté de l’outil de test.</td>
   </tr>
   <tr>
-    <td colspan="4"><img src="application-ios/iphone-niveau-1-paysage.png" alt="Le niveau 1, iPhone tenu en largeur" width="60%"><br>L’iPhone tenu en largeur.</td>
+    <td colspan="3"><img src="application-ios/iphone-niveau-1-paysage.png" alt="Le niveau 1, iPhone tenu en largeur"><br>L’iPhone tenu en largeur.</td>
+    <td><img src="application-ios/iphone-ecran-de-lancement.png" alt="L’écran de lancement sur iPhone"><br>L’écran de lancement.</td>
   </tr>
 </table>

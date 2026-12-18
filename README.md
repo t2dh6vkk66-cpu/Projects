@@ -41,7 +41,7 @@ Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://
 
 ### Ce qui a été vérifié, et ce qui ne l’a pas été
 
-Le projet Xcode a été généré sur Linux, puis compilé sur un Mac (macOS 26, Xcode 27.2) : il compile du premier coup, pour le simulateur comme en version de distribution, sans avertissement dans ses propres fichiers. C’est le modèle standard de Capacitor 9, avec l’icône, l’écran de lancement et quelques réglages ; aucun code Swift n’a été modifié.
+Le projet Xcode a été généré sur Linux, puis compilé sur un Mac (macOS 26, Xcode 27.2) : il compile du premier coup, pour le simulateur comme en version de distribution, sans avertissement dans ses propres fichiers. C’est le modèle standard de Capacitor 9, avec l’icône, l’écran de lancement et quelques réglages. Un seul fichier Swift s’en écarte, `CapacitorView.swift`, pour l’ouverture de l’application (voir plus bas).
 
 L’application a ensuite tourné dans les simulateurs d’un iPad Pro 13 pouces et d’un iPhone, sous iOS 27.2. `npm run check:ios` y rejoue le premier niveau à chaque fois qu’on le lance :
 
@@ -51,18 +51,28 @@ L’application a ensuite tourné dans les simulateurs d’un iPad Pro 13 pouces
 - l’appareil tourne dans les deux sens, l’interface suit et le chantier est redessiné ;
 - un appui long ne sélectionne rien, un double appui ne zoome pas, un glissement depuis le bord de l’écran ne quitte pas le niveau.
 
-C’est là qu’est apparu le premier défaut propre à iOS : un écran noir à l’ouverture. iOS dessine lui-même l’écran de lancement et y renonce quand une de ses images dépasse 25 Mo une fois décodée ; celle de Capacitor en pesait 30. L’écran de lancement est maintenant fait de deux petites images, une bande de ciel étirée sur tout l’écran et l’emblème au milieu, et un test surveille leur taille.
+Quatre défauts propres à iOS y sont apparus, qu’aucun navigateur ne montrait. Ils sont corrigés :
+
+- **Un écran noir à l’ouverture.** iOS dessine lui-même l’écran de lancement et y renonce quand une de ses images dépasse 25 Mo une fois décodée ; celle de Capacitor en pesait 30. L’écran de lancement est maintenant fait de deux petites images, une bande de ciel étirée sur tout l’écran et l’emblème au milieu, et un test surveille leur taille.
+- **Un ciel nu pendant un cinquième de seconde.** Entre l’écran de lancement d’iOS et la copie qu’en montre l’application, on voyait le fond de l’application, sans dégradé ni emblème. L’application pose maintenant cette copie dès sa première image : c’est le rôle de `CapacitorView.swift`.
+- **Sur iPhone, un écran d’accueil qui sautait.** Au premier lancement, la carte d’accueil apparaissait 62 points trop haut, sous la caméra, puis descendait à sa place. iOS n’indique en effet à la page les marges de l’écran qu’après son premier affichage. L’écran de lancement attend désormais que l’écran d’accueil soit dessiné avec ces marges.
+- **Un bouton pressé malgré soi.** Un doigt posé un instant sur un bouton, puis glissé ailleurs avant d’être levé, activait quand même le bouton. Il le lâche maintenant, comme le fait un bouton d’iOS.
+
+L’ouverture a été enregistrée image par image dans les deux simulateurs, au premier lancement et à la relance, et sur l’iPad depuis l’icône : entre l’écran de lancement et l’écran d’accueil complet, aucune des images enregistrées ne montre autre chose.
+
+Une différence reste visible dans le simulateur : l’écran de lancement que dessine iOS a un ciel plus vif que sa copie dans l’application, qui prend le relais un instant plus tard. Les images sont justes ; c’est iOS qui, dans le simulateur, les affiche comme si leurs couleurs étaient celles d’un écran à large gamme. Rien dans l’application n’y change quoi que ce soit, et seul un vrai appareil dira s’il en fait autant.
 
 Le reste est vérifié dans des navigateurs, par des outils qui se relancent à volonté (voir [Développement](#développement)) :
 
 - les 22 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
 - chaque écran, chaque panneau et chaque niveau (1 194 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ;
-- la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, démarrage même si le système ne répond pas.
+- la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, écran de lancement levé une seule fois et sur un écran déjà dessiné, démarrage même si le système ne répond pas.
 
 Ce qui n’a pas été vérifié :
 
 - **le jeu n’a encore tourné sur aucun vrai iPad ni iPhone.** Un simulateur ne dit rien de la fluidité, du son ni des vibrations, et le doigt y est simulé ;
-- la signature et l’envoi à TestFlight n’ont jamais été exécutés : il y faut un compte de développeur Apple. Tout ce qui les précède l’a été, jusqu’à l’archive de distribution.
+- la signature et l’envoi à TestFlight n’ont jamais été exécutés : il y faut un compte de développeur Apple. Tout ce qui les précède l’a été, jusqu’à l’archive de distribution ;
+- les couleurs de l’écran de lancement sur un vrai appareil (voir plus haut), et l’ouverture sur un appareil à bouton principal, dont l’écran n’a pas de marges : l’écran de lancement y reste un quart de seconde de plus.
 
 ### L’installer sur un iPad depuis un Mac
 
@@ -159,7 +169,9 @@ Une quatrième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple
 npm run check:ios      # compile l'application, l'installe dans les simulateurs d'un iPad et d'un iPhone, et y joue le premier niveau
 ```
 
-Elle laisse une capture de chaque étape dans `build/ios/check/`. Le test est dans `ios/Check`, un projet Xcode à part qui pilote l’application installée : celui de Capacitor reste tel quel.
+Elle laisse une capture de chaque étape dans `build/ios/check/`. Le test est dans `ios/Check`, un projet Xcode à part qui pilote l’application installée : celui de Capacitor reste tel quel. Il lui faut des simulateurs sous iOS 17 ou plus récent.
+
+Sur un Mac loué, qui n’a pas de sortie son, le service audio du Mac se bloque parfois et fige l’application dix secondes à chaque ouverture. La vérification s’en aperçoit et donne la commande qui le relance (`sudo killall coreaudiod`).
 
 Outils de mise au point, dans `scripts/` :
 
