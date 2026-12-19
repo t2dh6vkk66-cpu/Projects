@@ -288,8 +288,9 @@ export const THEMES: Record<ThemeId, Theme> = {
     soilTop: '#8a6a48',
     soilBottom: '#4a382a',
     strata: 'rgba(40, 26, 16, 0.16)',
-    backdrop: '#9aa79a',
-    backdropEdge: '#76877a',
+    // Bare rock, warmer and lighter than the hills behind it: a crag has to stand out from them.
+    backdrop: '#b9ad98',
+    backdropEdge: '#86795f',
     waterTop: 'rgba(86, 150, 150, 0.74)',
     waterBottom: 'rgba(22, 66, 78, 0.92)',
     waterLine: 'rgba(236, 248, 244, 0.95)',
@@ -319,8 +320,9 @@ export const THEMES: Record<ThemeId, Theme> = {
     soilTop: '#57495a',
     soilBottom: '#27203a',
     strata: 'rgba(10, 8, 24, 0.22)',
-    backdrop: '#5f5e80',
-    backdropEdge: '#454465',
+    // Rock that still catches the last light, against hills already in the blue of the evening.
+    backdrop: '#9a8b92',
+    backdropEdge: '#4b4058',
     waterTop: 'rgba(66, 84, 140, 0.72)',
     waterBottom: 'rgba(14, 20, 60, 0.92)',
     waterLine: 'rgba(255, 220, 200, 0.9)',

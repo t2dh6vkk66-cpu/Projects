@@ -172,7 +172,7 @@ export class Game {
   private fitted = false;
   private zoomFloor = Infinity;
   /** While set, the camera tracks a vehicle that starts off-screen, until it reaches its usual framing. */
-  private follow: { home: number; lead: number } | null = null;
+  private follow: { home: number; lead: number; scale?: number } | null = null;
   /** A sheet (brief, hints, result) is shown over the picture. */
   private covered = false;
   /** Set once the camera has left its framing to go with the last vehicle: where to come back to. */
@@ -281,6 +281,13 @@ export class Game {
     const cam = this.camera;
     const full = cam.framing(view, this.insets);
     this.zoomFloor = full.scale * 0.9;
+    // A long course is as wide as the screen and a fraction of its height: what is left over goes
+    // to the sky rather than to the ground under the road, two thirds to one.
+    if (this.level.course) {
+      const free = cam.height - this.insets.top - this.insets.bottom;
+      const spare = free / full.scale - (view.maxY - view.minY);
+      if (spare > 0) full.cy += spare / 6;
+    }
     if (cam.height <= cam.width || full.scale >= 24) return full;
     // Held upright, the whole site would be tiny: frame the bridge and the
     // finish flag if they fit comfortably, the bridge alone on a phone.
@@ -360,22 +367,42 @@ export class Game {
       if (v.startTime < this.world!.vehicles[lead].startTime) lead = i;
     });
     const first = this.world.vehicles[lead];
-    if (first && this.camera.sx(first.x) < 40 && first.dir === 1) {
-      // The convoy waits out of the picture: the view goes and fetches it (in a glide, and in height
-      // too: see `stepSim`), comes back with it, and is put back where it was when the test stops.
-      this.follow = { home: this.camera.cx, lead };
+    const closer = first && first.dir === 1 ? this.closeUpScale() : 0;
+    if (first && first.dir === 1 && (closer > 0 || this.camera.sx(first.x) < 40)) {
+      // The convoy waits out of the picture, or is too small to read on a long course seen whole:
+      // the view goes to it (in a glide, in height too, and closing in: see `stepSim`), goes with
+      // it, and is put back where it was when the test stops.
+      this.follow = { home: closer > 0 ? Infinity : this.camera.cx, lead, scale: closer || undefined };
       this.chase = { home: this.camera.cx, homeY: this.camera.cy, homeScale: this.camera.scale };
     }
+  }
+
+  /**
+   * The scale at which a test is watched when the whole of a long course is on the screen: close
+   * enough to read the vehicles and the colours of the pieces under them (on a phone, a car on a
+   * hundred metres of road is a dozen points long). 0 when the view is to stay as it is: a site
+   * that is not a long course, a view the player has already brought closer, or a level where
+   * things happen away from the convoy (boulders, boats), which only the whole site shows.
+   */
+  private closeUpScale(): number {
+    const { level, camera: cam } = this;
+    if (!level.course || level.sandbox || level.attacks?.length || 'boats' in level) return 0;
+    // Nor where vehicles come from both ends: no one convoy is the one to go with.
+    if (level.vehicles.some((v) => v.dir === -1)) return 0;
+    const whole = this.zoomFloor / 0.9;
+    if (!isFinite(whole) || cam.scale > whole * 1.05) return 0;
+    // Thirty metres of road across the free width, and never closer than 22 px per metre.
+    const want = Math.min(22, (cam.width - this.insets.left - this.insets.right) / 30);
+    return whole < want * 0.8 ? want : 0;
   }
 
   /** Back to the drawing board. */
   stopTest(): void {
     if (this.chase) {
+      this.camera.cx = this.chase.home;
       this.camera.cy = this.chase.homeY;
       this.camera.scale = this.chase.homeScale;
-    }
-    if (this.follow) this.camera.cx = this.follow.home;
-    else if (this.chase) this.camera.cx = this.chase.home;
+    } else if (this.follow) this.camera.cx = this.follow.home;
     this.follow = null;
     this.chase = null;
     this.world = null;
@@ -934,6 +961,9 @@ export class Game {
       // where the player was looking. A fifth of the way each frame: there in a third of a second.
       const cam = this.camera;
       const v = world.vehicles[this.follow.lead];
+      // Closing in on a long course seen whole: an eighth of the way each frame.
+      const closer = this.follow.scale;
+      if (closer) cam.scale += (closer - cam.scale) * 0.12;
       const target = Math.min(this.follow.home, v.x + (0.3 * cam.width) / cam.scale);
       cam.cx += (target - cam.cx) * 0.2;
       // In height, the leader is kept in the middle of the free part of the screen.
@@ -943,7 +973,13 @@ export class Game {
       const low = this.insets.top + 0.7 * height;
       const off = at < high ? at - high : at > low ? at - low : 0;
       if (off !== 0) cam.cy -= (off / cam.scale) * 0.2;
-      if (target === this.follow.home && Math.abs(cam.cx - target) * cam.scale < 0.5) {
+      if (closer) {
+        // Close enough, and on the leader: from here the view keeps the whole convoy, as on any course.
+        if (Math.abs(closer - cam.scale) < 0.05 && Math.abs(cam.cx - target) * cam.scale < 0.5) {
+          cam.scale = closer;
+          this.follow = null;
+        }
+      } else if (target === this.follow.home && Math.abs(cam.cx - target) * cam.scale < 0.5) {
         cam.cx = target;
         this.follow = null;
       }
@@ -1351,7 +1387,7 @@ export class Game {
       for (const v of this.preview.vehicles) if (v.dir === -1) drawFarVehicle(ctx, cam, v);
       for (const v of this.preview.vehicles) if (v.dir !== -1) drawVehicle(ctx, cam, v);
       this.drawVehicleTags(ctx);
-      this.siege?.drawPlan(ctx, cam, this.clock, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui);
+      this.siege?.drawPlan(ctx, cam, this.clock, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui, this.insets);
       this.drawGesture(ctx);
     }
     this.portView?.drawPlane(ctx, cam, world, now, this.clock, wind, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui);
@@ -1486,12 +1522,18 @@ export class Game {
     const r = Math.max(1.1, Math.min(2.4, cam.scale * 0.055));
     ctx.fillStyle = this.scenery.theme.stars ? 'rgba(255, 255, 255, 0.34)' : 'rgba(20, 40, 70, 0.3)';
     ctx.beginPath();
+    // Seen from far, a long site shows thousands of points a pixel or two across: squares then,
+    // which cost a fraction of what as many circles do and cannot be told from them.
+    const square = r < 1.6;
     for (let i = 0; i < pts.length; i += 2) {
       const x = cam.sx(pts[i]);
       const y = cam.sy(pts[i + 1]);
       if (x < -4 || y < -4 || x > cam.width + 4 || y > cam.height + 4) continue;
-      ctx.moveTo(x + r, y);
-      ctx.arc(x, y, r, 0, Math.PI * 2);
+      if (square) ctx.rect(x - r, y - r, 2 * r, 2 * r);
+      else {
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+      }
     }
     ctx.fill();
     if (g?.kind === 'draw') {

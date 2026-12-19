@@ -270,6 +270,9 @@ export interface Mirror {
   ink: [number, number, number];
 }
 
+/** How deep under the surface a reflection is still seen, m: it fades out from the surface down to there. */
+const REFLECTION_DEPTH = 7;
+
 /**
  * The reflection of the bridge, of the vehicles and of the lights in the water. The caller clips
  * the drawing to the water. The image is upside down under the surface, fades with depth, and
@@ -286,7 +289,7 @@ export function drawReflections(ctx: Ctx, cam: Camera, outline: Outline, vehicle
 
   // One gradient does the fading for everything that reflects.
   const [r, g, b] = mirror.ink;
-  const fade = ctx.createLinearGradient(0, surface, 0, surface + 7 * s);
+  const fade = ctx.createLinearGradient(0, surface, 0, surface + REFLECTION_DEPTH * s);
   fade.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.34)`);
   fade.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, 0.14)`);
   fade.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
@@ -306,6 +309,8 @@ export function drawReflections(ctx: Ctx, cam: Camera, outline: Outline, vehicle
     if ((sx1 < -30 && sx2 < -30) || (sx1 > w + 30 && sx2 > w + 30)) continue;
     const depth1 = Math.max(0, y1 - mirror.level);
     const depth2 = Math.max(0, y2 - mirror.level);
+    // What stands higher above the water than the reflection fades out would be drawn at no opacity at all.
+    if (Math.min(depth1, depth2) >= REFLECTION_DEPTH) continue;
     if (cam.sy(mirror.level - Math.min(depth1, depth2)) > h + 20) continue;
     // In pieces short enough to sway.
     const pieces = Math.max(1, Math.min(6, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 0.9)));

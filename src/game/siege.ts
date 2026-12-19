@@ -1,5 +1,5 @@
 import { sfx } from '../audio/sfx';
-import type { LevelDef } from '../data/level-types';
+import { finishX, type LevelDef } from '../data/level-types';
 import { haptic } from '../native';
 import { firstHit, type Landing } from '../sim/forecast';
 import { flightAt, touchesVehicle } from '../sim/projectiles';
@@ -289,28 +289,36 @@ export class Siege {
   }
 
   /** The plan of the bombardment, over the bridge being drawn. */
-  drawPlan(ctx: Ctx, cam: Camera, clock: number, pill: Pill, ui: number): void {
+  drawPlan(ctx: Ctx, cam: Camera, clock: number, pill: Pill, ui: number, free: { top: number; bottom: number }): void {
     for (const shot of this.shots) {
       for (const g of shot.ghosts ?? shot.was ?? []) this.outline(ctx, cam, g, g.index === shot.victim);
     }
-    // Labels that would lie on top of one another, when boulders land close together or the
-    // view is far out, are stacked: each goes above the ones already placed near it.
-    const placed: { x: number; y: number; half: number }[] = [];
+    // What a label must not lie on: the anchors of the site and the finish flag, then the labels
+    // already placed. Each is a box on the screen, by its centre and its half sizes.
+    const taken: { x: number; y: number; half: number; tall: number }[] = this.level.anchors.map((a) => ({ x: cam.sx(a.x), y: cam.sy(a.y), half: 10 * ui, tall: 10 * ui }));
+    const flag = finishX(this.level);
+    taken.push({ x: cam.sx(flag) + 0.4 * cam.scale, y: cam.sy(this.terrain.groundY(flag) + 1.6), half: 0.9 * cam.scale, tall: 1.1 * cam.scale });
+    const high = 12 * ui;
     this.shots.forEach((shot, i) => {
       this.dots(ctx, cam, shot.arc, 0, clock, 1);
       this.mark(ctx, cam, shot, clock);
       const { landing } = shot;
+      const x = cam.sx(landing.x);
+      const top = cam.sy(landing.y + shot.attack.radius);
+      // A label says where and when: with its landing place out of the view, it would say it of nowhere.
+      if (x < -8 || x > cam.width + 8 || top < 0 || top > cam.height + 8) return;
       const what = shot.victim >= 0 ? ' · touche le convoi' : '';
       const label = `${this.shots.length > 1 ? `Tir ${i + 1}` : 'Tir'} · ${decimal(shot.release + landing.flight)} s${what}`;
-      const x = cam.sx(landing.x);
       const half = (label.length * 3.6 + 10) * ui;
-      let y = cam.sy(landing.y + shot.attack.radius) - 17 * ui;
-      for (let pass = 0; pass < placed.length; pass++) {
-        const under = placed.find((o) => Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < 24 * ui);
+      // Above the mark, and never under the bars of the interface: a boulder that ends in a pit
+      // behind the tools is then told on its way down, at the edge of what can be seen.
+      let y = Math.max(free.top + high + 4, Math.min(cam.height - free.bottom - high - 4, top - 17 * ui));
+      for (let pass = 0; pass < taken.length; pass++) {
+        const under = taken.find((o) => Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < o.tall + high);
         if (!under) break;
-        y = under.y - 25 * ui;
+        y = under.y - under.tall - high - 1;
       }
-      placed.push({ x, y, half });
+      taken.push({ x, y, half, tall: high });
       pill(label, x, y, shot.victim >= 0 ? 'rgba(220, 50, 40, 0.95)' : 'rgba(22, 28, 40, 0.85)', '#fff', 12);
     });
   }

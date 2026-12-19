@@ -7,7 +7,7 @@ import { WORLDS } from '../data/levels';
 import { WEATHER_NAMES, weatherEffects, weatherFigure, weatherMatters, weatherSummary } from '../data/weather';
 import { drawVehicleIcon } from '../game/draw-vehicles';
 import { Game, VEHICLE_NAMES, type Outcome, type Pick } from '../game/game';
-import { LOAD_GRADIENT, loadColor, type LoadView } from '../game/themes';
+import { LOAD_GRADIENT, THEMES, loadColor, type LoadView } from '../game/themes';
 import { FLOAT_COST, MATERIALS, compressionCapacity, type MaterialId } from '../sim/materials';
 import type { VehicleId } from '../sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../sim/vehicles';
@@ -59,6 +59,7 @@ import {
   IconTrash,
   IconUndo,
   WeatherIcon,
+  IconMoon,
 } from './icons';
 import { LessonCard } from './LessonCard';
 import { BoatBadge, JointChip, LookToggle, PistonLive, PistonSheet, PlanSheet, PlanStrip, StrokeRow } from './PortHud';
@@ -673,6 +674,8 @@ function BriefPanel({ level, number, onClose }: { level: LevelDef; number: numbe
 
 function ConditionsPanel({ level, onClose }: { level: LevelDef; onClose: () => void }) {
   const effects = weatherEffects(level);
+  // A clear sky after sunset is not "fine weather" under a sun.
+  const evening = level.weather === 'clear' && THEMES[level.theme].stars && level.theme !== 'moon';
   if (level.water?.waveAmp && level.water.waveAmp >= 0.1) {
     effects.push({
       title: `Houle : vagues de ${Math.round(level.water.waveAmp * 200)} cm`,
@@ -702,10 +705,8 @@ function ConditionsPanel({ level, onClose }: { level: LevelDef; onClose: () => v
           </button>
           <div class="eyebrow">Conditions du chantier</div>
           <h2>
-            <span class={'weather-disc weather-' + level.weather}>
-              <WeatherIcon kind={level.weather} size={26} />
-            </span>
-            {WEATHER_NAMES[level.weather]}
+            <span class={'weather-disc weather-' + level.weather}>{evening ? <IconMoon size={26} /> : <WeatherIcon kind={level.weather} size={26} />}</span>
+            {evening ? 'Ciel dégagé, à la nuit tombante' : WEATHER_NAMES[level.weather]}
           </h2>
           <ul class="effects">
             {effects.map((e) => (

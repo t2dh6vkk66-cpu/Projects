@@ -225,6 +225,12 @@ export const IconSun = (p: IconProps) => (
   </Svg>
 );
 
+export const IconMoon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M19.500 14.200A7.800 7.800 0 019.800 4.500a7.800 7.800 0 109.700 9.700z" />
+  </Svg>
+);
+
 const CLOUD = 'M7 17.500h10a4 4 0 00.700-7.940A5.500 5.500 0 007.200 10.500 3.500 3.500 0 007 17.500z';
 
 export const IconCloud = (p: IconProps) => (
