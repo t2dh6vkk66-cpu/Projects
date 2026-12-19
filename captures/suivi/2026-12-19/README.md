@@ -202,6 +202,12 @@ Sans filet : le boulet atteint le chariot, et la fiche de résultat le dit.
 
 Les figures des quatre leçons du chapitre : le choc, arrêter en douceur, la redondance, la trajectoire.
 
+## 39
+
+![Sur un écran d’iPhone, le test d’un long parcours vu de près](39-iphone-long-parcours-l-essai-se-regarde-de-pres.jpg)
+
+Aux dimensions d’un iPhone tenu en largeur, « La route des crêtes » en entier ne laissait à l’autocar qu’une douzaine de points de long. Quand un long parcours est à l’écran en entier, le test se regarde désormais de près : la vue se rapproche du convoi au départ, le suit en montée comme en descente, et revient au parcours entier quand le test s’arrête. Le bouton de recentrage rend la vue d’ensemble pendant le test.
+
 ## Les films du jour
 
 [La ville, de jour et de nuit, puis le col](../../videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) (99 s) : « Le canal », « Le métro aérien », « Deux étages » et « Le col », chacun testé avec son pont de référence.
