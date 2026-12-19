@@ -9,7 +9,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   <img src="captures/jeu/charge-du-vert-au-rouge-ipad.png" alt="Un vieux pont sous un camion : la charge de chaque pièce, du vert au rouge" width="49%">
 </p>
 
-À droite, le niveau 8 un instant avant la rupture : le tablier et la plupart des diagonales du vieux pont sont verts, sa membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. D’autres captures et cinq vidéos sont dans [`captures/`](captures/README.md).
+À droite, le niveau 8 un instant avant la rupture : le tablier et la plupart des diagonales du vieux pont sont verts, sa membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. D’autres captures et cinq vidéos sont dans [`captures/`](captures/README.md). Pour y jouer sur un iPad, avec ou sans ordinateur : [Y jouer sur un iPad](#y-jouer-sur-un-ipad).
 
 ## Ce qu’il contient
 
@@ -41,7 +41,7 @@ Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://
 
 | Façon | Ce qu’il faut | Ce qu’on obtient |
 | --- | --- | --- |
-| Dans Safari | Rien à installer : la version d’essai privée publiée depuis Cursor | Le même jeu dans un onglet de Safari, entre les barres du navigateur ; sa sauvegarde n’est pas celle de l’application |
+| Dans Safari, sans ordinateur | Rien à installer : la version d’essai privée, publiée depuis Cursor par le bouton *Publish* de la conversation ; son adresse s’affiche une fois la publication confirmée | Le même jeu dans un onglet de Safari. Par *Partager* → *Sur l’écran d’accueil*, Safari l’installe ensuite comme une application : une icône « Ponts », le plein écran, et le jeu sans connexion. Sa sauvegarde n’est pas celle de l’application |
 | [Par TestFlight, sans Mac](#linstaller-sans-mac-par-testflight) | Le programme pour développeurs d’Apple (99 € par an) | L’application, installée par l’application TestFlight ; chaque version reste valable 90 jours |
 | [Depuis un Mac](#linstaller-sur-un-ipad-depuis-un-mac) | Un Mac avec Xcode, et un câble | L’application ; avec un identifiant Apple gratuit, elle fonctionne sept jours |
 
@@ -80,6 +80,7 @@ Ce qui n’a pas été vérifié :
 
 - **le jeu n’a encore tourné sur aucun vrai iPad ni iPhone.** Un simulateur ne dit rien de la fluidité, du son ni des vibrations, et le doigt y est simulé ;
 - la signature et l’envoi à TestFlight n’ont jamais été exécutés : il y faut un compte de développeur Apple. Tout ce qui les précède l’a été, jusqu’à l’archive de distribution ;
+- l’installation sur l’écran d’accueil depuis Safari, et le jeu sans connexion qui va avec : la page a ce qu’il faut pour cela (manifeste, icône, service worker), mais cela n’a été essayé ni sur un vrai iPad, ni derrière la connexion à Cursor que demande une version d’essai privée ;
 - les couleurs de l’écran de lancement sur un vrai appareil (voir plus haut), et l’ouverture sur un appareil à bouton principal, dont l’écran n’a pas de marges : l’écran de lancement y reste un quart de seconde de plus.
 
 ### L’installer sur un iPad depuis un Mac
