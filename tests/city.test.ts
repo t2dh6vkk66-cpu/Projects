@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LESSONS } from '../src/data/lessons';
 import { LEVELS } from '../src/data/levels';
 import type { LevelDef } from '../src/data/level-types';
-import { DECKS_HELD, metroLine, metroY, twoDecks, viaductBridge, type DecksPlan, type MetroPier, type ViaductPlan } from '../src/data/levels-city';
+import { DECKS_HELD, elevatedLine, lineY, metroLine, metroY, twoDecks, viaductBridge, type DecksPlan, type LinePlan, type MetroPier, type ViaductPlan } from '../src/data/levels-city';
 import { EditorModel } from '../src/game/editor';
 import { Blueprint, designCost, memberLength, splitLine } from '../src/sim/design';
 import { compressionCapacity, MATERIALS } from '../src/sim/materials';
@@ -735,6 +735,185 @@ describe('two decks: the load on its way down', () => {
     expect(high.status).toBe('success');
     expect(high.peakUtil).toBeGreaterThan(lowRun.peakUtil + 0.08);
     expect(high.peakUtil).toBeGreaterThan(0.9);
+  }, LONG);
+});
+
+describe('the elevated line: across the city', () => {
+  const site = level('la-ligne-aerienne');
+  const L = 200;
+  const STREET = -5;
+  const FOOT = -6;
+  const column = (at: number): MetroPier => ({ at, back: 0, ahead: 0 });
+  const build = (plan: LinePlan = {}) => elevatedLine(site.anchors, plan).build();
+  const pieces = (d: Design) =>
+    d.members
+      .map((m) => {
+        const ends = [`${m.x1},${m.y1}`, `${m.x2},${m.y2}`].sort();
+        return `${m.mat} ${ends[0]} ${ends[1]}`;
+      })
+      .sort();
+  const underTrack = (m: DesignMember) => m.mat === 'girder' && m.x1 !== m.x2 && Math.abs(m.y1 - lineY(m.x1)) < 1e-6 && Math.abs(m.y2 - lineY(m.x2)) < 1e-6;
+  const first = (d: Design) => {
+    const run = runDesign(site, d, 120);
+    const b = run.breaks[0];
+    return { run, piece: b ? d.members[b.source] : null, mode: b?.mode, t: b?.t ?? Infinity };
+  };
+  /** The train crosses two hundred metres: these tests are given the time a busy machine needs. */
+  const LONG = 480_000;
+  let crossed: ReturnType<typeof runDesign> | null = null;
+  const reference = () => (crossed ??= runDesign(site, site.solution, 120));
+  /** The train over a bridge with nothing allowed to break: how hard the girder under the track bends at each joint, and what the quays and the island receive. */
+  const measure = (d: Design) => {
+    const world = new World(site, d, { unbreakable: true });
+    const node = (x: number, y: number): number => {
+      for (let i = 0; i < world.nNodes; i++) if (Math.abs(world.x[i] - x) < 1e-6 && Math.abs(world.y[i] - y) < 1e-6) return i;
+      throw new Error('no such joint');
+    };
+    const feet = { left: node(64, FOOT), island: node(100, FOOT), right: node(136, FOOT) };
+    const along = { left: [0, 0], island: [0, 0], right: [0, 0] };
+    const bend = new Map<number, number>();
+    const start = world.vehicles[0].y;
+    while (world.status === 'running' && world.time < 120) {
+      world.advance(0.02);
+      for (const k of ['left', 'island', 'right'] as const) {
+        along[k][0] = Math.min(along[k][0], world.rx[feet[k]]);
+        along[k][1] = Math.max(along[k][1], world.rx[feet[k]]);
+      }
+      for (let b = 0; b < world.nBends; b++) {
+        const m = d.members[world.mSource[world.bm1[b]]];
+        const n = d.members[world.mSource[world.bm2[b]]];
+        if (!underTrack(m) || !underTrack(n)) continue;
+        const x = [m.x1, m.x2].find((v) => v === n.x1 || v === n.x2)!;
+        bend.set(x, Math.max(bend.get(x) ?? 0, Math.abs(world.bMoment[b])));
+      }
+    }
+    expect(world.status).toBe('success');
+    return { along, bend, rise: world.vehicles[0].y - start, boats: world.boats!.list.map((b) => b.state) };
+  };
+  let measured: ReturnType<typeof measure> | null = null;
+  const measuredReference = () => (measured ??= measure(site.solution));
+
+  it('climbs eight metres in two hundred, from the tunnel to the upper station: a boulevard with a street to keep open, a river with an island, an old quarter with a listed front', () => {
+    expect(site.rev).toBe(2);
+    expect(site.anchors.map((a) => [a.x, a.y])).toEqual([
+      [0, 0],
+      [L, 8],
+      ...[8, 14, 20, 40, 46, 54, 146, 150, 156, 176, 182, 190].map((x) => [x, STREET]),
+      [64, FOOT],
+      [100, FOOT],
+      [136, FOOT],
+    ]);
+    expect(site.noBuild!.map((z) => [z.label, z.x1, z.x2])).toEqual([
+      ['Gabarit de la rue', 24, 36],
+      ['Façade classée', 160, 172],
+    ]);
+    expect(site.boats).toEqual([{ type: 'barge', x: 82, time: 14 }]);
+    expect(site.materials).toEqual(['road', 'steel', 'cable', 'girder']);
+    const deck = site.solution.members.filter((m) => m.mat === 'road');
+    expect(deck.length).toBe(100);
+    deck.forEach((m) => expect((m.y2 - m.y1) / (m.x2 - m.x1)).toBeCloseTo(0.04, 9));
+    const { rise, boats } = measuredReference();
+    expect(rise).toBeGreaterThan(7.6);
+    expect(rise).toBeLessThan(8.2);
+    expect(boats).toEqual(['through']);
+  }, LONG);
+
+  it('is built as its third hint says: columns and piers in V on the banks, two arches over the river with a post on each of their joints near the track, a pier in V on the island', () => {
+    const b = new Blueprint(site.anchors).road(0, 0, L, 8);
+    b.add('girder', 0, 0, L, 8);
+    for (const at of [8, 54, 146, 190]) b.add('girder', at, STREET, at, lineY(at));
+    for (const at of [20, 40, 156, 176]) b.add('girder', at, STREET, at - 4, lineY(at - 4)).add('girder', at, STREET, at + 4, lineY(at + 4));
+    // A column on the wall of each quay.
+    for (const x of [64, 136]) b.add('girder', x, FOOT, x, lineY(x));
+    // Each arch in two girders, from the track in the middle of the water down to the wall and to the island: they vault.
+    for (const [from, to] of [
+      [64, 100],
+      [100, 136],
+    ]) {
+      const crown = (from + to) / 2;
+      const before = b.members.length;
+      b.add('girder', crown, lineY(crown), from, FOOT).add('girder', crown, lineY(crown), to, FOOT);
+      for (const m of b.members.slice(before)) if (lineY(m.x2) - m.y2 > 0.3 && lineY(m.x2) - m.y2 <= 5) b.steel([m.x2, m.y2], [m.x2, lineY(m.x2)]);
+    }
+    b.add('girder', 100, FOOT, 96, lineY(96)).add('girder', 100, FOOT, 104, lineY(104));
+    expect(pieces(b.build())).toEqual(pieces(site.solution));
+    expect(pieces(build())).toEqual(pieces(site.solution));
+    // Eighteen posts in all, where an arch passes between thirty centimetres and five metres under the track; none of them longer than a bar of steel can be.
+    const posts = site.solution.members.filter((m) => m.mat === 'steel');
+    expect(posts.map((m) => m.x1).sort((a, b) => a - b)).toEqual([70, 72, 74, 76, 86, 88, 90, 92, 94, 106, 108, 110, 112, 114, 122, 124, 126, 128]);
+    posts.forEach((m) => {
+      expect(m.x1).toBe(m.x2);
+      expect(Math.abs(m.y2 - m.y1)).toBeLessThanOrEqual(5);
+    });
+    const run = reference();
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeGreaterThan(0.6);
+    expect(run.peakUtil).toBeLessThan(0.85);
+    expect(designCost(site.solution)).toBeLessThanOrEqual(site.budget);
+  }, LONG);
+
+  it('cannot stand on columns alone on the banks: the girder breaks over the street', () => {
+    const { run, piece, mode } = first(build({ piers: [8, 20, 40, 54, 146, 156, 176, 190].map(column) }));
+    expect(run.status).toBe('failed');
+    expect(underTrack(piece!)).toBe(true);
+    expect(mode).toBe('bending');
+    expect(Math.min(piece!.x1, piece!.x2)).toBeGreaterThanOrEqual(20);
+    expect(Math.max(piece!.x1, piece!.x2)).toBeLessThanOrEqual(40);
+  }, LONG);
+
+  it('cannot cross the river on its girder, even with a column on the island: thirty-six metres from a quay to the island are too far', () => {
+    const { run, piece, mode } = first(build({ arches: false, island: 'column' }));
+    expect(run.status).toBe('failed');
+    expect(underTrack(piece!)).toBe(true);
+    expect(mode).toBe('bending');
+    expect(Math.min(piece!.x1, piece!.x2)).toBeGreaterThanOrEqual(64);
+    expect(Math.max(piece!.x1, piece!.x2)).toBeLessThanOrEqual(136);
+    // Nor on arches with no posts on them: the track does not touch them but in the middle of the water.
+    expect(first(build({ posts: false })).run.status).toBe('failed');
+  }, LONG);
+
+  it('pushes on the walls of the quays, outwards, with half the weight of the train; and on the island from one side, then from the other', () => {
+    const { along } = measuredReference();
+    const train = 3 * vehicleMass(VEHICLE_SPECS.metro) * GRAVITY;
+    // What the ground gives back to the left arch points to the right, and the other way round: the arches push outwards.
+    expect(along.left[1]).toBeGreaterThan(0.45 * train);
+    expect(along.left[0]).toBeGreaterThan(-5e3);
+    expect(along.right[0]).toBeLessThan(-0.4 * train);
+    expect(along.right[1]).toBeLessThan(5e3);
+    // The island stands between the two: pushed one way while the train is on the first arch, the other way on the second.
+    expect(along.island[0]).toBeLessThan(-0.3 * train);
+    expect(along.island[1]).toBeGreaterThan(0.3 * train);
+  }, LONG);
+
+  it('stands on a pier in V on the island: a column there, stiff between two arches that give, draws the load to itself and the girder bends half as much again over it', () => {
+    const { bend } = measuredReference();
+    const stiff = build({ island: 'column' });
+    const column100 = measure(stiff).bend;
+    expect(column100.get(100)!).toBeGreaterThan(Math.max(bend.get(96)!, bend.get(104)!) * 1.35);
+    // It is then the place where the girder works hardest; with the V, the columns of the quays are.
+    expect(Math.max(...column100.values())).toBe(column100.get(100));
+    expect([64, 136]).toContain([...bend.entries()].sort((a, b) => b[1] - a[1])[0][0]);
+    // The column is cheaper by an arm, and it holds: the bridge that wins the third star.
+    expect(designCost(stiff)).toBeLessThanOrEqual(site.expertBudget);
+    expect(designCost(site.solution)).toBeGreaterThan(site.expertBudget);
+    const run = runDesign(site, stiff, 120);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeGreaterThan(reference().peakUtil + 0.08);
+  }, LONG);
+
+  it('keeps the street and the listed front clear, and lets the barge through under the first arch', () => {
+    for (const zone of site.noBuild!) {
+      for (const m of site.solution.members) {
+        for (const t of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+          const x = m.x1 + (m.x2 - m.x1) * t;
+          const y = m.y1 + (m.y2 - m.y1) * t;
+          expect(x > zone.x1 && x < zone.x2 && y > zone.y1 && y < zone.y2).toBe(false);
+        }
+      }
+    }
+    expect(measuredReference().boats).toEqual(['through']);
   }, LONG);
 });
 

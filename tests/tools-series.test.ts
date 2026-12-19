@@ -827,12 +827,38 @@ describe('the reference bridges', () => {
     expectSame(editor.members, wanted.build().members);
   });
 
-  it('a span of the elevated line, from one abutment to the other: deck, V’s, and the chord through the pier', () => {
+  it('the elevated line: the posts of its two arches, in four strokes along the track', () => {
     const site = level('la-ligne-aerienne');
     const editor = new EditorModel(site);
-    editor.commit([editor.plan('road', 30, 0, 54, 2)]);
-    draw(editor, 'steel', [30, -2], [[31, -2], [42, -1], [54, 0]]);
-    expectSame(editor.members, site.solution.members.filter((m) => Math.min(m.x1, m.x2) >= 30 && Math.max(m.x1, m.x2) <= 54));
+    const track = (x: number): number => Math.round(0.04 * x * 1000) / 1000;
+    const lay = (mat: MaterialId, x1: number, y1: number, x2: number, y2: number) => {
+      const plan = editor.plan(mat, x1, y1, x2, y2);
+      expect(plan.ok, `${mat} from ${x1},${y1} to ${x2},${y2}: ${plan.issue}`).toBe(true);
+      editor.commit([plan]);
+    };
+    lay('road', 0, 0, 200, 8);
+    // The two arches, each in two girders that vault from the track, in the middle of the water, down to a quay and to the island.
+    for (const [crown, foot] of [
+      [82, 64],
+      [82, 100],
+      [118, 100],
+      [118, 136],
+    ]) lay('girder', crown, track(crown), foot, -6);
+    // Along the track over each half of an arch: a post on every joint of the arch that is within reach under it.
+    for (const [from, to, count] of [
+      [70, 76, 4],
+      [86, 94, 5],
+      [106, 114, 5],
+      [122, 128, 4],
+    ]) {
+      const plan = draw(editor, 'steel', [from, track(from)], [[to, track(to)]]);
+      expect(plan.series).toBe('posts');
+      expect(plan.count).toBe(count);
+    }
+    expectSame(
+      editor.members.filter((m) => m.mat === 'steel'),
+      site.solution.members.filter((m) => m.mat === 'steel'),
+    );
   });
 
   it('the two storeys: the posts in one stroke, each half-span of cables from the one that is shown, eighteen strokes with the mirror', () => {
