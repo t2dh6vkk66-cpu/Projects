@@ -309,7 +309,7 @@ function leGrandPont(): LevelDef {
     noBuild: [{ x1: 56, y1: -9, x2: 88, y2: 6.4, label: 'Chenal' }],
     materials: ['road', 'wood', 'steel', 'cable'],
     budget: 145000,
-    expertBudget: 129000,
+    expertBudget: 104000,
     hints: [
       'Commence par ce que tu sais faire : un treillis d’acier sous le tablier de la lagune, posé sur les deux rochers ; un autre sous chaque rampe, posé sur l’aiguille qui se dresse sous son milieu. Chaque appui coupe une travée en deux, et une travée deux fois plus courte fatigue quatre fois moins.',
       'Le chenal est trop large pour un treillis seul : 36 m sans appui. Il porte la voiture, et se déchire dès que l’autobus s’y engage. Aucun appui possible dessous. Mais regarde au-dessus : les deux aiguilles. Des câbles tendus depuis leur sommet jusqu’au tablier le tiennent d’en haut, comme autant d’appuis. Plus ils sont nombreux, moins chacun tire, et plus le treillis peut être léger.',
