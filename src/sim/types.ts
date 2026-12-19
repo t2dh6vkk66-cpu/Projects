@@ -19,7 +19,7 @@ export interface Design {
   floats: Vec2[];
 }
 
-export type VehicleId = 'scooter' | 'car' | 'van' | 'truck' | 'bus' | 'metro' | 'rider' | 'cart' | 'wagon' | 'oxcart';
+export type VehicleId = 'scooter' | 'car' | 'van' | 'truck' | 'bus' | 'metro' | 'rider' | 'cart' | 'wagon' | 'oxcart' | 'tub' | 'orecar';
 
 export interface VehicleSpawn {
   type: VehicleId;
@@ -107,6 +107,8 @@ export interface LevelSim {
   wind?: WindDef;
   quake?: QuakeDef;
   gravity?: number;
+  /** Density of the air that slows what rolls with no engine, kg/m³: that of the Earth at sea level by default, 0 where there is none. */
+  air?: number;
   /** Tyre grip relative to a dry road: 1 by default, less on a wet or snowy one. */
   grip?: number;
   /** Mass of snow lying on every metre of deck, kg/m. */
@@ -129,8 +131,8 @@ export interface LevelSim {
 }
 
 export type BreakMode = 'tension' | 'compression' | 'buckling' | 'bending';
-/** How a test is lost; `struck`: a boulder has hit a vehicle. */
-export type FailReason = 'water' | 'fall' | 'flipped' | 'stuck' | 'timeout' | 'struck';
+/** How a test is lost; `struck`: a boulder has hit a vehicle; `spent`: a vehicle with no engine has run out of speed. */
+export type FailReason = 'water' | 'fall' | 'flipped' | 'stuck' | 'timeout' | 'struck' | 'spent';
 
 export type SimEvent =
   | {

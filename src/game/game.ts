@@ -1710,6 +1710,8 @@ export const VEHICLE_NAMES = {
   cart: 'Charrette',
   wagon: 'Chariot',
   oxcart: 'Char à bœufs',
+  tub: 'Wagonnet vide',
+  orecar: 'Wagonnet de minerai',
 } as const;
 
 const ISSUE_TEXT: Record<PlanIssue, string> = {

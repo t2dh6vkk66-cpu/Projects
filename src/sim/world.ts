@@ -1,3 +1,4 @@
+import { coast, coastingVerdict, standOnSlope } from './coasting';
 import { FLOAT_DROP, FLOAT_MASS, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, MATERIAL_LIST, bucklingGoverns, compressionCapacity } from './materials';
 import { Projectiles } from './projectiles';
 import { Terrain } from './terrain';
@@ -412,6 +413,7 @@ export class World {
         const road = Math.min(ground, this.terrain.groundNear(s.goalX, ground));
         spawnGround = Math.min(spawnGround, road);
         const v = new Vehicle(spec, this.vehicles.length, x, ground, dir, s.goalX, SETTLE_TIME + (s.delay ?? 0), s.speed ?? spec.speed, this.dt);
+        if (spec.coasts !== undefined) standOnSlope(v, this.terrain, ground);
         v.failY = level.failY ?? (isFinite(road) ? road - 4.5 : level.bounds.minY - 5);
         v.downY = level.failY ?? (isFinite(road) ? road - 1.5 : v.failY);
         // On a site that declares its course, a vehicle that sets off from it is judged against it all the way.
@@ -1085,6 +1087,7 @@ export class World {
       }
     }
 
+    if (spec.coasts !== undefined) coast(this, v);
     if (this.hasWind) {
       const rx = this.wind[0] - v.vx;
       const ry = this.wind[1] - v.vy;
@@ -1566,6 +1569,7 @@ export class World {
       v.tippedTime = v.y < v.downY && tilt > 0.9 ? v.tippedTime + interval : 0;
       if (!reason && (v.y < v.failY || (v.y < v.downY && stalled > 1.2) || v.tippedTime > 0.4)) reason = soaked ? 'water' : 'fall';
       if (!reason && v.flippedTime > 1.5) reason = 'flipped';
+      if (!reason && v.spec.coasts !== undefined) reason = coastingVerdict(this, v, interval, stalled, tilt);
       if (!reason && stalled > 5) reason = 'stuck';
       if (reason) this.failVehicle(v, reason);
     }

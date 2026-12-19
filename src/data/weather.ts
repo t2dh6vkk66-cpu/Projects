@@ -10,6 +10,8 @@ export interface Conditions {
   grip?: number;
   /** Snow lying on the deck, kg per metre. */
   deckLoad?: number;
+  /** Density of the air, kg/m³, where it is not the Earth's. */
+  air?: number;
 }
 
 const gusty = (speed: number, gust: number, period: number, lift: number, extra?: Partial<WindDef>): WindDef => ({
@@ -36,7 +38,7 @@ export const sky = {
   /** Snowfall: `load` kg of snow on every metre of deck, and a slippery road. */
   snow: (load = 150, breeze = 3): Conditions => ({ weather: 'snow', grip: 0.4, deckLoad: load, wind: gusty(breeze, 0.3, 7, 0.15) }),
   /** No air at all. */
-  space: (): Conditions => ({ weather: 'space' }),
+  space: (): Conditions => ({ weather: 'space', air: 0 }),
 };
 
 export const WEATHER_NAMES: Record<WeatherKind, string> = {
