@@ -7,6 +7,8 @@ Les images et les vidéos du jeu prises pendant son développement. Elles vienne
 
 La plupart montrent un pont qui marche : pour chercher par soi-même, mieux vaut ne pas les regarder de trop près.
 
+Les numéros de niveau cités ici, et ceux qu’on lit sur les images et dans les vidéos, sont ceux que portaient les niveaux le jour de la prise. Des niveaux ont été ajoutés depuis, et les numéros des suivants ont glissé : « Le vieux pont », numéro 8 sur ces images, est aujourd’hui le 9. Les noms, eux, n’ont pas changé.
+
 Les images de travail, prises au fil des changements pour juger de chacun, sont rangées par jour dans [`suivi/`](suivi/) : journaux du [18 décembre](suivi/2026-12-18/README.md) et du [19 décembre 2026](suivi/2026-12-19/README.md).
 
 ## Vidéos
@@ -48,6 +50,25 @@ Une précision sur la dernière vidéo : l’image y est enregistrée dans le se
       <img src="jeu/pont-flottant-sous-la-pluie-iphone.png" alt="Le niveau 15 sur un iPhone tenu en hauteur" width="46%">
       <br>Sur un iPhone tenu en hauteur : le vieux pont à 100 % de charge, l’instant d’avant la rupture, et le niveau 15, « La houle », un pont sur flotteurs sous la pluie.
     </td>
+  </tr>
+</table>
+
+## Les longs parcours
+
+Cinq niveaux où la route court sur 58 à 100 m, monte, redescend, et franchit trois ou quatre brèches à la suite. Chacun clôt l’un des cinq premiers mondes.
+
+<table>
+  <tr>
+    <td width="50%"><img src="jeu/long-parcours-la-route-des-cretes-ipad.png" alt="La route des crêtes : quatre ponts sur 94 m de route de montagne"><br>« La route des crêtes », 94 m : une rampe sur un rocher, une travée suspendue entre deux aiguilles, une descente, un dernier pont au pied de la pente.</td>
+    <td width="50%"><img src="jeu/long-parcours-la-descente-au-lac-ipad.png" alt="La descente au lac : deux ponts en pente, un pont flottant, une remontée"><br>« La descente au lac », 90 m : neuf mètres à descendre, le lac à traverser sur des flotteurs, six mètres à remonter.</td>
+  </tr>
+  <tr>
+    <td><img src="jeu/long-parcours-la-traversee-du-canyon-ipad.png" alt="La traversée du canyon : cent mètres, quatre ponts"><br>« La traversée du canyon », 100 m : descendre dans le canyon, en franchir le fond, en ressortir.</td>
+    <td><img src="jeu/long-parcours-la-ligne-aerienne-ipad.png" alt="La ligne aérienne : trois travées de viaduc pour le métro, de nuit"><br>« La ligne aérienne », 84 m : trois travées de viaduc pour le métro, dont une en rampe.</td>
+  </tr>
+  <tr>
+    <td><img src="jeu/long-parcours-la-route-des-collines-ipad.png" alt="La route des collines : trois ponts de bois"><br>« La route des collines », 58 m, tout en bois : le premier long parcours, à la fin du premier monde.</td>
+    <td></td>
   </tr>
 </table>
 

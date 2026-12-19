@@ -76,6 +76,18 @@ export function windAt(w: WindDef, t: number, out: Float64Array): void {
   out[1] = (w.vertical ?? 0) * f * (0.7 * Math.sin((k * t) / 0.53 + 0.7) + 0.3 * Math.sin((k * t) / 0.19 + 2.9));
 }
 
+/** Height of a course at an abscissa: the line through its points, level beyond its ends. */
+export function courseHeight(course: readonly (readonly [number, number])[], x: number): number {
+  const n = course.length;
+  if (x <= course[0][0]) return course[0][1];
+  if (x >= course[n - 1][0]) return course[n - 1][1];
+  let i = 1;
+  while (course[i][0] < x) i++;
+  const [x1, y1] = course[i - 1];
+  const [x2, y2] = course[i];
+  return x2 === x1 ? Math.max(y1, y2) : y1 + ((x - x1) / (x2 - x1)) * (y2 - y1);
+}
+
 export function waterSurface(w: WaterDef, x: number, t: number): number {
   const amp = w.waveAmp ?? 0;
   if (amp === 0) return w.level;
@@ -393,6 +405,11 @@ export class World {
         const v = new Vehicle(spec, this.vehicles.length, x, ground, dir, s.goalX, SETTLE_TIME + (s.delay ?? 0), s.speed ?? spec.speed, this.dt);
         v.failY = level.failY ?? (isFinite(road) ? road - 4.5 : level.bounds.minY - 5);
         v.downY = level.failY ?? (isFinite(road) ? road - 1.5 : v.failY);
+        // On a site that declares its course, a vehicle that sets off from it is judged against it all the way.
+        if (level.course && level.failY === undefined && Math.abs(ground - courseHeight(level.course, x)) < 1.5) {
+          v.onCourse = true;
+          this.followCourse(v);
+        }
         if (cars > 1) {
           v.train = train;
           v.ahead = ahead;
@@ -664,6 +681,13 @@ export class World {
       fx[b] += half * nx;
       fy[b] += half * ny;
     }
+  }
+
+  /** Sets the heights below which a vehicle has fallen from the road of the course, where it is now. */
+  private followCourse(v: Vehicle): void {
+    const road = courseHeight(this.level.course!, v.x);
+    v.failY = road - 4.5;
+    v.downY = road - 1.5;
   }
 
   /** Buoyancy and drag on floats and on submerged members. */
@@ -1496,6 +1520,7 @@ export class World {
         v.wetTime = v.y < eta || (soaked && stalled > 1) ? v.wetTime + interval : 0;
         if (v.wetTime > 0.4) reason = 'water';
       }
+      if (v.onCourse) this.followCourse(v);
       // Fallen: far below the road, or down in the gap and no longer getting anywhere, or down there
       // nose first. The last is the car of a train that has gone over the edge of the platform: the cars
       // behind still hold it and push it on, so it neither drops out of sight nor stops.

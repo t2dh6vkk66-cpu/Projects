@@ -5,7 +5,7 @@ import { finishBackX, finishX, openingView, type LevelDef } from '../data/level-
 import { memberCost } from '../sim/design';
 import { MATERIALS, MATERIAL_LIST, compressionCapacity, type MaterialId } from '../sim/materials';
 import type { BreakMode, Design, DesignMember, FailReason, SimEvent, Vec2 } from '../sim/types';
-import { vehicleMass } from '../sim/vehicles';
+import { vehicleMass, type Vehicle } from '../sim/vehicles';
 import { F_DEBRIS, F_DECK, PHYSICS_HZ, World, waterSurface, windAt } from '../sim/world';
 import { Camera, type Framing, type Insets } from './camera';
 import { drawAnchors, drawDesign, drawFloat, drawMember, drawNode, drawWorld, pickWorldMember, snowDepth } from './draw-structure';
@@ -155,7 +155,7 @@ export class Game {
   /** While set, the camera tracks a vehicle that starts off-screen, until it reaches its usual framing. */
   private follow: { home: number; lead: number } | null = null;
   /** Set once the camera has left its framing to go with the last vehicle: where to come back to. */
-  private chase: { home: number } | null = null;
+  private chase: { home: number; homeY: number } | null = null;
   /** The player has moved the view during this test: the camera no longer moves by itself. */
   private handsOn = false;
   /** Shows a moving fingertip that demonstrates the building gesture. */
@@ -319,7 +319,10 @@ export class Game {
     this.camera.hold();
     this.follow = null;
     // A test started again from its result: back to where the last one was watched from.
-    if (this.chase) this.camera.cx = this.chase.home;
+    if (this.chase) {
+      this.camera.cx = this.chase.home;
+      this.camera.cy = this.chase.homeY;
+    }
     this.chase = null;
     this.handsOn = false;
     let lead = 0;
@@ -335,6 +338,7 @@ export class Game {
 
   /** Back to the drawing board. */
   stopTest(): void {
+    if (this.chase) this.camera.cy = this.chase.homeY;
     if (this.follow) this.camera.cx = this.follow.home;
     else if (this.chase) this.camera.cx = this.chase.home;
     this.follow = null;
@@ -862,23 +866,38 @@ export class Game {
    */
   private chaseLast(world: World): void {
     const cam = this.camera;
-    let last = Infinity;
+    let last: Vehicle | null = null;
     for (const v of world.vehicles) {
       if (v.state === 'arrived') continue;
       // Someone has yet to set off, or drives the other way: the view stays on the bridge.
       if (v.state !== 'driving' || v.dir !== 1) return;
-      if (v.x < last) last = v.x;
+      if (!last || v.x < last.x) last = v;
     }
-    if (last === Infinity) return;
+    if (!last) return;
     const free = cam.width - this.insets.left - this.insets.right;
     // The vehicle is kept at seven tenths of the way across the free part of the screen.
-    const target = last - (this.insets.left + 0.7 * free - cam.width / 2) / cam.scale;
+    const target = last.x - (this.insets.left + 0.7 * free - cam.width / 2) / cam.scale;
     // Where the right-hand end of the site, flag included, reaches the edge of the screen.
     const end = Math.max(this.level.view.maxX, finishX(this.level) + 1.9) - (cam.width / 2 - this.insets.right) / cam.scale;
     const cx = Math.min(target, end);
-    if (cx <= cam.cx + 1e-6) return;
-    if (!this.chase) this.chase = { home: cam.cx };
-    cam.cx = cx;
+    if (cx > cam.cx + 1e-6) {
+      if (!this.chase) this.chase = { home: cam.cx, homeY: cam.cy };
+      cam.cx = cx;
+    }
+    // On a road that climbs and comes down, the view goes up and down with the vehicle. While it
+    // follows the convoy along the road, it keeps it in the middle third of the free height; while
+    // the whole site is in view, it only moves if the vehicle is about to leave the screen.
+    const height = cam.height - this.insets.top - this.insets.bottom;
+    const margin = this.chase ? 0.3 : 0.1;
+    const high = this.insets.top + margin * height;
+    const low = this.insets.top + (1 - margin) * height;
+    const at = cam.sy(last.y);
+    const off = at < high ? at - high : at > low ? at - low : 0;
+    if (off !== 0) {
+      if (!this.chase) this.chase = { home: cam.cx, homeY: cam.cy };
+      // Eased: a tenth of the way each frame, so that a bump in the road does not shake the picture.
+      cam.cy -= (off / cam.scale) * 0.1;
+    }
   }
 
   /** Spray behind the wheels on a wet road, and a puff where a wheel lands after leaving the ground. */

@@ -1,6 +1,7 @@
 import { Blueprint } from '../sim/design';
 import { bounds, bus, car, metro, truck, van } from './level-kit';
 import { points, viewBox, type LevelDef } from './level-types';
+import { deckOnTruss, trussPoint } from './trusses';
 import { sky } from './weather';
 
 // ───────────────────────────── 5. La ville ─────────────────────────────
@@ -180,4 +181,96 @@ function deuxEtages(): LevelDef {
   };
 }
 
-export const CITY_LEVELS = [leCanal, leViaduc, leMetroAerien, deuxEtages];
+function laLigneAerienne(): LevelDef {
+  // Three spans of 24 m, each with its stone pier in the middle; the second one climbs two metres.
+  const spans: [number, number, number, number][] = [
+    [0, 0, 24, 0],
+    [30, 0, 54, 2],
+    [60, 2, 84, 2],
+  ];
+  const anchors = points(
+    [0, 0],
+    [24, 0],
+    [0, -2],
+    [24, -2],
+    [11, -2],
+    [13, -2],
+    [30, 0],
+    [54, 2],
+    [30, -2],
+    [54, 0],
+    [41, -1],
+    [43, -1],
+    [60, 2],
+    [84, 2],
+    [60, 0],
+    [84, 0],
+    [71, 0],
+    [73, 0],
+  );
+  const b = new Blueprint(anchors);
+  for (const [x1, y1, x2, y2] of spans) {
+    deckOnTruss(b, x1, y1, x2, y2, { web: () => 'steel', chord: 'steel' });
+    // The chord reaches the bearing of each abutment, at the height of its last point.
+    const first = trussPoint(x1, y1, x2, y2, 0);
+    const last = trussPoint(x1, y1, x2, y2, (x2 - x1) / 2 - 1);
+    b.steel([x1, first[1]], first).steel(last, [x2, last[1]]);
+  }
+  return {
+    id: 'la-ligne-aerienne',
+    world: 5,
+    name: 'La ligne aérienne',
+    concept: 'Trois travées, une rampe',
+    brief:
+      'La ligne continue : 84 mètres de viaduc au-dessus des boulevards, de la station du bas à celle du haut, deux mètres plus haut. Trois travées de 24 m, chacune avec sa pile de pierre ; entre elles, deux culées de maçonnerie où la voie se pose. Celle du milieu monte. La rame de 44 tonnes est longue de 36 m : elle roule toujours sur deux travées à la fois.',
+    terrain: [
+      slab(0, 0, 'left'),
+      slab(84, 2, 'right'),
+      points([-120, -8], [204, -8], [204, -80], [-120, -80]),
+      pier(11, 13, -2, -8),
+      pier(24, 30, 0, -8),
+      pier(41, 43, -1, -8),
+      pier(54, 60, 2, -8),
+      pier(71, 73, 0, -8),
+    ],
+    groundStyles: ['masonry', 'masonry', 'earth', 'masonry', 'masonry', 'masonry', 'masonry', 'masonry'],
+    openGap: true,
+    course: [
+      [-120, 0],
+      [0, 0],
+      [24, 0],
+      [30, 0],
+      [54, 2],
+      [60, 2],
+      [84, 2],
+      [210, 2],
+    ],
+    anchors,
+    vehicles: [metro(-6.6, 92, 3)],
+    bounds: { minX: -130, maxX: 220, minY: -40, maxY: 40 },
+    view: viewBox(-10, 94, -8.6, 12),
+    noBuild: [
+      { x1: 0.5, y1: -8, x2: 10.5, y2: -2.3, label: 'Gabarit du boulevard' },
+      { x1: 13.5, y1: -8, x2: 23.5, y2: -2.3, label: 'Gabarit du boulevard' },
+      { x1: 30.5, y1: -8, x2: 40.5, y2: -2.3, label: 'Gabarit du boulevard' },
+      { x1: 43.5, y1: -8, x2: 53.5, y2: -1.3, label: 'Gabarit du boulevard' },
+      { x1: 60.5, y1: -8, x2: 70.5, y2: -0.3, label: 'Gabarit de la rue' },
+      { x1: 73.5, y1: -8, x2: 83.5, y2: -0.3, label: 'Gabarit de la rue' },
+    ],
+    axis: 42,
+    materials: ['road', 'wood', 'steel'],
+    budget: 93000,
+    expertBudget: 86000,
+    hints: [
+      'Trois travées, trois fois le même pont ou presque. Trace les trois tabliers, construis la première travée, teste, puis refais ce qui marche sur les deux autres.',
+      'Sous chaque tablier, un treillis d’acier de 2 m de haut, dont la membrure passe par les deux ancrages de la pile et rejoint ceux des culées. Pour la travée en pente, les pointes des V montent par paliers avec la voie.',
+      'Pour chaque travée : un V d’acier sous chaque tronçon de tablier, pointe à 2 m environ sous la voie ; une membrure d’acier de pointe en pointe, qui passe par les deux ancrages de la pile ; et, à chaque bout, une barre de la dernière pointe à l’ancrage de la culée, au même niveau.',
+    ],
+    solution: b.build(),
+    lesson: 'train',
+    ...sky.clear(),
+    theme: 'citynight',
+  };
+}
+
+export const CITY_LEVELS = [leCanal, leViaduc, leMetroAerien, deuxEtages, laLigneAerienne];
