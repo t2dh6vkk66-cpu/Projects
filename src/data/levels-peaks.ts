@@ -1,38 +1,131 @@
 import { Blueprint } from '../sim/design';
 import { bounds, bus, car, scooter, truck, van } from './level-kit';
-import { ground, mesa, points, viewBox, type LevelDef } from './level-types';
+import { ground, points, viewBox, type LevelDef } from './level-types';
 import { deckOnTruss, trussPoint } from './trusses';
 import { sky } from './weather';
 
 // ───────────────────────────── 4. Les sommets ─────────────────────────────
 
+/**
+ * A needle of rock standing behind the road, its tip at (x, top): where a carrying cable is hung.
+ * It leans back from the edge of the gorge, which lies on the side `side` points to.
+ */
+function needle(x: number, top: number, side: 1 | -1): { x: number; y: number }[] {
+  // Across, in metres from the tip, and up, as a share of its height: the last points are under the ground.
+  const shape: [number, number][] = [
+    [-9.5, -0.78],
+    [-9, -0.3],
+    [-7.6, -0.12],
+    [-6.6, 0.1],
+    [-5.2, 0.16],
+    [-4.4, 0.34],
+    [-3.3, 0.4],
+    [-2.6, 0.58],
+    [-1.7, 0.66],
+    [-1.2, 0.86],
+    [-0.5, 0.93],
+    [-0.2, 1],
+    [0.3, 1.02],
+    [0.7, 0.95],
+    [0.9, 0.72],
+    [1.3, 0.6],
+    [1.35, 0.36],
+    [1.7, 0.2],
+    [1.75, 0],
+    [0.9, -0.2],
+    [-0.3, -0.78],
+  ];
+  return shape.map(([dx, u]) => ({ x: x + side * dx, y: Math.round(u * top * 10) / 10 }));
+}
+
+/** Where the hangers of the footbridge meet its deck: every six metres, the middle of the span between two of them. */
+export const FOOTBRIDGE_HANGERS = [4, 10, 16, 22, 28, 34, 40, 46, 52, 58];
+
+/**
+ * How far from the deck a cable of the footbridge passes at a hanger: 2 m at the two in the middle,
+ * then 1, 2, 3 and 4 m more at each one towards the bank, and 5 m more again to its anchor. A cable
+ * that carries the same load on every metre hangs in a parabola; these are the points of one that
+ * fall on the grid.
+ */
+export function footbridgeSag(x: number): number {
+  const k = Math.round((Math.abs(x - 31) - 3) / 6);
+  return 2 + (k * (k + 1)) / 2;
+}
+
 function laPasserelle(): LevelDef {
-  const anchors = points([0, 0], [20, 0], [-1, 5], [21, 5], [0, -4], [20, -4]);
+  const anchors = points([0, 0], [62, 0], [-2, 17], [64, 17], [-2, -17], [64, -17]);
+  const b = new Blueprint(anchors).road(0, 0, 62, 0);
+  // The carrying cable, from needle to needle, and a hanger under each of its joints.
+  const up = FOOTBRIDGE_HANGERS.map((x): [number, number] => [x, footbridgeSag(x)]);
+  b.cable([-2, 17], ...up, [64, 17]);
+  for (const [x, y] of up) b.cable([x, y], [x, 0]);
+  // Its mirror image under the deck, from wall to wall, and a tie above each of its joints.
+  const down = FOOTBRIDGE_HANGERS.map((x): [number, number] => [x, -footbridgeSag(x)]);
+  b.cable([-2, -17], ...down, [64, -17]);
+  for (const [x, y] of down) b.cable([x, y], [x, 0]);
   return {
     id: 'la-passerelle',
+    rev: 2,
     world: 4,
     name: 'La passerelle',
     concept: 'Le vent',
     brief:
-      'Deux scooters, c’est léger : un simple ruban de tablier les porterait. Mais ici le vent souffle en rafales à plus de 100 km/h. Il soulève le tablier, le rabat, le secoue. Un câble ne retient que dans un sens…',
-    terrain: [ground([0, 0], [0, -5], [0.6, -10], [0, -34], [20, -34], [19.4, -10], [20, -5], [20, 0])],
-    backdrop: [mesa('left', 0), mesa('right', 20)],
-    anchors,
-    vehicles: [scooter(-3, 28), scooter(-7, 24, 2)],
-    bounds,
-    view: viewBox(-6, 26, -5, 7),
-    axis: 10,
-    materials: ['road', 'wood', 'cable'],
-    budget: 13500,
-    expertBudget: 9500,
-    hints: [
-      'Teste d’abord le tablier seul et regarde-le danser. Le vent le pousse tantôt vers le haut, tantôt vers le bas.',
-      'Des haubans venus d’en haut l’empêchent de descendre, mais se détendent dès que le vent le soulève. Il en faut aussi qui tirent vers le bas.',
-      'Tiens les joints du tablier situés à 4 et 8 m de chaque rive par deux câbles chacun : un vers l’ancrage haut, un vers l’ancrage bas de la même rive.',
+      'Le sentier du refuge bute sur une gorge : soixante-deux mètres de vide, entre deux aiguilles de roche. Trois scooters, c’est léger : un simple ruban de tablier pendu à un câble les porterait. Mais ici le vent souffle en rafales à près de 150 km/h. Il soulève le tablier, le rabat, le secoue. Un câble ne retient que dans un sens…',
+    terrain: [
+      ground(
+        [-56, -10],
+        [-28, -3],
+        [-16, -3],
+        [-4, 0],
+        [0, 0],
+        [-0.7, -2.4],
+        [-2, -8],
+        [-2, -21],
+        [-1.2, -28],
+        [-2, -46],
+        [64, -46],
+        [63.2, -28],
+        [64, -21],
+        [64, -8],
+        [62.7, -2.4],
+        [62, 0],
+        [68, 0],
+        [88, 5],
+      ),
     ],
-    solution: new Blueprint(anchors).road(0, 0, 20, 0).cable([-1, 5], [4, 0]).cable([-1, 5], [8, 0]).cable([0, -4], [4, 0]).cable([0, -4], [8, 0]).mirror(10).build(),
+    backdrop: [needle(-2, 17.2, 1), needle(64, 17.2, -1)],
+    course: [
+      [-176, -10],
+      [-56, -10],
+      [-28, -3],
+      [-16, -3],
+      [-4, 0],
+      [0, 0],
+      [62, 0],
+      [68, 0],
+      [88, 5],
+      [208, 5],
+    ],
+    anchors,
+    vehicles: [scooter(-18, 97), scooter(-22, 93.5), scooter(-26, 90)],
+    bounds: { minX: -100, maxX: 180, minY: -60, maxY: 50 },
+    view: viewBox(-30, 100, -20, 20),
+    axis: 31,
+    materials: ['road', 'wood', 'cable'],
+    budget: 56000,
+    expertBudget: 47500,
+    hints: [
+      'Le câble porteur, d’abord : il part du sommet d’une aiguille, descend jusqu’à 2 m du tablier et remonte vers l’autre aiguille, avec un joint tous les 6 m. Un câble chargé sur toute sa longueur prend de lui-même la forme d’une parabole : donne-la-lui d’avance, en le faisant descendre de 5 m, puis de 4, 3, 2 et 1 m. Sous chaque joint, une suspente jusqu’au tablier. Puis teste, et regarde ce que les rafales font de ce pont-là.',
+      'Les rafales soulèvent le tablier de près d’un mètre : les suspentes se détendent, puis tout retombe d’un coup, et le pont casse. Un câble ne sait que tirer. Il en faut d’autres, qui tirent vers le bas.',
+      'Sous le tablier, le même câble à l’envers : de l’ancrage bas d’une paroi, il monte de 5 m, puis de 4, 3, 2 et 1 m, tous les 6 m, passe à 2 m sous le tablier et redescend vers l’autre paroi. Relie chacun de ses joints au joint du tablier juste au-dessus. Pris entre ses deux câbles, le tablier ne peut plus ni monter ni descendre.',
+    ],
+    solution: b.build(),
+    failTips: {
+      bending: 'Le tablier s’est plié jusqu’à se briser : le vent l’a soulevé, puis rabattu, et rien ne le retenait par en dessous. Tends sous lui un second câble, image du câble porteur dans un miroir, et relie-le au tablier : celui-là tirera vers le bas.',
+      tension: 'Un câble a cédé. Si c’est le câble porteur, regarde le tablier juste avant : le vent l’a soulevé, les suspentes se sont détendues, puis tout est retombé d’un coup. Retiens le tablier par en dessous, avec un second câble qui tire vers le bas. Et laisse pendre tes câbles : plus un câble est creusé, moins il est tendu.',
+    },
     lesson: 'vent',
-    ...sky.wind(28, { gust: 0.8, period: 4, vertical: 10 }),
+    ...sky.wind(24),
     theme: 'peaks',
   };
 }

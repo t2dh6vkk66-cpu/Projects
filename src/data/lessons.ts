@@ -197,10 +197,10 @@ export const LESSONS: Lesson[] = [
     summary: 'Une force qui grandit comme le carré de la vitesse.',
     body: [
       'Le vent pousse sur tout ce qu’il rencontre. Sa pression dépend du carré de sa vitesse : un vent deux fois plus rapide pousse quatre fois plus fort.',
-      'Il pousse surtout sur les grandes surfaces qui lui font face. Un tablier incliné ou pris dans un courant ascendant se comporte comme une aile : il peut être soulevé.',
-      'Le vent souffle par rafales, et secoue les structures souples. Pour lui résister : des haubans qui retiennent dans les deux sens, des triangles, et un tablier lourd ou bien tenu vers le bas.',
+      'Il pousse surtout sur les grandes surfaces qui lui font face. Un tablier incliné ou pris dans un courant ascendant se comporte comme une aile : il peut être soulevé. Sur la passerelle, des rafales de 145 km/h soulèvent chaque mètre de tablier avec près de deux fois son poids, puis le rabattent plus fort qu’il ne pèse.',
+      'Or un câble ne sait que tirer. Celui qui porte le tablier se détend dès que le vent le soulève, et tout retombe ensuite d’un coup. Il faut donc retenir dans les deux sens : des câbles au-dessus, d’autres en dessous. Et le vent pèse, lui aussi : quand il rabat le tablier de la passerelle, son câble porteur est deux fois et demie plus tendu que par temps calme.',
     ],
-    takeaway: 'Vitesse × 2 = force × 4. Contre le vent : contreventer, haubaner, raidir.',
+    takeaway: 'Vitesse × 2 = force × 4. Le vent soulève autant qu’il appuie : retiens ton pont vers le bas comme vers le haut.',
     didYouKnow: 'Les ingénieurs testent les maquettes des grands ponts en soufflerie avant de les construire.',
   },
   {
