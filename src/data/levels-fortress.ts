@@ -12,6 +12,7 @@ const G = 9.81;
 const rider = spawn('rider');
 const cart = spawn('cart');
 const wagon = spawn('wagon');
+const oxcart = spawn('oxcart');
 
 /** The left bank, the bed of the moat and what stands in it, as one piece of earth: `pts` from the bank to the foot of the castle wall. */
 function earth(...pts: [number, number][]): Vec2[] {
@@ -174,4 +175,90 @@ function tirCroise(): LevelDef {
   };
 }
 
-export const FORTRESS_LEVELS: LevelDef[] = [lePremierBoulet(), leBouclier(), tirCroise()];
+function leSiege(): LevelDef {
+  // The road goes down to a barbican that stands in the moat, then climbs to the gate: two bridges,
+  // with the foot of a wall under each end of each, and three tower tops to hang things from.
+  const anchors = points([0, 0], [14, -1], [18, -1], [38, 2], [0, -3], [14, -4], [18, -4], [38, -2], [-2, 8], [16, 9], [40, 11]);
+  const catapult: Catapult = { x: -9, y: 3, dir: 1 };
+  const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  const first = (x: number) => r3(-x / 14);
+  const second = (x: number) => r3(-1 + 0.15 * (x - 18));
+  const b = new Blueprint(anchors).road(0, 0, 14, -1).road(18, -1, 38, 2);
+  // A truss under each bridge, which follows its slope by steps of one metre: a V under each piece
+  // of deck, the points joined by a chord. `steel` lists the deck joints whose two bars are of steel.
+  const truss = (x0: number, x1: number, y: (x: number) => number, depth: number, steel: number[] | 'all') => {
+    const low = (x: number) => Math.round(y(x)) - depth;
+    const mat = (joint: number) => (steel === 'all' || steel.includes(joint) ? 'steel' : 'wood');
+    for (let x = x0; x < x1; x += 2) b.add(mat(x), x, y(x), x + 1, low(x + 1)).add(mat(x + 2), x + 1, low(x + 1), x + 2, y(x + 2));
+    for (let x = x0 + 1; x < x1 - 1; x += 2) b.add(steel === 'all' ? 'steel' : 'wood', x, low(x), x + 2, low(x + 2));
+  };
+  // The first bridge is the one the shield covers: wood will do, one metre deep, with steel only
+  // where the ox-cart's weight goes down into the props.
+  truss(0, 14, first, 1, [2, 4, 10, 12]);
+  // The second takes three boulders: steel all the way, two metres deep.
+  truss(18, 38, second, 2, 'all');
+  // A prop from the foot of each wall shortens each span by three metres at each end.
+  b.steel([0, -3], [3, -1]).steel([14, -4], [11, -2]).steel([18, -4], [21, -3]).steel([38, -2], [35, 0]);
+  // The shield over the first bridge, where the ox-cart is aimed at: a chain that hangs from tower to tower.
+  b.cable([-2, 8], [1, 6], [4, 5], [7, 5], [10, 5], [13, 6], [16, 9]);
+  // When each boulder is wanted where it is aimed, in seconds after the start of the test.
+  const landing = (seconds: number, to: [number, number], flight: number) => shot(catapult, r3(seconds - 1.4 - flight), to, flight, 0.3);
+  return {
+    id: 'le-siege',
+    world: 6,
+    name: 'Le siège',
+    concept: 'Tout à la fois',
+    brief:
+      'Le château est assiégé. Un cavalier ouvre la route à un char à bœufs chargé de pierre de taille, de quoi relever le rempart : 8,6 tonnes, le plus lourd que tu aies eu à faire passer. La route descend jusqu’à la barbacane, au milieu des douves, puis remonte vers la porte : deux ponts à bâtir. Et la catapulte tirera quatre fois. Regarde où tombe chaque boulet, et qui sera là à cet instant.',
+    terrain: [
+      earth([0, 0], [0, -4], [1, -9], [12.5, -9]),
+      [
+        { x: 14, y: -1 },
+        { x: 18, y: -1 },
+        { x: 18, y: -4 },
+        { x: 19.5, y: -9 },
+        { x: 19.5, y: -80 },
+        { x: 12.5, y: -80 },
+        { x: 12.5, y: -9 },
+        { x: 14, y: -4 },
+      ],
+      [
+        { x: 19.5, y: -9 },
+        { x: 38, y: -9 },
+        { x: 38, y: -80 },
+        { x: 19.5, y: -80 },
+      ],
+      rampart([38, 2]),
+    ],
+    groundStyles: ['earth', 'masonry', 'earth', 'masonry'],
+    anchors,
+    vehicles: [rider(-3, 52), oxcart(-10, 42)],
+    attacks: [
+      landing(5, [26, second(26)], 2.8),
+      landing(8.7, [30, second(30)], 2.8),
+      landing(10.9, [11.45, 0.6], 2.3),
+      landing(15.3, [34, second(34)], 2.8),
+    ],
+    catapults: [catapult],
+    bounds,
+    view: viewBox(-13, 45, -7, 17),
+    water: { level: -5.5, waveAmp: 0.06, waveLength: 10, wavePeriod: 3.6 },
+    materials: ['road', 'wood', 'steel', 'cable'],
+    budget: 42000,
+    expertBudget: 35500,
+    hints: [
+      'Lis le plan, tir après tir. Trois boulets tombent sur le second pont, loin du cavalier comme du char : c’est le pont qu’ils visent. Le troisième tir, lui, vise le char à bœufs pendant qu’il traverse le premier pont : rien de ce que tu mets sous le tablier ne l’arrêtera.',
+      'À chaque pont sa défense. Le second encaisse les chocs : il lui faut de l’acier partout, en triangles profonds de deux mètres. Le premier n’a que le convoi à porter si tu l’abrites : un filet entre la tour de la rive et celle de la barbacane arrête le boulet, et du bois suffit alors dessous. Mais le char à bœufs pèse 8,6 tonnes : prévois une béquille d’acier depuis le pied de chaque mur.',
+      'Premier pont : un treillis de bois d’un mètre de haut, une béquille d’acier depuis le pied de chaque mur jusqu’à sa membrure, et de l’acier pour les deux barres qui montent de chaque béquille au tablier. Second pont : un treillis d’acier de deux mètres de haut, avec ses deux béquilles. Au-dessus du premier, un filet : une chaîne de six câbles d’une tour à l’autre, qui descend jusqu’à 5 m au-dessus de la rive.',
+    ],
+    solution: b.build(),
+    failTips: {
+      struck: 'Le boulet a atteint le convoi sur le premier pont. Tends un filet de câbles au-dessus, de la tour de la rive à celle de la barbacane, et laisse-le pendre : il pliera sous le choc sans casser.',
+      blow: 'Un choc secoue toute la travée, pas seulement l’endroit où il tombe : une barre de bois a cédé loin du boulet. Sous le second pont, mets de l’acier partout, en triangles profonds qui relient chaque joint à ses voisins.',
+    },
+    ...sky.clear(),
+    theme: 'meadow',
+  };
+}
+
+export const FORTRESS_LEVELS: LevelDef[] = [lePremierBoulet(), leBouclier(), tirCroise(), leSiege()];

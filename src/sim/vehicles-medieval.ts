@@ -106,14 +106,17 @@ export const MEDIEVAL_SPECS = {
   // An ox-cart bringing a block of dressed stone to the ramparts: 1.2 t of cart, 5.5 t of stone, the drover, two oxen of 900 kg.
   oxcart: {
     id: 'oxcart',
-    mass: 8270,
+    mass: 7760,
     length: 8.7,
     bodyBottom: -0.55,
     bodyTop: 0.72,
     axles: [-2.07, 0.43, 3.08],
     axleY: -0.75,
     wheelRadius: 0.6,
-    wheelMass: 110,
+    // Each axle is a pair of solid oak wheels shod with iron and the beam between them; under the
+    // oxen, their legs. Heavy wheels also keep the grip of so slow a load on a climb from hanging
+    // on the time step: the slip the tyre model needs to pull is the smaller the heavier the wheel.
+    wheelMass: 280,
     speed: 2.4,
     frontalArea: 4.5,
     width: 2,

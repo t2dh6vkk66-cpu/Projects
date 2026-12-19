@@ -6,7 +6,7 @@ import { flightAt, touchesVehicle } from '../sim/projectiles';
 import type { Terrain } from '../sim/terrain';
 import type { Attack, DesignMember, SimEvent } from '../sim/types';
 import type { VehicleSpec } from '../sim/vehicles';
-import { SETTLE_TIME, World, waterSurface } from '../sim/world';
+import { PHYSICS_HZ, SETTLE_TIME, World, waterSurface } from '../sim/world';
 import type { Camera } from './camera';
 import type { Effects } from './effects';
 import { seeded } from './scenery';
@@ -37,10 +37,16 @@ interface Shot {
   victim: number;
   /** The convoy at the instant it lands; null until that has been worked out. */
   ghosts: Ghost[] | null;
+  /** Until then, the convoy as it was worked out before the last change to the bridge. */
+  was: Ghost[] | null;
+  /** Where it lands if the convoy is not in its way after all; set while `victim` is only carried over from before the change. */
+  fresh: Landing | null;
   /** Its flight, as points of the site (x, y pairs). */
   arc: number[];
 }
 
+/** How near a boulder's landing a vehicle has to be for the plan to show where it will be then, m. */
+const NEAR = 10;
 const DANGER = '#ff6b4a';
 const INK = 'rgba(20, 24, 36, 0.6)';
 const STONE = ['#b8b2a8', '#8d877e', '#6a655e'] as const;
@@ -65,9 +71,6 @@ export class Siege {
   private readonly terrain: Terrain;
   private readonly effects: Effects;
   private readonly gravity: number;
-  /** The stretch of road the bridge is on, a little of each bank included. */
-  private readonly from: number;
-  private readonly to: number;
   private shots: Shot[] = [];
   /** The run that tells where the convoy will be, and how far it has to go on. */
   private ahead: World | null = null;
@@ -90,14 +93,6 @@ export class Siege {
     this.terrain = terrain;
     this.effects = effects;
     this.gravity = level.gravity ?? 9.81;
-    let from = Infinity;
-    let to = -Infinity;
-    for (const a of level.anchors) {
-      from = Math.min(from, a.x);
-      to = Math.max(to, a.x);
-    }
-    this.from = from - 3;
-    this.to = to + 3;
     // Each boulder has its own rough outline, always the same.
     this.shapes = (level.attacks ?? []).map((_, i) => {
       const rnd = seeded(977 + i * 131);
@@ -112,15 +107,23 @@ export class Siege {
     const level = this.level;
     const all = [...(level.preset ?? []), ...members];
     let horizon = 0;
-    this.shots = (level.attacks ?? []).map((attack) => {
+    const before = this.shots;
+    this.shots = (level.attacks ?? []).map((attack, i) => {
       const landing = firstHit(attack, this.gravity, this.terrain, all, level.water);
       const release = SETTLE_TIME + Math.max(0, attack.time);
       horizon = Math.max(horizon, release + landing.flight);
-      return { attack, release, landing, victim: -1, ghosts: null, arc: this.trace(attack, landing.flight) };
+      // Working out where the convoy will be takes a few seconds on a long level. Until it is
+      // done, what was known before the change stays on the plan: the convoy hardly moves for
+      // a bar more or less, and a boulder that met it still does unless the new bridge stops it first.
+      const old = before[i];
+      const was = old ? (old.ghosts ?? old.was) : null;
+      if (old && old.victim >= 0 && landing.flight > old.landing.flight - 0.02) return { attack, release, landing: old.landing, victim: old.victim, ghosts: null, was, fresh: landing, arc: old.arc };
+      return { attack, release, landing, victim: -1, ghosts: null, was, fresh: null, arc: this.trace(attack, landing.flight) };
     });
     this.horizon = horizon;
-    // The convoy is run over the new bridge, boulders aside and nothing breaking: where it would be if all went well.
-    this.ahead = level.vehicles.length ? new World({ ...level, attacks: undefined }, { members, floats: [] }, { unbreakable: true }) : null;
+    // The convoy is run over the new bridge, boulders aside and nothing breaking: where it would
+    // be if all went well. At half the rate of a test: to the centimetre is enough here.
+    this.ahead = level.vehicles.length ? new World({ ...level, attacks: undefined }, { members, floats: [] }, { unbreakable: true, hz: PHYSICS_HZ / 2 }) : null;
   }
 
   private trace(attack: Attack, flight: number): number[] {
@@ -147,7 +150,10 @@ export class Siege {
       for (const shot of this.shots) {
         if (shot.ghosts) continue;
         const since = t - shot.release;
-        if (since < shot.landing.flight) {
+        // A boulder that met the convoy before the change is followed again from scratch, to what it meets on the new bridge.
+        const fresh = shot.fresh;
+        const flight = fresh ? fresh.flight : shot.landing.flight;
+        if (since < flight) {
           waiting = true;
           if (since <= 0) continue;
           // Is a vehicle in the way before the boulder reaches the bridge?
@@ -157,10 +163,17 @@ export class Siege {
           shot.victim = victim.index;
           shot.landing = { flight: since, x: at.x, y: at.y, px: at.x, py: at.y - shot.attack.radius, on: 'bridge', member: -1 };
           shot.arc = this.trace(shot.attack, since);
+        } else if (fresh) {
+          shot.victim = -1;
+          shot.landing = fresh;
+          shot.arc = this.trace(shot.attack, fresh.flight);
         }
-        // Those that are on the bridge then, or about to be: the others are of no concern to this boulder.
+        shot.fresh = null;
+        // Those that are near where it lands then: the others are of no concern to this boulder,
+        // and a plan with every vehicle drawn once for every boulder could not be read.
+        const where = shot.landing.x;
         shot.ghosts = world.vehicles
-          .filter((v) => v.index === shot.victim || (v.state === 'driving' && v.x + v.spec.length / 2 > this.from && v.x - v.spec.length / 2 < this.to))
+          .filter((v) => v.index === shot.victim || (v.state === 'driving' && Math.abs(v.x - where) < v.spec.length / 2 + NEAR))
           .map((v) => ({ index: v.index, spec: v.spec, x: v.x, y: v.y, angle: v.angle, dir: v.dir, wx: Array.from(v.wx), wy: Array.from(v.wy) }));
       }
       if (!waiting) {
@@ -278,7 +291,7 @@ export class Siege {
   /** The plan of the bombardment, over the bridge being drawn. */
   drawPlan(ctx: Ctx, cam: Camera, clock: number, pill: Pill, ui: number): void {
     for (const shot of this.shots) {
-      for (const g of shot.ghosts ?? []) this.outline(ctx, cam, g, g.index === shot.victim);
+      for (const g of shot.ghosts ?? shot.was ?? []) this.outline(ctx, cam, g, g.index === shot.victim);
     }
     this.shots.forEach((shot, i) => {
       this.dots(ctx, cam, shot.arc, 0, clock, 1);
