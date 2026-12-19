@@ -1,0 +1,167 @@
+import type { LevelDef } from '../data/level-types';
+import { decimal, type Cause, type PortVerdict } from '../game/port';
+import { HINGE_COST, LOCK_COST, PISTON_PUSH, WEIGHT_COST, type Fitting } from '../sim/fittings';
+import type { BoatId, FailReason, VehicleId } from '../sim/types';
+import { FAIL_TEXT, MATERIAL_NOUN, euros, kilonewtons, percent } from './format';
+
+/** The words of a harbour site: the names of what goes on joints, of the boats, and what the result sheet says of a manoeuvre gone wrong. */
+
+export const FITTING_NAMES: Record<Fitting, string> = { weight: 'Contrepoids', lock: 'Verrou', hinge: 'Charnière' };
+
+export const FITTING_PRICES: Record<Fitting, string> = { weight: euros(WEIGHT_COST) + ' la tonne', lock: euros(LOCK_COST), hinge: euros(HINGE_COST) };
+
+export const FITTING_BLURB: Record<Fitting, string> = {
+  lock: 'Le joint peut s’ouvrir : d’un côté ce qui se lève, de l’autre ce qui reste. Fermé, il tient comme un joint ordinaire.',
+  hinge: 'Le tablier peut plier ici. Sans elle, deux tronçons de tablier bout à bout restent droits, ou cassent.',
+  weight: 'Un bloc de béton suspendu au joint. Placé de l’autre côté de l’axe, il aide le vérin à lever le pont.',
+};
+
+export const BOAT_THE: Record<BoatId, string> = { barge: 'la péniche', yacht: 'le voilier', trawler: 'le chalutier', tallship: 'le trois-mâts', coaster: 'le caboteur' };
+
+export const VEHICLE_THE: Record<VehicleId, string> = {
+  scooter: 'le scooter',
+  car: 'la voiture',
+  van: 'la camionnette',
+  truck: 'le camion',
+  bus: 'l’autobus',
+  metro: 'le métro',
+  rider: 'le cavalier',
+  cart: 'la charrette',
+  wagon: 'le chariot',
+  oxcart: 'le char à bœufs',
+};
+
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const seconds = (t: number) => decimal(t) + '\u00a0s';
+
+// ───────────────────────────── After a test ─────────────────────────────
+
+const INTO: Record<string, string> = { ...MATERIAL_NOUN, road: 'le tablier', float: 'un flotteur', weight: 'un contrepoids' };
+
+const LOOK = 'Touche « Ouvert », en haut à droite du chantier : tu verras ton pont une fois ouvert, et la silhouette du bateau.';
+
+/** Why a moving bridge stopped short of its mark, and what to try: the same words whatever came of it. */
+function because(cause: Cause, level: LevelDef, progress: number): { why: string; tip: string } {
+  const offers = (kind: Fitting) => !!level.fittings?.includes(kind);
+  switch (cause) {
+    case 'held':
+      return {
+        why: 'Le pont n’a pas pu bouger : il est tenu des deux côtés, et le vérin a poussé contre ses propres attaches.',
+        tip: offers('lock') ? 'Pose un verrou sur le joint où le pont doit se détacher : touche ce joint, puis « Verrou ». Un seul côté doit rester attaché, celui de l’axe.' : 'Un seul côté du pont doit rester attaché : celui autour duquel il tourne.',
+      };
+    case 'dead':
+      return {
+        why: 'Le vérin est arrivé à son point mort : en face de l’axe, ou presque, il ne fait plus tourner le pont. Il pousse dessus, et l’écartèle.',
+        tip: 'Raccourcis sa course, ou éloigne son attache de l’axe. ' + LOOK,
+      };
+    case 'block':
+      return {
+        why: 'Le vérin a poussé le pont contre quelque chose qui ne cède pas : la rive, le fond, ou une autre pièce du pont.',
+        tip: 'Vérifie le sens de sa course : un vérin qui s’allonge pousse, un vérin qui se raccourcit tire. ' + LOOK,
+      };
+    case 'fold':
+      return {
+        why: 'Le tablier a dû plier là où le pont tourne. D’un tronçon à l’autre, un tablier est fait pour rester droit : de quelques degrés de trop, il casse.',
+        tip: offers('hinge') ? 'Touche le joint autour duquel le pont tourne, et pose-y une charnière.' : 'Ne prolonge pas le tablier qui se lève par un tablier fixe : fais-le partir d’un ancrage.',
+      };
+    case 'limp':
+      return {
+        why: 'Soulevé par un seul de ses joints, le pont a plié au lieu de tourner d’un bloc : il n’est pas assez raide.',
+        tip: 'Donne-lui un treillis, des triangles d’un bout à l’autre : il se lèvera d’une seule pièce.',
+      };
+    case 'stall':
+      return {
+        why: `Le vérin a calé : pour aller plus loin, il aurait dû forcer plus que ses ${kilonewtons(PISTON_PUSH)}. Le pont n’était ouvert qu’à ${percent(progress)}.`,
+        tip: 'Éloigne son attache de l’axe, pour lui donner plus de bras de levier' + (offers('weight') ? ', ou équilibre le pont avec un contrepoids de l’autre côté de l’axe.' : ', ou allège ce qu’il soulève.'),
+      };
+  }
+}
+
+/** What the result sheet says of a manoeuvre that lost the test: its title, what happened, why, and what to try. */
+export function portFailure(verdict: PortVerdict, level: LevelDef, reason: FailReason): { title: string; text: string; why: string; tip: string; blink: boolean } {
+  const offers = (kind: Fitting) => !!level.fittings?.includes(kind);
+  if (verdict.kind === 'crash') {
+    const title = 'Collision !';
+    const text = `${capital(BOAT_THE[verdict.boat])} a heurté ${INTO[verdict.into]}.`;
+    const said = (why: string, tip: string) => ({ title, text, why, tip, blink: false });
+    if (verdict.bridge === 'fixed') {
+      return said('Il est passé là où ton pont ne bouge pas, et cette pièce était sur son chemin.', 'Sur le chantier, sa silhouette en pointillés montre la place qu’il lui faut : rien ne doit la couper, ni barre, ni flotteur, ni contrepoids.');
+    }
+    if (verdict.cause === 'idle') {
+      return said('Le pont est resté fermé : rien ne le fait bouger.', offers('lock') ? 'Il lui faut un vérin pour le lever, et un verrou là où il doit se détacher de la rive.' : 'Il lui faut un vérin : trace-le d’un ancrage jusqu’à un joint de la partie qui doit se lever.');
+    }
+    if (verdict.cause === 'dropped') {
+      return said('Quand son verrou s’est ouvert, plus rien ne retenait le pont : il est tombé au lieu de se lever.', 'Il lui faut un vérin, qui le porte et le lève : trace-le d’un ancrage jusqu’à un joint de la partie qui bouge.');
+    }
+    if (verdict.cause === 'down') {
+      return said('Ouvert, ton pont est plus bas que fermé : son vérin l’a fait descendre vers l’eau au lieu de le lever.', 'Un vérin qui s’allonge pousse, un vérin qui se raccourcit tire : vérifie le sens de sa course. ' + LOOK);
+    }
+    if (verdict.cause) {
+      const { why, tip } = because(verdict.cause, level, verdict.progress);
+      return said(why, tip);
+    }
+    if (verdict.bridge === 'open') {
+      return said('Le pont était pourtant ouvert en grand : même ouvert, il reste sur le passage du bateau.', 'Donne plus de course au vérin, ou rapproche son attache de l’axe pour que la même course lève davantage. ' + LOOK);
+    }
+    if (verdict.bridge === 'opening') {
+      return said(
+        `Le pont n’avait pas fini de s’ouvrir : il en était à ${percent(verdict.progress)} quand le bateau est arrivé.`,
+        'Une course plus courte est plus vite faite. Pour qu’elle lève autant le pont, rapproche l’attache du vérin de l’axe. La frise, en haut, montre quand le pont sera ouvert.',
+      );
+    }
+    return said(verdict.bridge === 'closing' ? 'Le pont avait commencé à se refermer avant que le bateau soit passé.' : 'Le pont était fermé quand le bateau est arrivé.', 'La frise, en haut, montre ce que fait le pont à chaque instant, et quand passe le bateau.');
+  }
+  if (verdict.kind === 'gap') {
+    const who = VEHICLE_THE[verdict.vehicle];
+    const title = 'Le pont n’était pas fermé';
+    const text = FAIL_TEXT[reason];
+    if (verdict.cause === 'dropped') {
+      return {
+        title,
+        text,
+        why: `Quand son verrou s’est ouvert, plus rien ne retenait le pont : il est tombé au lieu de se lever, et ${who} n’a plus trouvé de route.`,
+        tip: 'Il lui faut un vérin, qui le porte et le lève : trace-le d’un ancrage jusqu’à un joint de la partie qui bouge.',
+        blink: false,
+      };
+    }
+    if (verdict.cause) {
+      const { why, tip } = because(verdict.cause, level, 0);
+      return { title, text, why: `${capital(who)} a trouvé le pont resté en chemin. ${verdict.cause === 'stall' ? 'Son vérin a calé : il lui aurait fallu forcer plus que ses ' + kilonewtons(PISTON_PUSH) + '.' : why}`, tip, blink: false };
+    }
+    if (verdict.bridge === 'unlocked') {
+      return {
+        title,
+        text,
+        why: `Le pont était redescendu, mais son verrou n’avait pas repris : ${who} a roulé sur un tablier qui ne tenait que par son vérin.`,
+        tip: 'Un verrou se referme quand ses deux côtés se retrouvent à moins de 30 cm l’un de l’autre. Si le pont plie ou pend trop, raidis-le.',
+        blink: false,
+      };
+    }
+    return {
+      title,
+      text,
+      why: verdict.bridge === 'closing' ? `${capital(who)} a atteint le pont avant qu’il ait fini de se refermer.` : `${capital(who)} a trouvé le pont ouvert.`,
+      tip: 'Les véhicules n’attendent pas. Sur la frise, en haut, le trait de chaque véhicule doit tomber là où le pont est fermé : une course plus courte se referme plus vite.',
+      blink: false,
+    };
+  }
+  const title = verdict.during === 'opening' ? 'Le pont a cédé en s’ouvrant' : verdict.during === 'open' ? 'Le pont a cédé une fois ouvert' : 'Le pont a cédé en se refermant';
+  const text = `${capital(MATERIAL_NOUN[verdict.mat])} a lâché ${verdict.during === 'open' ? 'alors que le pont était ouvert' : 'pendant la manœuvre'}, sans aucun véhicule dessus.`;
+  if (verdict.cause === 'overweight') {
+    return {
+      title,
+      text,
+      why: 'Le contrepoids l’emporte sur le pont : une fois le verrou ouvert, c’est lui qui entraîne tout, et le vérin doit retenir au lieu de pousser. Ce poids en trop, lancé puis arrêté, a eu raison du tablier.',
+      tip: 'Allège le contrepoids, ou rapproche-le de l’axe : il doit équilibrer le pont, pas peser plus que lui.',
+      blink: true,
+    };
+  }
+  if (verdict.cause !== 'lift') return { title, text, ...because(verdict.cause, level, 0), blink: true };
+  return {
+    title,
+    text,
+    why: 'Une fois son verrou ouvert, le pont ne repose plus sur l’autre rive : il ne tient que par son axe et par son vérin, comme un porte-à-faux. Tout son poids passe alors par là.',
+    tip: 'Renforce-le entre l’axe et l’attache du vérin, et attache le vérin à un joint solide de son treillis.',
+    blink: true,
+  };
+}

@@ -49,6 +49,7 @@ const WORDS: Record<Rationed, { name: string; of: string; one: string; many: str
   cable: { name: 'Câble', of: 'de câble', one: 'câble', many: 'câbles' },
   maincable: { name: 'Câble porteur', of: 'de câble porteur', one: 'câble porteur', many: 'câbles porteurs' },
   girder: { name: 'Poutre', of: 'de poutre', one: 'tronçon de poutre', many: 'tronçons de poutre' },
+  piston: { name: 'Vérin', of: 'de vérin', one: 'vérin', many: 'vérins' },
   float: { name: 'Flotteurs', of: 'de flotteur', one: 'flotteur', many: 'flotteurs' },
 };
 

@@ -39,6 +39,7 @@ export const MATERIAL_NAMES: Record<MaterialId, string> = {
   cable: 'Câble',
   maincable: 'Porteur',
   girder: 'Poutre',
+  piston: 'Vérin',
 };
 
 /** "une barre de bois", "un câble"… for sentences about a member. */
@@ -49,6 +50,7 @@ export const MATERIAL_NOUN: Record<MaterialId, string> = {
   cable: 'un câble',
   maincable: 'un câble porteur',
   girder: 'une poutre d’acier',
+  piston: 'un vérin',
 };
 
 export const MATERIAL_BLURB: Record<MaterialId, string> = {
@@ -60,6 +62,7 @@ export const MATERIAL_BLURB: Record<MaterialId, string> = {
     'Le câble porteur : quatre câbles réunis en un seul. Quatre fois plus résistant qu’un câble, quatre fois plus lourd, quatre fois plus cher. Il ne se tend pas, il pend : tire-le d’un point haut vers un point plus bas, il y arrive à plat. Une grande travée en a besoin : sur cent mètres, un câble seul casse sous le poids du pont, avant même le premier véhicule.',
   girder:
     'La poutre d’acier : épaisse, elle résiste à la flexion. Des barres mises bout à bout se plient à chaque joint ; ses tronçons, eux, restent dans le prolongement l’un de l’autre. Couchée, c’est une poutre ; dressée, une colonne. Et lancée d’un point bas vers un point plus haut, elle se cintre et arrive à plat à son sommet : c’est un arc, un câble porteur à l’envers. Deux fois plus résistante qu’une barre d’acier, deux fois plus lourde, trois fois plus chère.',
+  piston: 'Une barre qui change de longueur quand le pont s’ouvre ou se ferme. En mouvement, il pousse ou tire jusqu’à 90 kN ; au-delà, il cale. À l’arrêt, c’est une barre solide, lourde et chère.',
 };
 
 export const FAIL_TITLES: Record<FailReason, string> = {
@@ -69,6 +72,7 @@ export const FAIL_TITLES: Record<FailReason, string> = {
   stuck: 'Véhicule bloqué',
   timeout: 'Trop lent…',
   struck: 'Touché !',
+  boat: 'Collision !',
 };
 
 export const FAIL_TEXT: Record<FailReason, string> = {
@@ -78,6 +82,7 @@ export const FAIL_TEXT: Record<FailReason, string> = {
   stuck: 'Un véhicule n’arrive plus à avancer.',
   timeout: 'Les véhicules n’ont pas atteint l’autre rive à temps.',
   struck: 'Un boulet a frappé le convoi de plein fouet.',
+  boat: 'Un bateau a heurté le pont.',
 };
 
 /** A sentence explaining how the first member failed. */

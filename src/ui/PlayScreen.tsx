@@ -62,7 +62,9 @@ import {
   IconMoon,
 } from './icons';
 import { LessonCard } from './LessonCard';
+import { BoatBadge, JointChip, LookToggle, PistonLive, PistonSheet, PlanSheet, PlanStrip, StrokeRow } from './PortHud';
 import { ConstraintRows, RationLeft } from './Rations';
+import { portFailure } from './port-text';
 import { Sheet } from './Sheet';
 import { SeriesGuide, SeriesTool } from './ToolsHud';
 
@@ -76,7 +78,7 @@ interface Props {
   onConfigure?: () => void;
 }
 
-type Panel = { kind: 'brief' } | { kind: 'hints' } | { kind: 'conditions' } | { kind: 'material'; mat: Pick } | { kind: 'lesson'; id: string } | { kind: 'confirm-clear' } | null;
+type Panel = { kind: 'brief' } | { kind: 'hints' } | { kind: 'conditions' } | { kind: 'material'; mat: Pick } | { kind: 'lesson'; id: string } | { kind: 'confirm-clear' } | { kind: 'plan' } | null;
 
 type Gained = { crossed: boolean; intact: boolean; thrifty: boolean } | null;
 
@@ -259,6 +261,7 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
             )}
           </button>
         )}
+        {game?.port && <PlanStrip game={game} onOpen={() => setPanel({ kind: 'plan' })} />}
         {game && <Budget game={game} level={level} />}
         <button class="btn-round" onClick={() => game?.recenter()} aria-label="Recentrer la vue">
           <IconTarget />
@@ -279,6 +282,8 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
       )}
       {game && mode === 'sim' && <SimBar game={game} barRef={bottomRef} />}
       {game && !outcome && <ProbeChip game={game} />}
+      {game && mode === 'build' && <JointChip game={game} />}
+      {game && mode === 'build' && <LookToggle game={game} />}
       {game && <Toast game={game} />}
       {game && mode === 'build' && <SeriesGuide game={game} level={level} />}
 
@@ -286,6 +291,7 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
       {panel?.kind === 'conditions' && <ConditionsPanel level={level} onClose={() => setPanel(null)} />}
       {panel?.kind === 'hints' && game && <HintsPanel level={level} game={game} onClose={() => setPanel(null)} onLesson={(id) => setPanel({ kind: 'lesson', id })} />}
       {panel?.kind === 'material' && <MaterialPanel pick={panel.mat} onClose={() => setPanel(null)} />}
+      {panel?.kind === 'plan' && game && <PlanSheet game={game} level={level} onClose={() => setPanel(null)} />}
       {panel?.kind === 'lesson' && (
         <Sheet class="lesson" onClose={() => setPanel(null)}>
           {(close) => <LessonCard id={panel.id} onClose={close} />}
@@ -570,6 +576,7 @@ function ProbeChip({ game }: { game: Game }) {
           </span>
         </div>
       )}
+      {live ? <PistonLive probe={probe} /> : <StrokeRow game={game} probe={probe} />}
     </div>
   );
 }
@@ -624,6 +631,7 @@ function BriefPanel({ level, number, onClose }: { level: LevelDef; number: numbe
   if (level.water?.waveAmp && level.water.waveAmp >= 0.1) extras.push('Houle');
   if (level.quake) extras.push('Secousse sismique');
   if (level.attacks?.length) extras.push('Catapulte : ' + boulders(level.attacks.map((a) => a.mass)));
+  if (level.boats?.length) extras.push(level.boats.length > 1 ? `${level.boats.length} bateaux à laisser passer` : 'Un bateau à laisser passer');
   if (level.gravity && level.gravity < 5) extras.push('Pesanteur lunaire');
   return (
     <Sheet class="brief" onClose={onClose}>
@@ -639,6 +647,9 @@ function BriefPanel({ level, number, onClose }: { level: LevelDef; number: numbe
             <div class="brief-vehicles">
               {kinds.map((v) => (
                 <VehicleBadge key={v.type + (v.dir ?? 1)} type={v.type} oncoming={v.dir === -1} cars={v.cars} />
+              ))}
+              {[...new Set((level.boats ?? []).map((b) => b.type))].map((type) => (
+                <BoatBadge key={type} type={type} />
               ))}
             </div>
             <dl class="brief-facts">
@@ -777,6 +788,7 @@ function HintsPanel({ level, game, onClose, onLesson }: { level: LevelDef; game:
 }
 
 function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
+  if (pick === 'piston') return <PistonSheet onClose={onClose} />;
   if (pick === 'float') {
     return (
       <Sheet class="small" onClose={onClose}>
@@ -1047,15 +1059,24 @@ function ResultPanel({
   }
 
   const reason = outcome.reason ?? 'fall';
+  // On a bridge that moves, a manoeuvre gone wrong has its own words.
+  const port = outcome.port ? portFailure(outcome.port, level, reason) : null;
   return (
     <div class={wrap}>
       <div class="sheet result bad" ref={resultSheet}>
         <button class="sheet-close" onClick={after(onDismiss)} aria-label="Regarder le pont">
           <IconClose />
         </button>
-        <h2>{outcome.firstBreak ? FAIL_TITLES[reason] : reason === 'fall' ? 'Dans le vide !' : FAIL_TITLES[reason]}</h2>
-        <p>{FAIL_TEXT[reason]}</p>
-        {reason === 'struck' ? (
+        <h2>{port ? port.title : outcome.firstBreak ? FAIL_TITLES[reason] : reason === 'fall' ? 'Dans le vide !' : FAIL_TITLES[reason]}</h2>
+        <p>{port ? port.text : FAIL_TEXT[reason]}</p>
+        {port ? (
+          <div class="diagnosis">
+            <b>Pourquoi ?</b>
+            <p>{port.why}</p>
+            <p class="tip">{port.tip}</p>
+            {port.blink && <p class="muted">La pièce qui a lâché la première clignote en rouge sur ton plan.</p>}
+          </div>
+        ) : reason === 'struck' ? (
           <div class="diagnosis">
             <b>Pourquoi ?</b>
             <p>{STRUCK_WHY}</p>

@@ -4,6 +4,7 @@ import { CHALLENGE_LEVELS } from './levels-challenges';
 import { CITY_LEVELS } from './levels-city';
 import { FORTRESS, FORTRESS_LEVELS } from './levels-fortress';
 import { PEAKS_LEVELS } from './levels-peaks';
+import { PORT, PORT_LEVELS } from './levels-port';
 import { RIVER_LEVELS } from './levels-river';
 import { VALLEY_LEVELS } from './levels-valley';
 
@@ -15,6 +16,7 @@ export const WORLDS: WorldDef[] = [
   { id: 5, name: 'La ville', subtitle: 'Grands ouvrages : quais, viaducs, métro', theme: 'city' },
   FORTRESS,
   { id: 7, name: 'Défis d’ingénieur', subtitle: 'Tout ce que tu sais, et un peu plus', theme: 'dusk' },
+  PORT,
 ];
 
 /**
@@ -29,6 +31,7 @@ export const LEVELS: LevelDef[] = [
   ...CITY_LEVELS.map((level) => level()),
   ...FORTRESS_LEVELS,
   ...CHALLENGE_LEVELS.map((level) => level()),
+  ...PORT_LEVELS,
 ];
 
 export function levelById(id: string): LevelDef | undefined {

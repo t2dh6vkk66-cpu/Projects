@@ -4,8 +4,9 @@ import { designCost, memberCost, sameSlot, splitLine } from '../sim/design';
 import { FLOAT_COST, MATERIALS, type MaterialId } from '../sim/materials';
 import { Terrain } from '../sim/terrain';
 import type { Design, DesignMember, Vec2 } from '../sim/types';
+import { Fittings } from './editor-port';
 
-export type PlanIssue = 'length' | 'terrain' | 'zone' | 'bounds' | 'exists' | 'limit';
+export type PlanIssue = 'length' | 'terrain' | 'zone' | 'bounds' | 'exists' | 'joint' | 'limit';
 
 export interface Plan {
   parts: DesignMember[];
@@ -80,6 +81,8 @@ export class EditorModel {
   readonly terrain: Terrain;
   members: DesignMember[] = [];
   floats: Vec2[] = [];
+  /** What makes the bridge move, on its joints: counterweights, locks, hinges (see `editor-port.ts`). */
+  readonly fittings: Fittings;
   cost = 0;
   /** Bumped on every change, so that views know when to refresh. */
   version = 0;
@@ -100,17 +103,19 @@ export class EditorModel {
       this.presetNodes.add(key(m.x1, m.y1));
       this.presetNodes.add(key(m.x2, m.y2));
     }
+    this.fittings = new Fittings(this, level.fittings);
     if (saved) {
       this.members = saved.members.filter((m) => MATERIALS[m.mat] && level.materials.includes(m.mat)).map((m) => ({ ...m }));
       this.floats = level.floats ? saved.floats.map((f) => ({ ...f })) : [];
       // A bridge saved under other rules never comes back larger than the site allows.
       ({ members: this.members, floats: this.floats } = within(level.limits, this));
+      this.fittings.take(saved);
     }
     this.refresh();
   }
 
   get design(): Design {
-    return { members: this.members.map((m) => ({ ...m })), floats: this.floats.map((f) => ({ ...f })) };
+    return { members: this.members.map((m) => ({ ...m })), floats: this.floats.map((f) => ({ ...f })), ...this.fittings.design() };
   }
 
   get canUndo(): boolean {
@@ -129,7 +134,8 @@ export class EditorModel {
     }
     // A float needs a joint to hang from.
     this.floats = this.floats.filter((f) => this.nodeUse.has(key(f.x, f.y)) && !this.anchors.has(key(f.x, f.y)));
-    this.cost = designCost({ members: this.members, floats: this.floats });
+    this.fittings.settle();
+    this.cost = designCost({ members: this.members, floats: this.floats, ...this.fittings.design() });
     this.version++;
   }
 
@@ -217,6 +223,8 @@ export class EditorModel {
     const hung = MATERIALS[mat].hangs && y2 < y1 ? this.curveTo(mat, x1, y1, 1) : MATERIALS[mat].vaults && y2 > y1 ? this.curveTo(mat, x1, y1, -1) : null;
     const parts = hung ? splitLine(mat, hung.x, hung.y, x2, y2, (x, y) => this.hasNode(x, y)) : splitLine(mat, x1, y1, x2, y2, (x, y) => this.hasNode(x, y));
     if (!parts) return { ...base, issue: 'length' };
+    // A piston is one piece from its first joint to its last: it is not cut where it is too long, nor where it meets a joint on its way.
+    if (mat === 'piston' && parts.length > 1) return { ...base, issue: Math.hypot(x2 - x1, y2 - y1) > MATERIALS.piston.maxLength ? 'length' : 'joint' };
     const drops = hung ? hung.pieces.filter((d) => !parts.some((p) => p.mat === d.mat && sameSlot(p, d))) : [];
     let cost = 0;
     let length = 0;
@@ -297,7 +305,7 @@ export class EditorModel {
   }
 
   private snapshot(): string {
-    return JSON.stringify({ m: this.members, f: this.floats });
+    return JSON.stringify({ m: this.members, f: this.floats, x: this.fittings.snapshot() });
   }
 
   private remember(): void {
@@ -307,9 +315,10 @@ export class EditorModel {
   }
 
   private restore(data: string): void {
-    const parsed = JSON.parse(data) as { m: DesignMember[]; f: Vec2[] };
+    const parsed = JSON.parse(data) as { m: DesignMember[]; f: Vec2[]; x?: unknown };
     this.members = parsed.m;
     this.floats = parsed.f;
+    this.fittings.restore(parsed.x);
     this.refresh();
   }
 
@@ -321,6 +330,20 @@ export class EditorModel {
   /** Drops the undo step of a stroke that changed nothing. */
   cancelStroke(): void {
     this.undoStack.pop();
+  }
+
+  /** Makes one undoable change of whatever `edit` does to the bridge or to its fittings. */
+  change(edit: () => void): void {
+    this.remember();
+    edit();
+    this.refresh();
+  }
+
+  /** Takes off what sits on a joint (a counterweight, a lock, a hinge); false if nothing did. Part of a stroke of the eraser. */
+  eraseFitting(x: number, y: number): boolean {
+    if (!this.fittings.erase(x, y)) return false;
+    this.refresh();
+    return true;
   }
 
   commit(plans: Plan[]): void {
@@ -459,6 +482,7 @@ export class EditorModel {
         f.y = y2;
       }
     }
+    this.fittings.moved(x1, y1, x2, y2);
     this.refresh();
     this.connectThroughJoints();
     return true;
@@ -490,6 +514,7 @@ export class EditorModel {
     this.remember();
     this.members = [];
     this.floats = [];
+    this.fittings.clear();
     this.refresh();
   }
 
@@ -498,6 +523,7 @@ export class EditorModel {
     const fit = within(this.level.limits, design);
     this.members = fit.members.map((m) => ({ ...m }));
     this.floats = fit.floats.map((f) => ({ ...f }));
+    this.fittings.take(design);
     this.refresh();
   }
 

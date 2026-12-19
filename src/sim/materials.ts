@@ -1,4 +1,4 @@
-export type MaterialId = 'road' | 'wood' | 'steel' | 'cable' | 'maincable' | 'girder';
+export type MaterialId = 'road' | 'wood' | 'steel' | 'cable' | 'maincable' | 'girder' | 'piston';
 
 export interface Material {
   id: MaterialId;
@@ -178,9 +178,30 @@ export const MATERIALS: Record<MaterialId, Material> = {
     bendEI: 5e7,
     bendMax: 300e3,
   },
+  // A hydraulic cylinder: a stout steel tube full of oil, heavy and dear. At rest it is a bar, as
+  // strong pushed as pulled, and too thick to buckle at any length its rod can reach. What makes it
+  // move, and how hard it can push while it does, is in `fittings.ts` and `hydraulics.ts`.
+  piston: {
+    id: 'piston',
+    index: 6,
+    density: 60,
+    EA: 2.5e7,
+    tensionMax: 300e3,
+    crushMax: 300e3,
+    EI: eulerEI(300e3, 10),
+    tensionOnly: false,
+    maxLength: 6.01,
+    cost: 700,
+    damping: 0.12,
+    windWidth: 0.3,
+    bulkDensity: 4000,
+    deck: false,
+    bendEI: 0,
+    bendMax: 0,
+  },
 };
 
-export const MATERIAL_LIST: Material[] = [MATERIALS.road, MATERIALS.wood, MATERIALS.steel, MATERIALS.cable, MATERIALS.maincable, MATERIALS.girder];
+export const MATERIAL_LIST: Material[] = [MATERIALS.road, MATERIALS.wood, MATERIALS.steel, MATERIALS.cable, MATERIALS.maincable, MATERIALS.girder, MATERIALS.piston];
 
 /** Euler's critical load for a pin-ended member: P = π²·E·I / L². */
 export function eulerLoad(mat: Material, length: number): number {

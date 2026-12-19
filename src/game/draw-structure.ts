@@ -2,10 +2,11 @@ import { FLOAT_DROP, FLOAT_RADIUS, MATERIALS, MATERIAL_LIST, type MaterialId } f
 import type { DesignMember, Vec2 } from '../sim/types';
 import { F_DEBRIS, F_DECK, F_LOCKED, F_TENSION_ONLY, type World } from '../sim/world';
 import type { Camera } from './camera';
+import { drawPiston } from './draw-port';
 import { LOAD_CRITICAL, MATERIAL_STYLE, loadColor, stressColor, type LoadView } from './themes';
 
 /** The order the materials are drawn in, back to front: cables behind the bars, the deck over everything. */
-const DRAW_ORDER: MaterialId[] = ['cable', 'maincable', 'wood', 'steel', 'girder', 'road'];
+const DRAW_ORDER: MaterialId[] = ['cable', 'maincable', 'wood', 'steel', 'girder', 'piston', 'road'];
 const NODE_FILL = '#f5f7fb';
 const NODE_EDGE = '#232834';
 const ANCHOR = '#ff6b4a';
@@ -48,6 +49,9 @@ export interface MemberLook {
   old?: boolean;
   /** A cable bent around a boulder: it runs to (x1, y1), round the circle to (x2, y2), and on. All in screen points. */
   around?: { x1: number; y1: number; x2: number; y2: number; cx: number; cy: number; r: number; from: number; to: number; ccw: boolean };
+  /** A piston: the length of its barrel on the screen, and whether it has stalled. */
+  barrel?: number;
+  stalled?: boolean;
 }
 
 /** Wood that has stood a hundred years in the weather. */
@@ -60,6 +64,8 @@ export function snowDepth(load: number | undefined): number {
 
 /** Draws one member between two screen points. */
 export function drawMember(ctx: CanvasRenderingContext2D, scale: number, mat: MaterialId, x1: number, y1: number, x2: number, y2: number, look: MemberLook = {}): void {
+  // A piston is a barrel and a rod, not a bar: it has a drawing of its own.
+  if (mat === 'piston') return drawPiston(ctx, scale, x1, y1, x2, y2, look);
   const style = look.old && mat === 'wood' ? { ...MATERIAL_STYLE.wood, ...OLD_WOOD } : MATERIAL_STYLE[mat];
   const rope = MATERIALS[mat].tensionOnly;
   const width = Math.max(mat === 'cable' ? 1.6 : 3, style.width * scale);
@@ -262,6 +268,8 @@ export function drawDesign(
         highlight: options.selected === i,
         snow: mat === 'road' ? options.snow : undefined,
         old: options.old,
+        // The barrel of a piston is as long as the piston at its shortest.
+        barrel: mat === 'piston' ? 0.9 * (Math.hypot(m.x2 - m.x1, m.y2 - m.y1) + Math.min(0, m.stroke ?? 0)) * s : undefined,
       });
     });
   }
@@ -318,6 +326,7 @@ export function drawWorld(
     if (!mBroken[m] && mFlags[m] & F_DECK && !(mFlags[m] & F_DEBRIS)) decks.add(slotKey(ma[m], mb[m]));
   }
 
+  const pistons = world.hydraulics;
   for (const mat of DRAW_ORDER) {
     const matIndex = MATERIALS[mat].index;
     for (let m = 0; m < world.nMembers; m++) {
@@ -326,6 +335,11 @@ export function drawWorld(
       const b = mb[m];
       const flags = mFlags[m];
       const look: MemberLook = { highlight: selected === m, old: (flags & F_LOCKED) !== 0 };
+      const piston = pistons && pistons.pistonOf[m] ? pistons.pistons[pistons.pistonOf[m] - 1] : null;
+      if (piston) {
+        look.barrel = 0.9 * (piston.closed + Math.min(0, piston.stroke)) * s;
+        look.stalled = piston.stalled;
+      }
       if (flags & F_TENSION_ONLY) {
         look.slack = mL0[m] / mLen[m];
         // On the screen y grows downwards: the angles change sign, and the way round with them.

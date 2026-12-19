@@ -23,6 +23,20 @@ function expectBuildable(level: LevelDef, design: Design): void {
   }
   for (const f of design.floats) expect(editor.toggleFloat(f.x, f.y)).toBe(true);
   expect(editor.members.length).toBe(design.members.length);
+  // A bridge that moves: the stroke of each piston, and what sits on its joints, from what the level offers.
+  design.members.forEach((m, i) => {
+    if (m.mat !== 'piston') return;
+    editor.fittings.setStroke(i, m.stroke ?? 0);
+    expect(editor.members[i].stroke, `stroke of the piston ${m.x1},${m.y1} → ${m.x2},${m.y2}`).toBe(m.stroke ?? 0);
+  });
+  for (const [kind, list] of [['weight', design.weights], ['lock', design.locks], ['hinge', design.hinges]] as const) {
+    for (const f of list ?? []) {
+      expect(level.fittings ?? []).toContain(kind);
+      expect(editor.fittings.toggle(kind, f.x, f.y), `${kind} at ${f.x},${f.y}`).toBeNull();
+    }
+  }
+  for (const w of design.weights ?? []) editor.fittings.setWeight(w.x, w.y, w.mass);
+  expect(editor.design.weights ?? []).toEqual(design.weights ?? []);
   expect(editor.cost).toBe(designCost(design));
 }
 
