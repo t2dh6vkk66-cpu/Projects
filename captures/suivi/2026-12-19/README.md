@@ -106,6 +106,42 @@ Le chantier que donnent ces réglages : deux quais de pierre, celui de droite tr
 
 Les canards et les reflets ne sont pas réservés à la ville : ici « Le chenal », un niveau du fleuve, pendant la construction. Le treillis se reflète sous le tablier.
 
+## 18
+
+![« La route des crêtes » : 94 m de route, quatre ponts](18-long-parcours-la-route-des-cretes.jpg)
+
+Le premier des longs parcours, ajoutés après un retour sur les vidéos : des niveaux trop courts, trop semblables, trop plats. « La route des crêtes » : 94 m de route de montagne et quatre brèches. De gauche à droite, une rampe à 25 % posée sur un rocher, une travée suspendue entre deux aiguilles (l’autocar y est), une descente, et un dernier pont au pied de la pente. La route monte de sept mètres et en redescend six.
+
+## 19
+
+![Trois instants d’un test vu de près : la vue suit le convoi](19-la-route-des-cretes-la-vue-suit-le-convoi.jpg)
+
+Le même test vu de près, à trois instants. La vue suit le convoi le long de la route, et monte puis redescend avec lui.
+
+## 20
+
+![« La descente au lac » : 90 m, dont 24 sur des flotteurs](20-long-parcours-la-descente-au-lac.jpg)
+
+« La descente au lac » : la route quitte une falaise à neuf mètres au-dessus de l’eau, descend par deux ponts en pente, traverse le lac sur des flotteurs (la camionnette et la voiture y sont), et remonte en face. Les quatre ponts se reflètent dans l’eau.
+
+## 21
+
+![« La route des collines » : 58 m, trois ponts de bois](21-long-parcours-la-route-des-collines.jpg)
+
+« La route des collines », à la fin du premier monde : trois ponts de bois, un vallon à descendre et à remonter.
+
+## 22
+
+![« La traversée du canyon » : 100 m](22-long-parcours-la-traversee-du-canyon.jpg)
+
+« La traversée du canyon », à la fin du deuxième monde : cent mètres. Une rampe qui descend dans le canyon, le fond franchi sur deux aiguilles de roche (le camion en sort), une rampe qui remonte, et une travée suspendue à deux falaises.
+
+## 23
+
+![« La ligne aérienne » : 84 m de viaduc pour le métro](23-long-parcours-la-ligne-aerienne.jpg)
+
+« La ligne aérienne », à la fin du chapitre de la ville : trois travées de 24 m, dont celle du milieu en rampe, entre deux culées de maçonnerie. La rame, longue de 36 m, est toujours sur deux travées à la fois.
+
 ## Le film du jour
 
 [La ville, de jour et de nuit, puis le col](../../videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) (99 s) : « Le canal », « Le métro aérien », « Deux étages » et « Le col », chacun testé avec son pont de référence.

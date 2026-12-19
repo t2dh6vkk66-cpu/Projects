@@ -207,6 +207,8 @@ export class Vehicle {
   /** Below this height the vehicle has fallen; below `downY` it has if it no longer gets anywhere. */
   failY = -Infinity;
   downY = -Infinity;
+  /** It drives along the course its site declares: those two heights then follow the road under it. */
+  onCourse = false;
   /** 1 while dry, falls to 0 as the hull floods. */
   buoyancy = 1;
   submerged = 0;

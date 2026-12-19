@@ -558,6 +558,32 @@ const FIGURES: Record<string, () => JSX.Element> = {
       </Frame>
     );
   },
+  profil: () => {
+    // A road that goes down, turns level, climbs, and goes over a crest: what a lorry weighs at the dip and at the top.
+    const road = 'M10 50L90 96L150 96L230 50L310 74';
+    const lorry = (x: number, y: number, angle: number) => (
+      <g transform={`translate(${x} ${y}) rotate(${angle})`}>
+        <rect x={-17} y={-19} width={34} height={13} rx={3} fill="#3b82f6" stroke="#1e3a8a" stroke-width="1.5" />
+        <circle cx={-10} cy={-4} r={4} fill={INK} />
+        <circle cx={10} cy={-4} r={4} fill={INK} />
+      </g>
+    );
+    return (
+      <Frame>
+        <path d={road} fill="none" stroke="#3b4252" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+        {lorry(106, 94, 0)}
+        {lorry(228, 47, 8)}
+        <Arrow x1={106} y1={104} x2={106} y2={146} color={PUSH} width={6} />
+        <Arrow x1={228} y1={58} x2={228} y2={78} color={OK} width={3} />
+        <Label x={118} y={132} color={PUSH} anchor="start" size={11}>
+          au creux : une fois et demie son poids
+        </Label>
+        <Label x={238} y={30} color="#1f8a4c" size={11}>
+          à la bosse : la moitié
+        </Label>
+      </Frame>
+    );
+  },
   pente: () => {
     // A bus on a ramp: its weight, and the two parts of it, drawn to scale: across the road, and down the slope.
     const a = Math.atan2(70, 200);

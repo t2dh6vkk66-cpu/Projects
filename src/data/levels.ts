@@ -1,5 +1,6 @@
 import { Blueprint } from '../sim/design';
 import { bounds, bus, car, scooter, truck, van } from './level-kit';
+import { deckOnTruss, trussPoint } from './trusses';
 import { ground, mesa, points, viewBox, type LevelDef, type WorldDef } from './level-types';
 import { CITY_LEVELS } from './levels-city';
 import { FORTRESS, FORTRESS_LEVELS } from './levels-fortress';
@@ -217,6 +218,125 @@ function leRavin(): LevelDef {
 }
 
 // ───────────────────────────── 2. Le canyon ─────────────────────────────
+
+function laRouteDesCollines(): LevelDef {
+  const anchors = points(
+    // Up the first hill.
+    [0, 0],
+    [12, 2],
+    [0, -3],
+    [12, -1],
+    [6, -2],
+    // Down into the valley.
+    [24, 2],
+    [38, -1],
+    [24, -1],
+    [38, -4],
+    [31, -3],
+    // And up the other side.
+    [46, -1],
+    [58, 1],
+    [46, -4],
+    [58, -2],
+    [52, -3],
+  );
+  const b = new Blueprint(anchors);
+  const wood = { web: () => 'wood' as const, chord: 'wood' as const };
+  deckOnTruss(b, 0, 0, 12, 2, wood);
+  const first = (k: number) => trussPoint(0, 0, 12, 2, k);
+  b.wood([0, -3], first(0)).wood([6, -2], first(2)).wood([6, -2], first(3)).wood(first(5), [12, -1]);
+  deckOnTruss(b, 24, 2, 38, -1, wood);
+  const second = (k: number) => trussPoint(24, 2, 38, -1, k);
+  b.wood([24, -1], second(0)).wood([31, -3], second(2)).wood([31, -3], second(3)).wood([31, -3], second(4)).wood(second(6), [38, -4]);
+  deckOnTruss(b, 46, -1, 58, 1, wood);
+  const third = (k: number) => trussPoint(46, -1, 58, 1, k);
+  b.wood([46, -4], third(0)).wood([52, -3], third(2)).wood([52, -3], third(3)).wood(third(5), [58, -2]);
+  return {
+    id: 'la-route-des-collines',
+    world: 1,
+    name: 'La route des collines',
+    concept: 'Trois ponts à la suite',
+    brief:
+      'Fini les petits ravins : voici une vraie route. Cinquante-huit mètres à travers les collines, qui montent, redescendent dans un vallon et remontent en face. Trois brèches, trois ponts de bois, et un rocher au milieu de chacune pour s’appuyer. Un tablier se trace d’un seul trait d’un ancrage à l’autre, même en pente. Zoome sur une brèche, construis, teste, puis passe à la suivante.',
+    terrain: [
+      ground(
+        [0, 0],
+        [0, -5],
+        [0.5, -9],
+        [0, -20],
+        [4.4, -20],
+        [5.4, -8],
+        [5.6, -2],
+        [6.4, -2],
+        [6.6, -8],
+        [7.6, -20],
+        [12, -20],
+        [11.5, -8],
+        [12, -3],
+        [12, 2],
+        [18, 3],
+        [24, 2],
+        [24, -3],
+        [24.5, -9],
+        [24, -20],
+        [29.4, -20],
+        [30.4, -9],
+        [30.6, -3],
+        [31.4, -3],
+        [31.6, -9],
+        [32.6, -20],
+        [38, -20],
+        [37.5, -10],
+        [38, -6],
+        [38, -1],
+        [46, -1],
+        [46, -6],
+        [46.5, -10],
+        [46, -20],
+        [50.4, -20],
+        [51.4, -9],
+        [51.6, -3],
+        [52.4, -3],
+        [52.6, -9],
+        [53.6, -20],
+        [58, -20],
+        [57.5, -9],
+        [58, -4],
+        [58, 1],
+      ),
+    ],
+    course: [
+      [-60, 0],
+      [0, 0],
+      [12, 2],
+      [18, 3],
+      [24, 2],
+      [38, -1],
+      [46, -1],
+      [58, 1],
+      [130, 1],
+    ],
+    anchors,
+    vehicles: [car(-5, 74), van(-14, 66)],
+    bounds: { minX: -80, maxX: 150, minY: -40, maxY: 40 },
+    view: viewBox(-8, 66, -7, 9),
+    axis: 29,
+    materials: ['road', 'wood'],
+    budget: 25500,
+    expertBudget: 20500,
+    hints: [
+      'Trace les trois tabliers, puis teste : la voiture s’arrête à la première brèche qui cède. Tout ce que tu as appris sert ici : les piles, les triangles, le treillis.',
+      'Sous chaque tablier, un treillis : des V dont les pointes pendent à 2 m sous la route, reliées par une membrure. Puis des barres depuis les ancrages des parois et du rocher vers les pointes voisines : ce sont elles qui posent le treillis sur ses appuis.',
+      'Pour chaque brèche : un V de bois sous chaque tronçon de tablier, pointe à 2 m environ sous la route ; une membrure de pointe en pointe ; une barre de l’ancrage bas de chaque paroi à la pointe la plus proche ; et, depuis le rocher, une barre vers chacune des pointes qui l’entourent.',
+    ],
+    solution: b.build(),
+    lesson: 'treillis',
+    ...sky.clear(),
+    theme: 'meadow',
+  };
+}
+
+// ───────────────────────────── 2 ─────────────────────────────
 
 function poidsLourd(): LevelDef {
   const anchors = points([0, 0], [12, 0], [0, -3], [12, -3]);
@@ -468,6 +588,155 @@ function lePorteAFaux(): LevelDef {
 
 // ───────────────────────────── 3. Le fleuve ─────────────────────────────
 
+function laTraverseeDuCanyon(): LevelDef {
+  const anchors = points(
+    // Down from the plateau, over a rock.
+    [0, 0],
+    [16, -4],
+    [0, -3],
+    [16, -7],
+    [8, -5],
+    // The bottom of the canyon, on two needles.
+    [24, -6],
+    [48, -6],
+    [24, -9],
+    [48, -9],
+    [32, -9],
+    [40, -9],
+    // Up again, over a rock.
+    [60, -4],
+    [76, 0],
+    [60, -7],
+    [76, -3],
+    [68, -5],
+    // The last gap, under two cliffs.
+    [84, 2],
+    [100, 2],
+    [83, 7],
+    [101, 7],
+    [84, -1],
+    [100, -1],
+  );
+  const b = new Blueprint(anchors);
+  // Steel in the V's that stand next to a support, wood in the others.
+  const bySupports = (k: number, n: number): 'steel' | 'wood' => (k === 0 || k === n - 1 || k % 4 === 3 || k % 4 === 0 ? 'steel' : 'wood');
+  deckOnTruss(b, 0, 0, 16, -4, { web: bySupports, chord: 'wood' });
+  const down = (k: number) => trussPoint(0, 0, 16, -4, k);
+  b.steel([0, -3], down(0)).steel([8, -5], down(3)).steel([8, -5], down(4)).steel(down(7), [16, -7]);
+  deckOnTruss(b, 24, -6, 48, -6, { web: bySupports, chord: 'wood' });
+  const floor = (k: number) => trussPoint(24, -6, 48, -6, k);
+  b.steel([24, -9], floor(0)).steel([32, -9], floor(3)).steel([32, -9], floor(4)).steel([40, -9], floor(7)).steel([40, -9], floor(8)).steel(floor(11), [48, -9]);
+  deckOnTruss(b, 60, -4, 76, 0, { web: bySupports, chord: 'wood' });
+  const up = (k: number) => trussPoint(60, -4, 76, 0, k);
+  b.steel([60, -7], up(0)).steel([68, -5], up(3)).steel([68, -5], up(4)).steel(up(7), [76, -3]);
+  b.road(84, 2, 100, 2);
+  for (const x of [86, 88, 90, 92]) b.cable([83, 7], [x, 2]);
+  for (const x of [92, 94, 96, 98]) b.cable([101, 7], [x, 2]);
+  const raised = (poly: { x: number; y: number }[]) => poly.map((p) => ({ x: p.x, y: p.y + 2 }));
+  return {
+    id: 'la-traversee-du-canyon',
+    world: 2,
+    name: 'La traversée du canyon',
+    concept: 'Descendre dans le canyon, et en ressortir',
+    brief:
+      'Cent mètres de piste. Elle quitte le plateau, descend de six mètres dans le canyon par une rampe, en franchit le fond sur deux aiguilles de roche, puis remonte de huit mètres par une autre rampe et une dernière travée, sous deux falaises. Quatre brèches, un camion de 9,6 tonnes et une camionnette. L’acier est cher : garde-le pour les pièces qui touchent un appui.',
+    terrain: [
+      ground(
+        [0, 0],
+        [0, -5],
+        [0.6, -12],
+        [0, -40],
+        [6, -40],
+        [7.4, -14],
+        [7.6, -5],
+        [8.4, -5],
+        [8.6, -14],
+        [10, -40],
+        [16, -40],
+        [15.4, -14],
+        [16, -9],
+        [16, -4],
+        [24, -6],
+        [24, -11],
+        [23.4, -16],
+        [24, -40],
+        [30, -40],
+        [31.4, -18],
+        [31.6, -9],
+        [32.4, -9],
+        [32.6, -18],
+        [34, -40],
+        [38, -40],
+        [39.4, -18],
+        [39.6, -9],
+        [40.4, -9],
+        [40.6, -18],
+        [42, -40],
+        [48, -40],
+        [48.6, -16],
+        [48, -11],
+        [48, -6],
+        [52, -6],
+        [60, -4],
+        [60, -9],
+        [59.4, -15],
+        [60, -40],
+        [66, -40],
+        [67.4, -15],
+        [67.6, -5],
+        [68.4, -5],
+        [68.6, -15],
+        [70, -40],
+        [76, -40],
+        [76.6, -13],
+        [76, -5],
+        [76, 0],
+        [84, 2],
+        [84, -3],
+        [83.4, -12],
+        [84, -40],
+        [100, -40],
+        [100.6, -12],
+        [100, -3],
+        [100, 2],
+      ),
+    ],
+    backdrop: [raised(mesa('left', 84)), raised(mesa('right', 100))],
+    course: [
+      [-60, 0],
+      [0, 0],
+      [16, -4],
+      [24, -6],
+      [48, -6],
+      [52, -6],
+      [60, -4],
+      [76, 0],
+      [84, 2],
+      [100, 2],
+      [170, 2],
+    ],
+    anchors,
+    vehicles: [truck(-7, 119), van(-17, 110)],
+    bounds: { minX: -80, maxX: 190, minY: -60, maxY: 50 },
+    view: viewBox(-10, 110, -12, 12),
+    axis: 92,
+    materials: ['road', 'wood', 'steel', 'cable'],
+    budget: 66500,
+    expertBudget: 47000,
+    hints: [
+      'Trace les quatre tabliers d’ancrage en ancrage, même en pente, et teste : le camion s’arrête à la première brèche qui cède. Traite-les une par une.',
+      'Les trois premières brèches ont des rochers : un treillis sous le tablier, posé sur les parois et sur chaque rocher par des jambes d’acier. La dernière n’en a pas, mais deux falaises la dominent : un câble de chaque falaise vers chaque joint du tablier à sa portée.',
+      'Sous les trois premiers tabliers : des V dont les pointes restent 2 m environ sous la route, une membrure de bois de pointe en pointe, une jambe d’acier de chaque ancrage (parois, rochers) vers les pointes voisines. En acier, les V qui touchent un appui ; en bois, les autres. En haut : quatre câbles par falaise, un par joint, jusqu’au milieu.',
+    ],
+    solution: b.build(),
+    lesson: 'materiaux',
+    ...sky.clear(),
+    theme: 'canyon',
+  };
+}
+
+// ───────────────────────────── 3 ─────────────────────────────
+
 function archimede(): LevelDef {
   const anchors = points([0, 0], [16, 0]);
   return {
@@ -618,6 +887,137 @@ function leCroisement(): LevelDef {
 
 // ───────────────────────────── 4. Les sommets ─────────────────────────────
 
+function laDescenteAuLac(): LevelDef {
+  const anchors = points(
+    // From the cliff down to the terrace, over a rock.
+    [0, 9],
+    [12, 6],
+    [0, 6],
+    [12, 3],
+    [6, 4],
+    // From the terrace down to the shore.
+    [20, 4],
+    [32, 1],
+    [20, 1],
+    [32, 0],
+    // The lake: nothing but water between the two shores.
+    [38, 1],
+    [62, 1],
+    // Up to the far cliff, over a rock.
+    [74, 3],
+    [90, 7],
+    [74, 0],
+    [90, 4],
+    [82, 2],
+  );
+  const b = new Blueprint(anchors);
+  const wood = { web: () => 'wood' as const, chord: 'wood' as const };
+  deckOnTruss(b, 0, 9, 12, 6, wood);
+  const first = (k: number) => trussPoint(0, 9, 12, 6, k);
+  b.steel([0, 6], first(0)).steel([6, 4], first(2)).steel([6, 4], first(3)).steel(first(5), [12, 3]);
+  // The second bridge skims the water at its foot: a shallower truss.
+  deckOnTruss(b, 20, 4, 32, 1, { ...wood, depth: 1.5 });
+  const second = (k: number) => trussPoint(20, 4, 32, 1, k, 1.5);
+  b.steel([20, 1], second(0)).steel(second(5), [32, 0]);
+  // On the lake: a float every four metres, and a low truss above the deck to make them work together.
+  b.road(38, 1, 62, 1);
+  for (const x of [42, 46, 50, 54, 58]) b.float(x, 1);
+  for (let x = 38; x < 62; x += 2) b.wood([x, 1], [x + 1, 2], [x + 2, 1]);
+  for (let x = 39; x < 61; x += 2) b.wood([x, 2], [x + 2, 2]);
+  deckOnTruss(b, 74, 3, 90, 7, wood);
+  const last = (k: number) => trussPoint(74, 3, 90, 7, k);
+  b.steel([74, 0], last(0)).steel([82, 2], last(3)).steel([82, 2], last(4)).steel(last(7), [90, 4]);
+  return {
+    id: 'la-descente-au-lac',
+    world: 3,
+    name: 'La descente au lac',
+    concept: 'Descendre, flotter, remonter',
+    brief:
+      'La route quitte la falaise, neuf mètres au-dessus du lac, descend jusqu’à la rive par deux ponts en pente, traverse vingt-quatre mètres d’eau, puis remonte de l’autre côté. Quatre brèches sur quatre-vingt-dix mètres. Là-haut, des parois et des rochers où s’appuyer ; en bas, rien que de l’eau : c’est l’affaire des flotteurs. Trois véhicules attendent au sommet.',
+    terrain: [
+      ground(
+        [0, 9],
+        [0, 3],
+        [0.6, -4],
+        [0, -14],
+        [4.6, -14],
+        [5.6, -4],
+        [5.8, 4],
+        [6.2, 4],
+        [6.4, -4],
+        [7.4, -14],
+        [12, -14],
+        [11.4, -3],
+        [12, 1],
+        [12, 6],
+        [20, 4],
+        [20, -1],
+        [20.6, -6],
+        [20, -14],
+        [32, -14],
+        [31.4, -6],
+        [32, -2],
+        [32, 1],
+        [38, 1],
+        [38, -2],
+        [38.6, -6],
+        [38, -14],
+        [62, -14],
+        [61.4, -6],
+        [62, -2],
+        [62, 1],
+        [66, 1],
+        [74, 3],
+        [74, -1],
+        [74.6, -6],
+        [74, -14],
+        [80.4, -14],
+        [81.4, -6],
+        [81.6, 2],
+        [82.4, 2],
+        [82.6, -6],
+        [83.6, -14],
+        [90, -14],
+        [89.4, -4],
+        [90, 2],
+        [90, 7],
+      ),
+    ],
+    course: [
+      [-60, 9],
+      [0, 9],
+      [12, 6],
+      [20, 4],
+      [32, 1],
+      [38, 1],
+      [62, 1],
+      [66, 1],
+      [74, 3],
+      [90, 7],
+      [160, 7],
+    ],
+    anchors,
+    vehicles: [van(-6, 109), car(-16, 102), scooter(-24, 96)],
+    bounds: { minX: -80, maxX: 180, minY: -50, maxY: 50 },
+    view: viewBox(-10, 100, -6, 14),
+    axis: 50,
+    water: { level: -0.8, waveAmp: 0.05, waveLength: 11, wavePeriod: 3.4 },
+    materials: ['road', 'wood', 'steel', 'cable'],
+    floats: true,
+    budget: 42500,
+    expertBudget: 34500,
+    hints: [
+      'Trace d’abord les quatre tabliers, d’ancrage en ancrage. Puis occupe-toi d’une brèche à la fois, de gauche à droite, en testant après chacune : le convoi te dira jusqu’où il va.',
+      'Les trois ponts en pente reposent sur des treillis : des V sous la route, une membrure de pointe en pointe, des jambes d’acier depuis les ancrages des parois et des rochers. Sur le lac, des flotteurs sous le tablier, et un petit treillis au-dessus pour qu’ils travaillent ensemble.',
+      'Sous chaque pont en pente : des V de bois dont les pointes restent à 2 m environ sous la route (1,5 m pour le deuxième, qui frôle l’eau), une membrure de bois de pointe en pointe, et une jambe d’acier de chaque ancrage vers les pointes voisines. Sur le lac : un flotteur tous les 4 m, de 4 à 20 m de la rive ; puis, au-dessus du tablier, un V renversé de bois sur chaque tronçon, pointe à 1 m de haut, et une membrure qui relie les pointes.',
+    ],
+    solution: b.build(),
+    lesson: 'archimede',
+    ...sky.clear(),
+    theme: 'river',
+  };
+}
+
 function laPasserelle(): LevelDef {
   const anchors = points([0, 0], [20, 0], [-1, 5], [21, 5], [0, -4], [20, -4]);
   return {
@@ -756,6 +1156,156 @@ function leCol(): LevelDef {
       buckling: 'Une diagonale a flambé. Regarde où elle était : près d’un appui, là où toute la charge de la rampe descend vers le sol. C’est là que les diagonales doivent être en acier.',
     },
     lesson: 'tranchant',
+    ...sky.clear(),
+    theme: 'peaks',
+  };
+}
+
+/** A rock pinnacle standing behind the road, its top at (x, 16.2): the mast nature left for a hanging bridge. */
+function pinnacle(x: number, side: 1 | -1): { x: number; y: number }[] {
+  const shape: [number, number][] = [
+    [-7.2, 1],
+    [-7, 5],
+    [-5.6, 8.2],
+    [-4, 9.5],
+    [-3, 12],
+    [-1.6, 13],
+    [-0.8, 15.8],
+    [0.3, 16.2],
+    [0.8, 14],
+    [0.9, 10],
+    [0.7, 6.5],
+    [0.7, 1],
+  ];
+  return shape.map(([dx, y]) => ({ x: x + side * dx, y }));
+}
+
+function laRouteDesCretes(): LevelDef {
+  const anchors = points(
+    // The climb, and the rock half-way up it.
+    [0, 0],
+    [16, 4],
+    [0, -3],
+    [16, 1],
+    [8, -1],
+    // The summit, between two pinnacles.
+    [28, 7],
+    [48, 7],
+    [28, 4],
+    [48, 4],
+    [28, 15],
+    [48, 15],
+    // The way down, and its rock.
+    [56, 7],
+    [72, 3],
+    [56, 4],
+    [72, 0],
+    [64, 2],
+    // The foot of the descent.
+    [80, 1],
+    [94, 1],
+    [80, -2],
+    [94, -2],
+  );
+  const b = new Blueprint(anchors);
+  // Steel in the V's that stand next to a support, wood in the others; for the last bridge, which has no rock, the two V's of each end.
+  const bySupports = (k: number, n: number): 'steel' | 'wood' => (k === 0 || k === n - 1 || k === 3 || k === 4 ? 'steel' : 'wood');
+  const twoEnds = (k: number, n: number): 'steel' | 'wood' => (k <= 1 || k >= n - 2 ? 'steel' : 'wood');
+  deckOnTruss(b, 0, 0, 16, 4, { web: bySupports, chord: 'wood' });
+  const up = (k: number) => trussPoint(0, 0, 16, 4, k);
+  b.steel([0, -3], up(0)).steel([8, -1], up(3)).steel([8, -1], up(4)).steel(up(7), [16, 1]);
+  b.road(28, 7, 48, 7);
+  for (const x of [30, 32, 34, 36, 38]) b.cable([28, 15], [x, 7]);
+  for (const x of [38, 40, 42, 44, 46]) b.cable([48, 15], [x, 7]);
+  deckOnTruss(b, 56, 7, 72, 3, { web: bySupports, chord: 'wood' });
+  const down = (k: number) => trussPoint(56, 7, 72, 3, k);
+  b.steel([56, 4], down(0)).steel([64, 2], down(3)).steel([64, 2], down(4)).steel(down(7), [72, 0]);
+  deckOnTruss(b, 80, 1, 94, 1, { web: twoEnds, chord: 'wood' });
+  const foot = (k: number) => trussPoint(80, 1, 94, 1, k);
+  b.steel([80, -2], foot(0)).steel(foot(6), [94, -2]);
+  return {
+    id: 'la-route-des-cretes',
+    world: 4,
+    name: 'La route des crêtes',
+    concept: 'Quatre ponts, une seule route',
+    brief:
+      'Quatre-vingt-quatorze mètres de route de montagne, et quatre brèches. La route grimpe de sept mètres, passe au sommet, puis redescend. À chaque brèche son pont : une rampe posée sur un rocher, une travée suspendue entre deux aiguilles, une descente, et un dernier pont au pied de la pente. Un autocar attend en bas. Prends ton temps : zoome sur chaque brèche, l’une après l’autre.',
+    terrain: [
+      ground(
+        [0, 0],
+        [0, -5],
+        [0.6, -11],
+        [0, -34],
+        [5, -34],
+        [6.6, -12],
+        [7, -1],
+        [9, -1],
+        [9.4, -12],
+        [11, -34],
+        [16, -34],
+        [15.4, -9],
+        [16, -1],
+        [16, 4],
+        [28, 7],
+        [28, 1],
+        [27.4, -8],
+        [28, -34],
+        [48, -34],
+        [48.6, -8],
+        [48, 1],
+        [48, 7],
+        [56, 7],
+        [56, 1],
+        [55.4, -9],
+        [56, -34],
+        [61, -34],
+        [62.6, -10],
+        [63, 2],
+        [65, 2],
+        [65.4, -10],
+        [67, -34],
+        [72, -34],
+        [72.6, -9],
+        [72, -2],
+        [72, 3],
+        [80, 1],
+        [80, -4],
+        [79.4, -10],
+        [80, -34],
+        [94, -34],
+        [94.6, -10],
+        [94, -4],
+        [94, 1],
+      ),
+    ],
+    backdrop: [pinnacle(28, 1), pinnacle(48, -1)],
+    course: [
+      [-60, 0],
+      [0, 0],
+      [16, 4],
+      [28, 7],
+      [48, 7],
+      [56, 7],
+      [72, 3],
+      [80, 1],
+      [94, 1],
+      [160, 1],
+    ],
+    anchors,
+    vehicles: [bus(-8, 113), car(-19, 104)],
+    bounds: { minX: -80, maxX: 180, minY: -50, maxY: 50 },
+    view: viewBox(-10, 104, -7, 18),
+    axis: 38,
+    materials: ['road', 'wood', 'steel', 'cable'],
+    budget: 64000,
+    expertBudget: 50000,
+    hints: [
+      'Commence par la route : un trait de tablier d’un ancrage à l’autre au-dessus de chaque brèche, même là où elle monte ou descend. Puis teste : l’autocar te montre laquelle cède la première.',
+      'Première et troisième brèches : un rocher au milieu, donc un treillis sous le tablier, posé sur les deux rives et sur le rocher. Au sommet, pas de rocher mais deux aiguilles : un câble de chaque aiguille vers chaque joint du tablier à sa portée. Dernière brèche : un treillis d’une paroi à l’autre.',
+      'Sous les trois ponts en treillis : des V dont les pointes restent à 2 m environ sous la route, une membrure de bois de pointe en pointe, et des jambes d’acier depuis chaque ancrage (parois, rochers) vers les pointes voisines. En acier, les V qui touchent un appui, et les deux de chaque bout pour le dernier pont ; en bois, les autres. Au sommet, cinq câbles par aiguille : un par joint, jusqu’au milieu.',
+    ],
+    solution: b.build(),
+    lesson: 'profil',
     ...sky.clear(),
     theme: 'peaks',
   };
@@ -919,6 +1469,7 @@ export const LEVELS: LevelDef[] = [
   parDessus(),
   laCamionnette(),
   leRavin(),
+  laRouteDesCollines(),
   poidsLourd(),
   leVieuxPont(),
   lesFalaises(),
@@ -926,14 +1477,17 @@ export const LEVELS: LevelDef[] = [
   lePontSuspendu(),
   lArche(),
   lePorteAFaux(),
+  laTraverseeDuCanyon(),
   archimede(),
   laHoule(),
   leChenal(),
   leCroisement(),
+  laDescenteAuLac(),
   laPasserelle(),
   premiereNeige(),
   coupDeVent(),
   leCol(),
+  laRouteDesCretes(),
   ...CITY_LEVELS.map((level) => level()),
   ...FORTRESS_LEVELS,
   leSaut(),

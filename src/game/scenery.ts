@@ -1,7 +1,7 @@
 import { finishBackX, finishX, type LevelDef } from '../data/level-types';
 import { signedArea } from '../sim/terrain';
 import type { Vec2 } from '../sim/types';
-import { waterSurface } from '../sim/world';
+import { courseHeight, waterSurface } from '../sim/world';
 import type { Camera } from './camera';
 import { MASONRY, type Theme } from './themes';
 import type { WeatherLook } from './weather-look';
@@ -262,6 +262,8 @@ export class Scenery {
 
     const drive: number[] = [];
     for (const v of level.vehicles) drive.push(v.x, v.goalX);
+    // On a site that declares its course, the road is wherever the course runs on the ground.
+    const alongCourse = (a: Vec2, b: Vec2) => this.onCourse((a.x + b.x) / 2, (a.y + b.y) / 2);
     level.terrain.forEach((source, pi) => {
       // Walk every polygon clockwise, so that upward-facing edges run left to right.
       const poly = signedArea(source) > 0 ? source.slice().reverse() : source;
@@ -277,14 +279,14 @@ export class Scenery {
         else {
           if (!stretch) stretches.push((stretch = { edges: [], driven: false }));
           stretch.edges.push(a.x, a.y, b.x, b.y);
-          if (drive.some((x) => x >= a.x && x <= b.x)) stretch.driven = true;
+          if (drive.some((x) => x >= a.x && x <= b.x) || alongCourse(a, b)) stretch.driven = true;
         }
         if (b.x - a.x <= 0.01) continue;
         if (Math.abs(b.y - a.y) > (b.x - a.x) * 1.2) continue;
         // Nothing grows on a river bed.
         if (level.water && Math.max(a.y, b.y) < level.water.level + 0.3) continue;
-        // …nor at the bottom of a gorge.
-        if (Math.max(a.y, b.y) < this.rim - 4.5) continue;
+        // …nor at the bottom of a gorge, unless the road itself goes down there.
+        if (Math.max(a.y, b.y) < this.rim - 4.5 && !alongCourse(a, b)) continue;
         tops.push(a.x, a.y, b.x, b.y);
       }
       // The road covers the whole stretch the vehicles set off from or arrive on: its rises and its slopes too.
@@ -302,6 +304,40 @@ export class Scenery {
         if (isFinite(y)) this.sock = { x, y };
       }
     }
+  }
+
+  /** Is this point on the road of the course the site declares? Never, on a site that declares none. */
+  private onCourse(x: number, y: number): boolean {
+    const course = this.level.course;
+    return !!course && Math.abs(y - courseHeight(course, x)) < 0.35;
+  }
+
+  /**
+   * Height under which the far side of a dry gorge closes the view: under the lower bank, or,
+   * on a site whose road climbs and comes down, under the line of that road.
+   */
+  private farWallTop(x: number): number {
+    const course = this.level.course;
+    return (course ? courseHeight(course, x) : this.rim) - 0.15;
+  }
+
+  /** Traces the far wall of a dry gorge: everything under `farWallTop`, from one edge of the screen to the other. */
+  private traceFarWall(ctx: Ctx, cam: Camera): void {
+    const course = this.level.course;
+    ctx.beginPath();
+    if (!course) {
+      const top = cam.sy(this.rim - 0.15);
+      ctx.rect(0, top, cam.width, Math.max(0, cam.height - top));
+      return;
+    }
+    const left = cam.wx(0);
+    const right = cam.wx(cam.width);
+    ctx.moveTo(0, cam.height + 2);
+    ctx.lineTo(0, cam.sy(this.farWallTop(left)));
+    for (const [x, y] of course) if (x > left && x < right) ctx.lineTo(cam.sx(x), cam.sy(y - 0.15));
+    ctx.lineTo(cam.width, cam.sy(this.farWallTop(right)));
+    ctx.lineTo(cam.width, cam.height + 2);
+    ctx.closePath();
   }
 
   /** Height of the ground surface at abscissa x. */
@@ -353,21 +389,27 @@ export class Scenery {
     if (level.vehicles.length) keepOut.push(finishX(level));
     const back = finishBackX(level);
     if (back !== null) keepOut.push(back);
+    const course = level.course;
     const place = (from: number, to: number) => {
       let x = from + 1.5 + rnd() * 2.5;
       while (x < to) {
         const y = this.groundAt(x);
-        const flat = Math.abs(this.groundAt(x + 0.9) - this.groundAt(x - 0.9)) < 0.4;
+        // Along a course, things grow wherever the road is on the ground, slopes included, clear of the bridgeheads.
+        const flat = Math.abs(this.groundAt(x + 0.9) - this.groundAt(x - 0.9)) < (course ? 0.65 : 0.4);
+        const near = course ? this.onCourse(x, y) && level.anchors.every((a) => Math.abs(a.x - x) > 2.2) : Math.abs(y - this.rim) < 6;
         const clear = keepOut.every((k) => Math.abs(k - x) > 2.6) && !this.behindBackdrop(x) && !this.paved(x);
         const bush = rnd() < 0.35;
-        if (isFinite(y) && flat && clear && Math.abs(y - this.rim) < 6) {
+        if (isFinite(y) && flat && clear && near) {
           this.plants.push({ x, y, height: bush ? 0.7 + rnd() * 0.6 : 2.6 + rnd() * 2.2, kind: bush ? 1 : 0, phase: rnd() * 6.28, tone: rnd() });
         }
         x += (bush ? 1.3 : 2.4) + rnd() * 3.2;
       }
     };
-    place(level.view.minX - 14, this.gapMin - 1.8);
-    place(this.gapMax + 1.8, level.view.maxX + 14);
+    if (course) place(level.view.minX - 14, level.view.maxX + 14);
+    else {
+      place(level.view.minX - 14, this.gapMin - 1.8);
+      place(this.gapMax + 1.8, level.view.maxX + 14);
+    }
   }
 
   drawSky(ctx: Ctx, cam: Camera, time: number, wind: number): void {
@@ -510,11 +552,14 @@ export class Scenery {
    * the surface. Above the water a river is open: the hills and the sky show between its banks.
    */
   drawGorge(ctx: Ctx, cam: Camera, time = 0, simTime = 0): void {
-    const { theme } = this;
+    const { theme, level } = this;
     const water = this.level.water;
     // An open gap has no far wall: what lies behind shows between the banks.
     if (this.level.openGap && !water) return;
-    const top = cam.sy(water ? water.level + (water.waveAmp ?? 0) + 0.1 : this.rim - 0.15);
+    // Where the far wall begins, at its highest: under the water, the lower bank, or the top of the course.
+    let highest = this.rim;
+    if (!water && level.course) for (const [, y] of level.course) highest = Math.max(highest, y);
+    const top = cam.sy(water ? water.level + (water.waveAmp ?? 0) + 0.1 : highest - 0.15);
     if (top > cam.height) return;
     const fill = ctx.createLinearGradient(0, top, 0, top + cam.scale * 14);
     if (water) {
@@ -536,14 +581,23 @@ export class Scenery {
       ctx.lineTo(cam.width + step, cam.height);
       ctx.closePath();
       ctx.fill();
-    } else ctx.fillRect(0, top, cam.width, cam.height - top);
+    } else {
+      this.traceFarWall(ctx, cam);
+      ctx.fill();
+    }
+    // Its beds of rock, kept inside it where its top follows a road that climbs and comes down.
+    ctx.save();
+    if (!water && level.course) {
+      this.traceFarWall(ctx, cam);
+      ctx.clip();
+    }
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.07)';
     ctx.lineWidth = Math.max(1, cam.scale * 0.08);
     ctx.beginPath();
     const left = Math.floor(cam.wx(0) / 4) * 4 - 4;
     const right = cam.wx(cam.width) + 4;
     const bottom = cam.wy(cam.height);
-    for (let y = (water ? water.level - (water.waveAmp ?? 0) : this.rim) - 2.2; y > bottom; y -= 2.6) {
+    for (let y = (water ? water.level - (water.waveAmp ?? 0) : highest) - 2.2; y > bottom; y -= 2.6) {
       for (let x = left; x <= right; x += 4) {
         const yy = y + Math.sin(x * 0.21 + y) * 0.5;
         if (x === left) ctx.moveTo(cam.sx(x), cam.sy(yy));
@@ -551,6 +605,7 @@ export class Scenery {
       }
     }
     ctx.stroke();
+    ctx.restore();
   }
 
   private tracePoly(ctx: Ctx, cam: Camera, poly: Vec2[]): void {
@@ -1034,11 +1089,8 @@ export class Scenery {
     const { level } = this;
     const wall = !level.water && !level.openGap;
     if (!wall && !level.backdrop?.length) return false;
-    ctx.beginPath();
-    if (wall) {
-      const top = cam.sy(this.rim - 0.15);
-      if (top < cam.height) ctx.rect(0, top, cam.width, cam.height - top);
-    }
+    if (wall) this.traceFarWall(ctx, cam);
+    else ctx.beginPath();
     for (const poly of level.backdrop ?? []) {
       for (let i = 0; i < poly.length; i++) {
         if (i === 0) ctx.moveTo(cam.sx(poly[i].x), cam.sy(poly[i].y));

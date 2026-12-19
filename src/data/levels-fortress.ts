@@ -125,9 +125,17 @@ function leBouclier(): LevelDef {
     ],
     groundStyles: ['earth', 'earth', 'earth', 'masonry'],
     anchors,
+    // The road: level on the hilltop, down over the torrent, down the hill, level to the moat, up to the gate.
+    course: [
+      [-120, 7],
+      [-52, 7],
+      [-36, 5],
+      [-14, 0],
+      [0, 0],
+      [24, 2],
+      [120, 2],
+    ],
     vehicles: [wagon(-60, 36)],
-    // The road goes down 7 m before it reaches the moat: a vehicle is only lost once in the water.
-    failY: -12,
     attacks: [shot(catapult, 17.25, [10.3, 3.6], 2.4, 0.3)],
     catapults: [catapult],
     bounds: { ...bounds, minX: -120 },
@@ -273,6 +281,18 @@ function leSiege(): LevelDef {
     groundStyles: ['earth', 'earth', 'masonry', 'earth', 'masonry'],
     // The needle of rock in the ravine: the road passes in front of it, on its ledge.
     backdrop: [outline([7.2, -12], [7.9, -5], [8.5, -1], [8.9, 2.5], [9.3, 6], [9.55, 9.1], [9.8, 9.6], [10.25, 9.6], [10.5, 8.9], [10.9, 5], [11.3, 1.5], [11.9, -3], [12.8, -12])],
+    // The road: up over the ravine, down the ridge, down to the barbican, up to the gate.
+    course: [
+      [-80, 0],
+      [0, 0],
+      [20, 3],
+      [36, 0],
+      [S, 0],
+      [S + 14, -1],
+      [S + 18, -1],
+      [S + 38, 2],
+      [200, 2],
+    ],
     anchors,
     vehicles: [rider(-3, S + 52), oxcart(-10, S + 42)],
     attacks: [

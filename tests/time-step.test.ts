@@ -28,6 +28,7 @@ describe('the time step', () => {
       expect(Math.abs(fine.time - game.time)).toBeLessThan(0.1);
       // The load of every single piece, to within two points of its strength.
       game.peaks.forEach((peak, i) => expect(Math.abs(fine.peaks[i] - peak), `piece ${i}`).toBeLessThan(0.02));
-    });
+      // A course of a hundred metres simulated three times over: seconds of computing, more on a busy machine.
+    }, 60000);
   }
 });

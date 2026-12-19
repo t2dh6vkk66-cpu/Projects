@@ -117,6 +117,13 @@ export interface LevelSim {
   failY?: number;
   /** Boulders thrown at the bridge during the test, each at its own time. */
   attacks?: Attack[];
+  /**
+   * The line of the road from one end of the site to the other, across the gaps it has to bridge,
+   * as points from left to right. A site whose road climbs and comes down declares it: a vehicle
+   * has fallen there when it is far below this line where it stands, not when it is lower than
+   * where it set off from.
+   */
+  course?: [number, number][];
 }
 
 export type BreakMode = 'tension' | 'compression' | 'buckling' | 'bending';
