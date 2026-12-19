@@ -60,6 +60,8 @@ function plan(scene: Scene): MinePlan {
     if (!isFinite(y) || !onRoad(x) || Math.abs(ground(x + 1) - y) > 0.7 || Math.abs(ground(x - 1) - y) > 0.7) continue;
     if (level.anchors.some((a) => Math.abs(a.x - x) < 3.5)) continue;
     if (starts.some((s) => Math.abs(s - x) < 3.5) || Math.abs(finish - x) < 3) continue;
+    // Nothing stands where a tub takes off, flies or comes down.
+    if ((level.flights ?? []).some(([from, to]) => x > from - 8 && x < to + 14)) continue;
     if (portal && x > portal.x - 10 && x < portal.x + 6) continue;
     if (bins && Math.abs(x - bins.x) < 5.5) continue;
     lamps.push({ x, y });

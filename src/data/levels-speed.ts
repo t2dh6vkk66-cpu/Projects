@@ -116,8 +116,86 @@ function lePlanIncline(): LevelDef {
   };
 }
 
+function leTremplin(): LevelDef {
+  // The in-run: the yard, an incline at 1 in 2 with a gap, a hollow, and up at 1 in 4 to the edge of a ravine.
+  // Beyond the ravine, the landing hill: its knoll half a metre under the flight of the loaded tub thrown by a
+  // ramp of 6 m that carries on at 1 in 4, steepening under that flight to meet it seven metres on, then easing
+  // into a hollow; and a climb at 1 in 2, with a last gap, to the bins.
+  const hill: [number, number][] = [
+    [54, 17.95],
+    [56, 17.5],
+    [58, 16.85],
+    [60, 16],
+    [62, 15],
+  ];
+  const corners: Corner[] = [
+    [-60, 30],
+    [-4, 30, 6],
+    [2, 27],
+    [12, 22],
+    [28, 14, 20],
+    [40, 17],
+    [46, 18.5],
+    ...hill,
+    [72, 10, 20],
+    [92, 10, 16],
+    [100, 14],
+    [112, 20],
+    [118, 23, 8],
+    [220, 23],
+  ];
+  const line = roadLine(corners);
+  const anchors = points([2, 27], [12, 22], [2, 24], [12, 20], [6, 23], [40, 17], [40, 14], [100, 14], [112, 20], [100, 12], [112, 17], [106, 15]);
+  const b = new Blueprint(anchors);
+  // The gap in the incline: a sloping deck on a post and a strut from the needle, a strut from each wall.
+  b.road(2, 27, 12, 22).wood([6, 23], [6, 25]).wood([6, 23], [8, 24]).wood([2, 24], [4, 26]).wood([12, 20], [10, 23]);
+  // The ramp: three pieces of deck that carry on at 1 in 4, on a small truss from the foot of the wall.
+  b.road(40, 17, 46, 18.5).wood([40, 14], [42, 15], [44, 16], [46, 18.5]).wood([42, 15], [42, 17.5]).wood([44, 16], [44, 18]).wood([40, 17], [42, 15]).wood([42, 17.5], [44, 16]);
+  // The last gap, on the climb: a deck at 1 in 2 on a post and two struts from the needle, a strut from each wall.
+  b.road(100, 14, 112, 20).wood([106, 15], [106, 17]).wood([106, 15], [104, 16]).steel([106, 15], [108, 18]).wood([100, 12], [102, 15]).wood([112, 17], [110, 19]);
+  return {
+    id: 'le-tremplin',
+    world: 9,
+    name: 'Le tremplin',
+    concept: 'Le vol d’un saut',
+    brief:
+      'Le torrent a emporté le vieux pont, et la brèche est trop large pour en rebâtir un. Reste à la sauter. Le wagonnet arrive lancé à près de 50 km/h au bord du vide ; en face, la colline redescend : de quoi se recevoir. Donne-lui un tremplin. Sa pente et sa longueur décident de tout : trop court, il tombe dans la brèche ; trop long, il retombe à plat, au-delà de la pente.',
+    terrain: [
+      ground(
+        ...groundUnder(line, [
+          { from: 2, to: 12, bed: [[2, 23], [3, 15], ...needle(6, 23, 15), [11, 14], [12, 18]] },
+          { from: 40, to: 54, bed: [[40, 13], [41, 4], [53, 3], [54, 12]] },
+          { from: 100, to: 112, bed: [[100, 10], [101, 3], ...needle(106, 15, 3), [111, 3], [112, 15]] },
+        ]),
+      ),
+    ],
+    course: line,
+    flights: [[46, 54]],
+    anchors,
+    vehicles: [orecar(-3, 126)],
+    bounds: { minX: -80, maxX: 220, minY: -50, maxY: 60 },
+    view: viewBox(-16, 139, -2, 35),
+    materials: ['road', 'wood', 'steel'],
+    budget: 12500,
+    expertBudget: 9800,
+    hints: [
+      'Sans tremplin, le wagonnet quitte le bord en descendant déjà, et tombe dans la brèche. Prolonge la voie au-dessus du vide par un tablier qui continue de monter. En l’air, il garde sa vitesse vers l’avant pendant que la pesanteur le ramène vers le bas : plus il part vite, haut et de loin, plus il va loin.',
+      'Regarde où il retombe. Trop court, il heurte le sommet de la butte. Trop long ou trop haut, il dépasse la pente et s’écrase là où la colline s’aplatit : ce choc lui prend son élan, et il cale avant les trémies. Vise la pente, là où la colline descend comme lui. Et ne casse pas la voie au pied du tremplin : garde-lui la pente qu’elle a déjà.',
+      'Dans le plan incliné : un tablier d’un bord à l’autre, un poteau et une béquille de bois depuis l’aiguille, une béquille de bois depuis chaque paroi. Au bord du ravin, le tremplin : un trait de tablier de 6 m qui monte de 1,5 m, dans le prolongement de la voie. Dessous, en bois : depuis l’ancrage bas, une membrure qui monte de 1 m tous les 2 m jusqu’au bout du tremplin, un montant sous chaque joint du tablier, et deux diagonales qui descendent vers la paroi. Dans la montée : un tablier, un poteau et une béquille de bois depuis l’aiguille, une béquille d’acier vers le joint d’en haut, une béquille de bois depuis chaque paroi.',
+    ],
+    solution: b.build(),
+    failTips: {
+      spent:
+        'Il a perdu son élan en se recevant. Regarde où il retombe : sur la pente de la butte, il se pose presque sans choc ; plus loin, la colline s’aplatit et il s’y écrase. Un tremplin plus court ou moins raide le fait retomber plus tôt.',
+    },
+    lesson: 'saut',
+    ...sky.clear(),
+    theme: 'mine',
+  };
+}
+
 /** The levels of this world, in the order the player meets them. */
-export const MINE_LEVELS: LevelDef[] = [lePlanIncline()];
+export const MINE_LEVELS: LevelDef[] = [lePlanIncline(), leTremplin()];
 
 // Kept for the levels to come: the empty tub.
 export const emptyTub: (x: number, goalX: number, delay?: number) => VehicleSpawn = tub;

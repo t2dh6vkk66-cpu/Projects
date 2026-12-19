@@ -15,4 +15,17 @@ export const SPEED_LESSONS: Lesson[] = [
     didYouKnow:
       'Sur des montagnes russes classiques, le train n’a pas de moteur : une chaîne le hisse au sommet de la première côte, et tout le reste du parcours se fait sur cet élan. C’est pourquoi aucune des bosses suivantes n’est plus haute que la première.',
   },
+  {
+    id: 'saut',
+    title: 'Le vol d’un saut',
+    summary: 'La vitesse et la direction au bout du tremplin décident de tout.',
+    body: [
+      'Dès qu’il quitte le tremplin, le wagonnet n’est plus tenu par rien : il vole. Vers l’avant, il garde la vitesse qu’il avait ; vers le bas, la pesanteur lui ajoute près de 10 m/s à chaque seconde. Sa route est une parabole, la même courbe que celle d’un boulet de catapulte.',
+      'Tout est donc décidé à l’instant du départ : sa vitesse, et sa direction. Lancé à 13 m/s par un tremplin qui monte de 1 m tous les 4 m, il retombe 14 m plus loin s’il se reçoit 2 m plus bas. Plus le tremplin est raide, plus il monte haut et reste longtemps en l’air ; plus il est long, plus il part de loin. Mais plus il tombe de haut, plus il arrive raide : en une seconde de vol, il a pris 10 m/s vers le bas.',
+      'Un détail que les cascadeurs connaissent bien : un véhicule ne part jamais tout à fait dans la direction du tremplin. Pendant que ses roues arrière sont encore dessus, l’avant est déjà dans le vide et commence à tomber. Il part donc un peu plus à plat, le nez vers le bas. Dans le jeu, un wagonnet quitte un tremplin qui monte à 25 % sur une trajectoire qui ne monte qu’à 15 %.',
+    ],
+    takeaway: 'En vol, la vitesse vers l’avant ne change pas, la chute s’accélère. La vitesse et la direction du départ fixent toute la suite : où l’on retombe, et comment.',
+    didYouKnow:
+      'Au saut à ski, la table d’où s’élance le sauteur ne monte pas : elle descend d’une dizaine de degrés. Ce n’est pas elle qui l’envoie en l’air, mais sa vitesse, plus de 90 km/h sur les grands tremplins, et la colline qui se dérobe sous lui.',
+  },
 ];

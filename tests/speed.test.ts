@@ -177,3 +177,164 @@ describe('the incline', () => {
     });
   });
 });
+
+describe('the ramp', () => {
+  const site = level('le-tremplin');
+  /** The reference bridge with another ramp at the edge of the ravine: a deck along a line, held so that it cannot fail. */
+  function withRamp(line: [number, number][], breakable = false) {
+    const rest = site.solution.members.filter((m) => Math.max(m.x1, m.x2) <= 40 || Math.min(m.x1, m.x2) >= 100);
+    const members: DesignMember[] = [...rest];
+    const anchors = [...site.anchors];
+    for (let i = 1; i < line.length; i++) {
+      const [x1, y1] = line[i - 1];
+      const [x2, y2] = line[i];
+      const n = Math.round((x2 - x1) / 2);
+      for (let k = 0; k < n; k++) {
+        const at = (u: number): [number, number] => [x1 + (x2 - x1) * u, Math.round((y1 + (y2 - y1) * u) * 1000) / 1000];
+        const [ax, ay] = at(k / n);
+        const [bx, by] = at((k + 1) / n);
+        members.push({ x1: ax, y1: ay, x2: bx, y2: by, mat: 'road' }, { x1: bx, y1: by - 3, x2: bx, y2: by, mat: 'steel' });
+        anchors.push({ x: bx, y: by - 3 });
+      }
+    }
+    return fly({ ...site, anchors }, { members, floats: [] }, !breakable);
+  }
+
+  /** Runs a bridge and follows the first flight past the edge of the ravine. */
+  function fly(on: LevelDef, design: Design, unbreakable = false) {
+    const world = new World(on, design, { unbreakable });
+    const tub = world.vehicles[0];
+    const weight = vehicleMass(tub.spec) * GRAVITY;
+    let from = NaN;
+    let to = NaN;
+    let off = { vx: 0, vy: 0 };
+    let down = { vx: 0, vy: 0 };
+    let airborne = 0;
+    let landing = 0;
+    let foot = 0;
+    let knocks = 0;
+    let landedAt = NaN;
+    let verdictInAir = false;
+    while (world.status === 'running' && world.time < 60) {
+      world.step();
+      for (const e of world.events) if (e.type === 'impact') knocks++;
+      world.events.length = 0;
+      const carried = tub.wLoad.reduce((sum, l) => sum + l, 0) / weight;
+      if (tub.x > 30 && tub.x < 46 && Number.isNaN(from)) foot = Math.max(foot, carried);
+      if (tub.x > 40 && Number.isNaN(to)) {
+        if (carried < 0.03) {
+          if (Number.isNaN(from)) {
+            from = tub.x;
+            off = { vx: tub.vx, vy: tub.vy };
+          }
+          airborne += world.dt;
+          down = { vx: tub.vx, vy: tub.vy };
+          if (world.status !== 'running') verdictInAir = true;
+        } else if (airborne > 0.2) {
+          to = tub.x;
+          landedAt = world.time;
+        }
+      }
+      if (!Number.isNaN(landedAt) && world.time < landedAt + 0.6) landing = Math.max(landing, carried);
+    }
+    return { world, tub, from, to, off, down, airborne, landing, foot, knocks, verdictInAir, status: world.status, reason: world.failReason };
+  }
+
+  it('is a site of 155 m: down 16 m, a ravine of 14 m that cannot be bridged within the budget, a landing hill, and up 13 m', () => {
+    const course = site.course!;
+    const at = (x: number) => courseHeight(course, x);
+    expect(at(-3)).toBeGreaterThan(29);
+    expect(at(40)).toBe(17);
+    expect(at(54)).toBeCloseTo(17.95, 6);
+    expect(at(126)).toBe(23);
+    expect(site.flights).toEqual([[46, 54]]);
+    // The hill comes down more and more steeply for 8 m, then eases into the hollow.
+    const slopes = [54, 56, 58, 60].map((x) => (at(x + 2) - at(x)) / 2);
+    for (let i = 1; i < slopes.length; i++) expect(slopes[i]).toBeLessThan(slopes[i - 1]);
+    expect(slopes[3]).toBeCloseTo(-0.5, 6);
+    expect((at(80) - at(78)) / 2).toBeGreaterThan(-0.12);
+  });
+
+  it('throws the loaded tub 14 m further and 2 m lower, onto the slope of the hill: no blow to speak of, and speed left for the climb', () => {
+    const f = fly(site, site.solution);
+    expect(f.status).toBe('success');
+    expect(f.world.breaks.length).toBe(0);
+    // Off the lip at 13.5 m/s, and flatter than the ramp: its nose has begun to drop (the ramp climbs at 0.25).
+    expect(Math.hypot(f.off.vx, f.off.vy)).toBeGreaterThan(13);
+    expect(Math.hypot(f.off.vx, f.off.vy)).toBeLessThan(14);
+    expect(f.off.vy / f.off.vx).toBeGreaterThan(0.1);
+    expect(f.off.vy / f.off.vx).toBeLessThan(0.22);
+    // Nearly a second in the air; nothing is decided while it flies.
+    expect(f.airborne).toBeGreaterThan(0.7);
+    expect(f.airborne).toBeLessThan(1.2);
+    expect(f.verdictInAir).toBe(false);
+    expect(f.to - f.from).toBeGreaterThan(10);
+    expect(f.to - f.from).toBeLessThan(16);
+    // It comes down at about one in two onto a hill that goes down at four in ten there.
+    expect(f.to).toBeGreaterThan(56);
+    expect(f.to).toBeLessThan(63);
+    expect(f.down.vy / f.down.vx).toBeLessThan(-0.35);
+    expect(f.down.vy / f.down.vx).toBeGreaterThan(-0.7);
+    expect(f.landing).toBeLessThan(2.8);
+    expect(f.knocks).toBe(0);
+  });
+
+  it('has to be a ramp: none, a level one or a short one, and the tub falls into the ravine or hits the knoll', () => {
+    const rest: Design = { members: site.solution.members.filter((m) => Math.max(m.x1, m.x2) <= 40 || Math.min(m.x1, m.x2) >= 100), floats: [] };
+    const none = fly(site, rest);
+    expect(none.status).toBe('failed');
+    expect(none.reason).toBe('fall');
+    const level4 = withRamp([
+      [40, 17],
+      [44, 17],
+    ]);
+    expect(level4.status).toBe('failed');
+    expect(level4.reason).toBe('fall');
+    // Four metres at one in four: it reaches the knoll, and hits its edge.
+    const short = withRamp([
+      [40, 17],
+      [44, 18],
+    ]);
+    expect(short.status).toBe('failed');
+    expect(short.tub.x).toBeLessThan(56);
+  });
+
+  it('must not throw it too far: past the slope the hill flattens, the tub lands hard and has no speed left for the climb', () => {
+    const reference = withRamp([
+      [40, 17],
+      [46, 18.5],
+    ]);
+    expect(reference.status).toBe('success');
+    for (const line of [
+      // Longer: ten metres at one in four.
+      [
+        [40, 17],
+        [50, 19.5],
+      ],
+      // Steeper: one in two, for four metres and for six.
+      [
+        [40, 17],
+        [44, 19],
+      ],
+      [
+        [40, 17],
+        [46, 20],
+      ],
+    ] as [number, number][][]) {
+      const far = withRamp(line);
+      expect(far.to).toBeGreaterThan(reference.to + 2);
+      // It comes down steeper than the hill is there, and hits it: over five times its weight on its wheels, or its body on the ground.
+      expect(far.down.vy / far.down.vx).toBeLessThan(-0.85);
+      expect(far.landing > reference.landing + 1.2 || far.knocks > 0).toBe(true);
+      expect(far.status).toBe('failed');
+      expect(far.reason).toBe('spent');
+    }
+    // And a steep ramp is a blow at its foot, where the track turns at once: nearly four times the weight, against two.
+    const steep = withRamp([
+      [40, 17],
+      [44, 19],
+    ]);
+    expect(steep.foot).toBeGreaterThan(3.3);
+    expect(reference.foot).toBeLessThan(2.2);
+  });
+});
