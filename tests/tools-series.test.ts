@@ -576,13 +576,17 @@ describe('a material the site rations', () => {
     expect(draw(editor, 'steel', [8, 0], [[15.2, -2]]).count).toBe(4);
   });
 
-  it('does not lay the mirror image if it is the image that does not fit', () => {
+  it('with the mirror on, refuses both sides if the two together do not fit: the player asked for both', () => {
     const editor = new Rationed(flat);
     editor.commit([editor.plan('road', 0, 0, 16, 0)]);
+    // Three V's and two pieces of chord are 17.4 m, and as much again for the image: more than the 30 m there are.
     const { plan, mirror } = stroke(editor, 'wood', [0, 0], [[5.4, -2]], EVERY_SERIES, 8);
-    // Three V's and two pieces of chord: 17.4 m, and as much again for the image: only one of them fits.
-    expect(plan?.ok).toBe(true);
+    expect(plan).toMatchObject({ ok: false, issue: 'limit', refusal: { short: 'Plus de bois' } });
     expect(mirror).toBeNull();
+    // Both sides are shown, as asked.
+    expect(plan!.parts.length).toBe(2 * 8);
+    // Without the mirror, the near side fits and is laid.
+    expect(draw(editor, 'wood', [0, 0], [[5.4, -2]]).parts.length).toBe(8);
   });
 });
 

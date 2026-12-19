@@ -485,7 +485,8 @@ function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): Se
 /**
  * The mirror image of a series about the vertical line x = axis, as one plan: every piece of it
  * that is not already part of the stroke itself. All of it or none: half a truss in the rock of
- * the other bank is of no use.
+ * the other bank is of no use. Where it is the site's rations that refuse the image, the answer
+ * is that refusal, whole stroke shown: the player asked for both sides, and is told why not.
  */
 export function mirrorSeries(editor: EditorModel, mat: MaterialId, series: SeriesPlan, axis: number): Plan | null {
   if (!series.ok) return null;
@@ -496,7 +497,9 @@ export function mirrorSeries(editor: EditorModel, mat: MaterialId, series: Serie
     const one = plan(mat, 2 * axis - p.x1, p.y1, 2 * axis - p.x2, p.y2, [...series.parts, ...parts]);
     if (!one.ok) {
       if (one.issue === 'exists' || one.issue === undefined) continue;
-      return null;
+      if ((one.issue as string) !== 'limit') return null;
+      const asked = series.parts.map((q): DesignMember => ({ x1: 2 * axis - q.x1, y1: q.y1, x2: 2 * axis - q.x2, y2: q.y2, mat }));
+      return { ...one, parts: asked, ok: false, cost: 0, length: 0, x2: 2 * axis - series.x2, y2: series.y2 };
     }
     for (const q of one.parts) {
       const slot = slotOf(q);
@@ -613,7 +616,11 @@ export function planSeries(editor: EditorModel, mat: MaterialId, from: Vec2, fin
     memory.signature = signature;
     memory.plan = lay(editor, mat, shape, from);
     memory.mirror = axis === undefined || !memory.plan ? null : mirrorSeries(editor, mat, memory.plan, axis);
-    if (shape.acrossAxis && !memory.mirror) {
+    if (memory.plan && memory.mirror && !memory.mirror.ok) {
+      // The site has not enough left for both sides: neither is laid, and the stroke says why.
+      memory.plan = { ...memory.mirror, series: memory.plan.series, count: 0, leashed: false, parts: [...memory.plan.parts, ...memory.mirror.parts], x2: memory.plan.x2, y2: memory.plan.y2 };
+      memory.mirror = null;
+    } else if (shape.acrossAxis && !memory.mirror) {
       // The image cannot be laid: the chord has nothing to go on to across the axis.
       const alone = shapeOf(editor, mat, from, finger, touch, memory, allow);
       memory.plan = alone ? lay(editor, mat, alone, from) : null;
