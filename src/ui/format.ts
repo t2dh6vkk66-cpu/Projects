@@ -115,6 +115,7 @@ const JOINT_WHERE: Record<JointPlace, string> = {
   crown: 'près de son sommet',
   haunch: 'à mi-pente',
   springing: 'à sa naissance, contre le rocher',
+  impost: 'à sa naissance, sur le pilier',
   column: 'à mi-hauteur',
   foot: 'à son pied',
 };

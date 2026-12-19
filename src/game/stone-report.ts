@@ -4,10 +4,11 @@ import type { World } from '../sim/world';
 
 /** Where in a work of stone a joint lies, in words a builder would use. */
 export type JointPlace =
-  /** In the ring of an arch: near its top, on its slope, or where it springs from the rock. */
+  /** In the ring of an arch: near its top, on its slope, where it springs from the rock, or from the head of a pier. */
   | 'crown'
   | 'haunch'
   | 'springing'
+  | 'impost'
   /** In a pier or a post: between two of its stones, or where it stands on the rock. */
   | 'column'
   | 'foot';
@@ -48,6 +49,7 @@ export function openedJoint(world: World, members: readonly DesignMember[]): Ope
   let place: JointPlace;
   if (!one) place = upright(two) ? 'foot' : 'springing';
   else if (upright(one) && upright(two)) place = 'column';
+  else if (upright(one) !== upright(two)) place = 'impost';
   else {
     // The slope of the ring there, from the far end of one stone to the far end of the other.
     const far = (m: DesignMember) => (Math.hypot(m.x1 - at.x, m.y1 - at.y) < 1e-6 ? { x: m.x2, y: m.y2 } : { x: m.x1, y: m.y1 });

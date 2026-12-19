@@ -386,6 +386,64 @@ describe('the load of a stone', () => {
     expect(joints.half[post[0]]).toBe(0.4);
     expect(joints.half[under[0]]).toBe(0.8);
   });
+
+  it('leans on the pier it springs from, as on the rock; what only props the road stands on the pier without being one piece with it', () => {
+    // Two arches on a pier 6 m tall, a column from the head of the pier up to the road, a post under every other joint of the road.
+    const anchors = [
+      { x: 0, y: -8 },
+      { x: 16, y: -14 },
+      { x: 32, y: -8 },
+      { x: 0, y: 0 },
+      { x: 32, y: 0 },
+    ];
+    const b = new Blueprint(anchors).road(0, 0, 32, 0);
+    b.add('ashlar', 16, -14, 16, -8);
+    b.add('ashlar', 0, -8, 8, -1).add('ashlar', 8, -1, 16, -8).add('ashlar', 16, -8, 24, -1).add('ashlar', 24, -1, 32, -8);
+    b.add('stone', 16, -8, 16, 0);
+    for (const x1 of [0, 16]) for (let x = x1 + 2; x < x1 + 16; x += 2) b.add('stone', x, r3(-1 - 7 * ((x - x1 - 8) / 8) ** 2), x, 0);
+    const level: LevelSim = { terrain: [], anchors, vehicles: [], bounds: { minX: -60, maxX: 120, minY: -80, maxY: 80 } };
+    const world = new World(level, b.build());
+    const joints = world.masonry!;
+    const upright = (a: number, c: number) => Math.abs(world.x[a] - world.x[c]) < 1e-6;
+    const at = (x: number, y: number) => {
+      const found: number[] = [];
+      for (let j = 0; j < joints.n; j++) if (Math.abs(world.x[joints.j[j]] - x) < 1e-6 && Math.abs(world.y[joints.j[j]] - y) < 1e-6) found.push(j);
+      return found;
+    };
+    // At the head of the pier: each ring leans on the top block of the pier; the column above makes no joint with it.
+    const head = at(16, -8);
+    expect(head.length).toBe(2);
+    for (const j of head) {
+      const [i, k] = [joints.i[j], joints.k[j]];
+      // One of the two stones is the pier, below; the other a ring, to one side: never the column, above.
+      expect(upright(i, joints.j[j]) !== upright(k, joints.j[j])).toBe(true);
+      const pier = upright(i, joints.j[j]) ? i : k;
+      expect(world.y[pier]).toBeLessThan(-8);
+      expect(joints.minor[j]).toBe(0);
+      expect(joints.half[j]).toBe(0.8);
+    }
+    expect(new Set(head.map((j) => (upright(joints.i[j], joints.j[j]) ? joints.k[j] : joints.i[j]))).size).toBe(2);
+    // The joints of the column and of the post are those of props: they are left out of the load of the work.
+    const column = at(16, -4);
+    expect(column.length).toBe(1);
+    expect(joints.minor[column[0]]).toBe(1);
+    const post = at(4, -1.375);
+    expect(joints.minor[post[0]]).toBe(1);
+    // Those of the pier and of the rings are not.
+    expect(joints.minor[at(16, -11)[0]]).toBe(0);
+    expect(joints.minor[at(16, -14)[0]]).toBe(0);
+    expect(joints.minor[at(4, -2.75)[0]]).toBe(0);
+    // It stands, and the pier is pushed neither way: two equal arches lean on it.
+    world.advance(SETTLE_TIME + 6);
+    expect(joints.openNow).toBe(0);
+    for (let n = 0; n < world.nNodes; n++) if (world.fixed[n] && world.x[n] === 16) expect(Math.abs(world.rx[n])).toBeLessThan(0.02 * world.ry[n]);
+    // A prop's joints say nothing in the gauge: the load of the work is that of its other joints.
+    const loads = new Float64Array(world.nMembers);
+    const most = world.memberLoads(loads);
+    let proper = 0;
+    for (let j = 0; j < joints.n; j++) if (!joints.minor[j]) proper = Math.max(proper, Math.abs(joints.lean[j]));
+    expect(most).toBeCloseTo(proper, 6);
+  });
 });
 
 describe('a stroke of stone', () => {
