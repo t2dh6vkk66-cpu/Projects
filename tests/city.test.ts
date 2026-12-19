@@ -3,7 +3,8 @@ import { LESSONS } from '../src/data/lessons';
 import { LEVELS } from '../src/data/levels';
 import type { LevelDef } from '../src/data/level-types';
 import { viaductBridge, type ViaductPlan } from '../src/data/levels-city';
-import { Blueprint, designCost, memberLength } from '../src/sim/design';
+import { EditorModel } from '../src/game/editor';
+import { Blueprint, designCost, memberLength, splitLine } from '../src/sim/design';
 import { compressionCapacity, MATERIALS } from '../src/sim/materials';
 import { runDesign } from '../src/sim/run';
 import type { Design, DesignMember } from '../src/sim/types';
@@ -393,3 +394,58 @@ describe('two decks: the load on its way down', () => {
     for (const { i } of onPiers) expect(busy.peaks[i]).toBeGreaterThan(quiet.peaks[i] * 2);
   });
 });
+
+describe('a girder laid along a deck that slopes', () => {
+  const ends = [
+    { x: 0, y: 0 },
+    { x: 60, y: 3 },
+  ];
+  const along = (m: DesignMember) => [m.x1, m.y1, m.x2, m.y2];
+  const tenth = (v: number) => Math.round(v * 10) / 10;
+
+  it('follows it: where the joints of the deck stand on the straight line from end to end, it goes through them', () => {
+    const b = new Blueprint(ends).road(0, 0, 60, 3);
+    const deck = b.members.slice();
+    expect(deck.length).toBe(30);
+    b.add('girder', 0, 0, 60, 3);
+    const girder = b.members.filter((m) => m.mat === 'girder');
+    expect(girder.map(along)).toEqual(deck.map(along));
+    girder.forEach((m, i) => expect(along(m)).toEqual([2 * i, tenth(0.1 * i), 2 * i + 2, tenth(0.1 * (i + 1))]));
+    // From the top down, the same pieces, the other way round; and so from any joint of the deck to any other.
+    const down = new Blueprint(ends).road(0, 0, 60, 3).add('girder', 60, 3, 0, 0).members.filter((m) => m.mat === 'girder');
+    expect(down.map(along)).toEqual(deck.map((m) => [m.x2, m.y2, m.x1, m.y1]).reverse());
+    const part = new Blueprint(ends).road(0, 0, 60, 3).add('girder', 20, 1, 44, 2.2).members.filter((m) => m.mat === 'girder');
+    expect(part.length).toBe(12);
+    part.forEach((m) => expect((m.y2 - m.y1) / (m.x2 - m.x1)).toBeCloseTo(0.05, 9));
+  });
+
+  it('still vaults where no deck runs under it, or where the deck stops short', () => {
+    const free = splitLine('girder', 0, 0, 60, 3)!;
+    // A vault arrives level: its last piece hardly climbs, and half way it is well above the straight line.
+    const last = free[free.length - 1];
+    expect((last.y2 - last.y1) / (last.x2 - last.x1)).toBeLessThan(0.01);
+    expect(free.find((m) => m.x2 === 30)!.y2).toBeGreaterThan(1.5 + 0.5);
+    const short = new Blueprint(ends).road(0, 0, 40, 2);
+    const before = short.members.length;
+    short.add('girder', 0, 0, 60, 3);
+    const vault = short.members.slice(before);
+    expect(vault.some((m) => Math.abs(m.y2 - 0.05 * m.x2) > 0.3)).toBe(true);
+  });
+
+  it('is laid by the editor in one stroke, and is one continuous beam: two pieces in line at every joint', () => {
+    const site = level('le-canal');
+    const editor = new EditorModel({ ...site, materials: ['road', 'girder'] });
+    const deck = editor.plan('road', 0, 0, 24, 3);
+    expect(deck.ok).toBe(true);
+    editor.commit([deck]);
+    const beam = editor.plan('girder', 0, 0, 24, 3);
+    expect(beam.ok).toBe(true);
+    expect(beam.parts.length).toBe(12);
+    beam.parts.forEach((m) => expect((m.y2 - m.y1) / (m.x2 - m.x1)).toBeCloseTo(1 / 8, 9));
+    editor.commit([beam]);
+    const world = new World({ ...site, vehicles: [] }, { members: editor.members, floats: [] });
+    // Eleven joints between the banks: a spring of bending for the deck and one for the girder at each.
+    expect(world.nBends).toBe(22);
+  });
+});
+
