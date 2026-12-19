@@ -272,7 +272,7 @@ Un monde fermé porte un cadenas à la place de son numéro, et dit ce qu’il m
 
 ![Sur un iPhone tenu en hauteur, un long chantier invite à tourner l’appareil](53-iphone-en-hauteur-un-long-chantier-invite-a-tourner.jpg)
 
-Cent mètres de pont sur un iPhone tenu en hauteur, c’est moins de quatre points par mètre. Le jeu le dit à chaque ouverture d’un long chantier dans ce sens, et les ancrages des deux bouts ne touchent plus les bords de l’écran. (Prise avant ce dernier réglage : les deux ancrages de gauche et de droite y sont encore au ras du bord.)
+Cent mètres de pont sur un iPhone tenu en hauteur, c’est moins de quatre points par mètre. Le jeu le dit à chaque ouverture d’un long chantier dans ce sens, et les ancrages des deux bouts ne touchent plus les bords de l’écran.
 
 ## Les films du jour
 
