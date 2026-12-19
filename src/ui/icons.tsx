@@ -302,6 +302,14 @@ export const IconQuake = (p: IconProps) => (
   </Svg>
 );
 
+/** A boulder in flight: the sign of a bombardment. */
+export const IconBoulder = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M13.500 10.500l3.200 1.100 1.800 3.400-1.300 3.700-3.900 1.300-3.600-1.600-1.200-3.500 1.600-3.300z" />
+    <path d="M3 11c1.500-4.500 5-7 9.500-7.500" stroke-dasharray="0.100 3.600" />
+  </Svg>
+);
+
 /** The pictogram that stands for a kind of weather. */
 export function WeatherIcon({ kind, ...p }: IconProps & { kind: WeatherKind }) {
   switch (kind) {

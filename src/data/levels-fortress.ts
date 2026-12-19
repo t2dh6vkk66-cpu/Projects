@@ -55,7 +55,7 @@ function lePremierBoulet(): LevelDef {
     concept: 'Le choc',
     brief:
       'Le château est assiégé, et son pont a brûlé. Une charrette de vivres attend sur la rive : rebâtis-lui un passage. Mais sur la butte, une catapulte est pointée sur ton chantier. Le tracé en pointillés montre où tombera son boulet, et à quel instant : 190 kg, lancés à 60 km/h.',
-    terrain: [earth([0, 0], [0, -4], [1, -9], [8, -9], [9, -4], [11, -4], [12, -9], [20.5, -9]), rampart([20, 0], [23, 0], [31, 1.5])],
+    terrain: [earth([0, 0], [0, -4], [1, -9], [8, -9], [9, -4], [11, -4], [12, -9], [20, -9]), rampart([20, 0], [23, 0], [31, 1.5])],
     groundStyles: ['earth', 'masonry'],
     anchors,
     vehicles: [cart(-6, 31)],
@@ -101,7 +101,7 @@ function leBouclier(): LevelDef {
     concept: 'Arrêter en douceur',
     brief:
       'Cette fois, la catapulte ne vise plus le pont : elle vise le chariot. Le tracé le montre : son boulet tombera sur la bâche, au milieu de la traversée. Le pont n’y peut rien… à moins de tendre un bouclier entre les deux tours. Et la route grimpe : la porte du château est deux mètres plus haut que la rive.',
-    terrain: [earth([0, 0], [0, -4], [1, -8], [10, -8], [11, -3], [13, -3], [14, -8], [24.5, -8]), rampart([24, 2])],
+    terrain: [earth([0, 0], [0, -4], [1, -8], [10, -8], [11, -3], [13, -3], [14, -8], [24, -8]), rampart([24, 2])],
     groundStyles: ['earth', 'masonry'],
     anchors,
     vehicles: [wagon(-8, 36)],

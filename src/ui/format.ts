@@ -104,6 +104,29 @@ function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** The same sentence for a piece that gave way to a boulder: the blow is named first. */
+export function blowSentence(mode: BreakMode, mat: MaterialId, length: number, force: number, capacity: number): string {
+  const plain = breakSentence(mode, mat, length, force, capacity);
+  return 'Sous le choc du boulet, ' + plain.charAt(0).toLowerCase() + plain.slice(1);
+}
+
+/** What to try after a boulder has broken a piece, where the level has nothing more specific to say. */
+export const BLOW_TIP =
+  'Un choc est bref, mais énorme : il pousse bien plus fort que le poids du boulet. Renforce le chemin qui va du point d’impact aux appuis, ou arrête le boulet avant qu’il n’atteigne cette pièce.';
+
+/** Why a boulder could hit the convoy, and what to try, where the level has nothing more specific to say. */
+export const STRUCK_WHY = 'Le boulet et le convoi se sont trouvés au même endroit au même instant. Sur ton plan, la silhouette en pointillés montre où sera le convoi quand chaque boulet tombera.';
+export const STRUCK_TIP = 'Mets quelque chose sur le chemin du boulet, au-dessus du convoi : tout ce qu’il rencontre avant l’arrête ou le dévie.';
+
+/** "un boulet de 190 kg", "3 boulets de 190 kg", "3 boulets de 120 à 190 kg". */
+export function boulders(masses: number[]): string {
+  const round = (kg: number) => Math.round(kg / 10) * 10;
+  const least = round(Math.min(...masses));
+  const most = round(Math.max(...masses));
+  const weight = least === most ? `${most}${NBSP}kg` : `${least} à ${most}${NBSP}kg`;
+  return masses.length === 1 ? `un boulet de ${weight}` : `${masses.length} boulets de ${weight}`;
+}
+
 /**
  * What to try after a break, in the terms of what the level offers: never a material it does not have,
  * and never to change a piece that is not the player's (`old`: it belongs to a bridge that was there already).
