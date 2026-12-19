@@ -37,6 +37,7 @@ export const MATERIAL_NAMES: Record<MaterialId, string> = {
   wood: 'Bois',
   steel: 'Acier',
   cable: 'Câble',
+  piston: 'Vérin',
 };
 
 /** "une barre de bois", "un câble"… for sentences about a member. */
@@ -45,6 +46,7 @@ export const MATERIAL_NOUN: Record<MaterialId, string> = {
   wood: 'une barre de bois',
   steel: 'une barre d’acier',
   cable: 'un câble',
+  piston: 'un vérin',
 };
 
 export const MATERIAL_BLURB: Record<MaterialId, string> = {
@@ -52,6 +54,7 @@ export const MATERIAL_BLURB: Record<MaterialId, string> = {
   wood: 'Léger et bon marché. Parfait pour les barres courtes : au-delà de 2 m, il flambe vite en compression.',
   steel: 'Cinq fois plus résistant que le bois, mais trois fois plus lourd et plus cher. Garde toute sa force jusqu’à 3 m.',
   cable: 'Très résistant pour son poids, et il peut être long. Mais il ne sait que tirer : poussé, il se détend.',
+  piston: 'Une barre qui change de longueur quand le pont s’ouvre ou se ferme. En mouvement, il pousse ou tire jusqu’à 90 kN ; au-delà, il cale. À l’arrêt, c’est une barre solide, lourde et chère.',
 };
 
 export const FAIL_TITLES: Record<FailReason, string> = {
@@ -61,6 +64,7 @@ export const FAIL_TITLES: Record<FailReason, string> = {
   stuck: 'Véhicule bloqué',
   timeout: 'Trop lent…',
   struck: 'Touché !',
+  boat: 'Collision !',
 };
 
 export const FAIL_TEXT: Record<FailReason, string> = {
@@ -70,6 +74,7 @@ export const FAIL_TEXT: Record<FailReason, string> = {
   stuck: 'Un véhicule n’arrive plus à avancer.',
   timeout: 'Les véhicules n’ont pas atteint l’autre rive à temps.',
   struck: 'Un boulet a frappé le convoi de plein fouet.',
+  boat: 'Un bateau a heurté le pont.',
 };
 
 /** A sentence explaining how the first member failed. */
