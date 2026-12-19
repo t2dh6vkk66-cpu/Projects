@@ -700,7 +700,7 @@ const scenarios = {
     await t.page.waitForSelector('.sheet.aid');
     await t.page.waitForTimeout(450);
     await t.shot(`${shots}/arrival-2-sheet.png`);
-    same('the sheet shows what the site offers: a truss, and hangers and posts; no fan before the lesson on cables', await t.page.locator('.aid-rows li b').allInnerTexts(), ['Treillis', 'Suspentes, poteaux']);
+    same('the sheet shows what the site offers: a truss, and hangers and posts; no fan before the level that teaches stays', await t.page.locator('.aid-rows li b').allInnerTexts(), ['Treillis', 'Suspentes, poteaux']);
     await t.press('.sheet.aid .btn.primary');
     await t.page.waitForSelector('.scrim', { state: 'detached' });
     same('the tool is on, and no longer asks', [await t.game((g) => g.aids.series.value), await t.page.locator('.tool-series.untried').count()], [true, 0]);
@@ -711,7 +711,7 @@ const scenarios = {
     same('turned on again, it opens no sheet', await t.page.locator('.sheet').count(), 0);
   },
 
-  /** Before the lesson on cables is passed, a stroke from a cliff to the deck and along it is one stay. In the workshop: a canyon of 20 m. */
+  /** Until the player has got as far as the level that teaches stays, a stroke from a cliff to the deck and along it is one stay. In the workshop: a canyon of 20 m. */
   async gating(t) {
     await t.go(WORKSHOP);
     await t.frame(big ? 44 : 24, 10, big ? 1 : 1.8);
@@ -722,25 +722,41 @@ const scenarios = {
     await t.trace([[-1, 5], [0.5, 2.5], [2, 0.1], [8, 0]]);
     await t.shot(`${shots}/gating-1-no-fan-yet.png`);
     await t.up();
-    same('until the level that teaches stays is crossed, Série lays them one at a time', (await count(t)).cable, 1);
+    same('until the level that teaches stays is open to the player, Série lays them one at a time', (await count(t)).cable, 1);
   },
 
-  /** Once it is passed, a line says the tool has learned stays, its sheet shows them, and it lays them. */
+  /**
+   * From the level that teaches stays on, the tool lays them. Nothing is said at the door: its
+   * sheet shows the fan, and a line comes when a second stay leaves the same ring by hand.
+   */
   async learned(t) {
     await t.go(WORKSHOP);
-    await t.page.waitForSelector('.toast', { timeout: 5000 });
-    await t.shot(`${shots}/learned-1-toast.png`);
-    same('a line says what the tool has learned', await t.page.locator('.toast').innerText(), 'Série trace maintenant les haubans\u00a0: d’un ancrage ou d’un mât, rejoins le tablier et glisse le long.');
     await t.frame(big ? 44 : 24, 10, big ? 1 : 1.8);
+    await t.page.waitForTimeout(1500);
+    same('nothing is said at the door', await t.page.locator('.toast').count(), 0);
     await t.stroke([[0, 0], [10, 0], [20, 0]]);
     await pick(t, 4);
     await series(t, true, true);
     await t.page.waitForSelector('.sheet.aid');
     await t.page.waitForTimeout(450);
-    await t.shot(`${shots}/learned-2-sheet-with-the-fan.png`);
-    same('the sheet now shows the fan as well', await t.page.locator('.aid-rows li b').allInnerTexts(), ['Treillis', 'Suspentes, poteaux', 'Haubans']);
+    await t.shot(`${shots}/learned-1-sheet-with-the-fan.png`);
+    same('the sheet shows the fan as well', await t.page.locator('.aid-rows li b').allInnerTexts(), ['Treillis', 'Suspentes, poteaux', 'Haubans']);
     await t.press('.sheet.aid .btn.primary');
     await t.page.waitForSelector('.scrim', { state: 'detached' });
+    // By hand first: one stay from the top of the cliff, then another from the same anchor.
+    await series(t, false);
+    await t.stroke([[-1, 5], [0.5, 2.5], [2, 0]]);
+    await t.page.waitForTimeout(400);
+    same('one stay by hand: nothing is said', await t.page.locator('.toast').count(), 0);
+    await t.stroke([[-1, 5], [1.5, 2.5], [4, 0]]);
+    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    same('a second one from the same anchor: a line says the tool lays them all', await t.page.locator('.toast').innerText(), 'Avec Série\u00a0: pars du même point, rejoins le tablier et glisse le long. Une pièce se pose vers chaque joint.');
+    await t.shot(`${shots}/learned-2-second-stay-by-hand.png`);
+    await t.page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
+    await t.press('.tools .tool[aria-label="Annuler"]');
+    await t.press('.tools .tool[aria-label="Annuler"]');
+    same('both taken back', (await count(t)).cable ?? 0, 0);
+    await series(t, true);
     await mirror(t, true);
     await t.trace([[-1, 5], [0.5, 2.5], [2, 0.1], [8, 0]]);
     await t.shot(`${shots}/learned-3-fan-from-the-cliff.png`);
@@ -772,7 +788,7 @@ const STORES = {
   arch: storage({ tips: ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-floats', 'serie-posts'] }),
   arrival: progress(VALLEY),
   gating: progress(VALLEY, { sandbox: CANYON }),
-  learned: progress([...VALLEY, 'les-falaises'], { sandbox: CANYON, tips: ['probe', 'rotate', 'serie'] }),
+  learned: progress([...VALLEY, 'poids-lourd'], { sandbox: CANYON, tips: ['probe', 'rotate', 'serie'] }),
 };
 
 for (const [name, run] of Object.entries(scenarios)) {
