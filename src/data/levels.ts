@@ -1,6 +1,7 @@
 import { Blueprint } from '../sim/design';
 import type { VehicleSpawn } from '../sim/types';
 import { ground, mesa, points, viewBox, type LevelDef, type WorldDef } from './level-types';
+import { FORTRESS, FORTRESS_LEVELS } from './levels-fortress';
 import { sky } from './weather';
 
 export const WORLDS: WorldDef[] = [
@@ -9,6 +10,7 @@ export const WORLDS: WorldDef[] = [
   { id: 3, name: 'Le fleuve', subtitle: 'Flotter, enjamber, laisser passer', theme: 'river' },
   { id: 4, name: 'Les sommets', subtitle: 'Tenir face au vent', theme: 'peaks' },
   { id: 5, name: 'Défis d’ingénieur', subtitle: 'Tout ce que tu sais, et un peu plus', theme: 'dusk' },
+  FORTRESS,
 ];
 
 const spawn =
@@ -897,6 +899,7 @@ export const LEVELS: LevelDef[] = [
   laSecousse(),
   missionLune(),
   leGrandPont(),
+  ...FORTRESS_LEVELS,
 ];
 
 export function levelById(id: string): LevelDef | undefined {

@@ -158,6 +158,42 @@ function outlineOf(spec: VehicleSpec): number[][] {
   return shape;
 }
 
+/** Would a ball of radius r centred on (px, py) touch this vehicle: its body, or one of its wheels? */
+export function touchesVehicle(px: number, py: number, r: number, v: Vehicle): boolean {
+  const reach = v.reach + r;
+  const rx = px - v.x;
+  const ry = py - v.y;
+  if (rx * rx + ry * ry > reach * reach) return false;
+  const wheels = r + v.spec.wheelRadius;
+  for (let i = 0; i < v.n; i++) {
+    if ((px - v.wx[i]) * (px - v.wx[i]) + (py - v.wy[i]) * (py - v.wy[i]) < wheels * wheels) return true;
+  }
+  const cos = Math.cos(v.angle);
+  const sin = Math.sin(v.angle);
+  const lx = (cos * rx + sin * ry) * v.dir;
+  const ly = cos * ry - sin * rx;
+  for (const poly of outlineOf(v.spec)) {
+    let inside = false;
+    let best = Infinity;
+    const count = poly.length;
+    for (let i = 0, j = count - 2; i < count; j = i, i += 2) {
+      const x1 = poly[j];
+      const y1 = poly[j + 1];
+      const x2 = poly[i];
+      const y2 = poly[i + 1];
+      if (y1 > ly !== y2 > ly && lx < x1 + ((ly - y1) * (x2 - x1)) / (y2 - y1)) inside = !inside;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      let u = ((lx - x1) * dx + (ly - y1) * dy) / (dx * dx + dy * dy || 1);
+      u = u < 0 ? 0 : u > 1 ? 1 : u;
+      const d2 = (lx - x1 - u * dx) * (lx - x1 - u * dx) + (ly - y1 - u * dy) * (ly - y1 - u * dy);
+      if (d2 < best) best = d2;
+    }
+    if (inside || best < r * r) return true;
+  }
+  return false;
+}
+
 /**
  * The boulders of a level, and everything they touch.
  *

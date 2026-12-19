@@ -45,6 +45,8 @@ export interface MemberLook {
   snow?: number;
   /** A piece of a bridge that was there before the player: weathered, to tell it from what is added. */
   old?: boolean;
+  /** A cable bent around a boulder: it runs to (x1, y1), round the circle to (x2, y2), and on. All in screen points. */
+  around?: { x1: number; y1: number; x2: number; y2: number; cx: number; cy: number; r: number; from: number; to: number; ccw: boolean };
 }
 
 /** Wood that has stood a hundred years in the weather. */
@@ -109,7 +111,12 @@ export function drawMember(ctx: CanvasRenderingContext2D, scale: number, mat: Ma
     const path = () => {
       ctx.beginPath();
       ctx.moveTo(x1 + ox, y1 + oy);
-      if (look.slack && look.slack > 1.0005) {
+      if (look.around) {
+        const a = look.around;
+        ctx.lineTo(a.x1, a.y1);
+        ctx.arc(a.cx, a.cy, a.r, a.from, a.to, a.ccw);
+        ctx.lineTo(x2, y2);
+      } else if (look.slack && look.slack > 1.0005) {
         // A slack cable hangs in a shallow parabola of the right length.
         const d = Math.hypot(x2 - x1, y2 - y1);
         const sag = Math.sqrt((3 * d * d * (look.slack - 1)) / 8);
@@ -274,6 +281,8 @@ export function drawAnchors(ctx: CanvasRenderingContext2D, cam: Camera, anchors:
 }
 
 const loadScratch = { values: new Float64Array(0) };
+/** Where a cable bent around a boulder runs, in metres. */
+const bend = { x1: 0, y1: 0, x2: 0, y2: 0, cx: 0, cy: 0, r: 0, from: 0, to: 0, ccw: true };
 
 /**
  * Draws the bridge as it currently is in the simulation. `view` says what its colours show;
@@ -313,7 +322,13 @@ export function drawWorld(
       const b = mb[m];
       const flags = mFlags[m];
       const look: MemberLook = { highlight: selected === m, old: (flags & F_LOCKED) !== 0 };
-      if (flags & F_TENSION_ONLY) look.slack = mL0[m] / mLen[m];
+      if (flags & F_TENSION_ONLY) {
+        look.slack = mL0[m] / mLen[m];
+        // On the screen y grows downwards: the angles change sign, and the way round with them.
+        if (world.projectiles?.path(m, bend)) {
+          look.around = { x1: cam.sx(bend.x1), y1: cam.sy(bend.y1), x2: cam.sx(bend.x2), y2: cam.sy(bend.y2), cx: cam.sx(bend.cx), cy: cam.sy(bend.cy), r: bend.r * s, from: -bend.from, to: -bend.to, ccw: bend.ccw };
+        }
+      }
       if (!(flags & F_DECK) && decks.has(slotKey(a, b))) look.under = true;
       if (view !== 'off') {
         const load = loads[m];

@@ -26,6 +26,8 @@ export interface VehicleSpec {
    * (x, y pairs, counter-clockwise, for a vehicle facing +x). By default, the body box.
    */
   shape?: number[][];
+  /** Axles that are not wheels and are not drawn as such: the feet of a horse, which follow the ground as a wheel would. */
+  hidden?: number[];
 }
 
 export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
