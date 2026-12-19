@@ -132,33 +132,75 @@ function laSecousse(): LevelDef {
 }
 
 function missionLune(): LevelDef {
-  const anchors = points([0, 0], [24, 0]);
-  const b = new Blueprint(anchors).road(0, 0, 24, 0);
-  for (let x = 0; x < 24; x += 2) b.wood([x, 0], [x + 1, 2], [x + 2, 0]);
-  b.wood([1, 2], [3, 2], [5, 2], [7, 2], [9, 2], [11, 2], [13, 2], [15, 2], [17, 2], [19, 2], [21, 2], [23, 2]);
+  // A lunar road of 150 m for a lorry of 9.6 t that weighs 16 kN here. Down from the base at 1 in 4, a crater
+  // of 36 m to cross on wood alone, the rim of a small crater for a ramp, a rille of 12 m that nothing may
+  // span, and beyond it a hollow to deck at 1 in 3 under the flight: the lorry lands there.
+  const corners: Corner[] = [
+    [-60, 4],
+    [0, 4, 8],
+    [16, 0, 8],
+    [20, 0],
+    [56, 0],
+    [70, 0, 8],
+    [78, 2],
+    [89.5, 0],
+    [90, 0],
+    [102, -4],
+    [108, -6, 10],
+    [122, -6, 12],
+    [140, -3, 8],
+    [220, -3],
+  ];
+  const line = roadLine(corners);
+  const anchors = points([20, 0], [56, 0], [20, -3], [56, -3], [90, 0], [102, -4], [90, -2], [102, -6], [96, -4]);
+  const b = new Blueprint(anchors).road(20, 0, 56, 0);
+  // A truss over the deck, all of wood: a V turned over on each piece, and a chord from point to point.
+  for (let x = 20; x < 56; x += 2) b.wood([x, 0], [x + 1, 3], [x + 2, 0]);
+  for (let x = 21; x < 55; x += 2) b.wood([x, 3], [x + 2, 3]);
+  // The landing: a deck that goes down with the flight, on the needle and the walls.
+  b.road(90, 0, 102, -4);
+  // Where it comes down, nothing longer than 2 m: a post on the needle, and on either side of it a short bar
+  // to a joint half-way up, from which two more go to the deck.
+  b.wood([96, -4], [96, -2]).wood([96, -4], [95, -3], [96, -2]).wood([96, -4], [97, -3], [96, -2]);
+  b.add('wood', 95, -3, 94, mm(-4 / 3)).add('wood', 97, -3, 98, mm(-8 / 3));
+  b.add('wood', 90, -2, 92, mm(-2 / 3)).add('wood', 102, -6, 100, mm(-10 / 3));
   return {
     id: 'mission-lune',
+    rev: 2,
     world: 7,
     name: 'Mission Lune',
     concept: 'Masse et poids',
     brief:
-      'Base lunaire, cratère de 24 m. Un camion de ravitaillement doit passer, et tu n’as que du bois dans la soute. Sur Terre, ce serait sans espoir. Mais ici, la pesanteur est six fois plus faible…',
-    terrain: [ground([0, 0], [1, -6], [3, -9], [21, -9], [23, -6], [24, 0])],
+      'Base lunaire. Le camion de ravitaillement, 9,6 tonnes, doit rejoindre l’avant-poste : 150 m de piste, un cratère de 36 m, puis une faille instable où rien ne peut être construit. Tu n’as que du bois dans la soute. Sur Terre, ce serait sans espoir. Mais ici, la pesanteur est six fois plus faible : le camion pèse six fois moins, ton pont aussi, et le bourrelet d’un petit cratère suffit à l’envoyer par-dessus la faille. Reste à le recevoir : sa masse, elle, n’a pas changé.',
+    terrain: [
+      ground(
+        ...groundUnder(line, [
+          { from: 20, to: 56, bed: [[20, -4], [22, -9], [54, -9], [56, -4]] },
+          { from: 78, to: 102, bed: [[78, -4], [79, -12], [86, -12], [88, -5], [89.5, 0], [90, 0], [90, -4], [91, -10], ...spike(96, -4, -10), [101, -10], [102, -8]] },
+        ]),
+      ),
+    ],
+    course: line,
+    flights: [[78, 89.5]],
     anchors,
-    vehicles: [truck(-8, 32)],
-    bounds,
-    view: viewBox(-10, 34, -4, 6),
-    axis: 12,
+    vehicles: [truck(-8, 146)],
+    bounds: { minX: -100, maxX: 220, minY: -50, maxY: 60 },
+    view: viewBox(-14, 152, -12, 12),
     gravity: 1.62,
+    noBuild: [{ x1: 79, y1: -12, x2: 89, y2: 12, label: 'Faille instable' }],
     materials: ['road', 'wood'],
-    budget: 14000,
-    expertBudget: 12500,
+    budget: 29500,
+    expertBudget: 26500,
     hints: [
-      'Sur la Lune, le camion de 9,6 tonnes ne pèse que 16 kN : à peine plus qu’une voiture sur Terre. Et ton pont, lui aussi, pèse six fois moins.',
-      'Un treillis en bois suffit donc, même sur 24 m. Mais chaque joint du tablier doit rester soutenu.',
-      'Un treillis au-dessus du tablier, tout en bois : un V renversé sur chaque tronçon, pointe à 2 m de haut, et une membrure qui relie toutes les pointes.',
+      'Sur la Lune, le camion de 9,6 tonnes ne pèse que 15,5 kN : à peine plus qu’une voiture sur Terre. Et ton pont pèse six fois moins, lui aussi. Un treillis de bois suffit donc pour 36 m, à condition de le faire haut : 3 m au-dessus du tablier, pas 2. Sur Terre, ce même pont casserait sous son propre poids avant que le camion n’arrive.',
+      'À 20 km/h, le bourrelet du petit cratère lance le camion pour un vol de 2,6 secondes : 14 m, là où il n’en ferait pas 3 sur Terre. Mais quand il retombe, c’est sa masse qu’il faut arrêter, et elle est restée la même : le choc vaut quatre à cinq fois son poids lunaire, presque ce qu’il pèse sur Terre. Une longue béquille de bois, qui le porterait sans peine s’il roulait, flambe sous ce coup. Là où il se pose, il ne faut que des barres courtes : 2 m au plus.',
+      'Le cratère : un tablier de bord à bord ; au-dessus, tout en bois, un V renversé sur chaque tronçon, pointe à 3 m de haut, et une membrure qui relie toutes les pointes. La réception : un trait de tablier du sommet du piton jusqu’à l’autre bord, 4 m plus bas. Sur l’aiguille : un poteau jusqu’au tablier ; de chaque côté, une barre courte vers un joint situé 1 m plus loin et 1 m plus haut, puis, de ce joint, une barre vers le haut du poteau et une autre vers le joint voisin du tablier. Enfin une béquille depuis chaque paroi vers le premier joint du tablier.',
     ],
     solution: b.build(),
+    failTips: {
+      buckling:
+        'Si la barre a flambé là où le camion s’est posé : sur la Lune il pèse six fois moins, mais sa masse est la même, et le choc d’une réception vaut presque son poids terrestre. Remplace les longues béquilles par des barres de 2 m au plus, assemblées en triangles. Si c’est dans le grand treillis : fais-le plus haut, 3 m au-dessus du tablier.',
+    },
     lesson: 'pesanteur',
     ...sky.space(),
     theme: 'moon',

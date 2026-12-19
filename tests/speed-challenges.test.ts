@@ -14,7 +14,7 @@ const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
 
 describe('the challenges rebuilt as long courses', () => {
   it('keep their ids, and say they are no longer the levels a player may have saved a bridge for', () => {
-    for (const id of ['le-saut']) {
+    for (const id of ['le-saut', 'mission-lune']) {
       const l = level(id);
       expect(l.world).toBe(7);
       expect(l.rev).toBe(2);
@@ -22,7 +22,7 @@ describe('the challenges rebuilt as long courses', () => {
       expect(l.course, id).toBeDefined();
       const first = l.vehicles[0];
       expect(first.goalX - first.x, id).toBeGreaterThanOrEqual(60);
-      expect(first.goalX - first.x, id).toBeLessThanOrEqual(150);
+      expect(first.goalX - first.x, id).toBeLessThanOrEqual(155);
     }
   });
 });
@@ -221,5 +221,155 @@ describe('the jump', () => {
     expect(over.status).toBe('success');
     expect(over.overCrest).toBeLessThan(0.01);
     expect(over.flights[1].to).toBeGreaterThan(CREST[1] + 5);
+  });
+});
+
+describe('the lunar road', () => {
+  const site = level('mission-lune');
+  const MOON = 1.62;
+  const LIP = 78;
+  const landing = (m: DesignMember) => Math.min(m.x1, m.x2) >= 90;
+
+  /** Drives a bridge under a gravity and says what the lorry weighed, how it flew, and what gave way. */
+  function drive(on: LevelDef, design: Design, options: { unbreakable?: boolean } = {}) {
+    const world = new World(on, design, options);
+    const lorry = world.vehicles[0];
+    const weight = lorry ? vehicleMass(lorry.spec) * world.gravity : 0;
+    let airborne = 0;
+    let from = NaN;
+    let to = NaN;
+    let landedAt = NaN;
+    let blow = 0;
+    let rolling = 0;
+    while (world.status === 'running' && world.time < 90 && (lorry || world.time < 12)) {
+      world.step();
+      world.events.length = 0;
+      if (!lorry) continue;
+      const load = lorry.wLoad.reduce((sum, l) => sum + l, 0) / weight;
+      if (lorry.x > 70 && Number.isNaN(to)) {
+        if (load < 0.02) {
+          if (Number.isNaN(from)) from = lorry.x;
+          airborne += world.dt;
+        } else if (airborne > 0.3) {
+          to = lorry.x;
+          landedAt = world.time;
+        }
+      }
+      if (world.time < landedAt + 0.6) blow = Math.max(blow, load);
+      if (lorry.x > 22 && lorry.x < 54) rolling = Math.max(rolling, load);
+    }
+    const peak = (which: (m: DesignMember) => boolean) => {
+      let most = 0;
+      for (let m = 0; m < world.nMembers; m++) if (which(design.members[world.mSource[m]])) most = Math.max(most, world.mPeak[m]);
+      return most;
+    };
+    return { world, lorry, weight, status: world.status, reason: world.failReason, airborne, from, to, landedAt, blow, rolling, peak };
+  }
+
+  it('is 154 m of track under a sixth of our gravity: a crater of 36 m, a rim 2 m high, a rille nothing may span, a hollow to land over', () => {
+    const course = site.course!;
+    const y = (x: number) => courseHeight(course, x);
+    expect(site.gravity).toBe(MOON);
+    expect(site.materials).toEqual(['road', 'wood']);
+    expect(site.vehicles).toEqual([{ type: 'truck', x: -8, goalX: 146, delay: 0, speed: undefined }]);
+    expect([-8, 20, 56, 66].map(y)).toEqual([4, 0, 0, 0]);
+    // The rim of the small crater climbs 1 m in 4 to its lip; the landing of the reference goes down 1 m in 3.
+    expect(y(LIP)).toBe(2);
+    expect(y(LIP) - y(74)).toBeCloseTo(1, 6);
+    expect([90, 102].map(y)).toEqual([0, -4]);
+    expect(site.flights).toEqual([[LIP, 89.5]]);
+    expect(site.noBuild).toEqual([{ x1: 79, y1: -12, x2: 89, y2: 12, label: 'Faille instable' }]);
+    expect(y(146)).toBe(-3);
+    // The lorry weighs 15.5 kN here, and 94 kN at home.
+    const weight = vehicleMass(new World(site, site.solution).vehicles[0].spec);
+    expect(weight).toBe(9590);
+    expect((weight * MOON) / 1000).toBeCloseTo(15.5, 1);
+    expect((weight * 9.81) / 1000).toBeCloseTo(94.1, 1);
+  });
+
+  it('crosses 36 m on wood alone, which on Earth would break under its own weight before the lorry came', () => {
+    const wood = site.solution.members.filter((m) => m.x2 <= 56 && m.mat !== 'road');
+    expect(wood.length).toBe(36 + 17);
+    const here = drive(site, site.solution);
+    expect(here.status).toBe('success');
+    expect(here.world.breaks.length).toBe(0);
+    expect(here.peak((m) => m.x2 <= 56)).toBeGreaterThan(0.7);
+    expect(here.peak((m) => m.x2 <= 56)).toBeLessThan(0.9);
+    // On the bridge the lorry weighs its weight and a quarter, no more.
+    expect(here.rolling).toBeLessThan(1.4);
+    // The same bridge under our gravity, with nothing on it: it gives way within two seconds.
+    const home = drive({ ...site, gravity: 9.81, vehicles: [] }, site.solution);
+    expect(home.world.breaks.length).toBeGreaterThan(0);
+    expect(home.world.breaks[0].t).toBeLessThan(2);
+    expect(site.solution.members[home.world.breaks[0].source].x2).toBeLessThanOrEqual(56);
+    // And with a truss only 2 m high, as on a span of 24 m, it gives way here too, under the lorry.
+    const low: Design = {
+      members: site.solution.members.map((m) => (m.x2 <= 56 && m.mat !== 'road' ? { ...m, y1: m.y1 === 3 ? 2 : m.y1, y2: m.y2 === 3 ? 2 : m.y2 } : m)),
+      floats: [],
+    };
+    const shallow = drive(site, low);
+    expect(shallow.status).toBe('failed');
+    expect(shallow.lorry.x).toBeGreaterThan(20);
+    expect(shallow.lorry.x).toBeLessThan(56);
+  });
+
+  it('flies 14 m in 2.6 s from a rim of 2 m at 20 km/h; on Earth the same lorry at the same speed ends in the rille', () => {
+    const here = drive(site, site.solution);
+    expect(here.airborne).toBeGreaterThan(2.4);
+    expect(here.airborne).toBeLessThan(2.9);
+    expect(here.to - here.from).toBeGreaterThan(13);
+    expect(here.to - here.from).toBeLessThan(16);
+    // It comes down on the deck, between its second and its fourth joint.
+    expect(here.to).toBeGreaterThan(92);
+    expect(here.to).toBeLessThan(98);
+    const home = drive({ ...site, gravity: 9.81 }, site.solution, { unbreakable: true });
+    expect(home.status).toBe('failed');
+    expect(home.lorry.x).toBeGreaterThan(LIP);
+    expect(home.lorry.x).toBeLessThan(90);
+    expect(home.airborne).toBeLessThan(1.2);
+  });
+
+  it('lands with four to five times its weight here, most of what it weighs on Earth: a long strut that carries it rolling buckles under it', () => {
+    const here = drive(site, site.solution);
+    expect(here.blow).toBeGreaterThan(4);
+    expect(here.blow).toBeLessThan(5.2);
+    // In newtons: between two thirds and nine tenths of its weight at home.
+    const atHome = vehicleMass(here.lorry.spec) * 9.81;
+    expect((here.blow * here.weight) / atHome).toBeGreaterThan(0.65);
+    expect((here.blow * here.weight) / atHome).toBeLessThan(0.9);
+    // The reference holds it on bars of 2 m at most.
+    for (const m of site.solution.members.filter((q) => landing(q) && q.mat === 'wood' && q.x1 > 92 && q.x1 < 100)) expect(Math.hypot(m.x2 - m.x1, m.y2 - m.y1)).toBeLessThanOrEqual(2.01);
+    // The same landing on two struts of 3.3 m from the needle to the joints beside the post.
+    const stocky = (m: DesignMember) => landing(m) && m.mat === 'wood' && Math.min(m.x1, m.x2) >= 94 && Math.max(m.x1, m.x2) <= 98 && !(m.x1 === 96 && m.x2 === 96);
+    const long: DesignMember[] = [
+      { x1: 96, y1: -4, x2: 94, y2: -1.333, mat: 'wood' },
+      { x1: 96, y1: -4, x2: 98, y2: -2.667, mat: 'wood' },
+    ];
+    const simple: Design = { members: [...site.solution.members.filter((m) => !stocky(m)), ...long], floats: [] };
+    expect(site.solution.members.length - simple.members.length).toBe(4);
+    const landed = drive(site, simple);
+    expect(landed.world.breaks.length).toBeGreaterThan(0);
+    const first = landed.world.breaks[0];
+    expect(simple.members[first.source]).toEqual(long[0]);
+    expect(first.mode).toBe('buckling');
+    expect(first.t - landed.landedAt).toBeGreaterThan(-0.05);
+    expect(first.t - landed.landedAt).toBeLessThan(0.4);
+    // Rolling onto it at 7 km/h, over a deck on posts laid across the rille for the test: the same struts work at less than half.
+    const anchors = [...site.anchors];
+    const scaffold: DesignMember[] = [];
+    const mm = (v: number) => Math.round(v * 1000) / 1000;
+    for (let x = LIP; x < 90; x += 2) {
+      const at = (u: number) => mm(2 - (u - LIP) / 6);
+      scaffold.push({ x1: x, y1: at(x), x2: x + 2, y2: at(x + 2), mat: 'road' });
+      if (x + 2 >= 90) continue;
+      scaffold.push({ x1: x + 2, y1: mm(at(x + 2) - 2.5), x2: x + 2, y2: at(x + 2), mat: 'wood' });
+      anchors.push({ x: x + 2, y: mm(at(x + 2) - 2.5) });
+    }
+    const slow: LevelDef = { ...site, anchors, noBuild: [], vehicles: [{ ...site.vehicles[0], x: 60, speed: 2 }] };
+    const rolled = drive(slow, { members: [...simple.members, ...scaffold], floats: [] });
+    expect(rolled.status).toBe('success');
+    expect(rolled.world.breaks.length).toBe(0);
+    expect(rolled.airborne).toBeLessThan(0.1);
+    expect(rolled.peak((m) => long.some((l) => l.x2 === m.x2 && l.x1 === m.x1 && l.y1 === m.y1))).toBeLessThan(0.5);
   });
 });
