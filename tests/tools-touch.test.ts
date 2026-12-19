@@ -234,16 +234,19 @@ describe('when the Série tool and its series become available', () => {
 });
 
 describe('the long levels, gesture by gesture', () => {
+  // Each bridge is built gesture by gesture, every candidate tried on the editor: a few seconds of
+  // computing, and minutes on a machine that is busy with other things (up to six were seen, under a load of 35).
+  const patient = { timeout: 480_000 };
   for (const id of LONG_LEVELS) {
     const site = LEVELS.find((l) => l.id === id);
-    it.skipIf(!site)(`${id}: the reference bridge is built with Série and the mirror in forty gestures at most`, () => {
+    it.skipIf(!site)(`${id}: the reference bridge is built with Série and the mirror in forty gestures at most`, patient, () => {
       const count = countStrokes(site!, { series: true, mirror: true });
       expect(count.exact, `${count.left} pieces off the reference after ${count.gestures.length} gestures`).toBe(true);
       expect(count.gestures.length).toBeLessThanOrEqual(40);
     });
   }
 
-  it('deux-etages: fifty-six strokes by hand, four with Série', () => {
+  it('deux-etages: fifty-six strokes by hand, four with Série', patient, () => {
     const site = LEVELS.find((l) => l.id === 'deux-etages')!;
     const hand = countStrokes(site, { series: false, mirror: true });
     const tool = countStrokes(site, { series: true, mirror: true });
