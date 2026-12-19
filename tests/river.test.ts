@@ -1,19 +1,156 @@
 import { describe, expect, it, vi } from 'vitest';
 import { finishBackX, finishX, type LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
-import { CROSSING_ROAD, SWELL, SWELL_LAKE, swellBridge } from '../src/data/levels-river';
+import { CROSSING_ROAD, LAKE_ARMS, SWELL, SWELL_LAKE, pontoons, swellBridge } from '../src/data/levels-river';
 import { deckOnTruss } from '../src/data/trusses';
 import { Blueprint, designCost } from '../src/sim/design';
 import { runDesign } from '../src/sim/run';
 import type { Design, DesignMember } from '../src/sim/types';
-import { VEHICLE_SPECS } from '../src/sim/vehicles';
-import { F_DEBRIS, World, courseHeight } from '../src/sim/world';
+import { FLOAT_DROP, FLOAT_RADIUS, FLOAT_WIDTH } from '../src/sim/materials';
+import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
+import { F_DEBRIS, GRAVITY, RHO_WATER, World, courseHeight } from '../src/sim/world';
 
 // A hundred metres of bridge crossed several times over in a test: seconds of computing, more on a busy machine.
 vi.setConfig({ testTimeout: 60000 });
 
 const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
 const is = (m: DesignMember, x1: number, y1: number, x2: number, y2: number) => (m.x1 === x1 && m.y1 === y1 && m.x2 === x2 && m.y2 === y2) || (m.x1 === x2 && m.y1 === y2 && m.x2 === x1 && m.y2 === y1);
+
+describe('Archimedes: two pontoons on calm water', () => {
+  const lake = level('archimede');
+  const d = lake.solution;
+  const every = (step: number, length: number, first = 2) => Array.from({ length: Math.ceil((length - first) / step) }, (_, i) => first + step * i);
+  /** What the water pushes a float up with, from how deep its joint sits: the weight of the water it displaces. */
+  const lift = (y: number) => {
+    const r = FLOAT_RADIUS;
+    const h = Math.min(2 * r, Math.max(0, lake.water!.level - (y - FLOAT_DROP - r)));
+    const area = r * r * Math.acos(Math.max(-1, Math.min(1, (r - h) / r))) - (r - h) * Math.sqrt(Math.max(0, r * r - (r - h) ** 2));
+    return RHO_WATER * GRAVITY * area * FLOAT_WIDTH;
+  };
+  const lifted = (world: World) => d.floats.reduce((sum, f) => sum + lift(world.y[world.nodeAt(f.x, f.y)]), 0);
+  const held = (world: World) => {
+    let up = 0;
+    for (let i = 0; i < world.nNodes; i++) if (world.fixed[i]) up += world.ry[i];
+    return up;
+  };
+
+  it('is a lake with an island in the middle: a pontoon of 24 m, a hill of 2.5 m, a pontoon of 32 m', () => {
+    expect(LAKE_ARMS).toEqual([
+      [0, 24],
+      [58, 90],
+    ]);
+    expect(d.members.every((m) => m.mat === 'road' && m.y1 === 0 && m.y2 === 0)).toBe(true);
+    expect(d.members.length).toBe(12 + 16);
+    expect(lake.materials).toEqual(['road']);
+    expect(lake.floats).toBe(true);
+    expect(Math.max(...lake.course!.map(([, y]) => y))).toBe(2.5);
+    // Nothing but floats: two under the first pontoon, eight under the second.
+    expect(d).toEqual(pontoons([8, 16], every(4, 32)));
+    expect(d.floats.filter((f) => f.x < 24).length).toBe(2);
+    expect(d.floats.filter((f) => f.x > 58).length).toBe(8);
+  });
+
+  it('sends a scooter from the shore over both pontoons, and a car from the island over the second one only', () => {
+    const [a, b] = lake.vehicles;
+    expect(a.type).toBe('scooter');
+    expect(b.type).toBe('car');
+    expect(a.x).toBeLessThan(0);
+    expect(b.x).toBeGreaterThan(50);
+    expect(b.x).toBeLessThan(58);
+    const world = new World(lake, d);
+    const [scooter, car] = world.vehicles;
+    const start = scooter.y;
+    let top = -Infinity;
+    let together = 0;
+    let carOnFirst = false;
+    let gap = Infinity;
+    while (world.status === 'running' && world.time < 60) {
+      world.advance(0.02);
+      top = Math.max(top, scooter.y);
+      if (car.x < 50) carOnFirst = true;
+      if (scooter.x > 58 && scooter.x < 90 && car.x > 58 && car.x < 90) together += 0.02;
+      if (car.state === 'driving') gap = Math.min(gap, car.x - scooter.x);
+    }
+    expect(world.status).toBe('success');
+    expect(world.breaks.length).toBe(0);
+    expect(world.bumps).toBe(0);
+    expect(carOnFirst).toBe(false);
+    // The scooter has climbed the hill of the island, and the car pulled out just ahead of it:
+    // they are on the second pontoon together for a moment, a few metres apart.
+    expect(top - start).toBeGreaterThan(2.3);
+    expect(together).toBeGreaterThan(1);
+    expect(gap).toBeGreaterThan(4);
+    expect(gap).toBeLessThan(16);
+  });
+
+  it('floats: at rest the water carries the two pontoons, by the weight of the water their floats displace', () => {
+    const world = new World(lake, d);
+    world.advance(1.3);
+    let weight = 0;
+    for (let i = 0; i < world.nNodes; i++) weight += world.gmass[i] * world.gravity;
+    // The floats and the four anchors hold the bridge up between them, to within half a per cent…
+    expect(Math.abs(lifted(world) + held(world) - weight) / weight).toBeLessThan(0.005);
+    // … and the floats do nine tenths of it. One that carries four metres of deck sits 18 cm deep in
+    // the water; one that carries eight, 28 cm: more load, more water displaced.
+    expect(lifted(world) / weight).toBeGreaterThan(0.88);
+    const draught = (x: number) => lake.water!.level - (world.y[world.nodeAt(x, 0)] - FLOAT_DROP - FLOAT_RADIUS);
+    expect(draught(64)).toBeGreaterThan(0.15);
+    expect(draught(64)).toBeLessThan(0.21);
+    expect(draught(8)).toBeGreaterThan(0.24);
+    expect(draught(8)).toBeLessThan(0.32);
+  });
+
+  it('sinks under the car by just as much as it takes to displace the weight of the car', () => {
+    const world = new World(lake, d);
+    world.advance(1.3);
+    const before = lifted(world);
+    const rest = d.floats.map((f) => world.y[world.nodeAt(f.x, f.y)]);
+    const deepest = d.floats.map(() => 0);
+    const [scooter, car] = world.vehicles;
+    let more = NaN;
+    while (world.status === 'running' && world.time < 60) {
+      world.advance(0.02);
+      d.floats.forEach((f, i) => (deepest[i] = Math.max(deepest[i], rest[i] - world.y[world.nodeAt(f.x, f.y)])));
+      // The car in the middle of the second pontoon, the scooter still on the island.
+      if (Number.isNaN(more) && car.x > 74 && scooter.x < 58) more = lifted(world) - before;
+    }
+    const weight = vehicleMass(car.spec) * GRAVITY;
+    expect(weight).toBeGreaterThan(11e3);
+    expect(Math.abs(more - weight) / weight).toBeLessThan(0.06);
+    // Each float of the second pontoon goes down 13 to 21 cm as the car passes; those under the scooter, 4 cm.
+    const under = (from: number, to: number) => deepest.filter((_, i) => d.floats[i].x > from && d.floats[i].x < to);
+    expect(Math.max(...under(58, 90))).toBeGreaterThan(0.15);
+    expect(Math.max(...under(58, 90))).toBeLessThan(0.26);
+    expect(Math.min(...under(58, 90))).toBeGreaterThan(0.1);
+    expect(Math.max(...under(0, 24))).toBeLessThan(0.07);
+    // A float could displace seven and a half tonnes of water: the car is far from drowning one.
+    expect(lift(-100) / GRAVITY).toBeGreaterThan(7500);
+  });
+
+  it('needs a float every four metres under the car, and half as many under the scooter: the third star is to see who drives where', () => {
+    const run = (design: typeof d) => runDesign(lake, design, 60);
+    const ok = (design: typeof d) => {
+      const r = run(design);
+      return r.status === 'success' && r.breaks.length === 0;
+    };
+    const reference = run(d);
+    expect(reference.status).toBe('success');
+    expect(reference.peakUtil).toBeLessThan(0.9);
+    // Under the car, floats eight or six metres apart let the deck fold.
+    expect(ok(pontoons([8, 16], [8, 16, 24]))).toBe(false);
+    expect(ok(pontoons([8, 16], [4, 10, 16, 22, 28]))).toBe(false);
+    // Under the scooter, six times lighter, two floats do; a float every four metres there is money in the water.
+    const same = pontoons(every(4, 24), every(4, 32));
+    expect(ok(same)).toBe(true);
+    expect(designCost(same)).toBeGreaterThan(lake.expertBudget);
+    expect(designCost(same)).toBeLessThanOrEqual(lake.budget);
+    expect(designCost(d)).toBeLessThanOrEqual(lake.expertBudget);
+    // And nothing at all under either pontoon sends the car to the bottom.
+    const bare = run(pontoons([], []));
+    expect(bare.status).toBe('failed');
+    expect(bare.failReason).toBe('water');
+  });
+});
 
 describe('the swell: a floating bridge two waves long', () => {
   const lake = level('la-houle');

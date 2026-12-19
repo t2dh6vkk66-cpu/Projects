@@ -955,8 +955,11 @@ export class Game {
     let lead: Vehicle | null = null;
     let highest = -Infinity;
     let lowest = Infinity;
+    // How far those on the road have got: one that waits further along it joins the picture when it sets off.
+    let front = -Infinity;
+    for (const v of world.vehicles) if (v.state === 'driving' && v.dir === 1) front = Math.max(front, v.x);
     for (const v of world.vehicles) {
-      if (v.state === 'arrived') continue;
+      if (v.state === 'arrived' || (v.state === 'waiting' && v.dir === 1 && v.x > front)) continue;
       // Someone has yet to set off, or drives the other way: the view stays on the bridge.
       if (v.state !== 'driving' || v.dir !== 1) return;
       if (!last || v.x < last.x) last = v;

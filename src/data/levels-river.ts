@@ -7,32 +7,61 @@ import { sky } from './weather';
 
 // ───────────────────────────── 3. Le fleuve ─────────────────────────────
 
+/** The two arms of the calm lake, on either side of its island: where each pontoon begins and ends. */
+export const LAKE_ARMS: [number, number][] = [
+  [0, 24],
+  [58, 90],
+];
+
+/** Two pontoons across the calm lake, with floats at the given distances from the start of each. */
+export function pontoons(first: number[], second: number[]): Design {
+  const b = new Blueprint(points(...LAKE_ARMS.flat().map((x): [number, number] => [x, 0])));
+  [first, second].forEach((floats, i) => {
+    const [from, to] = LAKE_ARMS[i];
+    b.road(from, 0, to, 0);
+    for (const x of floats) b.float(from + x, 0);
+  });
+  return b.build();
+}
+
 function archimede(): LevelDef {
-  const anchors = points([0, 0], [16, 0]);
   return {
     id: 'archimede',
+    rev: 2,
     world: 3,
     name: 'Archimède',
     concept: 'La poussée d’Archimède',
     brief:
-      'Seize mètres d’eau calme, et pas un ancrage en vue. Voici les flotteurs : touche un joint du tablier pour y accrocher un gros bidon étanche. L’eau le pousse vers le haut, d’autant plus fort qu’il s’enfonce.',
-    terrain: [ground([0, 0], [0, -2], [2, -6], [14, -6], [16, -2], [16, 0])],
-    anchors,
-    vehicles: [car(-5, 21)],
-    bounds,
-    view: viewBox(-7, 23, -5, 4),
-    axis: 8,
+      'Un lac d’eau calme, une île au milieu, et pas un ancrage en vue entre les rives : deux ponts à poser sur l’eau. Voici les flotteurs : touche un joint du tablier pour y accrocher un gros bidon étanche. L’eau le pousse vers le haut, d’autant plus fort qu’il s’enfonce. Un scooter part de la rive. Une voiture l’attend sur l’île : elle ne passera que le second pont.',
+    terrain: [ground([0, 0], [0, -2.2], [2.2, -7], [21.8, -7], [24, -2.2], [24, 0], [28, 0], [38, 2.5], [40, 2.5], [50, 0], [58, 0], [58, -2.2], [60.2, -7.6], [87.8, -7.6], [90, -2.2], [90, 0])],
+    course: [
+      [-120, 0],
+      [0, 0],
+      [24, 0],
+      [28, 0],
+      [38, 2.5],
+      [40, 2.5],
+      [50, 0],
+      [58, 0],
+      [90, 0],
+      [210, 0],
+    ],
+    anchors: points([0, 0], [24, 0], [58, 0], [90, 0]),
+    // The car waits on the island and pulls out as the scooter comes down the hill behind it.
+    vehicles: [scooter(-4, 96), car(54, 101, 7.5)],
+    bounds: { minX: -140, maxX: 230, minY: -50, maxY: 50 },
+    view: viewBox(-8, 100, -7, 9),
     water: { level: -1.8 },
     materials: ['road'],
     floats: true,
-    budget: 6200,
-    expertBudget: 4700,
+    budget: 18500,
+    expertBudget: 16500,
     hints: [
-      'Choisis Flotteur dans la palette, puis touche un joint du tablier. Le flotteur pend juste dessous, à fleur d’eau.',
-      'Un flotteur porte le tablier comme le ferait une pile. Sous une voiture, le tablier franchit 4 m entre deux appuis.',
-      'Tablier de rive à rive, puis quatre flotteurs : à 2, 6, 10 et 14 m de la rive gauche.',
+      'Trace un tablier de rive à rive sur chaque bras du lac. Puis choisis Flotteur dans la palette et touche un joint du tablier : le flotteur pend juste dessous, à fleur d’eau.',
+      'Un flotteur porte le tablier comme le ferait une pile, et s’enfonce d’autant plus qu’on le charge. Sous une voiture, le tablier franchit 4 m entre deux appuis ; sous un scooter, six fois plus léger, le double. Regarde qui passe sur chaque pont.',
+      'Premier pont, celui du scooter : deux flotteurs, à 8 et 16 m de la rive. Second pont, celui de la voiture : un flotteur tous les 4 m, le premier à 2 m de l’île, le dernier à 2 m de l’autre rive.',
     ],
-    solution: new Blueprint(anchors).road(0, 0, 16, 0).float(2, 0).float(6, 0).float(10, 0).float(14, 0).build(),
+    solution: pontoons([8, 16], [2, 6, 10, 14, 18, 22, 26, 30]),
     lesson: 'archimede',
     ...sky.clear(),
     theme: 'river',

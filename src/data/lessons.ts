@@ -174,7 +174,7 @@ export const LESSONS: Lesson[] = [
     summary: 'Pourquoi un flotteur porte un pont.',
     body: [
       'Tout corps plongé dans l’eau reçoit une poussée vers le haut, égale au poids de l’eau qu’il déplace. Un mètre cube d’eau pèse une tonne : un flotteur d’un mètre cube peut donc porter jusqu’à une tonne.',
-      'Un flotteur s’enfonce jusqu’à déplacer exactement le poids qu’il porte. Chargé davantage, il s’enfonce un peu plus. Complètement immergé, il ne peut plus rien donner : au-delà, il coule.',
+      'Un flotteur s’enfonce jusqu’à déplacer exactement le poids qu’il porte. Chargé davantage, il s’enfonce un peu plus. Complètement immergé, il ne peut plus rien donner : au-delà, il coule. Dans le jeu, quand une voiture de 1,2 tonne passe sur un pont flottant, ses flotteurs descendent d’une vingtaine de centimètres au plus, et déplacent à eux tous 1,2 tonne d’eau de plus ; il en faudrait plus de sept pour en noyer un seul.',
       'Un pont flottant bouge donc sous la charge. Il lui faut assez de flotteurs, et un tablier assez raide pour répartir le poids entre eux.',
     ],
     takeaway: 'Poussée = poids de l’eau déplacée. Plus de charge demande plus de volume immergé.',
