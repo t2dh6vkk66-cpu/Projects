@@ -5,7 +5,7 @@ import { bounds, spawn } from './level-kit';
 import { SLING, points, viewBox, type Catapult, type LevelDef, type WorldDef } from './level-types';
 import { sky } from './weather';
 
-export const FORTRESS: WorldDef = { id: 6, name: 'La forteresse', subtitle: 'Tenir sous les boulets', theme: 'meadow' };
+export const FORTRESS: WorldDef = { id: 6, name: 'La forteresse', subtitle: 'Tenir sous les boulets', theme: 'castle' };
 
 const G = 9.81;
 
@@ -61,7 +61,7 @@ function lePremierBoulet(): LevelDef {
     attacks: [shot(catapult, 0.1, [10, 0], 2.3, 0.3)],
     catapults: [catapult],
     bounds,
-    view: viewBox(-11, 33, -6, 13),
+    view: viewBox(-14, 33, -6, 13),
     axis: 10,
     materials: ['road', 'wood', 'steel'],
     budget: 12500,
@@ -76,7 +76,7 @@ function lePremierBoulet(): LevelDef {
       blow: 'Un choc n’est pas un poids : ce boulet de 190 kg a poussé un instant comme une charge de quinze tonnes. Donne-lui un chemin solide jusqu’à la roche : une pile d’acier sous le point d’impact, ou des barres de bois courtes tenues par des triangles.',
     },
     ...sky.clear(),
-    theme: 'meadow',
+    theme: 'castle',
   };
 }
 
@@ -107,7 +107,7 @@ function leBouclier(): LevelDef {
     attacks: [shot(catapult, 3.2, [10.3, 3.6], 2.4, 0.3)],
     catapults: [catapult],
     bounds,
-    view: viewBox(-12, 36, -6, 13),
+    view: viewBox(-14.5, 36, -6, 13),
     water: { level: -4.5, waveAmp: 0.05, waveLength: 9, wavePeriod: 3.4 },
     materials: ['road', 'wood', 'steel', 'cable'],
     budget: 20500,
@@ -123,7 +123,7 @@ function leBouclier(): LevelDef {
       blow: 'Le bouclier a pris le choc de plein fouet. Un câble trop tendu ne plie pas : il arrête le boulet net et casse. Laisse pendre ton filet d’une tour à l’autre : plus il a de mou, moins il souffre.',
     },
     ...sky.clear(),
-    theme: 'meadow',
+    theme: 'castle',
   };
 }
 
@@ -155,7 +155,7 @@ function tirCroise(): LevelDef {
     attacks: [shot(left, 4.1, [8, 1.33], 2.2, 0.3), shot(right, 6.9, [20, 1.33], 2.2, 0.3)],
     catapults: [left, right],
     bounds,
-    view: viewBox(-11, 39, -6, 13),
+    view: viewBox(-13, 41, -6, 13),
     axis: 14,
     water: { level: -4.5, waveAmp: 0.06, waveLength: 10, wavePeriod: 3.6 },
     materials: ['road', 'wood', 'steel', 'cable'],
@@ -171,7 +171,7 @@ function tirCroise(): LevelDef {
       blow: 'Là où ce boulet est tombé, le choc n’avait qu’un chemin pour s’en aller, et ce chemin a cédé. Donne-lui-en deux : un treillis tout le long du tablier, qui relie chaque joint à ses voisins, et un hauban vers le joint où tombe le boulet.',
     },
     ...sky.clear(),
-    theme: 'meadow',
+    theme: 'castle',
   };
 }
 
@@ -241,7 +241,7 @@ function leSiege(): LevelDef {
     ],
     catapults: [catapult],
     bounds,
-    view: viewBox(-13, 45, -7, 17),
+    view: viewBox(-14.5, 45, -7, 17),
     water: { level: -4.5, waveAmp: 0.06, waveLength: 10, wavePeriod: 3.6 },
     materials: ['road', 'wood', 'steel', 'cable'],
     budget: 42000,
@@ -257,7 +257,7 @@ function leSiege(): LevelDef {
       blow: 'Un choc secoue toute la travée, pas seulement l’endroit où il tombe : une barre de bois a cédé loin du boulet. Sous le second pont, mets de l’acier partout, en triangles profonds qui relient chaque joint à ses voisins.',
     },
     ...sky.clear(),
-    theme: 'meadow',
+    theme: 'castledusk',
   };
 }
 

@@ -36,6 +36,8 @@ export interface Theme {
   trunk: string;
   /** Colours of what a strong wind carries along (leaves, dust, powder snow). */
   debris: string[] | null;
+  /** The road on the banks, where it is not tarmac: beaten earth, cobbles. */
+  road?: string;
 }
 
 export const THEMES: Record<ThemeId, Theme> = {
@@ -267,6 +269,68 @@ export const THEMES: Record<ThemeId, Theme> = {
     canopy: ['#1f2a44', '#2b3a58', '#3f5274'],
     trunk: '#231f36',
     debris: ['#d9a9c4', '#b98ab0'],
+  },
+  // A fortress in open country on a clear afternoon: pale limestone, a green moat, a road of beaten earth.
+  castle: {
+    skyTop: '#6da4dc',
+    skyBottom: '#f3e6cb',
+    sunX: 0.2,
+    sunY: 0.22,
+    sun: '#fff4d0',
+    sunGlow: 'rgba(255, 236, 180, 0.55)',
+    stars: false,
+    hills: ['#c2d4de', '#a4c3a8', '#86b07c'],
+    hillPeaks: 0.3,
+    snow: null,
+    cloud: 'rgba(255, 252, 244, 0.9)',
+    turf: '#7fae58',
+    turfDark: '#557f3e',
+    soilTop: '#8a6a48',
+    soilBottom: '#4a382a',
+    strata: 'rgba(40, 26, 16, 0.16)',
+    backdrop: '#9aa79a',
+    backdropEdge: '#76877a',
+    waterTop: 'rgba(86, 150, 150, 0.74)',
+    waterBottom: 'rgba(22, 66, 78, 0.92)',
+    waterLine: 'rgba(236, 248, 244, 0.95)',
+    ink: '#2a2f3d',
+    flora: 'round',
+    masonry: { top: '#cfc7b6', bottom: '#7c7568', joint: 'rgba(52, 44, 34, 0.28)', coping: '#e9e2d2', copingEdge: '#9b927f' },
+    canopy: ['#3b7a3c', '#57994d', '#86bf68'],
+    trunk: '#6f5034',
+    debris: ['#86bf68', '#c9d86a', '#d9b25a'],
+    road: '#8b7355',
+  },
+  // The same fortress as night falls on the last day of the siege: the torches are lit.
+  castledusk: {
+    skyTop: '#1a2452',
+    skyBottom: '#f0a070',
+    sunX: 0.16,
+    sunY: 0.66,
+    sun: '#ffd49a',
+    sunGlow: 'rgba(255, 160, 100, 0.5)',
+    stars: true,
+    hills: ['#5a5f8a', '#474c74', '#363a5c'],
+    hillPeaks: 0.3,
+    snow: null,
+    cloud: 'rgba(255, 190, 160, 0.45)',
+    turf: '#4f6a52',
+    turfDark: '#33483c',
+    soilTop: '#57495a',
+    soilBottom: '#27203a',
+    strata: 'rgba(10, 8, 24, 0.22)',
+    backdrop: '#5f5e80',
+    backdropEdge: '#454465',
+    waterTop: 'rgba(66, 84, 140, 0.72)',
+    waterBottom: 'rgba(14, 20, 60, 0.92)',
+    waterLine: 'rgba(255, 220, 200, 0.9)',
+    ink: '#f3e9e4',
+    flora: 'round',
+    masonry: { top: '#8a849c', bottom: '#3d394f', joint: 'rgba(10, 8, 24, 0.34)', coping: '#b3abc0', copingEdge: '#5c566c' },
+    canopy: ['#1f3040', '#2c4450', '#40605e'],
+    trunk: '#2a2236',
+    debris: ['#c9a9b4', '#a98aa0'],
+    road: '#5a4e5e',
   },
 };
 

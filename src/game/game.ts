@@ -195,7 +195,7 @@ export class Game {
     this.sunWay = sunDirection(theme.sunX, theme.sunY);
     // Under the black sky of the Moon, shadows are as dark as they get; by moonlight on Earth, faint.
     this.shade = this.look.sun * (level.theme === 'moon' ? 1 : theme.stars ? 0.45 : 1);
-    sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river'), water: !!level.water });
+    sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river' || level.theme === 'castle'), water: !!level.water });
     this.preview = new World(level, { members: [], floats: [] });
     this.siege = level.attacks?.length ? new Siege(level, this.preview.terrain, this.effects) : null;
     this.pick.value = level.materials[0];

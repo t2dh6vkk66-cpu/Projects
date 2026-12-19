@@ -2,6 +2,7 @@ import type { VehicleId } from '../sim/types';
 import type { Vehicle, VehicleSpec } from '../sim/vehicles';
 import { VEHICLE_SPECS } from '../sim/vehicles';
 import type { Camera } from './camera';
+import type { Light } from './lighting';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -452,6 +453,9 @@ export const MEDIEVAL_BODIES = {
     ox(ctx, { x: 3.0, scale: 1, coat: CREAM, gait: WALK, ox: true }, m);
     // The yoke across their necks.
     stroke(ctx, [3.52, m.ground(3.5) + 1.66, 3.9, m.ground(3.9) + 1.62], WOOD_LIGHT, 0.14);
+    // A lantern on a crook at the front of the bed, for the road after dark.
+    stroke(ctx, [cx + 2.22, Y(1.0), cx + 2.22, Y(2.08), cx + 2.46, Y(2.08)], IRON, 0.04);
+    poly(ctx, [cx + 2.38, Y(2.01), cx + 2.54, Y(2.01), cx + 2.54, Y(1.79), cx + 2.38, Y(1.79)], '#ffd98a', IRON, 0.03);
     // The drover on the front of the bed, his goad over the team.
     driver(ctx, cx + 1.78, Y(1.08), '#8a5a3a', '#c9b48a', cx + 2.5, Y(1.45));
     stroke(ctx, [cx + 2.2, Y(1.42), 3.1, m.ground(3.1) + 2.0], '#6a4a2a', 0.035);
@@ -564,8 +568,20 @@ const LANTERNS: Partial<Record<VehicleId, [number, number] | null>> = {
   rider: null,
   cart: null,
   wagon: [0.97, bodyGround(VEHICLE_SPECS.wagon) + 1.87],
-  oxcart: null,
+  oxcart: [1.64, bodyGround(VEHICLE_SPECS.oxcart) + 1.9],
 };
+
+/**
+ * The lantern of a vehicle of the fortress as a light of the scene, for the bars it passes and
+ * the water under it: null if it carries none, undefined for a vehicle that has headlights instead.
+ */
+export function lanternLight(v: Vehicle): Light | null | undefined {
+  const lamp = LANTERNS[v.spec.id];
+  if (!lamp) return lamp;
+  const cos = Math.cos(v.angle);
+  const sin = Math.sin(v.angle);
+  return { x: v.x + cos * lamp[0] * v.dir - sin * lamp[1], y: v.y + sin * lamp[0] * v.dir + cos * lamp[1], reach: 4.2, power: 0.6 };
+}
 
 /**
  * The light of a vehicle of the fortress, in place of headlights: the glow of its lantern.
