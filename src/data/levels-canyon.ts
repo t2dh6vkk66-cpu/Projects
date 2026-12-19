@@ -273,32 +273,112 @@ function lesFalaises(): LevelDef {
   };
 }
 
+/** The bridge of the mast: its length, and how far under the road the needle in its middle stops, m. */
+const MAST_SPAN = 60;
+const MAST_FOOT = -3;
+
+/** How the bridge of the mast is built: the reference, or the reference with something left out. */
+export interface MastPlan {
+  /** Height of the mast above the road, in bars of 3 m. */
+  bars?: number;
+  /** The stays that carry the deck leave the top for the joints of the deck every so many metres. */
+  every?: number;
+  /** The two long stays from the top to the banks. */
+  back?: boolean;
+  /** A stay on each side of every joint of the mast under its top, to the deck, 4 m out per level. */
+  braces?: boolean;
+  /** Depth of the wooden girder under the deck, m; 0 for none. */
+  depth?: number;
+  /** Stays on both sides (0), or on the left (-1) or the right (1) only. */
+  side?: -1 | 0 | 1;
+}
+
+/** A mast of steel on the needle, a fan of stays from its top, and a thin wooden girder under the deck. */
+export function mastBridge(anchors: { x: number; y: number }[], plan: MastPlan = {}): Blueprint {
+  const L = MAST_SPAN;
+  const at = L / 2;
+  const bars = plan.bars ?? 5;
+  const top = 3 * bars;
+  const sides = plan.side ? [plan.side] : [-1, 1];
+  const b = new Blueprint(anchors).road(0, 0, L, 0);
+  b.steel([at, MAST_FOOT], [at, 0]);
+  for (let k = 0; k < bars; k++) b.steel([at, 3 * k], [at, 3 * k + 3]);
+  for (const s of sides) {
+    for (let d = plan.every ?? 6; d < at; d += plan.every ?? 6) b.cable([at, top], [at + s * d, 0]);
+    if (plan.back !== false) b.cable([at, top], [at + s * at, 0]);
+    if (plan.braces !== false) for (let k = 1; k < bars; k++) b.cable([at, 3 * k], [at + s * 4 * k, 0]);
+  }
+  const depth = plan.depth ?? 1;
+  if (depth > 0) {
+    for (let x = 0; x < L; x += 2) b.wood([x, 0], [x + 1, -depth], [x + 2, 0]);
+    for (let x = 1; x < L - 1; x += 2) b.wood([x, -depth], [x + 2, -depth]);
+  }
+  return b;
+}
+
 function leMat(): LevelDef {
-  const anchors = points([0, 0], [20, 0], [10, -3]);
-  const b = new Blueprint(anchors).road(0, 0, 20, 0).steel([10, -3], [10, 0], [10, 3], [10, 6]);
-  b.cable([10, 6], [0, 0]).cable([10, 6], [2, 0]).cable([10, 6], [4, 0]).cable([10, 6], [6, 0]).cable([10, 3], [8, 0]).cable([10, 3], [6, 0]).mirror(10);
+  const L = MAST_SPAN;
+  const at = L / 2;
+  const anchors = points([0, 0], [L, 0], [at, MAST_FOOT]);
   return {
     id: 'le-mat',
+    rev: 2,
     world: 2,
     name: 'Le mât',
     concept: 'Le pont à haubans',
     brief:
-      'Vingt mètres, et pour seul appui une aiguille rocheuse au milieu. Dresse un mât d’acier dessus et suspends le tablier à des haubans, de part et d’autre. Un mât ne tient debout que s’il est retenu des deux côtés.',
-    terrain: [ground([0, 0], [0.5, -7], [0, -34], [8, -34], [9, -3], [11, -3], [12, -34], [20, -34], [19.5, -7], [20, 0])],
-    anchors,
-    vehicles: [car(-5, 32), van(-13, 25)],
-    bounds,
-    view: viewBox(-7, 27, -4, 8),
-    axis: 10,
-    materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 21500,
-    expertBudget: 19000,
-    hints: [
-      'Monte le mât par tronçons d’acier de 3 m : jusqu’au tablier, puis 3 m et 6 m au-dessus. Chaque joint du mât doit être tenu par des câbles des deux côtés.',
-      'Quand un véhicule charge un côté, les haubans tirent le sommet du mât vers lui. Deux longs haubans de retenue, du sommet jusqu’aux rives, l’en empêchent.',
-      'Du sommet : un hauban vers chaque rive et vers les joints à 2, 4 et 6 m de chaque rive. Du milieu du mât : un hauban vers les deux joints les plus proches, de chaque côté.',
+      'Soixante mètres de vide, et pour seul appui une aiguille de roche au milieu, qui s’arrête trois mètres sous la route. Dresse un mât d’acier dessus, et suspends-y le tablier par des haubans, de part et d’autre. Un mât n’est qu’une pile de barres : il ne tient debout que s’il est retenu des deux côtés, à chacun de ses joints. Deux camionnettes descendent du plateau l’une derrière l’autre. Le bois est rare dans ce désert : le chantier n’en a reçu que 150 mètres, de quoi raidir le tablier par une poutre mince, pas davantage.',
+    terrain: [
+      ground(
+        [-52, 9],
+        [-16, 0],
+        [0, 0],
+        [0, -5],
+        [0.6, -13],
+        [0, -52],
+        [at - 5, -52],
+        [at - 1.6, -20],
+        [at - 0.8, MAST_FOOT],
+        [at + 0.8, MAST_FOOT],
+        [at + 1.6, -20],
+        [at + 5, -52],
+        [L, -52],
+        [L - 0.6, -13],
+        [L, -5],
+        [L, 0],
+        [L + 10, 0],
+        [L + 34, -6],
+      ),
     ],
-    solution: b.build(),
+    course: [
+      [-120, 9],
+      [-52, 9],
+      [-16, 0],
+      [0, 0],
+      [L, 0],
+      [L + 10, 0],
+      [L + 34, -6],
+      [L + 140, -6],
+    ],
+    anchors,
+    vehicles: [van(-57, L + 46), van(-65, L + 38)],
+    bounds: { minX: -90, maxX: L + 130, minY: -60, maxY: 50 },
+    view: viewBox(-24, L + 24, -12, 22),
+    axis: at,
+    materials: ['road', 'wood', 'steel', 'cable'],
+    limits: { wood: { metres: 150 } },
+    budget: 89000,
+    expertBudget: 60000,
+    hints: [
+      'Monte le mât par barres d’acier de 3 m : de l’aiguille au tablier, puis cinq barres au-dessus, jusqu’à 15 m. Sous le tablier, une poutre mince en bois : un V sous chaque tronçon, pointe à 1 m sous la route, et une membrure de pointe en pointe. Puis teste : le mât se plie comme une chaîne, à ses joints.',
+      'Chaque joint du mât doit être tenu par un câble de chaque côté. Du sommet partent les haubans qui portent le tablier. Quand les camionnettes chargent un côté, ces haubans tirent le sommet vers elles : le mât penche, et le tablier descend. Deux longs haubans de retenue, du sommet jusqu’aux rives, l’en empêchent : la roche ne bouge pas.',
+      'Du sommet du mât, de chaque côté : un hauban vers le tablier tous les 6 m (à 6, 12, 18 et 24 m du mât), et un jusqu’à la rive. De chacun des quatre autres joints du mât : un câble de chaque côté vers le tablier, à 4 m du mât pour le plus bas, puis 8, 12 et 16 m. Avec le Miroir, chaque câble se trace des deux côtés à la fois.',
+    ],
+    solution: mastBridge(anchors).build(),
+    failTips: {
+      bending:
+        'Le tablier a plié. Si le mât s’est plié avant lui, comme une chaîne, c’est que l’un de ses joints n’était pas tenu des deux côtés : donne-lui un câble à gauche et un à droite. Si le mât a penché vers les camionnettes, il lui manque ses haubans de retenue : du sommet jusqu’aux rives. Sinon, ce joint du tablier est trop loin d’un hauban : rapproche-les, ou raidis le tablier par une poutre.',
+    },
     lesson: 'composition',
     ...sky.clear(),
     theme: 'canyon',

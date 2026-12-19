@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../src/data/levels';
-import { corniche, CORNICHE_RINGS, mineGirder } from '../src/data/levels-canyon';
+import { corniche, CORNICHE_RINGS, mastBridge, mineGirder } from '../src/data/levels-canyon';
 import type { LevelDef } from '../src/data/level-types';
 import { allowances } from '../src/data/limits';
 import { EditorModel } from '../src/game/editor';
@@ -451,6 +451,222 @@ describe('the corniche', () => {
     expect(designCost(lean)).toBeLessThanOrEqual(site.expertBudget);
     expect(designCost(site.solution)).toBeGreaterThan(site.expertBudget);
     expect(designCost(site.solution)).toBeLessThanOrEqual(site.budget);
+  });
+});
+
+describe('the mast', () => {
+  const site = level('le-mat');
+  const L = 60;
+  const at = 30;
+  const empty: LevelDef = { ...site, vehicles: [] };
+  const pieces = (d: Design) => d.members.map((m) => `${m.mat} ${m.x1},${m.y1} ${m.x2},${m.y2}`).sort();
+  const build = (plan: Parameters<typeof mastBridge>[1] = {}) => mastBridge(site.anchors, plan).build();
+  /** The pull of every cable that ends at a joint, as a vector, and the push of the steel bar under it. */
+  const atJoint = (world: World, design: Design, x: number, y: number) => {
+    const node = world.nodeAt(x, y);
+    let left = 0;
+    let right = 0;
+    let down = 0;
+    let bar = 0;
+    for (let m = 0; m < world.nMembers; m++) {
+      const a = world.ma[m];
+      const b = world.mb[m];
+      if (a !== node && b !== node) continue;
+      const other = a === node ? b : a;
+      const d = design.members[world.mSource[m]];
+      const ux = world.x[other] - world.x[node];
+      const uy = world.y[other] - world.y[node];
+      const len = Math.hypot(ux, uy);
+      if (d.mat === 'cable') {
+        const t = Math.max(0, world.mForce[m]);
+        if (ux < 0) left += (t * -ux) / len;
+        else right += (t * ux) / len;
+        down += (t * -uy) / len;
+      } else if (d.mat === 'steel' && uy < 0) bar = world.mForce[m];
+    }
+    return { left, right, down, bar, x: world.x[node] };
+  };
+
+  it('is sixty metres across on one needle, between a descent of nine metres and another of six', () => {
+    expect(site.anchors.map((a) => [a.x, a.y])).toEqual([
+      [0, 0],
+      [L, 0],
+      [at, -3],
+    ]);
+    expect(site.solution.members.filter((m) => m.mat === 'road').length).toBe(30);
+    expect(site.course!.map(([, y]) => y)).toEqual([9, 9, 0, 0, 0, 0, -6, -6]);
+    const world = new World(site, site.solution);
+    expect(world.vehicles.map((v) => v.spec.id)).toEqual(['van', 'van']);
+    const lead = world.vehicles[0];
+    const start = lead.y;
+    let onBridge = NaN;
+    while (world.status === 'running' && world.time < 80) {
+      world.advance(0.1);
+      if (Number.isNaN(onBridge) && lead.x > at) onBridge = lead.y;
+    }
+    expect(world.status).toBe('success');
+    expect(world.breaks.length).toBe(0);
+    expect(start - onBridge).toBeGreaterThan(8.6);
+    expect(start - onBridge).toBeLessThan(9.4);
+    expect(onBridge - lead.y).toBeGreaterThan(5.6);
+    expect(onBridge - lead.y).toBeLessThan(6.4);
+  });
+
+  it('is built as its third hint says: a mast of six bars, a fan from its top, a stay to each bank, and every joint of the mast held on both sides', () => {
+    const b = new Blueprint(site.anchors).road(0, 0, L, 0);
+    // From the needle to the deck, then five bars of 3 m above it.
+    for (let y = -3; y < 15; y += 3) b.steel([at, y], [at, y + 3]);
+    for (const s of [-1, 1]) {
+      for (const d of [6, 12, 18, 24, 30]) b.cable([at, 15], [at + s * d, 0]);
+      for (const [h, d] of [
+        [3, 4],
+        [6, 8],
+        [9, 12],
+        [12, 16],
+      ]) {
+        b.cable([at, h], [at + s * d, 0]);
+      }
+    }
+    // A thin girder: a V under each piece of deck, its point 1 m under the road, and a chord from point to point.
+    for (let x = 0; x < L; x += 2) b.wood([x, 0], [x + 1, -1], [x + 2, 0]);
+    b.add('wood', 1, -1, L - 1, -1);
+    expect(pieces(b.build())).toEqual(pieces(site.solution));
+    expect(pieces(build())).toEqual(pieces(site.solution));
+    const run = runDesign(site, site.solution, 80);
+    expect(run.status).toBe('success');
+    expect(run.peakUtil).toBeGreaterThan(0.55);
+    expect(run.peakUtil).toBeLessThan(0.8);
+    expect(designCost(site.solution)).toBeLessThanOrEqual(site.budget);
+    // The mirror draws every cable on both sides at once.
+    expect(site.axis).toBe(at);
+  });
+
+  it('balances the pulls at the top of its mast: the horizontal shares cancel, the vertical ones add up and push the mast down', () => {
+    const world = new World(empty, site.solution);
+    world.advance(8);
+    const top = atJoint(world, site.solution, at, 15);
+    expect(top.left).toBeGreaterThan(20e3);
+    // To the left and to the right: the same, to within two per cent.
+    expect(Math.abs(top.left - top.right) / top.left).toBeLessThan(0.02);
+    // What the cables pull down, the bar under the top pushes back (compression is counted negative),
+    // and a little more: the joint weighs half of the bar and half of every cable that hangs from it.
+    expect(-top.bar).toBeGreaterThan(top.down);
+    expect(-top.bar).toBeLessThan(top.down * 1.08);
+    // And so at every joint of the mast: each bar pushes more than the one above it.
+    let above = -top.bar;
+    for (const y of [12, 9, 6, 3]) {
+      const j = atJoint(world, site.solution, at, y);
+      expect(Math.abs(j.left - j.right)).toBeLessThan(0.02 * top.left);
+      expect(-j.bar).toBeGreaterThan(above);
+      above = -j.bar;
+    }
+  });
+
+  it('leans towards the vans when they load one side, and is held back by the long stay to the other bank', () => {
+    const world = new World(site, site.solution);
+    const lead = world.vehicles[0];
+    const back = world.vehicles[1];
+    world.advance(4);
+    const rest = atJoint(world, site.solution, at, 15);
+    // Until both vans are on the left half of the bridge.
+    while (world.status === 'running' && !(back.x > 6 && lead.x > 14)) world.advance(0.05);
+    expect(lead.x).toBeLessThan(at - 4);
+    const loaded = atJoint(world, site.solution, at, 15);
+    // The top has moved to the left, by a few centimetres only…
+    expect(rest.x - loaded.x).toBeGreaterThan(0.01);
+    expect(rest.x - loaded.x).toBeLessThan(0.12);
+    // … because the pull to the right has grown with the pull to the left, and it is the long stay to the right bank that took it.
+    expect(loaded.left).toBeGreaterThan(rest.left * 1.1);
+    expect(Math.abs(loaded.left - loaded.right) / loaded.left).toBeLessThan(0.05);
+    const stayToBank = (w: World) => {
+      for (let m = 0; m < w.nMembers; m++) {
+        const d = site.solution.members[w.mSource[m]];
+        if (d.mat === 'cable' && (is(d, at, 15, L, 0) || (d.x2 === L && d.y2 === 0 && d.x1 > at))) return w.mForce[m];
+      }
+      return NaN;
+    };
+    const restWorld = new World(empty, site.solution);
+    restWorld.advance(8);
+    expect(stayToBank(world)).toBeGreaterThan(stayToBank(restWorld) * 2);
+  });
+
+  it('breaks without its two stays to the banks: the mast leans, the deck comes down', () => {
+    const design = build({ back: false });
+    expect(design.members.length).toBe(site.solution.members.length - 6);
+    const world = new World(site, design);
+    const top = world.nodeAt(at, 15);
+    world.advance(4);
+    const rest = world.x[top];
+    let lean = 0;
+    while (world.status === 'running' && world.breaks.length === 0 && world.time < 80) {
+      world.advance(0.05);
+      lean = Math.max(lean, rest - world.x[top]);
+    }
+    expect(world.breaks.length).toBeGreaterThan(0);
+    // The vans are on the left half; the top of the mast has gone to the left several times further than with the stays.
+    expect(world.vehicles[0].x).toBeLessThan(at);
+    expect(lean).toBeGreaterThan(0.15);
+    expect(runDesign(site, design, 80).status).toBe('failed');
+  });
+
+  it('folds when a joint of its mast is not held on both sides, and falls at once with stays on one side only', () => {
+    // A fan from the top and nothing on the other joints of the mast: a chain of five bars, pushed from above.
+    const chain = build({ braces: false });
+    const run = runDesign(site, chain, 80);
+    expect(run.status).toBe('failed');
+    // No bar of the mast breaks: it folds at its joints, and the deck it no longer carries gives way.
+    expect(run.breaks.every((k) => chain.members[k.source].mat !== 'steel')).toBe(true);
+    const world = new World(site, chain);
+    const mid = world.nodeAt(at, 9);
+    while (world.breaks.length === 0 && world.time < 80) world.advance(0.05);
+    expect(Math.abs(world.x[mid] - at)).toBeGreaterThan(0.3);
+    // Stays on the left only: before the first van is on the bridge.
+    const oneSide = build({ side: -1 });
+    const fall = runDesign(site, oneSide, 80);
+    expect(fall.status).toBe('failed');
+    expect(fall.breaks[0].t).toBeLessThan(3);
+  });
+
+  it('is given 150 m of wood: a thin girder, which needs the stays to the banks; not the thick one, which would do without', () => {
+    expect(site.limits).toEqual({ wood: { metres: 150 } });
+    expect(lengthOf(site.solution, 'wood')).toBeGreaterThan(140);
+    expect(lengthOf(site.solution, 'wood')).toBeLessThan(150);
+    const thick = build({ depth: 2, back: false });
+    expect(lengthOf(thick, 'wood')).toBeGreaterThan(185);
+    // It would carry the vans without the long stays…
+    expect(runDesign(site, thick, 80).status).toBe('success');
+    // … but the site refuses it.
+    const editor = new EditorModel(site);
+    let refused: ReturnType<EditorModel['plan']> | null = null;
+    for (const m of thick.members) {
+      const plan = editor.plan(m.mat, m.x1, m.y1, m.x2, m.y2);
+      if (!plan.ok) {
+        refused = plan;
+        break;
+      }
+      editor.commit([plan]);
+    }
+    expect(refused).toMatchObject({ ok: false, issue: 'limit' });
+    expect(refused!.refusal!.short).toBe('Pas assez de bois');
+    // No girder at all, and the deck bends between two stays under the first van.
+    const bare = runDesign(site, build({ depth: 0 }), 80);
+    expect(bare.status).toBe('failed');
+    expect(bare.breaks[0].mode).toBe('bending');
+  });
+
+  it('forgives the mast: three to six bars above the road, a fan every six or eight metres', () => {
+    for (const bars of [3, 4, 6]) {
+      for (const every of [6, 8]) {
+        const run = runDesign(site, build({ bars, every }), 80);
+        expect(run.status, `${bars} bars, every ${every} m`).toBe('success');
+        expect(run.breaks.length, `${bars} bars, every ${every} m`).toBe(0);
+        expect(run.peakUtil, `${bars} bars, every ${every} m`).toBeLessThan(0.93);
+      }
+    }
+    // The third star: a mast of four bars and a fan every ten metres.
+    const lean = build({ bars: 4, every: 10 });
+    expect(designCost(lean)).toBeLessThanOrEqual(site.expertBudget);
+    expect(designCost(site.solution)).toBeGreaterThan(site.expertBudget);
   });
 });
 
