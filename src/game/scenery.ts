@@ -1030,16 +1030,7 @@ export class Scenery {
     const top = cam.sy(water.level + (water.waveAmp ?? 0) + 0.1);
     if (top > h) return;
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(-10, -10, w + 20, h + 20);
-    for (const poly of this.level.terrain) {
-      for (let i = 0; i < poly.length; i++) {
-        if (i === 0) ctx.moveTo(cam.sx(poly[i].x), cam.sy(poly[i].y));
-        else ctx.lineTo(cam.sx(poly[i].x), cam.sy(poly[i].y));
-      }
-      ctx.closePath();
-    }
-    ctx.clip('evenodd');
+    this.clipOutOfGround(ctx, cam);
     ctx.beginPath();
     ctx.moveTo(0, h);
     for (let x = 0; x <= w + step; x += step) ctx.lineTo(x, this.surfaceY(cam, x, time, simTime));
@@ -1109,16 +1100,7 @@ export class Scenery {
     const w = cam.width;
     const h = cam.height;
     if (cam.sy(water.level + (water.waveAmp ?? 0) + 0.1) > h) return false;
-    ctx.beginPath();
-    ctx.rect(-10, -10, w + 20, h + 20);
-    for (const poly of this.level.terrain) {
-      for (let i = 0; i < poly.length; i++) {
-        if (i === 0) ctx.moveTo(cam.sx(poly[i].x), cam.sy(poly[i].y));
-        else ctx.lineTo(cam.sx(poly[i].x), cam.sy(poly[i].y));
-      }
-      ctx.closePath();
-    }
-    ctx.clip('evenodd');
+    this.clipOutOfGround(ctx, cam);
     const step = Math.max(6, Math.min(16, cam.scale * 0.5));
     ctx.beginPath();
     ctx.moveTo(0, h);
@@ -1144,16 +1126,25 @@ export class Scenery {
     ctx.beginPath();
     ctx.rect(0, 0, cam.width, Math.max(0, bottom));
     ctx.clip();
-    ctx.beginPath();
-    ctx.rect(-10, -10, cam.width + 20, cam.height + 20);
+    this.clipOutOfGround(ctx, cam);
+  }
+
+  /**
+   * Restricts drawing to what is not ground. One clip for each piece of ground: where two pieces
+   * overlap (a pier standing in the bed of a canal), a single even-odd path would count the
+   * overlap as open, and water or rain would show inside the stone.
+   */
+  private clipOutOfGround(ctx: Ctx, cam: Camera): void {
     for (const poly of this.level.terrain) {
+      ctx.beginPath();
+      ctx.rect(-10, -10, cam.width + 20, cam.height + 20);
       for (let i = 0; i < poly.length; i++) {
         if (i === 0) ctx.moveTo(cam.sx(poly[i].x), cam.sy(poly[i].y));
         else ctx.lineTo(cam.sx(poly[i].x), cam.sy(poly[i].y));
       }
       ctx.closePath();
+      ctx.clip('evenodd');
     }
-    ctx.clip('evenodd');
   }
 }
 
