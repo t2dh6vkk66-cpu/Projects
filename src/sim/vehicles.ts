@@ -1,4 +1,5 @@
 import type { VehicleId } from './types';
+import { MEDIEVAL_SPECS } from './vehicles-medieval';
 
 export interface VehicleSpec {
   id: VehicleId;
@@ -117,6 +118,7 @@ export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
     frontalArea: 8.5,
     width: 2.5,
   },
+  ...MEDIEVAL_SPECS,
 };
 
 /** Gap between the ends of two coupled cars, m. */

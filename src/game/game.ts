@@ -1566,6 +1566,10 @@ export const VEHICLE_NAMES = {
   truck: 'Camion',
   bus: 'Autobus',
   metro: 'Métro',
+  rider: 'Cavalier',
+  cart: 'Charrette',
+  wagon: 'Chariot',
+  oxcart: 'Char à bœufs',
 } as const;
 
 const ISSUE_TEXT: Record<PlanIssue, string> = {

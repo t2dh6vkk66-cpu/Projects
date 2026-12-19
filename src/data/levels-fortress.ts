@@ -12,7 +12,10 @@ const bounds = { minX: -80, maxX: 120, minY: -40, maxY: 40 };
 const spawn =
   (type: VehicleSpawn['type']) =>
   (x: number, goalX: number, delay = 0, speed?: number): VehicleSpawn => ({ type, x, goalX, delay, speed });
-const van = spawn('van');
+const rider = spawn('rider');
+const cart = spawn('cart');
+const wagon = spawn('wagon');
+const oxcart = spawn('oxcart');
 
 /**
  * A boulder thrown from `from` so as to be at `to` after `seconds` of flight, were nothing in its
@@ -38,7 +41,7 @@ function lePremierBoulet(): LevelDef {
     brief: 'Le château est assiégé, et son pont a brûlé. Un convoi de vivres attend sur la rive. Rebâtis le pont… mais regarde la colline : une catapulte y est pointée. La ligne en pointillés montre où tombera son boulet, et à quel instant.',
     terrain: [ground([0, 0], [0, -4], [1, -9], [8, -9], [9, -4], [11, -4], [12, -9], [19, -9], [20, -4], [20, 0])],
     anchors,
-    vehicles: [van(-6, 30)],
+    vehicles: [rider(-3, 50), cart(-8, 42), wagon(-17, 34), oxcart(-28, 24)],
     attacks: [shot(2, [-7, 9], [6, 0], 2.3, 0.27)],
     bounds,
     view: viewBox(-10, 30, -6, 13),

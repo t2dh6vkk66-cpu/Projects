@@ -65,6 +65,9 @@ export class Siege {
   private readonly terrain: Terrain;
   private readonly effects: Effects;
   private readonly gravity: number;
+  /** The stretch of road the bridge is on, a little of each bank included. */
+  private readonly from: number;
+  private readonly to: number;
   private shots: Shot[] = [];
   /** The run that tells where the convoy will be, and how far it has to go on. */
   private ahead: World | null = null;
@@ -87,6 +90,14 @@ export class Siege {
     this.terrain = terrain;
     this.effects = effects;
     this.gravity = level.gravity ?? 9.81;
+    let from = Infinity;
+    let to = -Infinity;
+    for (const a of level.anchors) {
+      from = Math.min(from, a.x);
+      to = Math.max(to, a.x);
+    }
+    this.from = from - 3;
+    this.to = to + 3;
     // Each boulder has its own rough outline, always the same.
     this.shapes = (level.attacks ?? []).map((_, i) => {
       const rnd = seeded(977 + i * 131);
@@ -147,8 +158,9 @@ export class Siege {
           shot.landing = { flight: since, x: at.x, y: at.y, px: at.x, py: at.y - shot.attack.radius, on: 'bridge', member: -1 };
           shot.arc = this.trace(shot.attack, since);
         }
+        // Those that are on the bridge then, or about to be: the others are of no concern to this boulder.
         shot.ghosts = world.vehicles
-          .filter((v) => v.state === 'driving' || v.index === shot.victim)
+          .filter((v) => v.index === shot.victim || (v.state === 'driving' && v.x + v.spec.length / 2 > this.from && v.x - v.spec.length / 2 < this.to))
           .map((v) => ({ index: v.index, spec: v.spec, x: v.x, y: v.y, angle: v.angle, dir: v.dir, wx: Array.from(v.wx), wy: Array.from(v.wy) }));
       }
       if (!waiting) {

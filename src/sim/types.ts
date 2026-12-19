@@ -19,7 +19,7 @@ export interface Design {
   floats: Vec2[];
 }
 
-export type VehicleId = 'scooter' | 'car' | 'van' | 'truck' | 'bus' | 'metro';
+export type VehicleId = 'scooter' | 'car' | 'van' | 'truck' | 'bus' | 'metro' | 'rider' | 'cart' | 'wagon' | 'oxcart';
 
 export interface VehicleSpawn {
   type: VehicleId;

@@ -1,6 +1,7 @@
 import type { VehicleId } from '../sim/types';
-import type { Vehicle } from '../sim/vehicles';
+import { VEHICLE_SPECS, type Vehicle } from '../sim/vehicles';
 import type { Camera } from './camera';
+import { MEDIEVAL_BODIES, MEDIEVAL_WHEELS, drawLantern } from './draw-medieval';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -47,8 +48,12 @@ function box(ctx: Ctx, x1: number, y1: number, x2: number, y2: number, r: number
 const GLASS = '#bfe3f5';
 const GLASS_EDGE = 'rgba(20, 40, 60, 0.35)';
 
-/** A body, in the frame of the vehicle. `oncoming`: it drives from right to left, on the far lane. */
-const BODIES: Record<VehicleId, (ctx: Ctx, oncoming: boolean) => void> = {
+/**
+ * A body, in the frame of the vehicle. `oncoming`: it drives from right to left, on the far lane.
+ * Those that live (a horse, its rider) are given the vehicle itself, to move with it; without one, they stand still.
+ */
+const BODIES: Record<VehicleId, (ctx: Ctx, oncoming: boolean, v?: Vehicle) => void> = {
+  ...MEDIEVAL_BODIES,
   car(ctx) {
     shape(ctx, [-1.93, -0.3, -1.95, 0.12, -1.78, 0.3, -1.1, 0.34, -0.72, 0.8, 0.42, 0.8, 1.0, 0.34, 1.72, 0.24, 1.94, 0.08, 1.95, -0.3], '#e5484d', '#9c262b', 0.07);
     shape(ctx, [-0.98, 0.37, -0.66, 0.72, -0.14, 0.72, -0.14, 0.37], GLASS, GLASS_EDGE, 0.03);
@@ -249,10 +254,13 @@ export function drawVehicle(ctx: Ctx, cam: View, v: Vehicle): void {
   ctx.scale(s * v.dir, -s);
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
-  BODIES[spec.id](ctx, v.dir === -1);
+  BODIES[spec.id](ctx, v.dir === -1, v);
   ctx.restore();
+  const wheel = MEDIEVAL_WHEELS[spec.id] ?? drawWheel;
   for (let i = 0; i < v.n; i++) {
-    drawWheel(ctx, cam.sx(v.wx[i]), cam.sy(v.wy[i]), spec.wheelRadius * s, v.wSpin[i]);
+    // The feet of a horse are an axle for the engine, and legs for the eye.
+    if (spec.hidden?.includes(i)) continue;
+    wheel(ctx, cam.sx(v.wx[i]), cam.sy(v.wy[i]), spec.wheelRadius * s, v.wSpin[i]);
   }
 }
 
@@ -309,6 +317,8 @@ export function drawFarVehicle(ctx: Ctx, cam: View, v: Vehicle): void {
  */
 export function drawHeadlights(ctx: Ctx, cam: Camera, v: Vehicle, air = true): void {
   const spec = v.spec;
+  // A cart has no headlights: a lantern at most.
+  if (drawLantern(ctx, cam, v)) return;
   const x0 = spec.length / 2 - 0.05;
   const y0 = spec.bodyBottom + (spec.bodyTop - spec.bodyBottom) * (spec.id === 'scooter' ? 0.62 : 0.3);
   const reach = 5 + spec.length * 0.25;
@@ -356,5 +366,8 @@ export function drawVehicleIcon(ctx: Ctx, type: VehicleId, cx: number, cy: numbe
   ctx.scale(scale * way, -scale);
   BODIES[type](ctx, oncoming);
   ctx.restore();
-  for (const ax of axles) drawWheel(ctx, cx + ax * scale * way, cy - axleY * scale, radius * scale, 0.4);
+  const wheel = MEDIEVAL_WHEELS[type] ?? drawWheel;
+  axles.forEach((ax, i) => {
+    if (!VEHICLE_SPECS[type].hidden?.includes(i)) wheel(ctx, cx + ax * scale * way, cy - axleY * scale, radius * scale, 0.4);
+  });
 }
