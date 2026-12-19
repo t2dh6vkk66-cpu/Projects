@@ -24,9 +24,9 @@ const TIPS = {
   arrival: 'Nouvel outil : Série. Avec lui, un trait le long du tablier pose tout un treillis.',
   fan: 'Série trace maintenant les haubans : d’un ancrage ou d’un mât, rejoins le tablier et glisse le long.',
   floats: 'Avec Série, fais glisser un flotteur le long du tablier : la rangée garde l’écart de tes deux premiers.',
-  posts: 'Avec Série, glisse le long du tablier : toutes ces pièces droites se posent d’un seul trait.',
+  posts: 'Avec Série, glisse le long du tablier : toutes ces pièces verticales se posent d’un seul trait.',
   ties: 'Avec Série : pars du joint d’où part ton premier câble et glisse le long du tablier. Les autres joints s’accrochent de la même façon.',
-  on: 'Série : trace le long du tablier. Dessous ou dessus, un treillis ; sur le tablier, des pièces droites.',
+  on: 'Série : trace le long du tablier. Dessous ou dessus, un treillis ; sur le tablier, des suspentes ou des poteaux.',
 };
 
 /** The Série tool in the bar of tools, beside the mirror: shown once the site has something to offer it. */
@@ -234,7 +234,7 @@ function rowsFor(aids: Aids): { picture: keyof typeof PICTURES; title: string; t
     rows.push({
       picture: 'truss',
       title: 'Treillis',
-      text: 'Pars d’un joint du tablier et glisse dessous, ou dessus. Plus ton doigt s’écarte du tablier, plus le treillis est haut.',
+      text: 'Pars d’un joint du tablier et glisse dessous, ou dessus. Plus ton doigt s’en écarte, plus le treillis est haut.',
     });
   }
   if (aids.posts) {
