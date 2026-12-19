@@ -751,6 +751,21 @@ describe('a material whose strokes have a shape of their own', () => {
     expect(stroke(editor, 'steel', [-2, 6], [[2, 0], [2.1, 0]]).plan?.series).toBe('fan');
   });
 
+  /** And the girder that vaults: pushed from a joint up to a higher one, it rises as an arch. */
+  const vaults = (Object.keys(MATERIALS) as MaterialId[]).find((m) => MATERIALS[m].vaults);
+
+  it.skipIf(!vaults)('keeps its own gesture with the tool on: a girder pushed from the foot of the deck up over it vaults, as it always does', () => {
+    const level: LevelDef = { ...flat, id: 'vault', materials: [...flat.materials, vaults!] };
+    const editor = deck(level, 0, 0, 16, 0);
+    // By hand, the stroke is half an arch: its joints are not on the straight line.
+    const byHand = editor.plan(vaults!, 0, 0, 8, 4);
+    expect(byHand.ok && byHand.parts.length > 1).toBe(true);
+    // The finger leaves a joint of the deck and goes beside it, as for a truss: the arch is the material's own, and the tool stands aside.
+    expect(stroke(editor, vaults!, [0, 0], [[1, 1.2], [4, 3], [8, 4]]).plan).toBeNull();
+    // A bar that stays straight is a truss over the deck, as ever.
+    expect(stroke(editor, 'steel', [0, 0], [[1, 1.2], [4, 3], [8, 4]]).plan?.series).toBe('truss');
+  });
+
   it.skipIf(!hangs)('is laid by the tool where it stays straight: upright, it hangs no differently from any cable', () => {
     const level: LevelDef = withIt({ ...flat, id: 'upright', anchors: points([0, 0], [16, 0], [0, 5], [16, 5]) });
     const editor = deck(level, 0, 0, 16, 0);

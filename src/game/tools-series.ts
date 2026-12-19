@@ -671,6 +671,10 @@ function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2,
   const decks = decksOf(editor);
   const snap = editor.nodeNear(finger.x, finger.y, Math.min(0.7, touch.reach));
   const snapOnDeck = !!snap && decks.has(snap.x, snap.y);
+  // A stroke the material would bend is the material's own: a cable that hangs, a girder that
+  // vaults, a course of stone that arches are drawn as they always are, with the tool on or off.
+  const to = snap ?? { x: Math.round(finger.x), y: Math.round(finger.y) };
+  if (!same(to, from) && !straight(editor.plan(mat, from.x, from.y, to.x, to.y).parts, [from.x, from.y, to.x, to.y])) return null;
   // A truss is made of bars, which push as well as pull: a cable cannot be one.
   const bars = !spec.tensionOnly;
 
