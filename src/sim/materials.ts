@@ -1,4 +1,4 @@
-export type MaterialId = 'road' | 'wood' | 'steel' | 'cable';
+export type MaterialId = 'road' | 'wood' | 'steel' | 'cable' | 'maincable';
 
 export interface Material {
   id: MaterialId;
@@ -15,6 +15,11 @@ export interface Material {
   EI: number;
   /** Ropes and cables carry tension only: they go slack instead of pushing. */
   tensionOnly: boolean;
+  /**
+   * Laid over more than one piece, it is not pulled straight: it hangs, as the main cable of a
+   * suspension bridge does (see `splitLine`).
+   */
+  hangs?: boolean;
   /** Longest member that can be built, m. */
   maxLength: number;
   /** Price, € per metre. */
@@ -121,9 +126,31 @@ export const MATERIALS: Record<MaterialId, Material> = {
     bendEI: 0,
     bendMax: 0,
   },
+  // The main cable of a great suspension bridge: four cables laid side by side and bound into one.
+  // Four times the section, so four times the strength, the stiffness, the weight and the price;
+  // twice the diameter. Only offered by the levels that name it.
+  maincable: {
+    id: 'maincable',
+    index: 4,
+    density: 12,
+    EA: 1.2e8,
+    tensionMax: 600e3,
+    crushMax: 0,
+    EI: 0,
+    tensionOnly: true,
+    hangs: true,
+    maxLength: 14.01,
+    cost: 560,
+    damping: 0.06,
+    windWidth: 0.08,
+    bulkDensity: 7800,
+    deck: false,
+    bendEI: 0,
+    bendMax: 0,
+  },
 };
 
-export const MATERIAL_LIST: Material[] = [MATERIALS.road, MATERIALS.wood, MATERIALS.steel, MATERIALS.cable];
+export const MATERIAL_LIST: Material[] = [MATERIALS.road, MATERIALS.wood, MATERIALS.steel, MATERIALS.cable, MATERIALS.maincable];
 
 /** Euler's critical load for a pin-ended member: P = π²·E·I / L². */
 export function eulerLoad(mat: Material, length: number): number {

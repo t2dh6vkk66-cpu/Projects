@@ -585,6 +585,14 @@ svg {
   margin: 0.44rem 0;
 }
 
+/* Four cables in one: twice as thick. */
+.swatch-maincable {
+  height: 0.36rem;
+  background: #2b303b;
+  box-shadow: 0 0 0 0.06rem #14171d;
+  margin: 0.355rem 0;
+}
+
 .swatch-float {
   width: 1.12rem;
   height: 1.12rem;
@@ -594,7 +602,8 @@ svg {
   box-shadow: 0 0 0 0.09rem #1f2937;
 }
 
-.mat.on .swatch-cable {
+.mat.on .swatch-cable,
+.mat.on .swatch-maincable {
   background: #d7dce5;
   box-shadow: none;
 }

@@ -25,6 +25,33 @@ function gcd(a: number, b: number): number {
 /** Joints that are not on the grid are placed to the millimetre, so that the same joint always has the same name. */
 const mm = (v: number): number => Math.round(v * 1000) / 1000;
 
+/** Along a hanging cable, a joint stands above every fourth metre: over every other joint of a deck, where its hangers go. */
+const HANG_STEP = 4;
+
+/**
+ * A cable that hangs from one joint to a lower one: half a parabola, steepest at its higher end
+ * and level at its lower one, which is the shape a cable takes under a load spread evenly along
+ * the span, from a support to its lowest point. It is cut above every abscissa that is a multiple
+ * of four, and its joints lie on the curve to the millimetre, off the grid. Flatter than one in
+ * one from end to end, it is never steeper than two in one anywhere: no piece is longer than 9 m.
+ */
+function hangLine(mat: MaterialId, x1: number, y1: number, x2: number, y2: number): DesignMember[] {
+  const lowX = y1 < y2 ? x1 : x2;
+  const lowY = Math.min(y1, y2);
+  const run = (y1 < y2 ? x2 : x1) - lowX;
+  const rise = Math.abs(y2 - y1);
+  const dir = x2 > x1 ? 1 : -1;
+  const xs = [x1];
+  for (let x = (dir > 0 ? Math.floor(x1 / HANG_STEP) + 1 : Math.ceil(x1 / HANG_STEP) - 1) * HANG_STEP; (x2 - x) * dir > 0.5; x += dir * HANG_STEP) {
+    if ((x - x1) * dir > 0.5) xs.push(x);
+  }
+  xs.push(x2);
+  const ys = xs.map((x, i) => (i === 0 ? y1 : i === xs.length - 1 ? y2 : mm(lowY + rise * ((x - lowX) / run) ** 2)));
+  const out: DesignMember[] = [];
+  for (let i = 0; i + 1 < xs.length; i++) out.push({ x1: xs[i], y1: ys[i], x2: xs[i + 1], y2: ys[i + 1], mat });
+  return out;
+}
+
 /**
  * Splits the straight line between two joints into members no longer than the material allows.
  *
@@ -35,6 +62,10 @@ const mm = (v: number): number => Math.round(v * 1000) / 1000;
  * A deck goes further: it runs straight from joint to joint whatever its slope. Where the grid
  * has no step for its direction, it is cut into equal pieces, whose joints are then off the grid:
  * a bridge may climb from one bank to a higher one in a single line.
+ *
+ * A material that hangs (the main cable) is not pulled straight between two joints at different
+ * heights: it hangs from the higher to the lower, where it arrives level (see `hangLine`). Between
+ * two joints at the same height, or steeper than one in one, it is a straight line like any other.
  *
  * Returns null when the line cannot be built.
  */
@@ -51,6 +82,7 @@ export function splitLine(
   const length = Math.hypot(dx, dy);
   if (length === 0) return null;
   const max = MATERIALS[mat].maxLength;
+  if (MATERIALS[mat].hangs && dy !== 0 && Math.abs(dx) >= Math.abs(dy)) return hangLine(mat, x1, y1, x2, y2);
   if (Number.isInteger(x1) && Number.isInteger(y1) && Number.isInteger(x2) && Number.isInteger(y2)) {
     const g = gcd(dx, dy);
     const sx = dx / g;

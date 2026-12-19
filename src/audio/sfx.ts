@@ -131,6 +131,8 @@ class Sfx {
 
   place(mat: MaterialId): void {
     if (mat === 'cable') this.tone(520, 0.18, 'triangle', 0.16, 780);
+    // A thicker rope: the same pluck, an octave lower.
+    else if (mat === 'maincable') this.tone(260, 0.24, 'triangle', 0.2, 390);
     else if (mat === 'steel') {
       this.tone(1240, 0.22, 'sine', 0.12);
       this.tone(1860, 0.16, 'sine', 0.06);
@@ -154,6 +156,9 @@ class Sfx {
     if (mat === 'cable') {
       this.tone(900, 0.35, 'sawtooth', 0.14, 120);
       this.burst(0.08, 3000, 2, 0.2);
+    } else if (mat === 'maincable') {
+      this.tone(450, 0.5, 'sawtooth', 0.2, 60);
+      this.burst(0.12, 2200, 1.6, 0.3);
     } else if (mat === 'steel') {
       this.tone(410, 0.5, 'square', 0.1, 396);
       this.tone(977, 0.45, 'sine', 0.12);
@@ -198,14 +203,14 @@ class Sfx {
    * A boulder lands; `power` goes from 0, a knock, to 1, a blow at full speed. On timber it cracks,
    * on steel it rings, on a cable it twangs, on earth it thumps, on a cart it crunches.
    */
-  boulder(power: number, on: 'road' | 'wood' | 'steel' | 'cable' | 'ground' | 'vehicle' | 'boulder'): void {
+  boulder(power: number, on: MaterialId | 'ground' | 'vehicle' | 'boulder'): void {
     const v = Math.min(1, 0.25 + 0.75 * power);
     this.tone(62, 0.34, 'sine', 0.55 * v, 30);
     this.burst(0.16, 200, 0.7, 0.5 * v, 'lowpass');
     if (on === 'steel') {
       this.tone(523, 0.6, 'sine', 0.14 * v);
       this.tone(1318, 0.45, 'sine', 0.08 * v);
-    } else if (on === 'cable') {
+    } else if (on === 'cable' || on === 'maincable') {
       this.tone(160, 0.5, 'sawtooth', 0.12 * v, 90);
     } else if (on === 'ground') {
       this.burst(0.35, 900, 0.6, 0.22 * v, 'bandpass', 300, 0.02);

@@ -93,6 +93,8 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterLine: 'rgba(240, 255, 250, 0.95)',
     ink: '#4a2416',
     flora: 'cactus',
+    // What is built of stone here is built of the canyon's own sandstone.
+    masonry: { top: '#e2bd92', bottom: '#8f6545', joint: 'rgba(84, 42, 20, 0.3)', coping: '#f1d9b4', copingEdge: '#a8794f' },
     canopy: ['#4f7f3f', '#6b9a4c', '#9bbf6a'],
     trunk: '#6b4a2f',
     debris: ['#f0d2a8', '#dba76c', '#c98a52'],
@@ -343,6 +345,8 @@ export const MATERIAL_STYLE = {
   wood: { fill: '#c58a52', edge: '#7c4f2a', accent: '#e3b07a', width: 0.2 },
   steel: { fill: '#8a9bb0', edge: '#46566a', accent: '#c7d3e0', width: 0.17 },
   cable: { fill: '#2b303b', edge: '#14171d', accent: '#59606e', width: 0.07 },
+  // Four cables in one: twice the diameter.
+  maincable: { fill: '#2b303b', edge: '#14171d', accent: '#59606e', width: 0.14 },
 } as const;
 
 /** What the colours of the bridge say during a test: how loaded each piece is, how it is loaded, or nothing. */

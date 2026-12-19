@@ -1378,7 +1378,8 @@ export class Game {
       ctx.arc(x, y, r, 0, Math.PI * 2);
     }
     ctx.fill();
-    if (g?.kind === 'draw') {
+    // A cable that hangs goes as far as one pulls it: it has no circle of reach.
+    if (g?.kind === 'draw' && !MATERIALS[this.pick.value as MaterialId].hangs) {
       // Points the current material can reach from the starting joint.
       const max = MATERIALS[this.pick.value as MaterialId].maxLength;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';

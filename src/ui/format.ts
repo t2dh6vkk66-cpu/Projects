@@ -37,6 +37,7 @@ export const MATERIAL_NAMES: Record<MaterialId, string> = {
   wood: 'Bois',
   steel: 'Acier',
   cable: 'Câble',
+  maincable: 'Porteur',
 };
 
 /** "une barre de bois", "un câble"… for sentences about a member. */
@@ -45,6 +46,7 @@ export const MATERIAL_NOUN: Record<MaterialId, string> = {
   wood: 'une barre de bois',
   steel: 'une barre d’acier',
   cable: 'un câble',
+  maincable: 'un câble porteur',
 };
 
 export const MATERIAL_BLURB: Record<MaterialId, string> = {
@@ -52,6 +54,8 @@ export const MATERIAL_BLURB: Record<MaterialId, string> = {
   wood: 'Léger et bon marché. Parfait pour les barres courtes : au-delà de 2 m, il flambe vite en compression.',
   steel: 'Cinq fois plus résistant que le bois, mais trois fois plus lourd et plus cher. Garde toute sa force jusqu’à 3 m.',
   cable: 'Très résistant pour son poids, et il peut être long. Mais il ne sait que tirer : poussé, il se détend.',
+  maincable:
+    'Le câble porteur des grands ponts suspendus : quatre câbles réunis en un seul. Quatre fois plus résistant qu’un câble, mais aussi quatre fois plus lourd et quatre fois plus cher. Comme lui, il ne sait que tirer. Garde-le pour ce qu’un câble seul ne peut pas porter : toute une grande travée.',
 };
 
 export const FAIL_TITLES: Record<FailReason, string> = {
@@ -149,7 +153,12 @@ export function breakTip(mode: BreakMode, broken: MaterialId, level: { materials
   if (mode === 'bending') return `Soutiens le joint qui a lâché : ${support}, pour qu’aucun point du tablier ne s’enfonce plus que ses voisins.`;
   if (!bars) return `Soulage cette pièce : ${support}, pour partager l’effort.`;
   if (mode === 'buckling') return 'Raccourcis cette barre, ou coupe-la en deux et tiens le joint du milieu par un triangle. Deux fois plus courte, elle résiste quatre fois mieux.';
+  // A main cable is only an answer for a cable, and only where the site has one to offer.
+  if (mode === 'tension' && broken === 'cable' && has('maincable')) {
+    return 'Soulage ce câble : ajoutes-en un autre qui partage l’effort, ou donne-lui plus de pente. Et s’il porte toute une travée, c’est l’affaire du câble porteur, quatre fois plus résistant.';
+  }
   if (mode === 'tension' && broken === 'cable') return 'Soulage ce câble : ajoutes-en un autre qui partage l’effort, ou donne-lui plus de pente. Plus un câble est à plat, plus il doit tirer fort.';
+  if (mode === 'tension' && broken === 'maincable') return 'Un câble porteur trop tendu est un câble trop plat : laisse-le pendre davantage entre ses appuis. Plus il est creusé, moins il doit tirer fort pour porter la même charge.';
   // Steel is only an answer for a wooden bar, and only where there is steel.
   const steel = broken === 'wood' && has('steel');
   if (steel && mode === 'tension') return 'Soulage cette pièce : ajoute une barre qui partage l’effort, augmente la hauteur du treillis, ou passe à l’acier.';

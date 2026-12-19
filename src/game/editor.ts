@@ -13,6 +13,8 @@ export interface Plan {
   issue?: PlanIssue;
   /** Under the issue `limit`: what the site rations and how much is left, in words for the player. */
   refusal?: Refusal;
+  /** Pieces the plan takes away: those of a hanging cable that is pulled further and hangs anew. */
+  drops?: DesignMember[];
   /** Cost the plan would add to the bridge, €. */
   cost: number;
   /** Total length of the new members, m. */
@@ -208,8 +210,12 @@ export class EditorModel {
   plan(mat: MaterialId, x1: number, y1: number, x2: number, y2: number, along: DesignMember[] = []): Plan {
     const base: Plan = { parts: [], ok: false, cost: 0, length: 0, x2, y2 };
     if (x1 === x2 && y1 === y2) return base;
-    const parts = splitLine(mat, x1, y1, x2, y2, (x, y) => this.hasNode(x, y));
+    // A cable that hangs, taken by its free lower end and pulled lower still, hangs anew as a whole
+    // from the joint that holds it: drawn in one stroke or in several, it is the same curve.
+    const hung = MATERIALS[mat].hangs && y2 < y1 ? this.hangingTo(mat, x1, y1) : null;
+    const parts = hung ? splitLine(mat, hung.x, hung.y, x2, y2, (x, y) => this.hasNode(x, y)) : splitLine(mat, x1, y1, x2, y2, (x, y) => this.hasNode(x, y));
     if (!parts) return { ...base, issue: 'length' };
+    const drops = hung ? hung.pieces.filter((d) => !parts.some((p) => p.mat === d.mat && sameSlot(p, d))) : [];
     let cost = 0;
     let length = 0;
     const fresh: DesignMember[] = [];
@@ -227,19 +233,44 @@ export class EditorModel {
       fresh.push(p);
     }
     if (fresh.length === 0) return { ...base, parts, issue: 'exists' };
-    const said = this.rationed([...along, ...fresh]);
+    for (const d of drops) cost -= memberCost(d);
+    const said = this.rationed([...along, ...fresh], drops);
     if (said) return { ...base, parts, issue: 'limit', refusal: said };
-    return { parts: fresh, ok: true, cost, length, x2, y2 };
+    return drops.length ? { parts: fresh, ok: true, cost, length, x2, y2, drops } : { parts: fresh, ok: true, cost, length, x2, y2 };
+  }
+
+  /**
+   * The cable of a hanging material that comes down to a free end at (x, y): its pieces, from that
+   * end up to the joint that holds it (an anchor, another structure, the place where it stops
+   * climbing). Null when no such cable ends freely there.
+   */
+  private hangingTo(mat: MaterialId, x: number, y: number): { x: number; y: number; pieces: DesignMember[] } | null {
+    if (this.isAnchor(x, y) || this.nodeUse.get(key(x, y)) !== 1) return null;
+    const pieces: DesignMember[] = [];
+    let from: DesignMember | null = null;
+    for (;;) {
+      if (from && this.isAnchor(x, y)) break;
+      const onward = this.members.filter((m) => m !== from && m.mat === mat && ((m.x1 === x && m.y1 === y) || (m.x2 === x && m.y2 === y)));
+      if (onward.length !== 1) break;
+      const piece = onward[0];
+      const up = piece.x1 === x && piece.y1 === y ? { x: piece.x2, y: piece.y2 } : { x: piece.x1, y: piece.y1 };
+      if (up.y <= y) break;
+      pieces.push(piece);
+      from = piece;
+      ({ x, y } = up);
+    }
+    return pieces.length ? { x, y, pieces } : null;
   }
 
   /**
    * Why the site's rations refuse the bridge as it would be with these pieces laid, or null. The
-   * pieces take the place of those in the same slots, and everything is cut at the joints as a
-   * commit would cut it: a ration counted in pieces counts them as they will be.
+   * pieces take the place of those in the same slots and of those the plan takes away, and
+   * everything is cut at the joints as a commit would cut it: a ration counted in pieces counts
+   * them as they will be.
    */
-  private rationed(fresh: DesignMember[]): Refusal | null {
+  private rationed(fresh: DesignMember[], drops: DesignMember[] = []): Refusal | null {
     if (!this.level.limits) return (this.refusal = null);
-    const members = [...this.members.filter((m) => !fresh.some((p) => sameSlot(m, p))), ...fresh];
+    const members = [...this.members.filter((m) => !drops.includes(m) && !fresh.some((p) => sameSlot(m, p))), ...fresh];
     const joints = new Set<string>();
     for (const p of fresh) joints.add(key(p.x1, p.y1)).add(key(p.x2, p.y2));
     return this.judge(members, this.floats, (x, y) => this.hasNode(x, y) || joints.has(key(x, y)));
@@ -287,6 +318,7 @@ export class EditorModel {
   commit(plans: Plan[]): void {
     this.remember();
     for (const plan of plans) {
+      if (plan.drops) this.members = this.members.filter((m) => !plan.drops!.some((d) => d.mat === m.mat && d.x1 === m.x1 && d.y1 === m.y1 && d.x2 === m.x2 && d.y2 === m.y2));
       for (const p of plan.parts) {
         const existing = this.slotIndex(p);
         if (existing >= 0) this.members[existing] = { ...p };

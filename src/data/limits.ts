@@ -47,6 +47,7 @@ const WORDS: Record<Rationed, { name: string; of: string; one: string; many: str
   wood: { name: 'Bois', of: 'de bois', one: 'barre de bois', many: 'barres de bois', feminine: true },
   steel: { name: 'Acier', of: 'd’acier', one: 'barre d’acier', many: 'barres d’acier', feminine: true },
   cable: { name: 'Câble', of: 'de câble', one: 'câble', many: 'câbles' },
+  maincable: { name: 'Câble porteur', of: 'de câble porteur', one: 'câble porteur', many: 'câbles porteurs' },
   float: { name: 'Flotteurs', of: 'de flotteur', one: 'flotteur', many: 'flotteurs' },
 };
 
