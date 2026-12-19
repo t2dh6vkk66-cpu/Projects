@@ -263,7 +263,7 @@ function lesDeuxVolees(): LevelDef {
     anchors,
     axis: 40,
     // The van crosses and climbs the hill while the bridge is still shut; the car comes down when the three-master is through.
-    vehicles: [van(2, 84), { ...car(86, 4, 30.5), dir: -1 }],
+    vehicles: [van(2, 102), { ...car(86, 4, 30.5), dir: -1 }],
     finish: 71.6,
     finishBack: 8.4,
     stages: [
@@ -459,7 +459,7 @@ function laGrandePasse(): LevelDef {
     ],
     anchors,
     // A van one way and a car the other while everything is shut; the lorry last, when both bridges are down again.
-    vehicles: [van(-6, 72), { ...car(80, -14), dir: -1 }, { ...truck(100, -4, 29.1), dir: -1 }],
+    vehicles: [van(-6, 100), { ...car(80, -14), dir: -1 }, { ...truck(100, -4, 29.1), dir: -1 }],
     finish: 67.6,
     finishBack: -1.6,
     stages: [
