@@ -624,7 +624,7 @@ const scenarios = {
     same('one post by hand: nothing is said', await t.page.locator('.toast').count(), 0);
     await t.stroke([[4, 0], [4, 2.5], [4, 5]]);
     await t.page.waitForSelector('.toast', { timeout: 3000 });
-    same('a second one: a line says there is a quicker way', await t.page.locator('.toast').innerText(), 'Avec Série, glisse le long du tablier\u00a0: toutes ces pièces droites se posent d’un seul trait.');
+    same('a second one: a line says there is a quicker way', await t.page.locator('.toast').innerText(), 'Avec Série, glisse le long du tablier\u00a0: toutes ces pièces verticales se posent d’un seul trait.');
     await t.shot(`${shots}/hint-1-second-post-by-hand.png`);
     // The line is said once: the rest of the row, laid by the tool, brings nothing more.
     await t.page.waitForSelector('.toast', { state: 'detached', timeout: 5000 });
