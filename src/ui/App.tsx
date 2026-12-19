@@ -10,6 +10,7 @@ import { Attract } from '../game/attract';
 import { drawThumbnail } from '../game/thumbnail';
 import { hasHaptics, isNative } from '../native';
 import { levelProgress, markLessonSeen, progressVersion, resetProgress, sandboxConfig, settings, starCount, totalStars, updateSettings } from '../state/progress';
+import { levelOpen, worldGate } from '../state/unlock';
 import { LessonFigure } from './figures';
 import { IconBack, IconBook, IconBoulder, IconCheck, IconFlask, IconGear, IconGrid, IconLock, IconMinus, IconPlay, IconPlus, IconQuake, IconSound, IconStar, WeatherIcon } from './icons';
 import { LessonCard } from './LessonCard';
@@ -65,14 +66,20 @@ export function goBack(): boolean {
   return true;
 }
 
+const crossed = (level: LevelDef): boolean => levelProgress(levelKey(level)).stars.crossed;
+
 export function isUnlocked(level: LevelDef): boolean {
-  if (settings.value.unlockAll) return true;
-  const i = LEVELS.indexOf(level);
-  return i <= 0 || levelProgress(levelKey(LEVELS[i - 1])).stars.crossed;
+  return settings.value.unlockAll || levelOpen(level, WORLDS, LEVELS, crossed);
 }
 
+/** Where "Continuer" leads: on from the furthest level crossed, not back to one that was stepped over. */
 function nextToPlay(): LevelDef {
-  return LEVELS.find((l) => !levelProgress(levelKey(l)).stars.crossed && isUnlocked(l)) ?? LEVELS[LEVELS.length - 1];
+  let last = -1;
+  LEVELS.forEach((l, i) => {
+    if (crossed(l)) last = i;
+  });
+  const waiting = (l: LevelDef) => !crossed(l) && isUnlocked(l);
+  return LEVELS.slice(last + 1).find(waiting) ?? LEVELS.find(waiting) ?? LEVELS[LEVELS.length - 1];
 }
 
 type Go = (route: Route) => void;
@@ -143,7 +150,9 @@ function Scene({ route, go }: { route: Route; go: Go }) {
     if (!isUnlocked(level)) return <Menu route={{ name: 'levels' }} go={go} />;
     const index = LEVELS.indexOf(level);
     const next = LEVELS[index + 1];
-    return <PlayScreen key={level.id} level={level} number={index + 1} onExit={() => go({ name: 'levels' })} onNext={next ? () => go({ name: 'play', id: next.id }) : null} />;
+    // The level after the last of a world may still be closed: the list then shows what opens it.
+    const onNext = next ? () => go(isUnlocked(next) ? { name: 'play', id: next.id } : { name: 'levels' }) : null;
+    return <PlayScreen key={level.id} level={level} number={index + 1} onExit={() => go({ name: 'levels' })} onNext={onNext} />;
   }
   if (route.name === 'sandbox-play') return <SandboxPlay go={go} />;
   return <Menu route={route} go={go} />;
@@ -279,13 +288,20 @@ function Levels({ go }: { go: Go }) {
           const levels = LEVELS.filter((l) => l.world === world.id);
           if (levels.length === 0) return null;
           const earned = levels.reduce((sum, l) => sum + starCount(levelKey(l)), 0);
+          const gate = worldGate(world, WORLDS, LEVELS, crossed);
+          const closed = !settings.value.unlockAll && !gate.open;
           return (
-            <section key={world.id} class={'world theme-' + world.theme}>
+            <section key={world.id} class={'world theme-' + world.theme + (closed ? ' closed' : '')}>
               <div class="world-head">
-                <span class="world-number">{world.id}</span>
+                <span class="world-number">{closed ? <IconLock size={20} /> : world.id}</span>
                 <div>
                   <h2>{world.name}</h2>
                   <p>{world.subtitle}</p>
+                  {closed && gate.before && (
+                    <p class="world-gate">
+                      Encore {gate.missing} {gate.missing > 1 ? 'niveaux' : 'niveau'} à réussir dans « {gate.before.name} » pour ouvrir ce monde.
+                    </p>
+                  )}
                 </div>
                 <span class="world-stars">
                   <IconStar size={16} filled /> {earned} / {levels.length * 3}

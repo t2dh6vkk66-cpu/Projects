@@ -40,6 +40,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 - **10 véhicules**, du scooter (186 kg) à l’autobus (12,9 t) et à la rame de métro (trois voitures de 14,8 t, attelées), qui gardent leurs distances ; et, dans la forteresse, un cavalier, une charrette, un chariot bâché et un char à bœufs.
 - **3 étoiles par niveau** : traverser dans le budget, sans rien casser, et pour un coût d’expert.
 - **3 indices progressifs par niveau**, le dernier pouvant afficher le plan d’un pont qui marche.
+- **Une progression ouverte** : réussir la moitié des niveaux d’un monde ouvre le suivant, et dans un monde on peut passer un niveau qui résiste : de deux niveaux qui se suivent, réussir l’un ou l’autre ouvre celui d’après. La liste des niveaux dit ce qu’il manque pour ouvrir un monde fermé.
 - **Un carnet de l’ingénieur** : 32 leçons illustrées, débloquées au fil des niveaux.
 - **Une lumière calculée** à partir de la scène, dans le plan de l’image :
   - de jour, l’ombre du pont et des véhicules sur la paroi du ravin ou sur la falaise, derrière eux ;
