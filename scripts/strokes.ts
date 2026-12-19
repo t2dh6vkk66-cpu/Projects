@@ -52,6 +52,8 @@ interface Gesture {
   make: () => boolean;
   /** How much closer to the reference it is thought to bring the bridge, before it is tried. */
   hope: number;
+  /** Part of a straight run that one stroke will lay whole once the joints along it exist: it can wait. */
+  partial?: boolean;
 }
 
 /** Straight runs of pieces of one material in a bridge: what a single stroke of the finger can lay. */
@@ -136,7 +138,7 @@ function curvedChains(members: DesignMember[]): { mat: MaterialId; turns: Vec2[]
         const name = [key(path[0].x, path[0].y), key(path[path.length - 1].x, path[path.length - 1].y)].sort().join('>') + '|' + path.length;
         if (path.length < 3 || seen.has(name)) continue;
         seen.add(name);
-        const turns = path.filter((n, i) => i === 0 || i === path.length - 1 || (n.y - path[i - 1].y) * (path[i + 1].y - n.y) <= 0);
+        const turns = path.filter((n, i) => i === 0 || i === path.length - 1 || (n.y - path[i - 1].y) * (path[i + 1].y - n.y) < 0);
         // A straight run has no turn: a single stroke lays it already.
         if (turns.length > 2 || Math.abs((path[1].x - path[0].x) * (path[path.length - 1].y - path[0].y) - (path[1].y - path[0].y) * (path[path.length - 1].x - path[0].x)) > 1e-6) out.push({ mat, turns });
       }
@@ -195,14 +197,14 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
   const gestures: Gesture[] = [];
   /** What the gestures offered so far would lay: the same pieces are not tried twice. */
   const offered = new Set<string>();
-  const offer = (label: string, hope: number, make: () => boolean, parts?: DesignMember[]): void => {
+  const offer = (label: string, hope: number, make: () => boolean, parts?: DesignMember[], partial = false): void => {
     if (hope <= 0) return;
     if (parts) {
       const same = parts.map((p) => slotOf(p) + p.mat).sort().join('|');
       if (offered.has(same)) return;
       offered.add(same);
     }
-    gestures.push({ label, hope, make });
+    gestures.push({ label, hope, make, partial });
   };
   const commit = (plans: (Plan | null)[]): boolean => {
     const ok = plans.filter((p): p is Plan => !!p && p.ok);
@@ -216,12 +218,12 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
    * mirror is on. A player who builds from a plan draws the pieces of the plan: a stroke that
    * would lay anything else (a chord drawn before the joints that cut it exist) is not made.
    */
-  const plain = (mat: MaterialId, a: Vec2, b: Vec2): void => {
+  const plain = (mat: MaterialId, a: Vec2, b: Vec2, partial = false): void => {
     if (!editor.hasNode(a.x, a.y)) return;
     const plan = editor.plan(mat, a.x, a.y, b.x, b.y);
     if (!plan.ok || !planned(plan.parts)) return;
     const label = `${mat} ${at(a.x, a.y)} → ${at(b.x, b.y)}`;
-    offer(label, worth(plan.parts), () => commit([editor.plan(mat, a.x, a.y, b.x, b.y)]), plan.parts);
+    offer(label, worth(plan.parts), () => commit([editor.plan(mat, a.x, a.y, b.x, b.y)]), plan.parts, partial);
     if (axis === undefined) return;
     const image = editor.plan(mat, 2 * axis - a.x, a.y, 2 * axis - b.x, b.y);
     if (!image.ok || !planned(image.parts)) return;
@@ -234,6 +236,7 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
         return commit([one, editor.plan(mat, 2 * axis - a.x, a.y, 2 * axis - b.x, b.y)]);
       },
       both,
+      partial,
     );
   };
 
@@ -279,11 +282,12 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
           const [p, q] = [run.joints[start], run.joints[i]];
           plain(run.mat, p, q);
           plain(run.mat, q, p);
-          // And piece by piece, for a stretch that no single stroke can lay yet.
+          // And piece by piece, for a stretch that no single stroke can lay yet: a chord whose joints
+          // the V's have still to make. A player waits for them; piece by piece is the last resort.
           if (i - start > 1) {
             for (let k = start; k < i; k++) {
-              plain(run.mat, run.joints[k], run.joints[k + 1]);
-              plain(run.mat, run.joints[k + 1], run.joints[k]);
+              plain(run.mat, run.joints[k], run.joints[k + 1], true);
+              plain(run.mat, run.joints[k + 1], run.joints[k], true);
             }
           }
           start = -1;
@@ -467,14 +471,18 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
     gestures.sort((a, b) => b.hope - a.hope);
     const before = distance();
     let best: { gesture: Gesture; gain: number } | null = null;
-    for (const gesture of gestures) {
-      // What is hoped of a gesture is the most it can bring: the rest cannot do better than the best so far.
-      if (best && gesture.hope <= best.gain) break;
-      const version = editor.version;
-      if (!gesture.make()) continue;
-      const gain = before - distance();
-      if (editor.version !== version) editor.undo();
-      if (!best || gain > best.gain) best = { gesture, gain };
+    for (const last of [false, true]) {
+      for (const gesture of gestures) {
+        if (!!gesture.partial !== last) continue;
+        // What is hoped of a gesture is the most it can bring: the rest cannot do better than the best so far.
+        if (best && gesture.hope <= best.gain) break;
+        const version = editor.version;
+        if (!gesture.make()) continue;
+        const gain = before - distance();
+        if (editor.version !== version) editor.undo();
+        if (!best || gain > best.gain) best = { gesture, gain };
+      }
+      if (best && best.gain > 0) break;
     }
     if (!best || best.gain <= 0) {
       // Nothing brings the bridge closer: what should not be there is erased, one piece at a time.
