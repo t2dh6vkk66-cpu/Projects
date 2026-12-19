@@ -81,6 +81,21 @@ export class Camera {
     this.goal = null;
   }
 
+  /** Ends a glide at once, where it was going. */
+  settle(): void {
+    const g = this.goal;
+    if (!g) return;
+    this.scale = g.scale;
+    this.cx = g.cx;
+    this.cy = g.cy;
+    this.goal = null;
+  }
+
+  /** Whether the view is on its way somewhere. */
+  get gliding(): boolean {
+    return this.goal !== null;
+  }
+
   update(dt: number): void {
     const g = this.goal;
     if (!g) return;
