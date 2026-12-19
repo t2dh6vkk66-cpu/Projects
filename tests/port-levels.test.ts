@@ -121,6 +121,26 @@ describe('the harbour', () => {
         for (const x of flags) for (const z of level.movers!) expect(x < z.x1 - 1 || x > z.x2 + 1, `flag at ${x}`).toBe(true);
       });
 
+      it('has a plan that finds nothing to object to in its reference bridge, and shows it open clear of every boat', () => {
+        const port = new Port(level);
+        port.setDesign(level.solution);
+        for (let i = 0; i < 40000 && !port.settled; i++) port.think(50, 1 / 60);
+        expect(port.settled).toBe(true);
+        const plan = port.plan.value;
+        expect(plan.movers.filter((m) => m.jam)).toHaveLength(0);
+        expect(plan.boats.filter((b) => b.clash).map((b) => b.type)).toEqual([]);
+        expect(plan.vehicles.filter((v) => v.on.some((w) => w.clash)).map((v) => v.type)).toEqual([]);
+        // Each vehicle comes onto a bridge at least a fifth of a second after the plan has it shut.
+        plan.vehicles.forEach((v) => {
+          for (const w of v.on) {
+            const mover = plan.movers[w.mover];
+            for (const s of mover.spans) if (s.to === 0 && s.t1 <= w.t0 + 1e-6) expect(w.t0 - s.t1, `${v.type} on bridge ${w.mover}`).toBeGreaterThanOrEqual(0.2);
+          }
+        });
+        expect(port.openGaps).not.toBeNull();
+        for (const g of port.openGaps!) expect(g.gap).toBeGreaterThan(0.2);
+      });
+
       it('is won by its reference bridge, every boat through, nothing stalled, nothing strained past nine tenths', () => {
         const { world, events } = story(level.id);
         expect(world.status).toBe('success');
