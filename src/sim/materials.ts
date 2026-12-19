@@ -51,6 +51,11 @@ export interface Material {
    * together, N·s/m. It then answers speed, not load, and is judged on that push. Unset for all else.
    */
   viscous?: number;
+  /**
+   * A part of a mechanism, put where the player wants each one of them (a piston, a damper): the
+   * Série tool never repeats it along a deck.
+   */
+  solo?: boolean;
 }
 
 const PI2 = Math.PI * Math.PI;
@@ -203,6 +208,7 @@ export const MATERIALS: Record<MaterialId, Material> = {
     deck: false,
     bendEI: 0,
     bendMax: 0,
+    solo: true,
   },
   // A cylinder of oil and its rod, as under a car: next to no spring (a three-hundredth of a wooden bar's), so
   // that it carries next to nothing of a load that comes slowly; 30 kN of push for each metre per second it is moved at.
@@ -225,6 +231,7 @@ export const MATERIALS: Record<MaterialId, Material> = {
     bendEI: 0,
     bendMax: 0,
     viscous: 30e3,
+    solo: true,
   },
 };
 

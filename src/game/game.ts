@@ -1967,8 +1967,9 @@ export class Game {
       if (row.length) {
         const cost = row.length * this.editor.floatCost();
         const last = this.aids.rowEnd(g) ?? g;
-        const over = !this.level.sandbox && this.editor.cost + cost > this.level.budget;
-        this.pill(ctx, `${row.length} flotteur${row.length > 1 ? 's' : ''} · +${cost} €`, cam.sx(last.x), cam.sy(last.y) - Math.max(46, s * 0.9), over ? 'rgba(220, 50, 40, 0.95)' : 'rgba(22, 28, 40, 0.9)', '#fff', 14);
+        const refused = this.aids.rowRefused(g);
+        const over = !!refused || (!this.level.sandbox && this.editor.cost + cost > this.level.budget);
+        this.pill(ctx, refused ? refused.short : `${row.length} flotteur${row.length > 1 ? 's' : ''} · +${cost} €`, cam.sx(last.x), cam.sy(last.y) - Math.max(46, s * 0.9), over ? 'rgba(220, 50, 40, 0.95)' : 'rgba(22, 28, 40, 0.9)', '#fff', 14);
       }
     }
   }

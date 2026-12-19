@@ -4,6 +4,7 @@
  * eraser that sweeps, and rows of floats. `Game` keeps one of these and calls it from its gestures.
  */
 import { signal } from '@preact/signals';
+import type { Refusal } from '../data/limits';
 import type { MaterialId } from '../sim/materials';
 import type { Vec2 } from '../sim/types';
 import type { Camera, Insets } from './camera';
@@ -125,7 +126,7 @@ export class BuildAids {
   readonly eraser = new EraserStroke();
 
   private readonly memories = new WeakMap<object, SeriesMemory>();
-  private readonly rows = new WeakMap<object, { joints: Vec2[]; end: Vec2 | null }>();
+  private readonly rows = new WeakMap<object, { joints: Vec2[]; end: Vec2 | null; refused: Refusal | null }>();
 
   /**
    * What the stroke `gesture`, from a joint to where the finger is, builds with the Série tool on:
@@ -159,12 +160,19 @@ export class BuildAids {
   floats(gesture: object, editor: EditorModel, from: Vec2, wx: number, axis: number | undefined): void {
     const row = this.series.value && this.allow.floats ? floatRow(editor, from, wx) : [];
     const images = BuildAids.images(editor, row, axis).filter((j) => !editor.hasFloat(j.x, j.y));
-    this.rows.set(gesture, { joints: [...row, ...images], end: row.length ? row[row.length - 1] : null });
+    const joints = [...row, ...images];
+    // A site that counts its floats judges the row as a whole.
+    this.rows.set(gesture, { joints, end: row.length ? row[row.length - 1] : null, refused: joints.length ? editor.floatsRefused(joints) : null });
   }
 
   /** The floats a gesture would lay, as it stands. */
   row(gesture: object): Vec2[] {
     return this.rows.get(gesture)?.joints ?? [];
+  }
+
+  /** Why the site refuses the row as it stands, in its own words; null when it does not. */
+  rowRefused(gesture: object): Refusal | null {
+    return this.rows.get(gesture)?.refused ?? null;
   }
 
   /** The joint the row has reached under the finger. */

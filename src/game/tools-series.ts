@@ -674,8 +674,9 @@ export function deckRuns(editor: EditorModel): Vec2[][] {
 /** Which series, if any, a stroke from a joint to where the finger is describes; `axis` when the mirror is on. */
 function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2, touch: Touch, memory: SeriesMemory, allow: SeriesAllow, axis?: number): Shape | null {
   const spec = MATERIALS[mat];
-  // A deck is already laid piece after piece by a single stroke.
-  if (spec.deck) return null;
+  // A deck is already laid piece after piece by a single stroke; and a part of a mechanism (a piston,
+  // a damper) is put where the player wants each one: the material says so, and the tool never repeats it.
+  if (spec.deck || spec.solo) return null;
   const decks = decksOf(editor);
   const snap = editor.nodeNear(finger.x, finger.y, Math.min(0.7, touch.reach));
   const snapOnDeck = !!snap && decks.has(snap.x, snap.y);
