@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LESSONS } from '../src/data/lessons';
 import { LEVELS } from '../src/data/levels';
 import type { LevelDef } from '../src/data/level-types';
-import { metroLine, metroY, viaductBridge, type MetroPier, type ViaductPlan } from '../src/data/levels-city';
+import { DECKS_HELD, metroLine, metroY, twoDecks, viaductBridge, type DecksPlan, type MetroPier, type ViaductPlan } from '../src/data/levels-city';
 import { EditorModel } from '../src/game/editor';
 import { Blueprint, designCost, memberLength, splitLine } from '../src/sim/design';
 import { compressionCapacity, MATERIALS } from '../src/sim/materials';
@@ -467,42 +467,241 @@ describe('the elevated metro: a train of loads', () => {
 });
 
 describe('two decks: the load on its way down', () => {
-  const two = level('deux-etages');
+  const site = level('deux-etages');
+  const L = 96;
+  const H = 5;
+  const PIERS = [24, 48, 72];
+  const EDGES = PIERS.flatMap((x) => [x - 2, x + 2]);
+  const build = (plan: DecksPlan = {}) => twoDecks(site.anchors, plan).build();
+  const pieces = (d: Design) =>
+    d.members
+      .map((m) => {
+        const ends = [`${m.x1},${m.y1}`, `${m.x2},${m.y2}`].sort();
+        return `${m.mat} ${ends[0]} ${ends[1]}`;
+      })
+      .sort();
+  const first = (d: Design) => {
+    const run = runDesign(site, d, 90);
+    const b = run.breaks[0];
+    return { run, piece: b ? d.members[b.source] : null, mode: b?.mode, t: b?.t ?? Infinity };
+  };
+  /** These tests run a train, a van and a car over ninety-six metres several times: they are given the time a busy machine needs. */
+  const LONG = 360_000;
+  /** The reference under its traffic with nothing allowed to break: what each post, each cable and each piece of the two decks carries at most, N. */
+  let measured: ReturnType<typeof crossing> | null = null;
+  const measure = () => (measured ??= crossing());
+  const crossing = () => {
+    const d = site.solution;
+    const world = new World(site, d, { unbreakable: true });
+    const posts = new Map<number, number>();
+    const ties = new Map<string, number>();
+    const track = new Map<number, { pull: number; push: number }>();
+    const road = new Map<number, { pull: number; push: number }>();
+    let struts = 0;
+    while (world.status === 'running' && world.time < 90) {
+      world.advance(0.02);
+      for (let m = 0; m < world.nMembers; m++) {
+        const q = d.members[world.mSource[m]];
+        const f = world.mForce[m];
+        if (q.x1 === q.x2) posts.set(q.x1, Math.max(posts.get(q.x1) ?? 0, -f));
+        else if (q.mat === 'steel') struts = Math.max(struts, Math.abs(f));
+        else if (q.mat === 'cable') {
+          const k = q.y1 === 0 ? `${q.x1}>${q.x2}` : `${q.x2}>${q.x1}`;
+          ties.set(k, Math.max(ties.get(k) ?? 0, f));
+        } else if (q.mat === 'road') {
+          const of = q.y1 === 0 ? road : track;
+          const x = Math.min(q.x1, q.x2);
+          const e = of.get(x) ?? { pull: 0, push: 0 };
+          e.pull = Math.max(e.pull, f);
+          e.push = Math.max(e.push, -f);
+          of.set(x, e);
+        }
+      }
+    }
+    expect(world.status).toBe('success');
+    return { posts, ties, track, road, struts };
+  };
 
-  it('runs the metro above the road, each on its own floor, at the same time', () => {
-    const world = new World(two, two.solution);
+  it('is ninety-six metres over the river on three piers, the track five metres above the road, a barge due under it; the train and the van cross at the same time, each on its own floor', () => {
+    expect(site.rev).toBe(2);
+    expect(site.anchors.map((a) => [a.x, a.y])).toEqual([
+      [0, 0],
+      [L, 0],
+      [0, H],
+      [L, H],
+      ...PIERS.flatMap((x) => [
+        [x - 2, 0],
+        [x, 0],
+        [x + 2, 0],
+      ]),
+    ]);
+    expect(DECKS_HELD).toEqual([0, 22, 24, 26, 46, 48, 50, 70, 72, 74, L]);
+    expect(site.axis).toBe(L / 2);
+    expect(site.materials).toEqual(['road', 'steel', 'cable']);
+    expect(site.boats).toEqual([{ type: 'barge', x: 36, time: 9 }]);
+    const world = new World(site, site.solution);
     const [lead] = world.vehicles;
     const van = world.vehicles.find((v) => v.spec.id === 'van')!;
     expect(lead.spec.id).toBe('metro');
     expect(lead.y - van.y).toBeGreaterThan(4.5);
     let together = 0;
-    while (world.status === 'running' && world.time < 40) {
+    while (world.status === 'running' && world.time < 90) {
       world.advance(0.1);
-      if (lead.x > 2 && lead.x < 34 && van.x > 2 && van.x < 34) together++;
+      if (lead.x > 2 && lead.x < L - 2 && van.x > 2 && van.x < L - 2) together++;
     }
     expect(world.status).toBe('success');
+    expect(world.breaks.length).toBe(0);
     expect(world.bumps).toBe(0);
-    // More than two seconds with the train and the van on the bridge together.
-    expect(together).toBeGreaterThan(20);
-  });
+    // More than ten seconds with the train and the van on the bridge together.
+    expect(together).toBeGreaterThan(100);
+    // And the barge has gone through under them.
+    expect(world.boats!.list.map((b) => b.state)).toEqual(['through']);
+  }, LONG);
+
+  it('is built as its hints say: a post under every joint of the track, a cable from every joint of the road to the joint of the track four metres nearer a support, two in the middle of each span, and a strut to hold each post that stands on the edge of a pier', () => {
+    const b = new Blueprint(site.anchors).road(0, 0, L, 0).road(0, H, L, H);
+    // The struts: from the foot of the post on the axis of each pier to its two neighbours, three metres up.
+    for (const x of PIERS) b.steel([x, 0], [x - 2, 3]).steel([x, 0], [x + 2, 3]);
+    for (let x = 2; x < L; x += 2) b.steel([x, 0], [x, H]);
+    // Span by span: from the support on its left to the support on its right.
+    for (const [from, to] of [
+      [0, 22],
+      [26, 46],
+      [50, 70],
+      [74, L],
+    ]) {
+      const mid = (from + to) / 2;
+      for (let x = from + 2; x < to; x += 2) {
+        // Towards the nearer support, four metres, and no further than it.
+        if (x <= mid + 2) b.cable([x, 0], [Math.max(from, x - 4), H]);
+        if (x >= mid - 2) b.cable([x, 0], [Math.min(to, x + 4), H]);
+      }
+    }
+    expect(pieces(b.build())).toEqual(pieces(site.solution));
+    expect(pieces(build())).toEqual(pieces(site.solution));
+    const posts = site.solution.members.filter((m) => m.x1 === m.x2);
+    // Forty-seven posts of steel; the six on the edges of the piers are cut where their strut holds them: three metres and two.
+    expect(posts.length).toBe(41 + 12);
+    for (const m of posts) {
+      const length = Math.abs(m.y2 - m.y1);
+      if (EDGES.includes(m.x1)) expect([2, 3]).toContain(length);
+      else expect(length).toBe(H);
+    }
+    expect(site.solution.members.filter((m) => m.mat === 'steel' && m.x1 !== m.x2).length).toBe(6);
+    // Nothing under the road: the river is left to the boats.
+    for (const m of site.solution.members) expect(Math.min(m.y1, m.y2)).toBeGreaterThanOrEqual(0);
+    const run = runDesign(site, site.solution, 90);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeGreaterThan(0.7);
+    expect(run.peakUtil).toBeLessThan(0.9);
+    expect(designCost(site.solution)).toBeLessThanOrEqual(site.budget);
+  }, LONG);
+
+  it('cannot stand on posts alone, as the old bridge did, nor hang on cables alone: a deck bends before anything rolls on it', () => {
+    const posts = first(build({ ties: false }));
+    expect(posts.run.status).toBe('failed');
+    expect(posts.piece!.mat).toBe('road');
+    expect(posts.piece!.y1).toBe(0);
+    expect(posts.mode).toBe('bending');
+    expect(posts.t).toBeLessThan(1.3);
+    const cables = first(build({ posts: false }));
+    expect(cables.run.status).toBe('failed');
+    expect(cables.piece!.mat).toBe('road');
+    expect(cables.mode).toBe('bending');
+    expect(cables.t).toBeLessThan(1.3);
+  }, LONG);
+
+  it('brings half a span down on each edge of a pier: a post of five metres buckles there as the train arrives; held half-way up it is two short bars, and the strut that holds it carries next to nothing', () => {
+    const bare = build({ braced: 'none' });
+    const { run, piece, mode, t } = first(bare);
+    expect(run.status).toBe('failed');
+    expect(piece!.mat).toBe('steel');
+    expect(piece!.x1).toBe(piece!.x2);
+    expect(EDGES).toContain(piece!.x1);
+    expect(Math.abs(piece!.y2 - piece!.y1)).toBe(H);
+    expect(mode).toBe('buckling');
+    expect(t).toBeGreaterThan(5);
+    const { posts, struts } = measure();
+    const limit = compressionCapacity(MATERIALS.steel, H);
+    expect(limit).toBeCloseTo(144e3, 0);
+    expect(compressionCapacity(MATERIALS.steel, 3)).toBeCloseTo(400e3, 0);
+    for (const x of EDGES) {
+      expect(posts.get(x)!).toBeGreaterThan(170e3);
+      expect(posts.get(x)!).toBeLessThan(200e3);
+    }
+    // The strut keeps the joint where it is, and that is all: the post carries the load, the strut a twentieth of it.
+    expect(struts).toBeLessThan(10e3);
+    // Everywhere else a bar of five metres does, with room to spare; least of all on the axis of a pier, where no cable arrives.
+    for (const [x, v] of posts) if (!EDGES.includes(x)) expect(v).toBeLessThan(limit * 0.75);
+    for (const x of PIERS) expect(posts.get(x)!).toBeLessThan(60e3);
+    // What the page of the notebook says of it.
+    expect(LESSONS.find((l) => l.id === site.lesson)!.body.join(' ')).toContain('toute une demi-travée, près de 200 kN sous la rame : plus qu’une barre d’acier de 5 m n’en tient');
+  }, LONG);
+
+  it('gathers the load on its way to a support: the cables that reach one carry twice what those of the middle of a span carry', () => {
+    const { ties } = measure();
+    const reaching = [...ties.entries()].filter(([k]) => DECKS_HELD.includes(Number(k.split('>')[1])));
+    expect(reaching.length).toBe(16);
+    const middle = ['10>14', '12>8', '34>38', '38>34', '58>62', '62>58', '84>80', '86>90'].map((k) => ties.get(k)!);
+    middle.forEach((v) => expect(v).toBeGreaterThan(0));
+    for (const [, v] of reaching) expect(v).toBeGreaterThan(Math.max(...middle) * 1.4);
+    const mean = (of: number[]) => of.reduce((a, b) => a + b, 0) / of.length;
+    expect(mean(reaching.map(([, v]) => v))).toBeGreaterThan(mean(middle) * 2);
+    expect(LESSONS.find((l) => l.id === site.lesson)!.body.join(' ')).toContain('Un câble du milieu d’une travée porte deux fois moins que celui qui atteint la pile');
+    // None of them is near what a cable holds.
+    expect(Math.max(...ties.values())).toBeLessThan(MATERIALS.cable.tensionMax * 0.9);
+  }, LONG);
+
+  it('makes one beam of its two decks: over a pier the track is pulled and the road pushed, in the middle of a span the other way round', () => {
+    const { track, road } = measure();
+    for (const pier of PIERS) {
+      // The two pieces of track over the pier, the pieces of road on either side of it.
+      for (const x of [pier - 2, pier]) {
+        expect(track.get(x)!.pull).toBeGreaterThan(90e3);
+        expect(track.get(x)!.push).toBeLessThan(5e3);
+      }
+      for (const x of [pier - 4, pier + 2]) {
+        expect(road.get(x)!.push).toBeGreaterThan(65e3);
+        expect(road.get(x)!.pull).toBeLessThan(25e3);
+      }
+    }
+    for (const mid of [36, 60]) {
+      expect(track.get(mid - 2)!.push).toBeGreaterThan(70e3);
+      expect(track.get(mid - 2)!.pull).toBeLessThan(25e3);
+      expect(road.get(mid - 2)!.pull).toBeGreaterThan(65e3);
+      expect(road.get(mid - 2)!.push).toBeLessThan(5e3);
+    }
+    // A deck holds 150 kN of pull: the track over the piers is the piece of the two decks that works hardest.
+    expect(Math.max(...[...track.values()].map((e) => e.pull))).toBeLessThan(MATERIALS.road.tensionMax * 0.8);
+  }, LONG);
+
+  it('needs its cables crossed in the middle of a span: a train that covers one half of it sends the load the other way', () => {
+    const { run, piece, mode } = first(build({ crossed: -1 }));
+    expect(run.status).toBe('failed');
+    expect(piece!.mat).toBe('road');
+    expect(mode).toBe('bending');
+    // In the first span, as the train comes onto it.
+    expect(Math.max(piece!.x1, piece!.x2)).toBeLessThanOrEqual(22);
+    expect(run.world.vehicles[0].x).toBeLessThan(30);
+  }, LONG);
 
   it('brings everything down to the piers and the quays: the supports carry, at each instant, what stands on the two decks', () => {
-    const world = new World(two, two.solution);
+    const world = new World(site, site.solution);
     world.advance(1.2);
     const empty = carried(world).up;
-    const span = 36;
     let looks = 0;
     let most = 0;
     let worst = 0;
-    while (world.status === 'running' && world.time < 40) {
+    while (world.status === 'running' && world.time < 90) {
       world.advance(0.05);
       // Count the vehicles wholly on the bridge; skip the instants when one is half on a quay.
       let on = 0;
       let astride = false;
       for (const v of world.vehicles) {
         const reach = Math.max(...Array.from(v.axleX, Math.abs)) + v.spec.wheelRadius;
-        if (v.x - reach > 0 && v.x + reach < span) on += vehicleMass(v.spec) * GRAVITY;
-        else if (v.x + reach > 0 && v.x - reach < span) astride = true;
+        if (v.x - reach > 0 && v.x + reach < L) on += vehicleMass(v.spec) * GRAVITY;
+        else if (v.x + reach > 0 && v.x - reach < L) astride = true;
       }
       if (astride || on === 0) continue;
       const borne = carried(world).up - empty;
@@ -514,26 +713,29 @@ describe('two decks: the load on its way down', () => {
     expect(looks).toBeGreaterThan(5);
     // Never more than a few per cent of bounce between what rolls above and what the ground receives below.
     expect(worst).toBeLessThan(0.08);
-    // And among those instants, the whole train on the bridge at once: 44 tonnes on posts, on a road bridge, on piers.
+    // And among those instants, the whole train on the bridge at once: 44 tonnes on posts and cables, between two decks.
     expect(most / GRAVITY).toBeGreaterThan(44000);
-  });
+  }, LONG);
 
-  it('needs the posts: without them the track has nothing under it', () => {
-    const noPosts: Design = { members: two.solution.members.filter((m) => !(m.x1 === m.x2 && m.mat === 'steel' && Math.abs(m.y2 - m.y1) === 5)), floats: [] };
-    expect(two.solution.members.length - noPosts.members.length).toBe(17);
-    expect(runDesign(two, noPosts, 80).status).toBe('failed');
-  });
+  it('leaves the river to the barge: a bar that hangs four metres under the road in its lane loses the test to it', () => {
+    const hung: Design = { members: [...site.solution.members, { x1: 36, y1: 0, x2: 36, y2: -4, mat: 'steel' }], floats: [] };
+    const run = runDesign(site, hung, 90);
+    expect(run.status).toBe('failed');
+    expect(run.failReason).toBe('boat');
+  }, LONG);
 
-  it('loads the bridge under the road with the train too: its piers work harder than under the road traffic alone', () => {
-    const roadOnly: LevelDef = { ...two, vehicles: two.vehicles.filter((v) => v.type !== 'metro') };
-    const quiet = runDesign(roadOnly, two.solution, 80);
-    const busy = runDesign(two, two.solution, 80);
-    expect(quiet.status).toBe('success');
-    // The diagonals that stand on the pier anchors.
-    const onPiers = two.solution.members.map((m, i) => ({ m, i })).filter(({ m }) => m.mat === 'steel' && ((m.y1 === -2 && m.y2 === 0) || (m.y1 === 0 && m.y2 === -2)) && [11, 13, 23, 25].some((x) => m.x1 === x || m.x2 === x));
-    expect(onPiers.length).toBeGreaterThan(3);
-    for (const { i } of onPiers) expect(busy.peaks[i]).toBeGreaterThan(quiet.peaks[i] * 2);
-  });
+  it('wins its third star as it is, and is cheaper still with struts that hold the posts lower; held too high, the bar under the strut is four metres long and works at its limit', () => {
+    expect(designCost(site.solution)).toBeLessThanOrEqual(site.expertBudget);
+    const low = build({ heldAt: 2 });
+    expect(designCost(low)).toBeLessThan(designCost(site.solution));
+    const lowRun = runDesign(site, low, 90);
+    expect(lowRun.status).toBe('success');
+    expect(lowRun.breaks.length).toBe(0);
+    const high = runDesign(site, build({ heldAt: 4 }), 90);
+    expect(high.status).toBe('success');
+    expect(high.peakUtil).toBeGreaterThan(lowRun.peakUtil + 0.08);
+    expect(high.peakUtil).toBeGreaterThan(0.9);
+  }, LONG);
 });
 
 describe('a girder laid along a deck that slopes', () => {

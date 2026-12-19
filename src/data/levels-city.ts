@@ -1,6 +1,6 @@
 import { Blueprint } from '../sim/design';
 import type { Design } from '../sim/types';
-import { bounds, bus, car, metro, truck, van } from './level-kit';
+import { bus, car, metro, truck, van } from './level-kit';
 import { points, viewBox, type LevelDef } from './level-types';
 import { deckOnTruss, trussPoint } from './trusses';
 import { sky } from './weather';
@@ -391,38 +391,118 @@ function leMetroAerien(): LevelDef {
   };
 }
 
+/** Two decks over the river: its width, the height of the track above the road, the axes of its three piers, m. */
+const DECKS_SPAN = 96;
+const DECKS_HEIGHT = 5;
+const DECKS_PIERS = [24, 48, 72];
+/** Where the road is held: the quays, and each pier at its axis and two metres on either side. */
+export const DECKS_HELD = [0, ...DECKS_PIERS.flatMap((x) => [x - 2, x, x + 2]), DECKS_SPAN];
+
+/** How the bridge of two decks is built: the reference, or the reference with something changed. */
+export interface DecksPlan {
+  /** A post of steel under every joint of the track. */
+  posts?: boolean;
+  /** A cable from every joint of the road up to the joint of the track four metres nearer the closest support. */
+  ties?: boolean;
+  /**
+   * Where a tie stops: at the first support it meets, the edge of a pier (the reference), or, `over`,
+   * four metres on whatever it passes: the ties next to a pier then go over its edge to its axis.
+   */
+  reach?: 'support' | 'over';
+  /** The joints of the road this far from the middle of a span, or less, are tied both ways, m; -1 for none. Two by default. */
+  crossed?: number;
+  /**
+   * Which posts of each pier are held half-way up by a strut from the foot of a neighbour: those on
+   * its `edges` (the reference: two struts from the foot of the post on its axis), the one on its
+   * `axis` (two struts from the feet of the posts on its edges), or `none`.
+   */
+  braced?: 'edges' | 'axis' | 'none';
+  /** Height at which a strut holds its post, m: three by default, three metres of bar under it and two above. */
+  heldAt?: number;
+}
+
+/**
+ * Two decks and what joins them. A post under every joint of the track; from every joint of the
+ * road, a cable up to the joint of the track four metres nearer the closest support, and in the
+ * middle of each span one each way. On each pier, the two posts that stand on its edges, where the
+ * cables of half a span arrive, are held half-way up by a strut from the foot of the post between them.
+ */
+export function twoDecks(anchors: { x: number; y: number }[], plan: DecksPlan = {}): Blueprint {
+  const L = DECKS_SPAN;
+  const H = DECKS_HEIGHT;
+  const b = new Blueprint(anchors).road(0, 0, L, 0).road(0, H, L, H);
+  // The struts first: a post that passes through the head of one is cut there, as the game cuts it when the strut is drawn.
+  if (plan.posts !== false && plan.braced !== 'none') {
+    const at = plan.heldAt ?? 3;
+    for (const x of DECKS_PIERS) {
+      if (plan.braced === 'axis') b.steel([x - 2, 0], [x, at], [x + 2, 0]);
+      else b.steel([x, 0], [x - 2, at]).steel([x, 0], [x + 2, at]);
+    }
+  }
+  if (plan.posts !== false) for (let x = 2; x < L; x += 2) b.steel([x, 0], [x, H]);
+  if (plan.ties === false) return b;
+  const crossed = plan.crossed ?? 2;
+  const mids: number[] = [];
+  for (let i = 0; i + 1 < DECKS_HELD.length; i++) if (DECKS_HELD[i + 1] - DECKS_HELD[i] > 4) mids.push((DECKS_HELD[i] + DECKS_HELD[i + 1]) / 2);
+  for (let x = 2; x < L; x += 2) {
+    if (DECKS_HELD.includes(x)) continue;
+    const support = DECKS_HELD.reduce((a, s) => (Math.abs(s - x) < Math.abs(a - x) ? s : a));
+    const towards = Math.sign(support - x);
+    const ways = mids.some((m) => Math.abs(x - m) <= crossed) ? [towards, -towards] : [towards];
+    for (const way of ways) {
+      const to = x + way * 4;
+      // No further than the support it leans towards; or, over the edge of a pier, no further than a quay.
+      const stop = plan.reach === 'over' ? Math.max(0, Math.min(L, to)) : way === towards && Math.abs(support - x) < 4 ? support : to;
+      b.cable([x, 0], [stop, H]);
+    }
+  }
+  return b;
+}
+
 function deuxEtages(): LevelDef {
-  const piers = [11, 13, 23, 25];
-  const anchors = points([0, 0], [36, 0], [0, 5], [36, 5], [0, -2], [36, -2], ...piers.map((x): [number, number] => [x, -2]));
-  const b = new Blueprint(anchors).road(0, 0, 36, 0).road(0, 5, 36, 5);
-  // A strong bridge under the road, on the piers and the quay walls…
-  for (let x = 0; x < 36; x += 2) b.steel([x, 0], [x + 1, -2], [x + 2, 0]);
-  b.steel([0, -2], ...Array.from({ length: 18 }, (_, i): [number, number] => [2 * i + 1, -2]), [36, -2]);
-  // … and slender posts standing on it, which bring the weight of the train down to it.
-  for (let x = 2; x < 36; x += 2) b.steel([x, 0], [x, 5]);
+  const L = DECKS_SPAN;
+  const H = DECKS_HEIGHT;
+  const anchors = points([0, 0], [L, 0], [0, H], [L, H], ...DECKS_PIERS.flatMap((x): [number, number][] => [[x - 2, 0], [x, 0], [x + 2, 0]]));
   return {
     id: 'deux-etages',
+    rev: 2,
     world: 5,
     name: 'Deux étages',
     concept: 'La descente de charges',
     brief:
-      'Le plus grand chantier de la ville : la route franchit le fleuve d’un quai à l’autre, et le métro passe 5 m au-dessus, d’un viaduc à l’autre. Deux tabliers, deux piles dans l’eau, une rame de 44 tonnes en haut, une camionnette et une voiture en bas. Tout ce poids doit trouver son chemin jusqu’aux piles.',
-    terrain: [quay(0, 0, 'left'), quay(36, 0, 'right'), points([0, -7], [36, -7], [36, -80], [0, -80]), slab(0, 5, 'left'), slab(36, 5, 'right'), pier(11, 13, -2, -7.5), pier(23, 25, -2, -7.5)],
-    groundStyles: ['masonry', 'masonry', 'earth', 'masonry', 'masonry', 'masonry', 'masonry'],
-    anchors,
-    vehicles: [{ ...metro(-6.6, 44, 3, 1.5), y: 5 }, { ...van(-6, 48), y: 0 }, { ...car(-16, 41), y: 0 }],
-    bounds,
-    view: viewBox(-10, 46, -8, 11),
-    water: { level: -3, waveAmp: 0.05, waveLength: 10, wavePeriod: 3.6 },
-    materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 84000,
-    expertBudget: 66000,
-    hints: [
-      'Deux tabliers à poser : la route d’un quai à l’autre, et la voie du métro 5 m plus haut, d’un viaduc à l’autre. Puis une question : par où le poids de la rame descendra-t-il jusqu’aux piles ?',
-      'Le chemin le plus court est le plus droit : des poteaux d’acier debout sur les joints de la route, qui portent la voie. Tout le poids du métro descend alors dans le pont routier : c’est lui qu’il faut bâtir assez fort pour deux.',
-      'Sous la route, un treillis d’acier de 2 m de haut d’un quai à l’autre : un V sous chaque tronçon, et une membrure qui passe par les quatre ancrages des piles et rejoint ceux des quais. Puis un poteau d’acier de 5 m sur chaque joint de la route, jusqu’au joint de la voie juste au-dessus.',
+      'Le plus grand chantier de la ville : la route franchit le fleuve d’un quai à l’autre, 96 m sur trois piles, et le métro passe 5 m au-dessus, d’un viaduc à l’autre. Une rame de 44 tonnes en haut, une camionnette et une voiture en bas ; dessous, rien : les péniches passent. Tout ce poids doit trouver son chemin jusqu’aux piles sans jamais descendre plus bas que la route. Il ne reste qu’un endroit où bâtir : entre les deux tabliers.',
+    terrain: [
+      quay(0, 0, 'left'),
+      quay(L, 0, 'right'),
+      // The river is deep: what shows under the bridge is water, and the lights of the city in it.
+      points([0, -20], [L, -20], [L, -80], [0, -80]),
+      slab(0, H, 'left'),
+      slab(L, H, 'right'),
+      ...DECKS_PIERS.map((x) => pier(x - 3, x + 3, 0, -20.5)),
     ],
-    solution: b.build(),
+    groundStyles: ['masonry', 'masonry', 'earth', 'masonry', 'masonry', 'masonry', 'masonry', 'masonry'],
+    anchors,
+    vehicles: [{ ...metro(-6.6, L + 44, 3, 1.5), y: H }, { ...van(-6, L + 14), y: 0 }, { ...car(-16, L + 7), y: 0 }],
+    boats: [{ type: 'barge', x: 36, time: 9 }],
+    bounds: { minX: -80, maxX: L + 80, minY: -40, maxY: 40 },
+    view: viewBox(-12, L + 12, -10, 26),
+    axis: L / 2,
+    water: { level: -5.5, waveAmp: 0.05, waveLength: 10, wavePeriod: 3.6 },
+    materials: ['road', 'steel', 'cable'],
+    budget: 176000,
+    expertBudget: 158000,
+    hints: [
+      'Trace les deux tabliers, puis un poteau d’acier sous chaque joint de la voie : avec la Série, un seul geste le long de la route suffit. Teste : la route plie avant même qu’un véhicule n’arrive. Les poteaux ont fait descendre le poids de la voie sur la route, et la route n’a rien sous elle.',
+      'Le poids ne peut pas descendre tout droit : il doit aller de côté, jusqu’à une pile. Suspends chaque joint de la route, par un câble, au joint de la voie situé 4 m plus près de l’appui le plus proche. De là un poteau le redescend sur la route, un autre câble le reprend : de câble en poteau, le poids gagne la pile. Trace un câble, et la Série répète le même à chaque joint.',
+      'Trois précisions. Sur les bords des piles, là où arrivent les câbles de toute une demi-travée, le poteau de 5 m flambe : tiens-le à mi-hauteur par une barre d’acier partie du pied du poteau voisin, celui du milieu de la pile. Deux barres courtes valent mieux qu’une longue. Au milieu de chaque travée, croise les câbles : tant que la rame n’est que d’un côté, le poids part vers l’autre. Et à 2 m d’un appui, le câble monte vers lui sans le dépasser.',
+    ],
+    solution: twoDecks(anchors).build(),
+    failTips: {
+      buckling:
+        'Un poteau a flambé. S’il est debout sur une pile, c’est là qu’arrivent les câbles de toute une demi-travée : près de 200 kN, plus qu’une barre d’acier de 5 m n’en tient. Tiens-le à mi-hauteur : une barre d’acier, du pied du poteau voisin jusqu’à lui, à 3 m de haut, en fait deux barres courtes.',
+      bending:
+        'Un tablier a plié : l’un de ses joints n’est tenu par rien. Sous la voie, il faut un poteau à chaque joint. Sur la route, un câble à chaque joint, qui monte vers la voie du côté de l’appui le plus proche ; et au milieu d’une travée, deux, un de chaque côté.',
+    },
     lesson: 'descente',
     ...sky.clear(),
     theme: 'citynight',
