@@ -27,7 +27,13 @@ export async function open({ device = 'ipad', engine = 'chromium', url = 'http:/
       ? await webkit.launch()
       : await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/local/bin/google-chrome', args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
   const context = await browser.newContext({ viewport: { width: d.width, height: d.height }, deviceScaleFactor: d.dpr, hasTouch: true, isMobile: engine !== 'webkit', locale: 'fr-FR' });
-  await context.addInitScript((data) => localStorage.setItem('atelier-des-ponts.v1', data), store);
+  await context.addInitScript((data) => {
+    try {
+      localStorage.setItem('atelier-des-ponts.v1', data);
+    } catch {
+      // The blank page between two sites has no storage.
+    }
+  }, store);
   await context.addInitScript(([top, right, bottom, left]) => {
     const style = document.createElement('style');
     style.textContent = `:root { --sat: ${top}px !important; --sar: ${right}px !important; --sab: ${bottom}px !important; --sal: ${left}px !important; }`;
@@ -79,6 +85,8 @@ export async function open({ device = 'ipad', engine = 'chromium', url = 'http:/
     errors,
     device: d,
     async go(hash, { brief = true } = {}) {
+      // A fresh page each time: nothing is left of the bridge, the pick or the tools of the site before.
+      await page.goto('about:blank');
       await page.goto(url + hash);
       await page.waitForFunction(() => window.__game);
       await page.waitForTimeout(500);
