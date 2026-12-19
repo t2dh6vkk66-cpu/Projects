@@ -23,6 +23,56 @@ export function storage({ tips = ['probe', 'rotate', 'serie', 'serie-sheet', 'se
   return JSON.stringify({ version: 1, levels, designs: {}, settings: { sound: false, slowMotion: false, unlockAll, seenLessons: [], haptics: false, tips, sandbox } });
 }
 
+/**
+ * The controls of the building site under a finger. Each of these presses what it has to, and no
+ * more, and answers with the number of touches it took: none when the site already stood that way.
+ * On a machine busy with other things a touch is sometimes lost: the site says whether it was taken.
+ */
+
+/** Picks the n-th entry of the palette, unless the pencil already holds it: a second touch would open its sheet. */
+export async function pick(t, n) {
+  const held = () => t.page.locator(`.palette .mat:nth-child(${n}).on`).count();
+  let touches = 0;
+  for (let i = 0; i < 3 && !(await held()); i++, touches = 1) await t.press(`.palette .mat:nth-child(${n})`);
+  if (!(await held())) throw new Error(`the palette would not pick its entry ${n}`);
+  return touches;
+}
+
+/** Turns the Série tool on or off. The first time it is turned on its sheet opens: it is read and closed, unless `keepSheet`. */
+export async function series(t, on, keepSheet = false) {
+  const is = () => t.game((g) => g.aids.series.value);
+  let touches = 0;
+  for (let i = 0; i < 3 && (await is()) !== on; i++, touches = 1) await t.press('.tool-series');
+  if ((await is()) !== on) throw new Error('the Série tool would not turn ' + (on ? 'on' : 'off'));
+  await t.page.waitForTimeout(250);
+  if (!keepSheet && (await t.page.locator('.sheet.aid').count())) {
+    await t.press('.sheet.aid .btn.primary');
+    await t.page.waitForSelector('.scrim', { state: 'detached' });
+  }
+  return touches;
+}
+
+export async function mirror(t, on) {
+  const is = () => t.game((g) => g.symmetry.value);
+  let touches = 0;
+  for (let i = 0; i < 3 && (await is()) !== on; i++, touches = 1) await t.press('.tools .tool[aria-label^="Miroir"]');
+  if ((await is()) !== on) throw new Error('the mirror would not turn ' + (on ? 'on' : 'off'));
+  return touches;
+}
+
+/** Gives the finger the tool that moves joints, the eraser, or the pencil back. */
+export async function tool(t, name) {
+  const is = () => t.game((g) => g.tool.value);
+  let touches = 0;
+  for (let i = 0; i < 3 && (await is()) !== name; i++, touches = 1) {
+    // The pencil comes back by letting go of the tool in hand.
+    const now = await is();
+    await t.press((name === 'build' ? now : name) === 'move' ? '.tools .tool:nth-child(1)' : '.tools .tool:nth-child(2)');
+  }
+  if ((await is()) !== name) throw new Error('the tool bar would not give its ' + name + ' tool');
+  return touches;
+}
+
 export async function open({ device = 'ipad', engine = 'chromium', url = 'http://127.0.0.1:5233/', store = storage() } = {}) {
   const d = DEVICES[device];
   const browser =
@@ -202,6 +252,57 @@ export async function open({ device = 'ipad', engine = 'chromium', url = 'http:/
         await page.locator(selector).first().click();
       }
       await page.waitForTimeout(120);
+    },
+    /** Two fingers slide the view by so many points, as far as a hand goes in one movement. They come down on the sky, near the top of what the bars leave free. */
+    async pan(dx, dy) {
+      if (!cdp) throw new Error('two fingers need the touches of Chromium');
+      const free = await page.evaluate(() => window.__game.insets);
+      // As far as the hand goes on this glass, across and up or down, between the bars.
+      const across = 0.55 * d.width;
+      const high = Math.max(60, d.height - free.bottom - 50 - (free.top + 40));
+      const k = Math.min(1, across / Math.max(1, Math.abs(dx)), high / Math.max(1, Math.abs(dy)));
+      const [mx, my] = [dx * k, dy * k];
+      // Where the hand starts, so that it ends on the glass too.
+      const x0 = d.width / 2 - mx / 2;
+      const y0 = free.top + 40 - Math.min(0, my);
+      await api.quick('down', x0 - 34, y0, 1);
+      await api.quick('down', x0 + 34, y0 + 8, 2);
+      const n = Math.max(3, Math.ceil(Math.hypot(mx, my) / 40));
+      for (let i = 1; i <= n; i++) {
+        fingers.set(1, { x: x0 - 34 + (mx * i) / n, y: y0 + (my * i) / n });
+        fingers.set(2, { x: x0 + 34 + (mx * i) / n, y: y0 + 8 + (my * i) / n });
+        await send('move', 1);
+        if (i % 4 === 0) await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(40);
+      await api.quick('up', 0, 0, 1);
+      await api.quick('up', 0, 0, 2);
+      await page.waitForTimeout(90);
+      return Math.hypot(mx, my);
+    },
+    /** Two fingers spread or close: the view is so many times larger, within what two fingers span. */
+    async pinch(factor) {
+      if (!cdp) throw new Error('two fingers need the touches of Chromium');
+      const free = await page.evaluate(() => window.__game.insets);
+      const cx = d.width / 2;
+      const cy = (free.top + d.height - free.bottom) / 2;
+      const most = Math.min(d.width / 2 - 70, 330);
+      const f = Math.min(Math.max(factor, 60 / most), most / 60);
+      const [from, to] = f >= 1 ? [most / f, most] : [most, most * f];
+      await api.quick('down', cx - from, cy - 6, 1);
+      await api.quick('down', cx + from, cy + 6, 2);
+      const n = 10;
+      for (let i = 1; i <= n; i++) {
+        const r = from + ((to - from) * i) / n;
+        fingers.set(1, { x: cx - r, y: cy - 6 });
+        fingers.set(2, { x: cx + r, y: cy + 6 });
+        await send('move', 1);
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(40);
+      await api.quick('up', 0, 0, 1);
+      await api.quick('up', 0, 0, 2);
+      await page.waitForTimeout(90);
     },
     async shot(file) {
       await page.waitForTimeout(140);

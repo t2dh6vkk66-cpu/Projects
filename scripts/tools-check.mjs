@@ -8,7 +8,7 @@
  *   node scripts/tools-check.mjs [--device ipad|iphone] [--engine chromium|webkit]
  *                                [--url http://127.0.0.1:5233/] [--shots shots/tools] [--only truss,fan]
  */
-import { open, storage } from './tools-driver.mjs';
+import { mirror, open, pick, series, storage, tool } from './tools-driver.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -40,24 +40,6 @@ const count = (t) =>
     return { ...by, floats: g.editor.floats.length, cost: g.editor.cost, undo: g.canUndo.value, redo: g.canRedo.value };
   });
 const view = (t) => t.game((g) => ({ scale: +g.camera.scale.toFixed(3), cx: +g.camera.cx.toFixed(3), cy: +g.camera.cy.toFixed(3) }));
-/** Picks the n-th entry of the palette, unless the pencil already holds it: a second touch would open its sheet. */
-const pick = async (t, n) => {
-  const held = () => t.page.locator(`.palette .mat:nth-child(${n}).on`).count();
-  // On a machine busy with other things a touch is sometimes lost: the palette says whether it was taken.
-  for (let i = 0; i < 3 && !(await held()); i++) await t.press(`.palette .mat:nth-child(${n})`);
-  if (!(await held())) throw new Error(`the palette would not pick its entry ${n}`);
-};
-/** Turns the Série tool on or off. The first time it is turned on its sheet opens: it is read and closed, unless `keepSheet`. */
-const series = async (t, on, keepSheet = false) => {
-  const is = () => t.game((g) => g.aids.series.value);
-  for (let i = 0; i < 3 && (await is()) !== on; i++) await t.press('.tool-series');
-  if ((await is()) !== on) throw new Error('the Série tool would not turn ' + (on ? 'on' : 'off'));
-  await t.page.waitForTimeout(250);
-  if (!keepSheet && (await t.page.locator('.sheet.aid').count())) {
-    await t.press('.sheet.aid .btn.primary');
-    await t.page.waitForSelector('.scrim', { state: 'detached' });
-  }
-};
 /** A finger resting at the edge of the screen waits for a point of the site to come into view, comes off the edge, and goes to it. */
 const reachAfterScroll = async (t, wx, wy, edge) => {
   for (let i = 0; i < 100; i++) {
@@ -75,16 +57,6 @@ const reachAfterScroll = async (t, wx, wy, edge) => {
     if (Math.hypot(ax - f.x, ay - f.y) < 2) break;
     await t.move(ax, ay);
   }
-};
-const mirror = async (t, on) => {
-  const is = () => t.game((g) => g.symmetry.value);
-  for (let i = 0; i < 3 && (await is()) !== on; i++) await t.press('.tools .tool:nth-child(3)');
-  if ((await is()) !== on) throw new Error('the mirror would not turn ' + (on ? 'on' : 'off'));
-};
-const tool = async (t, name) => {
-  const is = () => t.game((g) => g.tool.value);
-  for (let i = 0; i < 3 && (await is()) !== name; i++) await t.press(name === 'move' ? '.tools .tool:nth-child(1)' : '.tools .tool:nth-child(2)');
-  if ((await is()) !== name) throw new Error('the tool bar would not give its ' + name + ' tool');
 };
 /** Is the bridge exactly the reference bridge of the level? */
 const isReference = (t) =>
