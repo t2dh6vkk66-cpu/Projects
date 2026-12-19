@@ -114,8 +114,9 @@ export function PlanStrip({ game, onOpen }: { game: Game; onOpen: () => void }) 
   const marks: number[] = [];
   for (let t = 5; t < plan.end; t += 5) marks.push(t);
   const trouble = plan.boats.some((b) => b.clash) || plan.vehicles.some((v) => v.on.some((w) => w.clash)) || plan.movers.some((m) => m.jam);
-  // With several bridges, each boat is shown on the line of the bridge it goes through, under the time that bridge is open:
-  // on a line of their own, three boats that pass at once would be one bar.
+  // With several bridges, each line is the whole story of one of them: when it is open, the boats that go through it
+  // (under the time it is open) and the vehicles that are on it (where it is shut). On lines of their own, three boats
+  // that pass at once would be one bar, and a vehicle on one bridge would seem to be on the other as it opens.
   const several = plan.movers.length > 1;
   const apart = several ? plan.boats.filter((b) => b.mover < 0) : plan.boats;
   const boat = (b: (typeof plan.boats)[number], i: number) => <i key={'b' + i} class={'plan-span' + (b.clash ? ' clash' : '') + (b.mover < 0 ? ' under' : '')} style={span(b.enter, b.leave)} />;
@@ -137,6 +138,7 @@ export function PlanStrip({ game, onOpen }: { game: Game; onOpen: () => void }) 
               <i key={i} class={'plan-order' + (o.open ? ' open' : '')} style={{ left: at(o.t) }} />
             ))}
             {several && plan.boats.map((b, i) => (b.mover === k ? boat(b, i) : null))}
+            {several && plan.vehicles.map((v, i) => v.on.map((w, j) => (w.mover === k ? <i key={`v${i}-${j}`} class={'plan-span car' + (w.clash ? ' clash' : '')} style={span(w.t0, w.t1)} /> : null)))}
           </div>
         ))}
         {apart.length > 0 && (
@@ -151,9 +153,7 @@ export function PlanStrip({ game, onOpen }: { game: Game; onOpen: () => void }) 
             <span key={i}>
               {v.arrive > v.depart && <i class="plan-way" style={span(v.depart, v.arrive)} />}
               <i class="plan-start" style={{ left: at(v.depart) }} />
-              {v.on.map((w, j) => (
-                <i key={j} class={'plan-span' + (w.clash ? ' clash' : '')} style={span(w.t0, w.t1)} />
-              ))}
+              {!several && v.on.map((w, j) => <i key={j} class={'plan-span' + (w.clash ? ' clash' : '')} style={span(w.t0, w.t1)} />)}
             </span>
           ))}
         </div>

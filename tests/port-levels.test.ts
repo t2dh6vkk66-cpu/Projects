@@ -7,7 +7,7 @@ import { Port } from '../src/game/port';
 import { BOAT_SPECS } from '../src/sim/boats';
 import { designCost } from '../src/sim/design';
 import { Blueprint } from '../src/sim/design';
-import { LOCK_TIME, PISTON_PUSH, strokeOf, travelTime } from '../src/sim/fittings';
+import { LOCK_TIME, PISTON_PUSH, defaultStroke, strokeOf, travelTime } from '../src/sim/fittings';
 import { moverOf } from '../src/sim/hydraulics';
 import { Terrain } from '../src/sim/terrain';
 import type { Counterweight, Design, DesignMember, SimEvent } from '../src/sim/types';
@@ -781,6 +781,26 @@ describe('la-grande-passe: the whole harbour at dusk, every bridge at its hour',
     expect(said.world.vehicles[0].state).toBe('arrived');
     expect(said.verdict).toMatchObject({ kind: 'manoeuvre', cause: 'lift', during: 'opening' });
     expect(said.words).toContain('porte-à-faux');
+  });
+
+  it('has a stroke to find for its leaves: as drawn they stay in the way of the sails, much longer and their pistons reach their dead point', () => {
+    const leaves = (stroke: (m: DesignMember) => number): Design => {
+      const d = clone(level.solution);
+      for (const m of d.members) if (m.mat === 'piston' && m.x1 < 46) m.stroke = stroke(m);
+      return d;
+    };
+    const length = (m: DesignMember) => Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+    // What a piston does when it has just been drawn: a quarter of its length, 1.4 m here.
+    const drawn = told(leaves((m) => defaultStroke(length(m))));
+    expect(drawn.verdict).toMatchObject({ kind: 'crash', boat: 'tallship', bridge: 'open', cause: null });
+    expect(drawn.words).toContain('plus de course');
+    // With its ring 4 m under the axis and its end 4 m along the leaf, a piston can reach 8 m and no further: 2.3 m of stroke.
+    const far = told(leaves(() => 2.6));
+    expect(far.verdict).toMatchObject({ kind: 'manoeuvre', cause: 'dead' });
+    expect(far.words).toContain('point mort');
+    // Between the two, two metres are enough for the yards, and are made in time.
+    const { world } = story(level.id, leaves(() => 2));
+    expect(world.status).toBe('success');
   });
 
   it('tells its story in order, and ends with both bridges shut', () => {

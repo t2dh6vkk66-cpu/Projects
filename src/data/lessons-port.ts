@@ -24,7 +24,7 @@ export const PORT_LESSONS: Lesson[] = [
       'Mais l’équilibre n’enlève rien à la masse. Il y a maintenant bien plus de matière à lancer et à freiner, et tout ce poids passe par l’axe et par la charpente qui l’entoure : c’est là qu’un pont basculant est le plus épais. Et gare à l’excès : un contrepoids qui pèse plus que la volée l’emporte, et c’est lui qu’il faut alors retenir.',
     ],
     takeaway: 'Contrepoids × son bras = volée × le sien : le pont ne pèse plus rien pour son vérin. Mais il garde toute sa masse, et se manœuvre en douceur.',
-    didYouKnow: 'À Londres, chacune des deux volées du Tower Bridge pèse plus de mille tonnes. Depuis 1894, leurs contrepoids descendent dans des fosses cachées dans les piles, et des machines hydrauliques suffisent à les lever.',
+    didYouKnow: 'Un ascenseur fonctionne de la même façon : un contrepoids descend quand la cabine monte, et le moteur n’a que la différence à soulever.',
   },
   {
     id: 'demi-portee',
@@ -48,7 +48,7 @@ export const PORT_LESSONS: Lesson[] = [
       'Heureusement, le petit bras peut porter autre chose que le vérin : un contrepoids. Placé derrière l’axe, il équilibre la travée comme sur une balance, et le vérin n’a plus qu’à mettre l’ensemble en mouvement. Les grands ponts levants cachent leurs contrepoids dans leurs pylônes ; les ponts-levis de Hollande les portent bien en vue, au bout de leurs balanciers.',
     ],
     takeaway: 'Petit bras : grande force, petite course. Grand bras : petite force, grande course. Force × course ne change pas.',
-    didYouKnow: 'À Brest, le pont de Recouvrance lève d’un seul bloc une travée de 88 mètres entre ses pylônes : ses contrepoids descendent pendant qu’elle monte.',
+    didYouKnow: 'En 1888, à Arles, Van Gogh a peint plusieurs fois le pont de Langlois : un pont-levis à balanciers, comme ceux de sa Hollande natale.',
   },
   {
     id: 'manoeuvre',
@@ -60,6 +60,6 @@ export const PORT_LESSONS: Lesson[] = [
       'Quand plusieurs ponts se suivent, chacun a son heure. Sur la frise, en haut de l’écran, chaque pont a sa ligne, chaque bateau sa barre, chaque véhicule la sienne : le bateau doit tomber là où son pont est ouvert, le véhicule là où tout est fermé. Les pontiers travaillent ainsi, montre en main.',
     ],
     takeaway: 'Ouvert avant le bateau, fermé avant la route. Course courte, manœuvre courte.',
-    didYouKnow: 'À Londres, le Tower Bridge se lève encore plusieurs centaines de fois par an. Les bateaux y ont priorité sur la route, à condition de prévenir la veille.',
+    didYouKnow: 'À Londres, chaque volée du Tower Bridge pèse plus de mille tonnes, et des contrepoids cachés dans ses piles l’équilibrent. Le pont se lève encore plusieurs centaines de fois par an : les bateaux y ont priorité sur la route, à condition de prévenir la veille.',
   },
 ];

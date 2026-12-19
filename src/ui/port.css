@@ -129,11 +129,19 @@
   box-shadow: 0 0 0 0.1rem rgba(229, 72, 77, 0.3);
 }
 
-/* A boat on the line of its bridge: along the foot of it, under the time the bridge is open. */
+/* A boat or a vehicle on the line of its bridge: along the foot of it, the boat under the time the bridge is open, the vehicle where it is shut. */
 .plan-row.bridge .plan-span {
   top: 52%;
   bottom: -0.04rem;
   box-shadow: 0 0 0 0.06rem rgba(255, 255, 255, 0.85);
+}
+
+.plan-row.bridge .plan-span.car {
+  background: #f0682a;
+}
+
+.plan-row.bridge .plan-span.car.clash {
+  background: var(--red);
 }
 
 /* A boat that goes where nothing moves, under a fixed stretch: no bridge has to open for it. */
