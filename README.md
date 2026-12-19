@@ -116,6 +116,7 @@ Le reste est vérifié dans des navigateurs, par des outils qui se relancent à 
 - les 47 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
 - la progression est jouée comme par un nouveau joueur, sans rien débloquer à la main, dans Chromium et dans WebKit : ce que la liste des niveaux ouvre et ferme à mesure que des niveaux sont réussis, un niveau laissé de côté, la moitié d’un monde qui ouvre le suivant, le bouton « Continuer » et le bouton « Niveau suivant » devant un monde encore fermé ;
 - une progression est exportée d’une tablette puis importée sur un téléphone qui n’a rien, à travers les Réglages, dans Chromium et dans WebKit : le téléphone compte ensuite les mêmes étoiles, retrouve les ponts sur leurs chantiers et ouvre les mêmes niveaux ; ce qui n’est pas un code est refusé, et le même code une seconde fois n’apporte rien ;
+- la vue est suivie pendant le test de chacun des 47 niveaux : là où il faut regarder autre chose que le convoi (un pont qui s’ouvre, des bateaux, des boulets), elle garde le chantier entier du début à la fin ; sur une longue route, elle se rapproche du convoi ; sur une longue route à double sens, elle se resserre sur le croisement ; et partout elle revient exactement où elle était ;
 - chaque écran, chaque panneau et chaque niveau (1 992 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ; au retour d’un test, le chantier doit aussi se retrouver au point près là où il était ;
 - la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, écran de lancement levé une seule fois et sur un écran déjà dessiné, démarrage même si le système ne répond pas.
 
@@ -222,7 +223,7 @@ npm run ios:sync       # build, puis copie dans le projet iOS (Node 24 ou plus r
 npm run ios:testflight # sur un Mac : compile, fait signer par Apple et envoie à TestFlight (voir plus haut)
 ```
 
-Six vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
+Sept vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
 
 ```bash
 npm run check:play     # joue les 47 niveaux à travers l'interface
@@ -231,9 +232,10 @@ npm run check:native   # fait tourner le jeu comme dans l'application iOS, face 
 npm run check:turn     # tourne l'écran d'un téléphone six fois de suite : le chantier doit chaque fois retrouver son cadrage
 npm run check:progress # joue comme un nouveau joueur : ce qui s'ouvre et se ferme à mesure que des niveaux sont réussis
 npm run check:transfer # exporte une progression d'une tablette et l'importe sur un téléphone qui n'a rien
+npm run check:view     # ce que fait la vue pendant le test de chaque niveau : elle suit le convoi, ou garde tout le chantier
 ```
 
-Une septième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
+Une huitième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
 
 ```bash
 npm run check:ios      # compile l'application, l'installe dans les simulateurs d'un iPad et d'un iPhone, et y joue le premier niveau
