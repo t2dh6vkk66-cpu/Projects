@@ -154,6 +154,8 @@ export class Game {
   private weakest = -1;
   /** The joint of stone the last fall began with, on the plan. */
   private weakJoint: OpenedJoint | null = null;
+  /** Whether the test under way has shown its work of stone beginning to fold. */
+  private foldSeen = false;
   private seenVersion = -1;
   private gridPoints: number[] = [];
   private under: Uint8Array = new Uint8Array(0);
@@ -204,7 +206,7 @@ export class Game {
     this.sunWay = sunDirection(theme.sunX, theme.sunY);
     // Under the black sky of the Moon, shadows are as dark as they get; by moonlight on Earth, faint.
     this.shade = this.look.sun * (level.theme === 'moon' ? 1 : theme.stars ? 0.45 : 1);
-    sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river' || level.theme === 'castle'), water: !!level.water });
+    sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river' || level.theme === 'castle' || level.theme === 'quarry'), water: !!level.water });
     this.preview = new World(level, { members: [], floats: [] });
     this.siege = level.attacks?.length ? new Siege(level, this.preview.terrain, this.effects) : null;
     this.pick.value = level.materials[0];
@@ -335,6 +337,7 @@ export class Game {
     this.loadTick = 0;
     this.weakest = -1;
     this.weakJoint = null;
+    this.foldSeen = false;
     this.mode.value = 'sim';
     this.siege?.begin(this.world);
     this.landed = [];
@@ -660,7 +663,9 @@ export class Game {
     if (g.kind === 'pan') {
       if (g.moved <= 6) this.tapAt(info.x, info.y, this.reach(info.type));
     } else if (g.kind === 'draw') {
-      if (g.plan?.ok) {
+      // A touch that went nowhere is a tap, even next to a joint: a stone is never far from one, and could not be picked otherwise.
+      if (!g.moved) this.tapAt(info.x, info.y, this.reach(info.type));
+      else if (g.plan?.ok) {
         const plans = [g.plan];
         if (g.mirror?.ok) plans.push(g.mirror);
         this.editor.commit(plans);
@@ -872,6 +877,16 @@ export class Game {
     if (world.events.length) {
       for (const e of world.events) this.onSimEvent(e, world);
       world.events.length = 0;
+    }
+    // A work of stone that begins to fold at a joint makes no noise of breaking: the instant is worth seeing all the same.
+    const joints = world.masonry;
+    if (joints && joints.cause >= 0 && !this.foldSeen) {
+      this.foldSeen = true;
+      const at = joints.j[joints.cause];
+      this.effects.dust(world.x[at], world.y[at], 9, 'rgba(232, 222, 198, 0.75)');
+      sfx.thud(2.5);
+      haptic.heavy();
+      if (this.slowMotion && world.status === 'running') this.slowLeft = Math.max(this.slowLeft, 0.9);
     }
     if (this.follow) {
       // Fetching the convoy: the view glides to its leader, goes with it, and lets go once back

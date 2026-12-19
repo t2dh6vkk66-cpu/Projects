@@ -33,9 +33,11 @@ function archUnderRoad(b: Blueprint, x1: number, x2: number, springing: number, 
   }
 }
 
-/** A rock standing in a river bed 5 m below its flat top, which is 2.8 m wide: its outline from left to right. */
-const rock = (x: number, top: number): [number, number][] => [
-  [x - 3.2, top - 5],
+/** A rock standing in a river, from the bed up to its flat top, which is 2.8 m wide: its outline from left to right. */
+const rock = (x: number, top: number, bed: number): [number, number][] => [
+  [x - 4.6, bed],
+  [x - 3.9, top - 6.8],
+  [x - 3.3, top - 5],
   [x - 2.5, top - 3.1],
   [x - 2.1, top - 2.6],
   [x - 1.7, top - 0.7],
@@ -45,13 +47,17 @@ const rock = (x: number, top: number): [number, number][] => [
   [x + 2.4, top - 1.5],
   [x + 2.7, top - 3.4],
   [x + 3.3, top - 5],
+  [x + 3.7, top - 7.2],
+  [x + 4.5, bed],
 ];
 
 function lePontDePierre(): LevelDef {
-  // The road comes down 4 m from the hill to a river of 84 m between two cliffs, 10 m below it,
+  // The road comes down 4 m from the hill to a river of 84 m between two cliffs, 9 m below it,
   // with two rocks standing in the stream: three arches of 28 m, springing from the foot of each
-  // cliff and from each rock.
+  // cliff and from each rock, a metre above the water. The river is deep and slow: the arches
+  // show in it.
   const S = -8;
+  const BED = -17;
   const anchors = points([0, 0], [84, 0], [0, S], [84, S], [28, S], [56, S]);
   const b = new Blueprint(anchors).road(0, 0, 84, 0);
   for (const x of [0, 28, 56]) archUnderRoad(b, x, x + 28, S, -1, 0, 'ashlar');
@@ -63,11 +69,11 @@ function lePontDePierre(): LevelDef {
     name: 'Le pont de pierre',
     concept: 'La voûte',
     brief:
-      'Une rivière de 84 m entre deux falaises, deux rochers au milieu du courant, et une carrière sur l’autre rive : tout ce qu’il faut pour un pont de pierre. La pierre porte un poids énorme, mais elle ne sait que pousser : tirée, elle ne tient rien. Un seul trait, du rocher vers le haut, et une demi-voûte se dessine. Une charrette, puis un chariot de plus de quatre tonnes doivent passer.',
+      'Une rivière de 84 m entre deux falaises, et deux rochers au milieu du courant : de quoi poser trois voûtes. La pierre porte un poids énorme, mais elle ne sait que pousser : tirée, elle ne tient rien. Un seul trait de pierre, du rocher vers le haut, et une demi-voûte se dessine. Une charrette, puis un chariot de plus de quatre tonnes doivent passer.',
     terrain: [
-      outline([-150, 4], [-20, 4], [-4, 0], [0, 0], [0, S - 1], [2, -13], [2, -80], [-150, -80]),
-      outline([2, -13], ...rock(28, S), ...rock(56, S), [82, -13], [82, -80], [2, -80]),
-      outline([84, 0], [240, 0], [240, -80], [82, -80], [82, -13], [84, S - 1]),
+      outline([-150, 4], [-20, 4], [-4, 0], [0, 0], [0, S - 0.6], [0.9, S - 2.4], [1.3, S - 5.5], [2, BED], [2, -80], [-150, -80]),
+      outline([2, BED], ...rock(28, S, BED), ...rock(56, S, BED), [82, BED], [82, -80], [2, -80]),
+      outline([84, 0], [240, 0], [240, -80], [82, -80], [82, BED], [82.6, S - 5.2], [83.2, S - 2.2], [84, S - 0.6]),
     ],
     course: [
       [-150, 4],
@@ -81,17 +87,20 @@ function lePontDePierre(): LevelDef {
     vehicles: [cart(-24, 100), wagon(-36, 91)],
     bounds: { ...bounds, maxX: 200 },
     view: viewBox(-30, 98, -14.5, 12),
-    water: { level: -10, waveAmp: 0.05, waveLength: 9, wavePeriod: 3.4 },
+    water: { level: -9, waveAmp: 0.05, waveLength: 9, wavePeriod: 3.4 },
     axis: 42,
     materials: ['road', 'stone', 'ashlar'],
     budget: 37500,
-    expertBudget: 33400,
+    expertBudget: 32000,
     hints: [
-      'Trace la route d’une rive à l’autre. Puis, avec la pierre, un trait depuis le pied de la falaise jusqu’à un point sous la route, à mi-chemin du premier rocher : une demi-voûte se dessine toute seule. Un second trait, de ce sommet au rocher, la referme. Trois voûtes, et des poteaux de pierre pour porter la route.',
+      'Trace la route d’une rive à l’autre. Puis, avec la pierre, un trait depuis le pied de la falaise jusqu’à un point situé 1 m sous la route, à mi-chemin du premier rocher : une demi-voûte se dessine toute seule. Un second trait, de ce sommet au rocher, la referme. Trois voûtes ainsi ; puis, sous chaque joint de la route, un poteau de pierre posé sur la voûte.',
       'Une voûte mince tient debout toute seule, mais elle s’ouvre comme une charnière dès qu’une charge roule dessus, sans qu’aucune pierre ne casse. Pendant l’essai, la vue « Efforts » trace en blanc le chemin de la poussée : tant qu’il reste dans la pierre, le joint tient. Les blocs, deux fois plus épais, lui laissent deux fois plus de place.',
       'Trois voûtes en blocs, de 28 m chacune : du pied de chaque falaise et de chaque rocher, 8 m sous la route, jusqu’à un sommet à 1 m sous la route, au milieu de la travée. Puis un poteau de pierre simple tous les 2 m, de la voûte à la route, et une colonne au-dessus de chaque rocher.',
     ],
     solution: b.build(),
+    failTips: {
+      bending: 'Chaque joint de la route demande un appui : un poteau de pierre tous les 2 m, posé sur la voûte ou sur le rocher. Sans lui, le tablier plie sous le chariot, et casse.',
+    },
     theme: 'quarry',
     ...sky.clear(),
   };

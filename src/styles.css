@@ -2576,6 +2576,11 @@ dd.with-icon {
   }
 }
 
+/* The builders in stone: limestone. */
+.theme-quarry {
+  --world: #9c7a3c;
+}
+
 .swatch-stone {
   height: 0.62rem;
   border-radius: 0.12rem;

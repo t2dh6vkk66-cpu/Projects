@@ -129,13 +129,12 @@ export function openedSentence(place: JointPlace): string {
 
 /** What to try after a work of stone has folded at a joint, in the terms of what the level offers. */
 export function openedTip(place: JointPlace, mat: MaterialId, level: { materials: MaterialId[] }): string {
-  const thicker = mat === 'stone' && level.materials.includes('ashlar');
   if (place === 'column' || place === 'foot') {
-    return `Un pilier de pierre ne tient debout que par son poids. Équilibre ce qui le pousse : une voûte de chaque côté, de même portée et de même hauteur${thicker ? ' ; ou bâtis-le en blocs, deux fois plus épais' : ''}.`;
+    return 'Un pilier de pierre ne tient debout que par son poids. Équilibre ce qui le pousse : une voûte de chaque côté, de même portée et de même hauteur.';
   }
   const line = 'Pendant l’essai, la vue « Efforts » trace en blanc le chemin de la poussée : il doit rester dans la pierre.';
-  if (thicker) return `Donne de l’épaisseur à la voûte : les blocs, deux fois plus épais, laissent deux fois plus de place à la poussée. ${line}`;
-  return `Rapproche la voûte du chemin que prend la poussée : moins haute pour la même portée, ou mieux chargée, avec un poteau sous chaque joint de la route. ${line}`;
+  if (mat === 'stone' && level.materials.includes('ashlar')) return `Donne de l’épaisseur à la voûte : les blocs, deux fois plus épais, laissent deux fois plus de place à la poussée. ${line}`;
+  return `Donne moins de hauteur à la voûte pour la même portée : plus plate, elle pousse plus fort, et ses joints en tiennent mieux. ${line}`;
 }
 
 /** The same sentence for a piece that gave way to a boulder: the blow is named first. */
@@ -175,6 +174,7 @@ export function breakTip(mode: BreakMode, broken: MaterialId, level: { materials
   }
   const helps: string[] = [];
   if (bars) helps.push('une barre');
+  if (has('stone') || has('ashlar')) helps.push('un poteau de pierre');
   if (has('cable')) helps.push('un câble');
   if (level.floats) helps.push('un flotteur');
   if (!helps.length) return 'Le tablier ne se soutient pas tout seul : fais-le passer au plus court, d’un ancrage à l’autre.';

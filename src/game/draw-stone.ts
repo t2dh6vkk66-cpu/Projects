@@ -181,11 +181,18 @@ const upright = (dx: number, dy: number): boolean => Math.abs(dx) < 0.3 * Math.a
 function tint(fill: string, i: number): string {
   const shade = SHADES[(i * 7 + (i >> 2)) % SHADES.length];
   if (shade === 0) return fill;
-  const n = parseInt(fill.slice(1), 16);
-  const c = (v: number) => Math.max(0, Math.min(255, Math.round(v + shade)));
-  return `rgb(${c(n >> 16)}, ${c((n >> 8) & 255)}, ${c(n & 255)})`;
+  const key = fill + shade;
+  let made = tints.get(key);
+  if (!made) {
+    const n = parseInt(fill.slice(1), 16);
+    const c = (v: number) => Math.max(0, Math.min(255, Math.round(v + shade)));
+    made = `rgb(${c(n >> 16)}, ${c((n >> 8) & 255)}, ${c(n & 255)})`;
+    tints.set(key, made);
+  }
+  return made;
 }
 const SHADES = [0, -7, 5, -3, 8, 0, -10, 3];
+const tints = new Map<string, string>();
 
 /** The joints of a design where only stones meet: a small mark is enough, the cut of the blocks shows them. */
 export function stoneJoints(members: readonly DesignMember[]): Set<string> {
