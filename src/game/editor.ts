@@ -504,4 +504,34 @@ export class EditorModel {
   floatCost(): number {
     return FLOAT_COST;
   }
+
+  /**
+   * Attaches a float to each of these joints, or takes theirs away, as one undoable step: a row
+   * of floats laid in one stroke. All of them or none: returns false, with the bridge as it was,
+   * if one of the joints cannot carry a float or the site refuses one.
+   */
+  setFloats(joints: Vec2[], on = true): boolean {
+    const was = this.snapshot();
+    const undo = this.undoStack.slice();
+    const redo = this.redoStack.slice();
+    let changed = false;
+    for (const j of joints) {
+      if (this.hasFloat(j.x, j.y) === on) continue;
+      if (!this.toggleFloat(j.x, j.y)) {
+        // Back to the bridge as it was before the first of them, and to what could be undone and redone then.
+        if (changed) this.restore(was);
+        this.undoStack = undo;
+        this.redoStack = redo;
+        return false;
+      }
+      changed = true;
+    }
+    if (changed) {
+      // Each float was remembered as a step of its own: the row is one step.
+      this.undoStack = undo;
+      this.undoStack.push(was);
+      if (this.undoStack.length > 120) this.undoStack.shift();
+    }
+    return true;
+  }
 }

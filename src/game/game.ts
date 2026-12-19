@@ -23,6 +23,8 @@ import { Siege } from './siege';
 import { THEMES, type LoadView } from './themes';
 import { WeatherFx } from './weather-fx';
 import { weatherLook, type WeatherLook } from './weather-look';
+import { BuildAids } from './tools-touch';
+import type { SeriesPlan } from './tools-series';
 
 export type Tool = 'build' | 'erase' | 'move';
 export type Pick = MaterialId | 'float';
@@ -101,6 +103,8 @@ export class Game {
   readonly speed = signal(1);
   readonly paused = signal(false);
   readonly symmetry = signal(false);
+  /** The aids to building a long bridge: the Série tool, rows of floats, the sweep of the eraser (see `tools-touch.ts`). */
+  readonly aids = new BuildAids();
   readonly ghost = signal(false);
   readonly outcome = signal<Outcome | null>(null);
   readonly probe = signal<Probe | null>(null);
@@ -575,6 +579,9 @@ export class Game {
     this.follow = null;
     this.camera.hold();
     if (this.pointers.size === 2) {
+      // A second finger: the first was not erasing after all, and its stroke leaves nothing to undo.
+      if (this.gesture?.kind === 'erase' && !this.gesture.changed) this.editor.cancelStroke();
+      this.aids.eraser.cancel();
       const [a, b] = [...this.pointers.values()];
       this.gesture = { kind: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y), midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2 };
       return;
@@ -592,7 +599,7 @@ export class Game {
     if (tool === 'erase') {
       this.editor.beginStroke();
       this.gesture = { kind: 'erase', changed: false };
-      this.eraseAt(wx, wy, reach);
+      this.aids.eraser.begin(p.x, p.y);
       return;
     }
     const node = this.editor.nodeNear(wx, wy, reach);
@@ -651,7 +658,7 @@ export class Game {
       if (Math.hypot(p.x - g.x, p.y - g.y) > 8) g.moved = true;
       if (g.moved) this.updateDraw(g, wx, wy, this.reach(e.pointerType));
     } else if (g.kind === 'erase') {
-      this.eraseAt(wx, wy, this.reach(e.pointerType) * 0.8);
+      for (const q of this.aids.eraser.sweep(p.x, p.y)) this.eraseAt(this.camera.wx(q.x), this.camera.wy(q.y), this.reach(e.pointerType) * 0.8);
     } else if (g.kind === 'move') {
       const tx = Math.round(wx);
       const ty = Math.round(wy);
@@ -659,6 +666,8 @@ export class Game {
         g.to = { x: tx, y: ty };
         g.issue = this.editor.canMove(g.from.x, g.from.y, tx, ty);
       }
+    } else if (g.kind === 'float') {
+      this.aids.floats(g, this.editor, g, wx, this.symmetry.value ? this.level.axis : undefined);
     }
   };
 
@@ -676,6 +685,7 @@ export class Game {
     this.gesture = null;
     if (e.type === 'pointercancel') {
       if (g.kind === 'erase' && !g.changed) this.editor.cancelStroke();
+      this.aids.eraser.cancel();
       return;
     }
     if (g.kind === 'pan') {
@@ -695,6 +705,11 @@ export class Game {
         this.say(this.refused(g.plan.issue, false, g.plan.refusal));
       }
     } else if (g.kind === 'erase') {
+      // A touch takes the piece under the finger as it lifts; a sweep too quick to have been believed is gone over now.
+      const last = this.aids.eraser.end();
+      this.gesture = g;
+      for (const q of last.points) this.eraseAt(this.camera.wx(q.x), this.camera.wy(q.y), this.reach(info.type) * (last.tap ? 1 : 0.8));
+      this.gesture = null;
       if (!g.changed) this.editor.cancelStroke();
       this.afterEdit();
     } else if (g.kind === 'move') {
@@ -711,7 +726,7 @@ export class Game {
         this.afterEdit();
       }
     } else if (g.kind === 'float') {
-      if (this.editor.toggleFloat(g.x, g.y)) {
+      if (this.aids.dropFloats(g, this.editor, g, this.symmetry.value ? this.level.axis : undefined) ?? this.editor.toggleFloat(g.x, g.y)) {
         sfx.place('road');
         this.afterEdit();
       } else {
@@ -735,6 +750,16 @@ export class Game {
   private clampCamera(): void {
     const v = this.level.view;
     this.camera.clamp({ minX: v.minX - 4, maxX: v.maxX + 4, minY: v.minY - 4, maxY: v.maxY + 4 });
+  }
+
+  /** A stroke that reaches the edge of the screen takes the view with it: a long deck is drawn in one go (see `BuildAids.drift`). */
+  private driftWithStroke(dt: number): void {
+    const g = this.gesture;
+    const drawing = this.mode.value === 'build' && !!g && ((g.kind === 'draw' && g.moved) || g.kind === 'move' || (g.kind === 'erase' && this.aids.eraser.sweeping) || (g.kind === 'float' && this.aids.row(g).length > 0));
+    const moved = this.aids.drift(dt, drawing, this.pointers, this.camera, this.insets, this.canvas);
+    if (!moved) return;
+    this.clampCamera();
+    this.onMove(moved);
   }
 
   private eraseAt(wx: number, wy: number, reach: number): void {
@@ -781,6 +806,15 @@ export class Game {
 
   private updateDraw(g: Extract<Gesture, { kind: 'draw' }>, wx: number, wy: number, reach: number): void {
     const mat = this.pick.value as MaterialId;
+    // With the Série tool on, a stroke that runs along a deck is a series; any other is drawn as usual.
+    const series = this.aids.stroke(g, this.editor, mat, g.from, wx, wy, reach, this.camera.scale, this.symmetry.value ? this.level.axis : undefined);
+    if (series) {
+      g.plan = series.plan;
+      g.mirror = series.mirror;
+      g.leashed = series.plan.leashed;
+      return;
+    }
+    if (g.plan && 'series' in g.plan) g.plan = null;
     const snap = this.editor.nodeNear(wx, wy, Math.min(0.7, reach));
     const tx = snap ? snap.x : Math.round(wx);
     const ty = snap ? snap.y : Math.round(wy);
@@ -865,6 +899,7 @@ export class Game {
     this.tick++;
     this.sync();
     this.camera.update(dt);
+    this.driftWithStroke(dt);
     let lived = dt;
     if (this.mode.value === 'sim' && this.world) {
       lived = this.stepSim(dt);
@@ -1436,7 +1471,8 @@ export class Game {
 
   private drawGrid(ctx: CanvasRenderingContext2D): void {
     const cam = this.camera;
-    const g = this.gesture;
+    // A series goes as far as the deck does: the circle of what one piece reaches says nothing of it.
+    const g = this.gesture?.kind === 'draw' && this.gesture.plan && 'series' in this.gesture.plan ? null : this.gesture;
     const pts = this.gridPoints;
     const r = Math.max(1.1, Math.min(2.4, cam.scale * 0.055));
     ctx.fillStyle = this.scenery.theme.stars ? 'rgba(255, 255, 255, 0.34)' : 'rgba(20, 40, 70, 0.3)';
@@ -1694,6 +1730,9 @@ export class Game {
         ctx.setLineDash([]);
       } else drawPlan(plan);
       if (g.mirror) drawPlan(g.mirror);
+      // What stops a series short of the finger is shown with it, in the colour of what cannot be built.
+      const blocked = plan.ok ? (plan as SeriesPlan).blocked : undefined;
+      if (blocked) drawPlan({ ...plan, parts: blocked, ok: false });
       const tx = cam.sx(plan.x2);
       const ty = cam.sy(plan.y2);
       ctx.strokeStyle = plan.ok ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 90, 79, 0.95)';
@@ -1728,6 +1767,14 @@ export class Game {
       if (g.issue) this.pill(ctx, this.refused(g.issue, true), cam.sx(g.to.x), cam.sy(g.to.y) - Math.max(46, s * 0.9), 'rgba(220, 50, 40, 0.95)', '#fff', 14);
     } else if (g.kind === 'float') {
       drawFloat(ctx, s, cam.sx(g.x), cam.sy(g.y), 0.5);
+      const row = this.aids.row(g);
+      for (const f of row) drawFloat(ctx, s, cam.sx(f.x), cam.sy(f.y), 0.5);
+      if (row.length) {
+        const cost = row.length * this.editor.floatCost();
+        const last = this.aids.rowEnd(g) ?? g;
+        const over = !this.level.sandbox && this.editor.cost + cost > this.level.budget;
+        this.pill(ctx, `${row.length} flotteur${row.length > 1 ? 's' : ''} · +${cost} €`, cam.sx(last.x), cam.sy(last.y) - Math.max(46, s * 0.9), over ? 'rgba(220, 50, 40, 0.95)' : 'rgba(22, 28, 40, 0.9)', '#fff', 14);
+      }
     }
   }
 

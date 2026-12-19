@@ -56,6 +56,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   - une sonde : on touche une barre pour lire son effort en kilonewtons et sa charge en pour cent ;
   - ralenti, pause, accéléré.
 - Pendant la construction : gomme, déplacement des joints, miroir, annuler / rétablir, tronçonnage automatique des longues barres.
+- **L’outil « Série »**, à côté du miroir, pour les grands ouvrages : un seul glissement du doigt pose tout un treillis le long d’un tablier, une suspente sous chaque joint d’un câble porteur, un éventail de haubans depuis un anneau, ou répète de joint en joint le câble qu’on vient de poser à la main. Le pont suspendu de 100 m demande 4 traits au lieu de 65. Si le chantier rationne un matériau et que le trait en demande trop, rien n’est posé et le chantier dit combien il en faudrait.
 
 ## L’application iPad et iPhone
 
