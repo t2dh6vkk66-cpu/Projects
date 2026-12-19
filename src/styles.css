@@ -2575,3 +2575,34 @@ dd.with-icon {
     transition-duration: 0.01ms !important;
   }
 }
+
+.swatch-stone {
+  height: 0.62rem;
+  border-radius: 0.12rem;
+  background: repeating-linear-gradient(90deg, #d8c9a8 0 0.62rem, #8c7c5e 0.62rem 0.7rem);
+  box-shadow: 0 0 0 0.09rem #8c7c5e;
+}
+
+.swatch-ashlar {
+  height: 0.94rem;
+  border-radius: 0.12rem;
+  margin: 0.1rem 0 0.03rem;
+  background: repeating-linear-gradient(90deg, #cbb892 0 0.95rem, #7d6c4e 0.95rem 1.05rem);
+  box-shadow: 0 0 0 0.09rem #7d6c4e;
+}
+
+/* The line of thrust, in the legend of the efforts: white, ringed with ink, as on the stones. */
+.legend i.p {
+  height: 0.2rem;
+  background: #fff;
+  box-shadow: 0 0 0 0.1rem rgba(20, 24, 36, 0.75);
+}
+
+@container (max-width: 59.5rem) {
+  .legend.kinds.four {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 0.7rem;
+    align-content: center;
+  }
+}

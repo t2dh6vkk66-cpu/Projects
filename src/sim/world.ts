@@ -1638,6 +1638,7 @@ export class World {
       if (u > out[bm2[b]]) out[bm2[b]] = u;
       if (u > most) most = u;
     }
+    if (this.masonry) most = Math.max(most, this.masonry.loads(out));
     return most;
   }
 

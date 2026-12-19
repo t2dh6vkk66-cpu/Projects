@@ -1,3 +1,4 @@
+import { archLine } from './arch';
 import { FLOAT_COST, MATERIALS, type MaterialId } from './materials';
 import type { Design, DesignMember, Vec2 } from './types';
 
@@ -51,6 +52,8 @@ export function splitLine(
   const length = Math.hypot(dx, dy);
   if (length === 0) return null;
   const max = MATERIALS[mat].maxLength;
+  // Stone laid along a slope, for longer than one block, is half an arch: see `archLine`.
+  if (MATERIALS[mat].pressOnly && dx !== 0 && dy !== 0 && length > max) return archLine(mat, x1, y1, x2, y2);
   if (Number.isInteger(x1) && Number.isInteger(y1) && Number.isInteger(x2) && Number.isInteger(y2)) {
     const g = gcd(dx, dy);
     const sx = dx / g;
@@ -70,7 +73,8 @@ export function splitLine(
   }
   // One end is off the grid, or the grid has no step short enough in this direction.
   if (length <= max) return [{ x1, y1, x2, y2, mat }];
-  if (!MATERIALS[mat].deck) return null;
+  // A course of stone, like a deck, is cut into equal blocks wherever it starts: a post stands on a joint of an arch, which is off the grid.
+  if (!MATERIALS[mat].deck && !MATERIALS[mat].pressOnly) return null;
   let pieces = Math.ceil(length / max - 1e-9);
   // Two metres of ground per piece, as on the flat, wherever the slope leaves them short enough.
   const flat = Math.abs(dx) / 2;

@@ -3,7 +3,8 @@ import type { Bounds, BreakMode, Design, LevelSim, Vec2 } from '../sim/types';
 import { VEHICLE_SPECS } from '../sim/vehicles';
 import type { WeatherKind } from './weather';
 
-export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon' | 'city' | 'citynight' | 'castle' | 'castledusk';
+export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon' | 'city' | 'citynight' | 'castle' | 'castledusk'
+  | 'quarry';
 
 /** How a piece of ground is drawn: bare earth under its turf, or the dressed stone of a quay, a wall, a pier. */
 export type GroundStyle = 'earth' | 'masonry';
@@ -66,9 +67,10 @@ export interface LevelDef extends LevelSim {
   /**
    * Advice shown after a failure, when the level calls for something more specific than the general
    * rule: by the way the first piece gave way, or `blow` when it gave way to a boulder, or `struck`
-   * when a boulder hit the convoy itself.
+   * when a boulder hit the convoy itself, or `opened` when a work of stone folded at a joint with
+   * nothing broken.
    */
-  failTips?: Partial<Record<BreakMode | 'blow' | 'struck', string>>;
+  failTips?: Partial<Record<BreakMode | 'blow' | 'struck' | 'opened', string>>;
   /** The siege engines whose throws are the level's `attacks`: each boulder leaves from the sling of one of them. */
   catapults?: Catapult[];
   /** Abscissa of the level's axis of symmetry, when it has one: enables mirrored building. */

@@ -1,4 +1,5 @@
 import type { MaterialId } from '../sim/materials';
+import type { JointPlace } from '../game/stone-report';
 import type { BreakMode, FailReason } from '../sim/types';
 
 /** A plain no-break space: the game's typeface has no narrow one. */
@@ -38,7 +39,7 @@ export const MATERIAL_NAMES: Record<MaterialId, string> = {
   steel: 'Acier',
   cable: 'Câble',
   stone: 'Pierre',
-  ashlar: 'Gros blocs',
+  ashlar: 'Blocs',
 };
 
 /** "une barre de bois", "un câble"… for sentences about a member. */
@@ -56,8 +57,8 @@ export const MATERIAL_BLURB: Record<MaterialId, string> = {
   wood: 'Léger et bon marché. Parfait pour les barres courtes : au-delà de 2 m, il flambe vite en compression.',
   steel: 'Cinq fois plus résistant que le bois, mais trois fois plus lourd et plus cher. Garde toute sa force jusqu’à 3 m.',
   cable: 'Très résistant pour son poids, et il peut être long. Mais il ne sait que tirer : poussé, il se détend.',
-  stone: 'Elle supporte un poids énorme, pèse très lourd et coûte peu, en blocs courts. Mais elle ne sait que pousser : tirée, elle ne tient rien, le joint s’ouvre.',
-  ashlar: 'De la pierre en blocs deux fois plus épais. Un joint entre deux gros blocs résiste bien mieux avant de s’ouvrir ; mais l’ouvrage pèse le double, et pousse d’autant plus fort sur ses appuis.',
+  stone: 'Elle supporte un poids énorme, pèse lourd et coûte peu. Mais elle ne sait que pousser : tirée, elle ne tient rien, le joint s’ouvre. Elle se pose pierre par pierre, d’un mètre et demi au plus.',
+  ashlar: 'De gros blocs de pierre, deux fois plus épais. Un joint entre deux blocs résiste bien mieux avant de s’ouvrir ; mais l’ouvrage pèse le double, et pousse d’autant plus fort sur ses appuis.',
 };
 
 export const FAIL_TITLES: Record<FailReason, string> = {
@@ -108,6 +109,33 @@ export function breakSentence(mode: BreakMode, mat: MaterialId, length: number, 
 
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const JOINT_WHERE: Record<JointPlace, string> = {
+  crown: 'près de son sommet',
+  haunch: 'à mi-pente',
+  springing: 'à sa naissance, contre le rocher',
+  column: 'à mi-hauteur',
+  foot: 'à son pied',
+};
+
+/** A sentence explaining how a work of stone came down with nothing broken: it folded at a joint. */
+export function openedSentence(place: JointPlace): string {
+  if (place === 'column' || place === 'foot') {
+    return `Aucune pierre n’a été écrasée : le pilier a basculé, en s’ouvrant comme une charnière ${JOINT_WHERE[place]}. Son poids ne suffisait plus à retenir ce qui le poussait de côté.`;
+  }
+  return `Aucune pierre n’a été écrasée : la voûte s’est ouverte comme une charnière, ${JOINT_WHERE[place]}. La poussée ne passait plus dans l’épaisseur de la pierre ; le joint a bâillé, et la voûte s’est pliée.`;
+}
+
+/** What to try after a work of stone has folded at a joint, in the terms of what the level offers. */
+export function openedTip(place: JointPlace, mat: MaterialId, level: { materials: MaterialId[] }): string {
+  const thicker = mat === 'stone' && level.materials.includes('ashlar');
+  if (place === 'column' || place === 'foot') {
+    return `Un pilier de pierre ne tient debout que par son poids. Équilibre ce qui le pousse : une voûte de chaque côté, de même portée et de même hauteur${thicker ? ' ; ou bâtis-le en blocs, deux fois plus épais' : ''}.`;
+  }
+  const line = 'Pendant l’essai, la vue « Efforts » trace en blanc le chemin de la poussée : il doit rester dans la pierre.';
+  if (thicker) return `Donne de l’épaisseur à la voûte : les blocs, deux fois plus épais, laissent deux fois plus de place à la poussée. ${line}`;
+  return `Rapproche la voûte du chemin que prend la poussée : moins haute pour la même portée, ou mieux chargée, avec un poteau sous chaque joint de la route. ${line}`;
 }
 
 /** The same sentence for a piece that gave way to a boulder: the blow is named first. */

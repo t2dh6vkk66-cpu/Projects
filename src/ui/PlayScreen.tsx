@@ -24,6 +24,8 @@ import {
   boulders,
   breakSentence,
   breakTip,
+  openedSentence,
+  openedTip,
   euros,
   length,
   kilonewtons,
@@ -442,6 +444,8 @@ function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement |
     game.view.value = view === wanted ? 'off' : wanted;
     updateSettings({ loadView: game.view.value });
   };
+  // Where there is stone, the view of the efforts also draws the line its thrust follows.
+  const masonry = game.level.materials.some((m) => MATERIALS[m].pressOnly);
   return (
     <footer class="hud-bottom sim" ref={barRef}>
       <button class="btn-edit" onClick={() => game.stopTest()} aria-label="Modifier le pont">
@@ -482,7 +486,7 @@ function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement |
       </div>
       {view === 'load' && <LoadLegend game={game} />}
       {view === 'kind' && (
-        <div class="legend kinds" aria-hidden="true">
+        <div class={'legend kinds' + (masonry ? ' four' : '')} aria-hidden="true">
           <span>
             <i class="t" />
             Traction
@@ -495,6 +499,12 @@ function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement |
             <i class="f" />
             Flexion
           </span>
+          {masonry && (
+            <span>
+              <i class="p" />
+              Poussée
+            </span>
+          )}
         </div>
       )}
     </footer>
@@ -523,9 +533,11 @@ function ProbeChip({ game }: { game: Game }) {
   const probe = game.probe.value;
   if (!probe) return null;
   const live = probe.force !== undefined;
-  const util = Math.max(probe.util ?? 0, probe.bending ?? 0);
+  const util = Math.max(probe.util ?? 0, probe.bending ?? 0, probe.joint ?? 0);
   const bending = (probe.bending ?? 0) > (probe.util ?? 0);
-  const kind = bending ? 'Flexion' : (probe.force ?? 0) >= 0 ? 'Traction' : 'Compression';
+  // A stone is seldom near crushing: what its gauge shows is how near its joints are to opening.
+  const joint = (probe.joint ?? 0) > (probe.util ?? 0);
+  const kind = bending ? 'Flexion' : joint ? 'Joint' : (probe.force ?? 0) >= 0 ? 'Traction' : 'Compression';
   return (
     <div class="probe">
       <div class="probe-head">
@@ -541,7 +553,7 @@ function ProbeChip({ game }: { game: Game }) {
       </div>
       {live ? (
         <div class="probe-live">
-          <span class={'tag ' + (bending ? 'f' : (probe.force ?? 0) >= 0 ? 't' : 'c')}>{kind}</span>
+          <span class={'tag ' + (bending || joint ? 'f' : (probe.force ?? 0) >= 0 ? 't' : 'c')}>{kind}</span>
           {!bending && <b>{kilonewtons(probe.force ?? 0)}</b>}
           <div class="meter">
             <i style={{ width: Math.min(100, util * 100) + '%', background: loadColor(util) }} />
@@ -551,7 +563,7 @@ function ProbeChip({ game }: { game: Game }) {
       ) : (
         <div class="probe-caps">
           <span>
-            <i class="dot t" /> Traction max {kilonewtons(probe.tensionMax)}
+            <i class="dot t" /> Traction max {probe.tensionMax > 0 ? kilonewtons(probe.tensionMax) : 'aucune'}
           </span>
           <span>
             <i class="dot c" /> Compression max {probe.compressionMax > 0 ? kilonewtons(probe.compressionMax) : 'aucune'}
@@ -792,7 +804,7 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
     );
   }
   const mat = MATERIALS[pick as MaterialId];
-  const lengths = pick === 'road' ? [2] : pick === 'cable' ? [] : pick === 'wood' ? [2, 3, 4] : [3, 4, 5];
+  const lengths = pick === 'road' ? [2] : pick === 'cable' || mat.pressOnly ? [] : pick === 'wood' ? [2, 3, 4] : [3, 4, 5];
   return (
     <Sheet class="small" onClose={onClose}>
       {(close) => (
@@ -811,13 +823,25 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
               <dd>{mat.density} kg par mètre</dd>
             </div>
             <div>
-              <dt>Longueur maximale</dt>
-              <dd>{length(mat.maxLength)}</dd>
+              <dt>{mat.pressOnly ? 'Longueur d’un bloc' : 'Longueur maximale'}</dt>
+              <dd>{mat.pressOnly ? 'jusqu’à ' + length(mat.maxLength) : length(mat.maxLength)}</dd>
             </div>
+            {mat.pressOnly && (
+              <div>
+                <dt>Épaisseur du joint</dt>
+                <dd>{length(mat.depth ?? 0)}</dd>
+              </div>
+            )}
             <div>
               <dt>Résistance en traction</dt>
-              <dd>{kilonewtons(mat.tensionMax)}</dd>
+              <dd>{mat.tensionMax > 0 ? kilonewtons(mat.tensionMax) : 'aucune'}</dd>
             </div>
+            {mat.pressOnly && (
+              <div>
+                <dt>Écrasement</dt>
+                <dd>{kilonewtons(mat.crushMax)}</dd>
+              </div>
+            )}
             {lengths.map((l) => (
               <div key={l}>
                 <dt>Compression, barre de {l} m</dt>
@@ -1020,13 +1044,20 @@ function ResultPanel({
         <button class="sheet-close" onClick={after(onDismiss)} aria-label="Regarder le pont">
           <IconClose />
         </button>
-        <h2>{outcome.firstBreak ? FAIL_TITLES[reason] : reason === 'fall' ? 'Dans le vide !' : FAIL_TITLES[reason]}</h2>
+        <h2>{outcome.firstBreak || outcome.opened ? FAIL_TITLES[reason] : reason === 'fall' ? 'Dans le vide !' : FAIL_TITLES[reason]}</h2>
         <p>{FAIL_TEXT[reason]}</p>
         {reason === 'struck' ? (
           <div class="diagnosis">
             <b>Pourquoi ?</b>
             <p>{STRUCK_WHY}</p>
             <p class="tip">{level.failTips?.struck ?? STRUCK_TIP}</p>
+          </div>
+        ) : outcome.opened ? (
+          <div class="diagnosis">
+            <b>Pourquoi ?</b>
+            <p>{openedSentence(outcome.opened.place)}</p>
+            <p class="tip">{level.failTips?.opened ?? openedTip(outcome.opened.place, outcome.opened.mat, level)}</p>
+            <p class="muted">Le joint qui s’est ouvert le premier clignote en rouge sur ton plan.</p>
           </div>
         ) : outcome.firstBreak?.blow ? (
           <div class="diagnosis">

@@ -2,6 +2,7 @@ import { FLOAT_DROP, FLOAT_RADIUS, MATERIAL_LIST, type MaterialId } from '../sim
 import type { DesignMember, Vec2 } from '../sim/types';
 import { F_DEBRIS, F_DECK, F_LOCKED, F_TENSION_ONLY, type World } from '../sim/world';
 import type { Camera } from './camera';
+import { drawStoneDesign, drawStoneJoint, drawStoneWorld, stoneJoints, stoneOnlyNodes } from './draw-stone';
 import { LOAD_CRITICAL, MATERIAL_STYLE, loadColor, stressColor, type LoadView } from './themes';
 
 const MATERIAL_IDS: MaterialId[] = ['road', 'wood', 'steel', 'cable'];
@@ -240,7 +241,8 @@ export function drawDesign(
     ctx.lineCap = 'round';
     for (const m of members) {
       ctx.strokeStyle = m.mat === 'cable' ? 'rgba(20, 30, 50, 0.75)' : m.mat === 'road' ? 'rgba(255, 255, 255, 0.95)' : m.mat === 'steel' ? 'rgba(190, 215, 245, 0.95)' : 'rgba(255, 214, 160, 0.95)';
-      ctx.lineWidth = Math.max(2, s * (m.mat === 'road' ? 0.16 : 0.1));
+      // A great block is told from a plain stone by the weight of its line.
+      ctx.lineWidth = Math.max(2, s * (m.mat === 'road' ? 0.16 : m.mat === 'ashlar' ? 0.3 : 0.1));
       line(ctx, cam.sx(m.x1), cam.sy(m.y1), cam.sx(m.x2), cam.sy(m.y2));
     }
     ctx.setLineDash([]);
@@ -249,6 +251,7 @@ export function drawDesign(
   const decks = new Set<string>();
   for (const m of members) if (m.mat === 'road') decks.add(m.x1 + ',' + m.y1 + ',' + m.x2 + ',' + m.y2).add(m.x2 + ',' + m.y2 + ',' + m.x1 + ',' + m.y1);
   for (const f of floats) drawFloat(ctx, s, cam.sx(f.x), cam.sy(f.y), options.alpha);
+  drawStoneDesign(ctx, cam, members, options);
   for (const mat of ['cable', 'wood', 'steel', 'road'] as MaterialId[]) {
     members.forEach((m, i) => {
       if (m.mat !== mat) return;
@@ -263,6 +266,7 @@ export function drawDesign(
   }
   const seen = new Set<string>();
   const isAnchor = new Set(anchors.map((a) => a.x + ',' + a.y));
+  const masonry = stoneJoints(members);
   for (const m of members) {
     for (const [x, y] of [
       [m.x1, m.y1],
@@ -271,7 +275,8 @@ export function drawDesign(
       const key = x + ',' + y;
       if (seen.has(key) || isAnchor.has(key)) continue;
       seen.add(key);
-      drawNode(ctx, s, cam.sx(x), cam.sy(y), false, options.alpha);
+      if (masonry.has(key)) drawStoneJoint(ctx, s, cam.sx(x), cam.sy(y), options.alpha);
+      else drawNode(ctx, s, cam.sx(x), cam.sy(y), false, options.alpha);
     }
   }
 }
@@ -314,6 +319,7 @@ export function drawWorld(
     if (!mBroken[m] && mFlags[m] & F_DECK && !(mFlags[m] & F_DEBRIS)) decks.add(slotKey(ma[m], mb[m]));
   }
 
+  drawStoneWorld(ctx, cam, world, view, loads, selected, gain, beat);
   for (let pass = 0; pass < 4; pass++) {
     const matIndex = pass === 0 ? 3 : pass === 1 ? 1 : pass === 2 ? 2 : 0;
     for (let m = 0; m < world.nMembers; m++) {
@@ -344,7 +350,9 @@ export function drawWorld(
       drawMember(ctx, s, MATERIAL_IDS[matIndex], cam.sx(x[a]), cam.sy(y[a]), cam.sx(x[b]), cam.sy(y[b]), look);
     }
   }
+  const masonry = world.masonry ? stoneOnlyNodes(world) : null;
   for (let i = 0; i < world.nNodes; i++) {
+    if (masonry?.[i]) continue;
     drawNode(ctx, s, cam.sx(x[i]), cam.sy(y[i]), world.fixed[i] === 1);
   }
 }

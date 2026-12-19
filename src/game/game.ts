@@ -18,6 +18,7 @@ import { Effects } from './effects';
 import { governor } from './governor';
 import { Scenery } from './scenery';
 import { Siege } from './siege';
+import { drawOpenedMark, openedJoint, type OpenedJoint } from './stone-report';
 import { THEMES, type LoadView } from './themes';
 import { WeatherFx } from './weather-fx';
 import { weatherLook, type WeatherLook } from './weather-look';
@@ -40,6 +41,8 @@ export interface Outcome {
    * player, `blow` when it gave way to a boulder.
    */
   firstBreak: { mode: BreakMode; mat: MaterialId; length: number; force: number; capacity: number; old: boolean; blow: boolean } | null;
+  /** The joint of stone that folded like a hinge before anything broke: what the fall began with. */
+  opened: OpenedJoint | null;
 }
 
 /** What the HUD shows about a member the player tapped. */
@@ -53,6 +56,8 @@ export interface Probe {
   force?: number;
   util?: number;
   bending?: number;
+  /** For a stone: how near the joint of its that is nearest to opening is to it, 1 = at the edge. */
+  joint?: number;
   /** Index in the player's design while building. */
   index?: number;
   /** A piece of the bridge that was there before the player. */
@@ -147,6 +152,8 @@ export class Game {
   private selectedOld = -1;
   private selectedSim = -1;
   private weakest = -1;
+  /** The joint of stone the last fall began with, on the plan. */
+  private weakJoint: OpenedJoint | null = null;
   private seenVersion = -1;
   private gridPoints: number[] = [];
   private under: Uint8Array = new Uint8Array(0);
@@ -327,6 +334,7 @@ export class Game {
     this.load.value = { now: 0, peak: 0 };
     this.loadTick = 0;
     this.weakest = -1;
+    this.weakJoint = null;
     this.mode.value = 'sim';
     this.siege?.begin(this.world);
     this.landed = [];
@@ -457,6 +465,7 @@ export class Game {
     this.selectedOld = -1;
     this.probe.value = null;
     this.weakest = -1;
+    this.weakJoint = null;
     this.sync();
   }
 
@@ -1098,8 +1107,14 @@ export class Game {
     const crossed = success && !overBudget;
     const first = world.breaks[0];
     let firstBreak: Outcome['firstBreak'] = null;
+    const all: DesignMember[] = [...(this.level.preset ?? []), ...this.editor.members];
+    // A work of stone that came down by folding at a joint: that joint is what to show, not what broke after.
+    const opened = success ? null : openedJoint(world, all);
+    if (opened) {
+      this.weakest = -1;
+      this.weakJoint = opened;
+    }
     if (first) {
-      const all: DesignMember[] = [...(this.level.preset ?? []), ...this.editor.members];
       const m = all[first.source];
       const old = first.source < (this.level.preset?.length ?? 0);
       if (m) firstBreak = { mode: first.mode, mat: m.mat, length: Math.hypot(m.x2 - m.x1, m.y2 - m.y1), force: first.force, capacity: first.capacity, old, blow: first.blow };
@@ -1114,6 +1129,7 @@ export class Game {
       time: world.endTime,
       stars: { crossed, intact: crossed && world.breaks.length === 0, thrifty: crossed && !sandbox && cost <= this.level.expertBudget },
       firstBreak,
+      opened,
     };
   }
 
@@ -1157,6 +1173,7 @@ export class Game {
       force: world.mForce[m],
       util: world.mUtil[m],
       bending: mat.deck ? bending : undefined,
+      joint: mat.pressOnly ? world.masonry?.loadOf(m) : undefined,
     };
   }
 
@@ -1598,6 +1615,7 @@ export class Game {
   }
 
   private drawWeakest(ctx: CanvasRenderingContext2D): void {
+    if (this.weakJoint) drawOpenedMark(ctx, this.camera.sx(this.weakJoint.x), this.camera.sy(this.weakJoint.y), this.camera.scale, this.clock);
     // The first piece to give way: one of the level's own, or one of the player's.
     const own = this.level.preset ?? [];
     const m = this.weakest < own.length ? own[this.weakest] : this.editor.members[this.weakest - own.length];

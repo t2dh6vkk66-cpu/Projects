@@ -21,10 +21,31 @@ import { F_DEBRIS, F_PRESS_ONLY, type World } from './world';
  * turns freely while still holding the cap, and closes again the way it opened.
  */
 
+/** Two stones carry on through a joint when the cosine of the angle between them is below this: within 60° of a straight line. */
+const IN_LINE = -0.5;
 /** Damping of the rocking of a joint, as a share of critical. */
 const ROCKING = 0.2;
 /** A joint counts as open once it has turned this far beyond what the thrust holds, rad: a gap the eye can see. */
 export const OPEN_ANGLE = 0.012;
+/**
+ * And as a hinge once it has turned this far, rad. A joint may gape a little and close again as
+ * a cart goes by; one that has folded by several degrees belongs to a work that is coming down.
+ */
+export const HINGE_ANGLE = 0.08;
+/**
+ * When a work comes down, the joints that stand at least this wide open, rad, are part of the
+ * fall and not bystanders: a joint may rock open a degree under a cart and close again behind it.
+ */
+const CAUSE_ANGLE = 0.035;
+/**
+ * A joint that is hardly pressed holds hardly any moment, and the least sway takes its line of
+ * thrust to the edge: the top of a post, the head of a pier under the road. It may gape, and is
+ * drawn gaping, but that says little of how near the work is to falling. Its load is therefore
+ * counted as if it were pressed with at least this share of what crushes the stone.
+ */
+const IDLE_SHARE = 0.02;
+/** The load of a joint is smoothed over this long, as the force of every piece is, s. */
+const LOAD_TAU = 0.025;
 
 export class Masonry {
   /** Number of joints: stone to stone, and stone to anchor. */
@@ -48,9 +69,39 @@ export class Masonry {
   readonly open: Float64Array;
   /** The widest it has been open, rad. */
   readonly widest: Float64Array;
-  /** The first joint to open for good, and when: what a fall began with. -1 while none has. */
+  /**
+   * Where the line of thrust passes through the joint, from -1 to 1: 0 in the middle of the
+   * stone, 1 or -1 at one edge or the other (the side is that of the left-hand normal of the
+   * line from the stone before to the stone after). Its size is the load of the joint: at 1
+   * the joint holds all the moment its thrust allows, and is about to open.
+   */
+  readonly lean: Float64Array;
+  /** For each end of each member the world was built with (2·m for its first joint, 2·m + 1 for its second): the joint there, or -1. */
+  readonly jointAt: Int32Array;
+  private readonly alpha: number;
+  /** The first joint to open, and when. -1 while none has. */
   first = -1;
   firstTime = 0;
+  /**
+   * The joint a fall began with, -1 if none. It is named at the first instant a joint folds like
+   * a hinge or a piece of the bridge breaks, whichever comes first: of the joints that stand wide
+   * open at that instant, the one that has stood open the longest. A ring that folds under a cart
+   * takes the road down with it, and the road snaps: the ring is the cause, and is named. A bar
+   * that breaks over masonry at rest has no joint to blame: none is named.
+   *
+   * A ring that folds turns at its springings too, and often there first, where it is held the
+   * most firmly; but that is not where the eye should go. A joint between two stones is named in
+   * preference to the springing of a ring on the rock.
+   */
+  cause = -1;
+  causeTime = 0;
+  /** Whether that instant was a break rather than a fold. */
+  causeAtBreak = false;
+  private decided = false;
+  /** Since when each joint has stood open, s; 0 while it is closed. */
+  private readonly since: Float64Array;
+  /** The joints where a sloping stone springs from an anchor. */
+  private readonly springing: Uint8Array;
 
   private constructor(
     private readonly world: World,
@@ -72,6 +123,11 @@ export class Masonry {
     this.moment = new Float64Array(n);
     this.open = new Float64Array(n);
     this.widest = new Float64Array(n);
+    this.lean = new Float64Array(n);
+    this.since = new Float64Array(n);
+    this.springing = new Uint8Array(n);
+    this.alpha = 1 - Math.exp(-world.dt / LOAD_TAU);
+    this.jointAt = new Int32Array(2 * world.nMembers).fill(-1);
     const w = world;
     for (let b = 0; b < n; b++) {
       const m1 = joints[b * 5];
@@ -81,6 +137,8 @@ export class Masonry {
       const k = joints[b * 5 + 4];
       this.m1[b] = m1;
       this.m2[b] = m2;
+      if (m1 >= 0) this.jointAt[2 * m1 + (w.ma[m1] === j ? 0 : 1)] = b;
+      this.jointAt[2 * m2 + (w.ma[m2] === j ? 0 : 1)] = b;
       this.i[b] = i;
       this.j[b] = j;
       this.k[b] = k;
@@ -101,7 +159,10 @@ export class Masonry {
         const ax = w.x[i] - w.x[j];
         const ay = w.y[i] - w.y[j];
         this.rest[b] = Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
-      } else this.rest[b] = Math.atan2(by, bx);
+      } else {
+        this.rest[b] = Math.atan2(by, bx);
+        if (Math.abs(bx) >= 0.3 * Math.abs(by)) this.springing[b] = 1;
+      }
       const inertia = i < 0 ? w.mass[k] : w.fixed[j] ? Math.min(w.mass[i], w.mass[k]) : w.mass[j];
       this.damp[b] = w.conservative ? 0 : (2 * ROCKING * Math.sqrt(this.stiff[b] * inertia)) / (1 / l1 + 1 / l2);
     }
@@ -122,36 +183,36 @@ export class Masonry {
     if (!any) return null;
     const joints: number[] = [];
     const far = (m: number, j: number) => (w.ma[m] === j ? w.mb[m] : w.ma[m]);
+    const pairs: { cos: number; p: number; q: number }[] = [];
     for (let j = 0; j < w.nNodes; j++) {
       const list = at[j];
-      // Each stone carries on into the one that lies most nearly in line with it, if any does.
-      const taken = new Set<number>();
+      if (!list.length) continue;
+      if (w.fixed[j]) {
+        // On an anchor every stone bears on the rock over its whole depth, each for itself.
+        for (const m of list) joints.push(-1, m, -1, j, far(m, j));
+        continue;
+      }
+      // Elsewhere each stone carries on into the one that lies most nearly in line with it, if
+      // any does: the pairs that are most nearly in line are made first.
+      pairs.length = 0;
       for (let p = 0; p < list.length; p++) {
-        if (taken.has(p)) continue;
-        let best = -1;
-        let bestCos = -0.5;
         const i = far(list[p], j);
         const ax = w.x[i] - w.x[j];
         const ay = w.y[i] - w.y[j];
         for (let q = p + 1; q < list.length; q++) {
-          if (taken.has(q)) continue;
           const k = far(list[q], j);
           const bx = w.x[k] - w.x[j];
           const by = w.y[k] - w.y[j];
           const cos = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by));
-          if (cos < bestCos) {
-            bestCos = cos;
-            best = q;
-          }
+          if (cos < IN_LINE) pairs.push({ cos, p, q });
         }
-        if (best >= 0) {
-          taken.add(p).add(best);
-          joints.push(list[p], list[best], i, j, far(list[best], j));
-        } else if (w.fixed[j]) {
-          // A stone that ends on an anchor bears on it over its whole depth, as on its neighbour.
-          taken.add(p);
-          joints.push(-1, list[p], -1, j, i);
-        }
+      }
+      pairs.sort((a, b) => a.cos - b.cos || a.p - b.p || a.q - b.q);
+      const taken = new Set<number>();
+      for (const { p, q } of pairs) {
+        if (taken.has(p) || taken.has(q)) continue;
+        taken.add(p).add(q);
+        joints.push(list[p], list[q], far(list[p], j), j, far(list[q], j));
       }
     }
     return joints.length ? new Masonry(world, joints) : null;
@@ -161,6 +222,7 @@ export class Masonry {
   forces(): void {
     const w = this.world;
     const { x, y, vx, vy, fx, fy, mForce } = w;
+    let folded = false;
     for (let b = 0; b < this.n; b++) {
       if (!this.active[b]) continue;
       const j = this.j[b];
@@ -209,10 +271,21 @@ export class Masonry {
       this.open[b] = open;
       const wide = open < 0 ? -open : open;
       if (wide > this.widest[b]) this.widest[b] = wide;
-      if (this.first < 0 && wide > OPEN_ANGLE && w.time > 0) {
-        this.first = b;
-        this.firstTime = w.time;
-      }
+      // Its load: how far towards the edge the line of thrust has gone.
+      const most = this.half[b] * (squeeze > IDLE_SHARE ? thrust : IDLE_SHARE / this.invCrush[b]) * (squeeze < 1 ? 1 - squeeze : 0);
+      const lean = this.lean[b] + ((most > 0 ? held / most : 0) - this.lean[b]) * this.alpha;
+      this.lean[b] = lean;
+      const load = lean < 0 ? -lean : lean;
+      if (load > w.mPeak[this.m2[b]]) w.mPeak[this.m2[b]] = load;
+      if (m1 >= 0 && load > w.mPeak[m1]) w.mPeak[m1] = load;
+      if (wide > OPEN_ANGLE) {
+        if (this.since[b] === 0) this.since[b] = w.time > 0 ? w.time : 1e-9;
+        if (this.first < 0) {
+          this.first = b;
+          this.firstTime = w.time;
+        }
+        if (wide > HINGE_ANGLE) folded = true;
+      } else if (wide < 0.5 * OPEN_ANGLE) this.since[b] = 0;
       const fkx = -moment * gbx;
       const fky = -moment * gby;
       fx[k] += fkx;
@@ -229,11 +302,56 @@ export class Masonry {
         fy[j] -= fky;
       }
     }
+    if (!this.decided && (folded || w.breaks.length)) {
+      this.decided = true;
+      this.causeAtBreak = !folded;
+      this.causeTime = w.time;
+      for (let pass = 0; pass < 2 && this.cause < 0; pass++) {
+        let earliest = Infinity;
+        for (let b = 0; b < this.n; b++) {
+          if (pass === 0 && this.springing[b]) continue;
+          const wide = this.open[b] < 0 ? -this.open[b] : this.open[b];
+          if (this.active[b] && wide > CAUSE_ANGLE && this.since[b] > 0 && this.since[b] < earliest) {
+            earliest = this.since[b];
+            this.cause = b;
+          }
+        }
+      }
+    }
   }
 
   /** A stone has been crushed: the joints it made with its neighbours are no more. */
   released(m: number): void {
     for (let b = 0; b < this.n; b++) if (this.m1[b] === m || this.m2[b] === m) this.active[b] = 0;
+  }
+
+  /**
+   * Raises the load of each stone to that of its joints, where that is the greater: a stone is
+   * as near to giving way as the joint of its that is nearest to opening. Returns the greatest.
+   */
+  loads(out: Float64Array): number {
+    let most = 0;
+    for (let b = 0; b < this.n; b++) {
+      if (!this.active[b]) continue;
+      const load = this.lean[b] < 0 ? -this.lean[b] : this.lean[b];
+      if (load > out[this.m2[b]]) out[this.m2[b]] = load;
+      const m1 = this.m1[b];
+      if (m1 >= 0 && load > out[m1]) out[m1] = load;
+      if (load > most) most = load;
+    }
+    return most;
+  }
+
+  /** The load of a stone: that of the joint of its that is nearest to opening. */
+  loadOf(m: number): number {
+    let most = 0;
+    for (let end = 0; end < 2; end++) {
+      const b = 2 * m + end < this.jointAt.length ? this.jointAt[2 * m + end] : -1;
+      if (b < 0 || !this.active[b]) continue;
+      const load = this.lean[b] < 0 ? -this.lean[b] : this.lean[b];
+      if (load > most) most = load;
+    }
+    return most;
   }
 
   /** How many joints stand open at this instant. */
