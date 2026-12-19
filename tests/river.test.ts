@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { finishBackX, finishX, type LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
-import { CROSSING_ROAD, LAKE_ARMS, SWELL, SWELL_LAKE, pontoons, swellBridge } from '../src/data/levels-river';
+import { CHANNEL, CROSSING_ROAD, LAKE_ARMS, SWELL, SWELL_LAKE, channelTruss, pontoons, swellBridge } from '../src/data/levels-river';
 import { deckOnTruss } from '../src/data/trusses';
-import { Blueprint, designCost } from '../src/sim/design';
+import { Blueprint, designCost, memberLength } from '../src/sim/design';
 import { runDesign } from '../src/sim/run';
 import type { Design, DesignMember } from '../src/sim/types';
 import { FLOAT_DROP, FLOAT_RADIUS, FLOAT_WIDTH } from '../src/sim/materials';
@@ -285,6 +285,171 @@ describe('the swell: a floating bridge two waves long', () => {
     expect(designCost(thrifty)).toBeGreaterThan(lake.expertBudget * 0.92);
     expect(crossed(lake, thrifty)).toBeLessThan(0.8);
     expect(crossed(lake, swellBridge(16, 1))).toBe(Infinity);
+  });
+});
+
+describe('the channel: a truss over the deck', () => {
+  const site = level('le-chenal');
+  const d = site.solution;
+  const { from, to, deck } = CHANNEL;
+  const mid = (from + to) / 2;
+  const overChannel = (m: DesignMember) => Math.min(m.x1, m.x2) >= from;
+  /** What a piece of the channel span is. */
+  const kind = (m: DesignMember): 'deck' | 'chord' | 'post' | 'cable' => (m.mat === 'road' ? 'deck' : m.mat === 'cable' ? 'cable' : m.x1 === m.x2 ? 'post' : 'chord');
+  /** The reference ramp, with another truss over the channel. */
+  const withTruss = (steelPosts: number, crossed: number): Design => {
+    const b = new Blueprint(site.anchors);
+    for (const m of d.members) if (!overChannel(m)) b.add(m.mat, m.x1, m.y1, m.x2, m.y2);
+    channelTruss(b, steelPosts, crossed);
+    return b.build();
+  };
+  /** A crossing of a design, with the hardest pull and the hardest push each of its pieces has known, N. */
+  const efforts = (design: Design) => {
+    const world = new World(site, design);
+    const pull = design.members.map(() => 0);
+    const push = design.members.map(() => 0);
+    while (world.status === 'running' && world.time < 60) {
+      world.advance(0.01);
+      for (let m = 0; m < world.nMembers; m++) {
+        if (world.mFlags[m] & F_DEBRIS) continue;
+        const s = world.mSource[m];
+        pull[s] = Math.max(pull[s], world.mForce[m]);
+        push[s] = Math.max(push[s], -world.mForce[m]);
+      }
+    }
+    return { world, pull, push };
+  };
+
+  it('climbs six metres on a ramp of 24 m, then crosses 32 m in one span to the plateau, with nothing in the channel', () => {
+    const rampDeck = d.members.filter((m) => m.mat === 'road' && !overChannel(m));
+    expect(rampDeck.length).toBe(12);
+    rampDeck.forEach((m) => expect((m.y2 - m.y1) / (m.x2 - m.x1)).toBeCloseTo(1 / 4, 9));
+    const spanDeck = d.members.filter((m) => m.mat === 'road' && overChannel(m));
+    expect(spanDeck.length).toBe(16);
+    expect(spanDeck.every((m) => m.y1 === deck && m.y2 === deck)).toBe(true);
+    expect([from, to, deck]).toEqual([28, 60, 6]);
+    // The channel: from pier to cliff, from the river bed to just under the deck. Nothing of the bridge is in it.
+    const [zone] = site.noBuild!;
+    expect(zone.x1).toBeGreaterThan(from);
+    expect(zone.x1).toBeLessThan(from + 1);
+    expect(zone.x2).toBeGreaterThan(to - 1);
+    expect(zone.x2).toBeLessThan(to);
+    expect(zone.y2).toBeGreaterThan(deck - 0.6);
+    expect(zone.y2).toBeLessThan(deck);
+    for (const m of d.members) {
+      for (const t of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        const x = m.x1 + (m.x2 - m.x1) * t;
+        const y = m.y1 + (m.y2 - m.y1) * t;
+        expect(x > zone.x1 && x < zone.x2 && y > zone.y1 && y < zone.y2).toBe(false);
+      }
+    }
+    // Everything that carries the channel span stands on the deck, not under it.
+    for (const m of d.members) if (overChannel(m)) expect(Math.min(m.y1, m.y2)).toBeGreaterThanOrEqual(deck);
+    // The van ends six metres above where it set off.
+    const world = new World(site, d);
+    const van = world.vehicles[0];
+    const start = van.y;
+    while (world.status === 'running' && world.time < 60) world.advance(0.05);
+    expect(world.status).toBe('success');
+    expect(van.y - start).toBeGreaterThan(5.8);
+    expect(van.y - start).toBeLessThan(6.2);
+  });
+
+  it('works each material the way it likes: the top chord is only ever pushed, the cables only ever pulled, the posts pushed', () => {
+    const { world, pull, push } = efforts(d);
+    expect(world.status).toBe('success');
+    expect(world.breaks.length).toBe(0);
+    const of = (k: string) => d.members.map((m, i) => ({ m, i })).filter(({ m }) => overChannel(m) && kind(m) === k);
+    for (const { i } of of('chord')) expect(pull[i]).toBeLessThan(1000);
+    expect(Math.max(...of('chord').map(({ i }) => push[i]))).toBeGreaterThan(150e3);
+    for (const { i } of of('cable')) expect(push[i]).toBe(0);
+    expect(Math.max(...of('cable').map(({ i }) => pull[i]))).toBeGreaterThan(50e3);
+    // The deck is the bottom chord: pulled, hardest in the middle of the span.
+    const bottom = of('deck').sort((a, b) => pull[b.i] - pull[a.i])[0].m;
+    expect(Math.abs((bottom.x1 + bottom.x2) / 2 - mid)).toBeLessThan(5);
+    // The posts: pushed three times as hard six metres from a support as in the middle, where a
+    // wooden post three metres long (it buckles at 35 kN) has strength to spare.
+    const post = (x: number) => push[of('post').find(({ m }) => m.x1 === x)!.i];
+    expect(post(from + 6)).toBeGreaterThan(36e3);
+    expect(post(to - 6)).toBeGreaterThan(36e3);
+    expect(post(mid)).toBeLessThan(18e3);
+    expect(Math.max(post(from + 6), post(to - 6)) / post(mid)).toBeGreaterThan(2.5);
+    for (const { m } of of('post')) expect(m.mat).toBe(Math.min(m.x1 - from, to - m.x1) <= 10 ? 'steel' : 'wood');
+  });
+
+  it('buckles a wooden post next to a support, and holds with steel there and wood in the middle', () => {
+    const wooden = withTruss(0, 6);
+    const run = runDesign(site, wooden, 60);
+    expect(run.status).toBe('failed');
+    const first = wooden.members[run.breaks[0].source];
+    expect(run.breaks[0].mode).toBe('buckling');
+    expect(first.mat).toBe('wood');
+    expect(first.x1).toBe(first.x2);
+    expect(Math.min(first.x1 - from, to - first.x1)).toBeLessThanOrEqual(8);
+    // Steel for the posts within six metres of a support is not enough; within ten, it is.
+    expect(runDesign(site, withTruss(6, 6), 60).status).toBe('failed');
+    const reference = runDesign(site, withTruss(10, 6), 60);
+    expect(reference.status).toBe('success');
+    expect(reference.breaks.length).toBe(0);
+    expect(withTruss(10, 6)).toEqual(d);
+  });
+
+  it('needs its cables crossed near mid-span: a load that rolls turns the effort round there, and a cable holds one way only', () => {
+    // Cables that all come down towards mid-span carry the bridge's own weight, and fold under the van.
+    for (const crossed of [0, 2]) {
+      const design = withTruss(10, crossed);
+      const run = runDesign(site, design, 60);
+      expect(run.status).toBe('failed');
+      const first = design.members[run.breaks[0].source];
+      expect(first.mat).toBe('road');
+      expect(run.breaks[0].mode).toBe('bending');
+      expect(Math.abs((first.x1 + first.x2) / 2 - mid)).toBeLessThan(6);
+    }
+    expect(runDesign(site, withTruss(10, 4), 60).status).toBe('success');
+    // Crossed in every panel: the cables that come down away from mid-span pull in the six middle
+    // panels, and hang slack in the others.
+    const all = withTruss(10, 99);
+    const { world, pull } = efforts(all);
+    expect(world.status).toBe('success');
+    const counters = all.members.map((m, i) => ({ m, i })).filter(({ m }) => {
+      if (!overChannel(m) || m.mat !== 'cable') return false;
+      const [topX, footX] = m.y1 > m.y2 ? [m.x1, m.x2] : [m.x2, m.x1];
+      return Math.abs(footX - mid) > Math.abs(topX - mid);
+    });
+    expect(counters.length).toBe(14);
+    const near = counters.filter(({ m }) => Math.abs((m.x1 + m.x2) / 2 - mid) < 6);
+    const far = counters.filter(({ m }) => Math.abs((m.x1 + m.x2) / 2 - mid) > 6);
+    expect(near.length).toBe(6);
+    expect(Math.max(...near.map(({ i }) => pull[i]))).toBeGreaterThan(10e3);
+    for (const { i } of far) expect(pull[i]).toBeLessThan(2e3);
+  });
+
+  it('stands its ramp on struts from the bank, two rocks and the pier: each is pushed, none pulled, and the deck alone does not cross the channel', () => {
+    const { pull, push } = efforts(d);
+    const struts = d.members.map((m, i) => ({ m, i })).filter(({ m }) => !overChannel(m) && m.mat === 'steel');
+    expect(struts.length).toBe(11);
+    for (const { i } of struts) {
+      expect(pull[i]).toBeLessThan(1500);
+      expect(push[i]).toBeGreaterThan(8e3);
+    }
+    // Every joint of the ramp's deck has its strut.
+    for (let x = 2; x < 24; x += 2) expect(struts.some(({ m }) => (m.x1 === x && m.y1 === x / 4) || (m.x2 === x && m.y2 === x / 4)), `joint at ${x}`).toBe(true);
+    const bare: Design = { members: d.members.filter((m) => !overChannel(m) || m.mat === 'road'), floats: [] };
+    const run = runDesign(site, bare, 60);
+    expect(run.status).toBe('failed');
+    expect(bare.members[run.breaks[0].source].x1).toBeGreaterThanOrEqual(from);
+    // The idea of the third star: a strut of three metres or so is short enough for wood (it buckles
+    // at 31 to 35 kN, and the van asks 37 kN of the most loaded strut only, a long one).
+    const short = struts.filter(({ m }) => memberLength(m) < 3.3);
+    expect(short.length).toBe(5);
+    for (const { i } of short) expect(push[i]).toBeLessThan(30e3);
+    const thrifty: Design = { members: d.members.map((m, i) => (short.some((q) => q.i === i) ? { ...m, mat: 'wood' as const } : m)), floats: [] };
+    const saved = runDesign(site, thrifty, 60);
+    expect(saved.status).toBe('success');
+    expect(saved.breaks.length).toBe(0);
+    expect(saved.peakUtil).toBeLessThan(0.9);
+    expect(designCost(thrifty)).toBeLessThanOrEqual(site.expertBudget);
+    expect(designCost(d)).toBeGreaterThan(site.expertBudget);
   });
 });
 

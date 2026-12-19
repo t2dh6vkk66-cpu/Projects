@@ -14,4 +14,16 @@ export const RIVER_LESSONS: Lesson[] = [
     takeaway: 'Sur l’eau qui bouge, flotter ne suffit pas : une poutre de rigidité fait travailler les flotteurs ensemble. Elle porte les vagues autant que les véhicules.',
     didYouKnow: 'À Seattle, un pont flottant de plus de deux kilomètres traverse le lac Washington sur des caissons de béton creux : le lac est trop profond, et son fond trop mou, pour y fonder des piles.',
   },
+  {
+    id: 'charge-roulante',
+    title: 'La charge qui roule',
+    summary: 'Quand la charge se déplace, un effort peut changer de sens.',
+    body: [
+      'Un pont ne porte pas une charge posée une fois pour toutes : elle roule d’un appui à l’autre. Chaque pièce voit son effort grandir, diminuer, et parfois changer de sens pendant la traversée.',
+      'Dans une poutre en treillis, le poids rejoint les appuis par les diagonales. Près d’un appui, tout ce qui pèse sur la travée part du même côté : la diagonale travaille toujours dans le même sens. Au milieu, tout dépend d’où est le véhicule. À gauche du panneau, il y fait passer son poids vers la droite ; à droite, vers la gauche. L’effort de la diagonale s’inverse.',
+      'Pour une barre, ce n’est rien : elle sait tirer comme pousser. Un câble, lui, ne sait que tirer. Quand son effort s’inverse, il se détend, le panneau se déforme et le tablier plie. Dans les panneaux du milieu, on croise donc deux câbles : l’un travaille quand la charge est d’un côté, l’autre quand elle est passée. Ce sont les contre-diagonales.',
+    ],
+    takeaway: 'Suis la charge d’un bout à l’autre du pont. Là où l’effort d’une pièce change de sens, un câble seul ne suffit pas : croise-les.',
+    didYouKnow: 'Regarde un vieux pont de chemin de fer en treillis : ses panneaux du milieu portent souvent des croix, et ceux des bouts une seule diagonale. Ses ingénieurs avaient suivi la locomotive d’un appui à l’autre.',
+  },
 ];

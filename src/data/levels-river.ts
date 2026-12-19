@@ -1,6 +1,6 @@
 import { Blueprint } from '../sim/design';
 import type { Design } from '../sim/types';
-import { bounds, car, scooter, truck, van } from './level-kit';
+import { car, scooter, truck, van } from './level-kit';
 import { ground, points, viewBox, type LevelDef } from './level-types';
 import { deckOnTruss, trussPoint } from './trusses';
 import { sky } from './weather';
@@ -131,36 +131,82 @@ function laHoule(): LevelDef {
   };
 }
 
+/** The channel: where its span begins and ends, and how high its deck runs over the low bank. */
+export const CHANNEL: { from: number; to: number; deck: number } = { from: 28, to: 60, deck: 6 };
+
+/**
+ * A truss over the deck of the channel span, three metres high, its top chord coming down to each
+ * support through a joint two metres up. Under each joint of the chord, a post: of steel within
+ * `steelPosts` metres of a support, of wood further in. A cable from the top of each post down to
+ * the foot of the next one towards mid-span; and cables the other way too in the panels whose
+ * middle is within `crossed` metres of mid-span.
+ */
+export function channelTruss(b: Blueprint, steelPosts: number, crossed: number): void {
+  const { from, to, deck } = CHANNEL;
+  const mid = (from + to) / 2;
+  const top = (x: number) => deck + (x === from || x === to ? 0 : Math.min(x - from, to - x) === 2 ? 2 : 3);
+  b.road(from, deck, to, deck);
+  for (let x = from; x < to; x += 2) b.steel([x, top(x)], [x + 2, top(x + 2)]);
+  for (let x = from + 2; x < to; x += 2) b.add(Math.min(x - from, to - x) <= steelPosts ? 'steel' : 'wood', x, deck, x, top(x));
+  for (let x = from + 2; x < to - 2; x += 2) {
+    const both = Math.abs(x + 1 - mid) < crossed;
+    if (x < mid || both) b.cable([x, top(x)], [x + 2, deck]);
+    if (x + 2 > mid || both) b.cable([x + 2, top(x + 2)], [x, deck]);
+  }
+}
+
 function leChenal(): LevelDef {
-  const anchors = points([0, 0], [16, 0], [0, -3], [16, -3]);
-  const b = new Blueprint(anchors).road(0, 0, 16, 0).steel([0, 0], [2, 2], [4, 3], [6, 3], [8, 3]);
-  for (const x of [2, 4, 6, 8]) b.wood([x, x === 2 ? 2 : 3], [x, 0]);
-  b.cable([2, 2], [4, 0]).cable([4, 3], [6, 0]).cable([6, 3], [8, 0]).cable([6, 0], [8, 3]).mirror(8);
+  const anchors = points([0, 0], [24, 6], [28, 6], [60, 6], [0, -2], [8, -1], [16, 1], [24, 2]);
+  const b = new Blueprint(anchors).road(0, 0, 24, 6);
+  // The ramp: from each support, a strut to every joint of the deck within its reach.
+  const up = (x: number): [number, number] => [x, x / 4];
+  for (const x of [2, 4]) b.steel([0, -2], up(x));
+  for (const x of [6, 8, 10]) b.steel([8, -1], up(x));
+  for (const x of [12, 14, 16, 18]) b.steel([16, 1], up(x));
+  for (const x of [20, 22]) b.steel([24, 2], up(x));
+  channelTruss(b, 10, 6);
   return {
     id: 'le-chenal',
+    rev: 2,
     world: 3,
     name: 'Le chenal',
     concept: 'Treillis Pratt',
     brief:
-      'Les péniches doivent pouvoir passer : rien ne doit descendre sous le tablier au milieu du fleuve. Toute la charpente ira donc au-dessus. Fais travailler chaque matériau comme il aime : l’acier en compression, les câbles en traction.',
-    terrain: [ground([0, 0], [0, -3], [1, -7], [15, -7], [16, -3], [16, 0])],
+      'Le chenal du fleuve longe la falaise : les péniches y passent, et sur trente-deux mètres rien ne doit descendre sous le tablier. La route part de la rive basse, grimpe de six mètres au-dessus des hauts-fonds, puis franchit le chenal d’un seul jet jusqu’au plateau. Sous la rampe, appuie-toi où tu veux. Au-dessus du chenal, toute la charpente ira sur le tablier, pas dessous : fais travailler chaque matériau comme il aime, l’acier en compression, les câbles en traction.',
+    terrain: [
+      ground([0, 0], [0, -2.5], [1.5, -4.6], [7, -4.6], [7.6, -1], [8.4, -1], [9, -4.6], [15, -4.6], [15.6, 1], [16.4, 1], [17, -4.6], [28, -5], [31, -10], [57, -10], [60, -4], [60, 6]),
+      // The pier at the edge of the channel: sheer on the side of the ramp, where an anchor is sealed in it.
+      points([24, 6], [28, 6], [28.6, -7], [24, -7]),
+    ],
+    groundStyles: ['earth', 'masonry'],
+    course: [
+      [-120, 0],
+      [0, 0],
+      [24, 6],
+      [28, 6],
+      [60, 6],
+      [180, 6],
+    ],
     anchors,
-    vehicles: [van(-6, 29), car(-15, 22)],
-    bounds,
-    view: viewBox(-8, 24, -5, 5),
-    axis: 8,
-    water: { level: -2.2, waveAmp: 0.06, waveLength: 8, wavePeriod: 3 },
-    noBuild: [{ x1: 3, y1: -6, x2: 13, y2: -0.2, label: 'Chenal de navigation' }],
+    vehicles: [van(-6, 74), car(-16, 66)],
+    bounds: { minX: -140, maxX: 200, minY: -50, maxY: 50 },
+    view: viewBox(-10, 72, -9, 14),
+    water: { level: -2, waveAmp: 0.06, waveLength: 8, wavePeriod: 3 },
+    noBuild: [{ x1: 28.6, y1: -10, x2: 59.6, y2: 5.6, label: 'Chenal de navigation' }],
     materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 16000,
-    expertBudget: 11500,
+    budget: 60000,
+    expertBudget: 52500,
     hints: [
-      'Un treillis au-dessus du tablier : une membrure haute qui part des rives, des montants verticaux, des diagonales.',
-      'La membrure haute est comprimée : acier. Les montants aussi sont comprimés, mais courts : le bois suffit. Les diagonales qui descendent vers le milieu sont tendues : de simples câbles.',
-      'Membrure d’acier : des rives vers (2 ; +2), (4 ; +3), puis à plat à 3 m de haut. Un montant en bois sous chaque joint. Des câbles en diagonale, du haut de chaque montant vers le pied du montant suivant, côté milieu ; croise-les dans le panneau central.',
+      'La rampe d’abord : elle grimpe de six mètres au-dessus des hauts-fonds, et là tu peux t’appuyer partout. De chaque ancrage (la rive, les deux rochers, le flanc de la pile), tire des jambes de force en acier vers les joints du tablier qui sont à sa portée.',
+      'Au-dessus du chenal, rien sous le tablier : la poutre passe par-dessus. Une membrure haute, des montants, des diagonales. La membrure haute est comprimée : acier. Les montants aussi sont comprimés, et ceux des bouts portent presque toute la charge : acier encore ; au milieu, le bois suffit. Les diagonales qui descendent vers le milieu sont tendues : de simples câbles.',
+      'Membrure d’acier à 3 m au-dessus du tablier, qui redescend vers chaque appui par un joint à 2 m de haut. Un montant sous chacun de ses joints : en acier pour les cinq premiers de chaque bout, en bois pour les cinq du milieu. Un câble du haut de chaque montant vers le pied du suivant, côté milieu. Et dans les six panneaux du milieu, croise les câbles : sous une charge qui roule, l’effort y change de sens. Pour l’étoile d’économie, regarde la rampe : certaines de ses jambes de force sont assez courtes pour le bois…',
     ],
     solution: b.build(),
-    lesson: 'treillis',
+    failTips: {
+      bending: 'Le tablier a plié. Si c’est au-dessus du chenal, regarde les câbles du milieu : une diagonale ne retient que dans un sens, et une charge qui roule inverse l’effort dans les panneaux du milieu. Croise-y les câbles. Si c’est sur la rampe, un joint du tablier est resté sans jambe de force.',
+      buckling: 'Un montant a flambé : près des appuis, les montants portent presque tout le poids de ce qui roule sur la travée. Ceux-là veulent de l’acier ; le bois suffit à ceux du milieu.',
+    },
+    lesson: 'charge-roulante',
     ...sky.cloudy(),
     theme: 'river',
   };
