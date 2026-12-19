@@ -13,7 +13,7 @@ import type { LevelDef } from '../src/data/level-types';
 import { designCost, memberLength } from '../src/sim/design';
 import { MATERIALS } from '../src/sim/materials';
 import { runDesign } from '../src/sim/run';
-import type { Design, DesignMember } from '../src/sim/types';
+import { nodeKey, type Design, type DesignMember } from '../src/sim/types';
 import { EXPERT_DIR, loadExpert, worldSlug } from '../tests/expert';
 
 const pct = (u: number) => (u * 100).toFixed(0) + '%';
@@ -40,13 +40,30 @@ function describe(level: LevelDef, design: Design, label: string, detail: boolea
   return ok && intact;
 }
 
+/**
+ * A fitting needs a joint to sit on: a counterweight, a lock or a hinge whose joint has no bar
+ * left is dropped, as the editor drops it. The engine takes no notice of it either way; the
+ * bridge on file is then one a player can build, and is not charged for what is not there.
+ */
+function settled(level: LevelDef, d: Design): Design {
+  const joints = new Set<string>();
+  for (const m of [...(level.preset ?? []), ...d.members]) joints.add(nodeKey(m.x1, m.y1)).add(nodeKey(m.x2, m.y2));
+  const on = <T extends { x: number; y: number }>(list: T[] | undefined): T[] | undefined => {
+    const kept = list?.filter((f) => joints.has(nodeKey(f.x, f.y)));
+    return kept?.length ? kept : undefined;
+  };
+  const { weights, hinges, locks, ...bars } = d;
+  const [w, h, l] = [on(weights), on(hinges), on(locks)];
+  return { ...bars, ...(w && { weights: w }), ...(h && { hinges: h }), ...(l && { locks: l }) };
+}
+
 /** Greedy search for a cheaper working bridge: drop the priciest members that are not needed. */
 function prune(level: LevelDef, quiet = false): Design {
   let members = level.solution.members.slice();
   const floats = level.solution.floats.slice();
-  // What a bridge that moves has on its joints stays as it is: only bars are taken away.
+  // What a bridge that moves has on its joints stays as it is while its joint does: only bars are taken away.
   const { weights, hinges, locks } = level.solution;
-  const fitted = (list: DesignMember[]): Design => ({ members: list, floats, ...(weights && { weights }), ...(hinges && { hinges }), ...(locks && { locks }) });
+  const fitted = (list: DesignMember[]): Design => settled(level, { members: list, floats, ...(weights && { weights }), ...(hinges && { hinges }), ...(locks && { locks }) });
   const works = (list: DesignMember[]) => {
     const r = runDesign(level, fitted(list), 80);
     return r.status === 'success' && r.breaks.length === 0;
@@ -95,7 +112,7 @@ function refreshExpert(): number {
   };
   for (const level of LEVELS) {
     if (designCost(level.solution) <= level.expertBudget) continue;
-    const kept = saved[level.id];
+    const kept = saved[level.id] && settled(level, saved[level.id]);
     if (kept && wins(level, kept)) {
       next[level.id] = kept;
       console.log(`${level.id}: kept, ${designCost(kept)}€ ≤ ${level.expertBudget}€`);

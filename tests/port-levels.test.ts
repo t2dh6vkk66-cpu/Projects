@@ -3,12 +3,16 @@ import { finishBackX, finishX } from '../src/data/level-types';
 import { LESSONS } from '../src/data/lessons';
 import { PORT, PORT_LEVELS } from '../src/data/levels-port';
 import { LEVELS, WORLDS } from '../src/data/levels';
+import { Port } from '../src/game/port';
 import { BOAT_SPECS } from '../src/sim/boats';
 import { designCost } from '../src/sim/design';
-import { PISTON_PUSH, strokeOf, travelTime } from '../src/sim/fittings';
+import { Blueprint } from '../src/sim/design';
+import { LOCK_TIME, PISTON_PUSH, strokeOf, travelTime } from '../src/sim/fittings';
+import { moverOf } from '../src/sim/hydraulics';
 import { Terrain } from '../src/sim/terrain';
-import type { Design, DesignMember, SimEvent } from '../src/sim/types';
+import type { Counterweight, Design, DesignMember, SimEvent } from '../src/sim/types';
 import { GRAVITY, SETTLE_TIME, World } from '../src/sim/world';
+import { portFailure } from '../src/ui/port-text';
 
 // Whole levels run from start to finish, several times over: seconds of computing on a busy machine.
 vi.setConfig({ testTimeout: 120000 });
@@ -95,7 +99,7 @@ describe('the harbour', () => {
         const stages = level.stages!;
         expect(stages.length).toBeGreaterThanOrEqual(2);
         const movers = level.movers!;
-        movers.forEach((zone, k) => {
+        movers.forEach((_, k) => {
           const mine = stages.filter((s) => s.bridge === undefined || s.bridge === k);
           expect(mine.length, `bridge ${k}`).toBeGreaterThanOrEqual(2);
           // Open first, closed last, turn and turn about.
@@ -103,7 +107,8 @@ describe('the harbour', () => {
           let stroke = 0;
           for (const m of level.solution.members) {
             const mid = 0.5 * (m.x1 + m.x2);
-            if (m.mat === 'piston' && mid >= zone.x1 && mid <= zone.x2) stroke = Math.max(stroke, Math.abs(strokeOf(m)));
+            // A piston belongs to the nearest stretch that moves, as the engine has it: its machinery may stand beside it.
+            if (m.mat === 'piston' && moverOf(movers, mid) === k) stroke = Math.max(stroke, Math.abs(strokeOf(m)));
           }
           expect(stroke, `bridge ${k} has a piston`).toBeGreaterThan(0);
           for (let i = 1; i < mine.length; i++) expect(mine[i].time - mine[i - 1].time).toBeGreaterThan(travelTime(stroke, mine[i - 1].open) + 0.5);
@@ -248,5 +253,553 @@ describe('le-pont-levis: a piston, a lock, and the law of the lever', () => {
     expect(level.brief).toContain('plus de huit mètres');
     expect(level.materials).toEqual(['road', 'wood', 'steel', 'piston']);
     expect(level.fittings).toEqual(['lock']);
+  });
+});
+
+describe('le-contrepoids: a leaf too heavy for its piston, and the weight that balances it', () => {
+  const level = byId('le-contrepoids');
+  const axis = { x: 30, y: 1 };
+  const hung = (weights: Counterweight[]): Design => ({ ...clone(level.solution), weights: weights.length ? weights : undefined });
+
+  /** The bridge closed, with nothing on it: how hard the weight of what turns about the axis tries to shut it, N·m, and the lever arm of its piston, m. */
+  function statics(d: Design): { moment: number; arm: number } {
+    const world = new World({ ...level, vehicles: [], boats: undefined, stages: undefined }, d);
+    const zone = level.movers![0];
+    let moment = 0;
+    for (let i = 0; i < world.nNodes; i++) {
+      if (!world.fixed[i] && world.x[i] > zone.x1 - 0.1 && world.x[i] < zone.x2 + 0.1) moment += world.gmass[i] * GRAVITY * (world.x[i] - axis.x);
+    }
+    const p = d.members.find((m) => m.mat === 'piston')!;
+    const along = Math.hypot(p.x2 - p.x1, p.y2 - p.y1);
+    const arm = Math.abs((p.x2 - p.x1) * (axis.y - p.y1) - (p.y2 - p.y1) * (axis.x - p.x1)) / along;
+    return { moment, arm };
+  }
+
+  /** The level's own orders given to the bridge with no boat and no vehicle about: what its piston made of them. */
+  function manoeuvre(d: Design): { world: World; peak: number; stalled: boolean; opened: number; shut: boolean } {
+    const world = new World({ ...level, vehicles: [], boats: undefined }, d);
+    const pistons = world.hydraulics!;
+    const end = SETTLE_TIME + level.stages![1].time + 14;
+    while (world.time < end) world.step();
+    const p = pistons.pistons[0];
+    return { world, peak: world.mPeak[p.member], stalled: p.stalledAt >= 0, opened: pistons.log[0].done, shut: pistons.shut };
+  }
+
+  it('is what its briefing says: eighteen metres of water, a leaf of twenty, a mast more than five metres above the road', () => {
+    const terrain = new Terrain(level.terrain);
+    const wet = (x: number) => terrain.groundY(x) < level.water!.level;
+    expect(wet(32.1) && wet(49.9)).toBe(true);
+    expect(wet(31.9) || wet(50.1)).toBe(false);
+    expect(level.anchors.some((a) => a.x === axis.x && a.y === axis.y)).toBe(true);
+    expect(level.anchors.some((a) => a.x === 50 && a.y === axis.y)).toBe(true);
+    const mast = level.water!.level + BOAT_SPECS.coaster.height - axis.y;
+    expect(mast).toBeGreaterThan(5);
+    expect(mast).toBeLessThan(6);
+    expect(level.brief).toContain('dix-huit mètres');
+    expect(level.brief).toContain('vingt mètres');
+    expect(level.brief).toContain('plus de cinq mètres');
+    expect(level.brief).toContain(`${PISTON_PUSH / 1000} kN`);
+    expect(level.fittings).toEqual(['weight', 'lock']);
+    // The pit behind the axis is dry, and deep enough for the tail of the reference bridge and what hangs on it.
+    expect(terrain.groundY(27)).toBeGreaterThan(level.water!.level + 0.5);
+    expect(terrain.groundY(27)).toBeLessThan(axis.y - 6);
+  });
+
+  it('has a leaf that its piston alone cannot lift: it stalls, and the coaster finds the bridge shut', () => {
+    const bare = hung([]);
+    const { moment, arm } = statics(bare);
+    // Over four hundred kilonewton-metres to hold up, on a lever arm of a little more than four metres: more than its pump can give.
+    expect(moment).toBeGreaterThan(400e3);
+    expect(arm).toBeGreaterThan(4.2);
+    expect(arm).toBeLessThan(4.3);
+    expect(moment / arm).toBeGreaterThan(1.05 * PISTON_PUSH);
+    const { world, events } = story(level.id, bare);
+    expect(world.status).toBe('failed');
+    expect(world.failReason).toBe('boat');
+    const stall = events.find((e) => e.type === 'stall')!;
+    expect(stall.t).toBeLessThan(world.boats!.list[0].enter);
+    expect(world.hydraulics!.pistons[0].u).toBeLessThan(0.05);
+    expect(world.breaks).toHaveLength(0);
+  });
+
+  it('is balanced by seven tonnes hung four metres behind the axis: the piston then has little left to hold, and opens the bridge on time', () => {
+    const bare = statics(hung([]));
+    const balanced = statics(level.solution);
+    // A weight takes off the leaf its own weight times its distance to the axis, and nothing else.
+    expect(bare.moment - balanced.moment).toBeCloseTo(7000 * GRAVITY * 4, 3);
+    expect(balanced.moment / balanced.arm).toBeGreaterThan(0);
+    expect(balanced.moment / balanced.arm).toBeLessThan(0.5 * PISTON_PUSH);
+    const run = manoeuvre(level.solution);
+    expect(run.stalled).toBe(false);
+    expect(run.world.breaks).toHaveLength(0);
+    expect(run.shut).toBe(true);
+    // What is left for the piston is to set twelve tonnes moving, and to stop them.
+    expect(run.peak).toBeGreaterThan(0.4);
+    expect(run.peak).toBeLessThan(0.75);
+    const order = SETTLE_TIME + level.stages![0].time;
+    expect(run.opened - order).toBeGreaterThan(LOCK_TIME + travelTime(2.4, true) - 0.05);
+    expect(run.opened - order).toBeLessThan(LOCK_TIME + travelTime(2.4, true) + 0.2);
+  });
+
+  it('counts a weight by its distance to the axis: seven tonnes at two metres do what three and a half do at four, and leave the piston at its limit', () => {
+    const near = statics(hung([{ x: 28, y: 1, mass: 7000 }]));
+    const half = statics(hung([{ x: 26, y: 1, mass: 3500 }]));
+    expect(near.moment).toBeCloseTo(half.moment, 3);
+    for (const weights of [[{ x: 28, y: 1, mass: 7000 }], [{ x: 26, y: 1, mass: 3500 }]]) {
+      const run = manoeuvre(hung(weights));
+      expect(run.world.breaks).toHaveLength(0);
+      expect(run.peak).toBeGreaterThan(0.95);
+    }
+  });
+
+  it('is run away with by too much of it, and told so', () => {
+    const d = hung([
+      { x: 26, y: 1, mass: 8000 },
+      { x: 25, y: 3, mass: 8000 },
+    ]);
+    expect(statics(d).moment).toBeLessThan(-100e3);
+    const port = new Port(level);
+    port.setDesign(d);
+    const { world } = story(level.id, d);
+    expect(world.status).toBe('failed');
+    expect(world.breaks.length).toBeGreaterThan(0);
+    const verdict = port.verdict(world, d.members)!;
+    expect(verdict).toMatchObject({ kind: 'manoeuvre', cause: 'overweight', during: 'opening' });
+    const said = portFailure(verdict, level, world.failReason!);
+    expect(said.why).toContain('contrepoids');
+    expect(said.tip).toContain('Allège');
+  });
+
+  it('answers the bridge of the first level, a leaf from the axis and a piston, with what it lacks', () => {
+    // A little fixed bridge over the pit, a leaf of steel from the axis to the far pier, a piston, a lock; the way down as the reference has it.
+    const b = new Blueprint(level.anchors);
+    b.road(24, 1, 30, 1).steel([24, 1], [25, 3], [26, 1], [27, 3], [28, 1], [29, 3], [30, 1]).steel([25, 3], [27, 3], [29, 3]);
+    b.road(30, 1, 50, 1);
+    for (let x = 30; x < 50; x += 2) b.steel([x, 1], [x + 1, 3], [x + 2, 1]);
+    for (let x = 31; x < 49; x += 2) b.steel([x, 3], [x + 2, 3]);
+    b.piston(32, -3, 36, 1, 2.4).lock(50, 1);
+    const d = b.build();
+    d.members.push(...level.solution.members.filter((m) => Math.min(m.x1, m.x2) >= 54));
+    const port = new Port(level);
+    port.setDesign(d);
+    const { world } = story(level.id, d);
+    expect(world.status).toBe('failed');
+    // The lorry is across: the fixed bridge and the leaf carry it. It is the opening that fails.
+    expect(world.vehicles[0].state).toBe('arrived');
+    expect(world.breaks).toHaveLength(0);
+    const verdict = port.verdict(world, d.members)!;
+    expect(verdict).toMatchObject({ kind: 'crash', boat: 'coaster', bridge: 'opening', cause: 'stall' });
+    expect(portFailure(verdict, level, world.failReason!).tip).toContain('contrepoids de l’autre côté de l’axe');
+  });
+
+  it('tells its story in order: the lorry across, the bridge open, the coaster through, the bridge shut, the car across', () => {
+    const { world, events } = story(level.id);
+    const at = (pick: (e: SimEvent) => boolean) => events.find(pick)!.t;
+    const pistons = world.hydraulics!;
+    const open = at((e) => e.type === 'stage' && e.open);
+    const close = at((e) => e.type === 'stage' && !e.open);
+    const boat = world.boats!.list[0];
+    expect(pistons.log[0].done).toBeGreaterThan(open + 6);
+    expect(pistons.log[0].done).toBeLessThan(boat.enter - 0.3);
+    expect(boat.leave).toBeLessThan(close);
+    expect(pistons.log[1].done).toBeGreaterThan(close + 6);
+    expect(at((e) => e.type === 'arrive' && e.vehicle === 0)).toBeLessThan(boat.enter);
+    expect(at((e) => e.type === 'arrive' && e.vehicle === 1)).toBeGreaterThan(pistons.log[1].done);
+    expect(world.endTime).toBeLessThan(45);
+  });
+});
+
+describe('les-deux-volees: a channel too wide for one leaf, and two leaves that meet', () => {
+  const level = byId('les-deux-volees');
+  const side = (x: number): number => 80 - x;
+  const stays = (m: DesignMember) => m.mat === 'cable' && (m.x2 === 34 || m.x2 === 46);
+
+  /** The two banks and their hung decks as the reference has them, and whatever `leaves` draws across the channel. */
+  function across(leaves: (b: Blueprint) => void): Design {
+    const b = new Blueprint(level.anchors);
+    for (const at of [(x: number) => x, side]) {
+      b.road(at(10), 2, at(20), 2);
+      for (const x of [12, 14, 16, 18]) b.cable([at(23), 10], [at(x), 2]);
+    }
+    leaves(b);
+    return b.build();
+  }
+  /** One leaf from the left pier, `length` metres long, with a truss of `mat` 2 m deep above it. */
+  const leaf = (b: Blueprint, length: number, mat: 'wood' | 'steel') => {
+    b.road(26, 2, 26 + length, 2);
+    for (let x = 26; x < 26 + length; x += 2) b.add(mat, x, 2, x + 1, 4).add(mat, x + 1, 4, x + 2, 2);
+    for (let x = 27; x < 25 + length; x += 2) b.add(mat, x, 4, x + 2, 4);
+  };
+  /** How hard the weight of what hangs over the channel from the left pier tries to shut it, N·m. */
+  function moment(d: Design, upTo: number): number {
+    const world = new World({ ...level, vehicles: [], boats: undefined, stages: undefined }, d);
+    let sum = 0;
+    for (let i = 0; i < world.nNodes; i++) {
+      // The far side of a lock sits on the very joint of the near one: it belongs to the other leaf.
+      if (!world.fixed[i] && world.x[i] > 26.1 && world.x[i] < upTo + 0.1 && !(world.x[i] > upTo - 0.1 && i === world.nodeAt(upTo, 2, 1))) sum += world.gmass[i] * GRAVITY * (world.x[i] - 26);
+    }
+    return sum;
+  }
+  function told(d: Design): { world: World; verdict: ReturnType<Port['verdict']>; words: string } {
+    const port = new Port(level);
+    port.setDesign(d);
+    const { world } = story(level.id, d);
+    const verdict = port.verdict(world, d.members);
+    const said = verdict ? portFailure(verdict, level, world.failReason!) : null;
+    return { world, verdict, words: said ? [said.title, said.text, said.why, said.tip].join(' ') : '' };
+  }
+
+  it('is what its briefing says: twenty-eight metres of water, masts fourteen metres above the road, sails nearly eleven metres wide', () => {
+    const zone = level.movers![0];
+    expect(zone.x2 - zone.x1).toBe(28);
+    expect(level.axis).toBe(40);
+    expect(level.boats![0]).toMatchObject({ type: 'tallship', x: 40 });
+    const ship = BOAT_SPECS.tallship;
+    expect(level.water!.level + ship.height - 2).toBe(14);
+    const widest = Math.max(...ship.shape.flatMap((piece) => piece.filter((_, i) => i % 2 === 0)));
+    expect(2 * widest).toBeGreaterThan(10.5);
+    expect(2 * widest).toBeLessThan(11);
+    expect(level.brief).toContain('vingt-huit mètres');
+    expect(level.brief).toContain('quatorze mètres');
+    expect(level.brief).toContain('près de onze');
+    // A tower on each pier, and an anchor at its top within a cable's reach of the decks.
+    for (const x of [23, side(23)]) expect(level.anchors.some((a) => a.x === x && a.y === 10)).toBe(true);
+    expect(level.materials).toContain('cable');
+    expect(level.fittings).toEqual(['lock']);
+  });
+
+  it('has leaves half as long as the channel, each four times easier to lift than one leaf across it', () => {
+    // The same deck and the same truss, fourteen metres long and twenty-eight, with nothing else on them.
+    const half = moment(
+      across((b) => leaf(b, 14, 'wood')),
+      40,
+    );
+    const whole = moment(
+      across((b) => {
+        leaf(b, 28, 'wood');
+        b.lock(54, 2);
+      }),
+      54,
+    );
+    expect(whole / half).toBeGreaterThan(3.8);
+    expect(whole / half).toBeLessThan(4.2);
+    // Its piston pushes 2.8 m from the axis: half a leaf is well within what it can give, a whole one well beyond.
+    const arm = 4 / Math.hypot(4, 4) / (1 / 4);
+    expect(arm).toBeCloseTo(2.83, 2);
+    expect(half / arm).toBeLessThan(0.6 * PISTON_PUSH);
+    expect(whole / arm).toBeGreaterThan(1.5 * PISTON_PUSH);
+  });
+
+  it('answers one leaf across the whole channel: of wood it breaks under the van, of steel it tears itself off its axis when its lock lets go', () => {
+    const wood = told(
+      across((b) => {
+        leaf(b, 28, 'wood');
+        b.piston(26, -2, 30, 2, 2).lock(54, 2);
+      }),
+    );
+    expect(wood.world.status).toBe('failed');
+    expect(wood.world.breaks[0].t).toBeLessThan(SETTLE_TIME + level.stages![0].time);
+    expect(wood.verdict).toBeNull();
+    const steel = told(
+      across((b) => {
+        leaf(b, 28, 'steel');
+        b.piston(26, -2, 30, 2, 2).lock(54, 2);
+      }),
+    );
+    expect(steel.world.vehicles[0].state).toBe('arrived');
+    expect(steel.verdict).toMatchObject({ kind: 'manoeuvre', cause: 'lift', during: 'opening' });
+    expect(steel.words).toContain('porte-à-faux');
+  });
+
+  it('needs the lock where the leaves meet: without it they are one deck held at both piers, and it is told so', () => {
+    const d = clone(level.solution);
+    delete d.locks;
+    const joined = told(d);
+    expect(joined.verdict).toMatchObject({ kind: 'manoeuvre', cause: 'held' });
+    expect(joined.words).toContain('Pose un verrou');
+  });
+
+  it('has stays that carry the leaves while the bridge is shut and hang slack once it lifts; without them the leaves break at the root under the van', () => {
+    const world = new World({ ...level, vehicles: [], boats: undefined }, level.solution);
+    const stay = level.solution.members.findIndex(stays);
+    const member = () => {
+      for (let m = 0; m < world.nMembers; m++) if (world.mSource[m] === stay) return m;
+      return -1;
+    };
+    world.advance(SETTLE_TIME + 2);
+    const shut = world.mForce[member()];
+    expect(shut).toBeGreaterThan(2e3);
+    world.advance(level.stages![0].time + 6);
+    expect(world.hydraulics!.pistons[0].u).toBeGreaterThan(0.5);
+    expect(world.mForce[member()]).toBeLessThan(1);
+    const bare = clone(level.solution);
+    bare.members = bare.members.filter((m) => !stays(m));
+    const { world: broken } = story(level.id, bare);
+    expect(broken.status).toBe('failed');
+    expect(broken.breaks[0].mode).toBe('tension');
+    expect(bare.members[broken.breaks[0].source].mat).toBe('wood');
+    // The van was on the leaves, and the bridge still shut.
+    expect(broken.breaks[0].t).toBeLessThan(SETTLE_TIME + level.stages![0].time);
+    expect(Math.abs(broken.vehicles[0].x - 40)).toBeLessThan(14);
+  });
+
+  it('has to open wide for the yards: with the stroke a piston is drawn with, the sails find the leaves in their way', () => {
+    const d = clone(level.solution);
+    for (const m of d.members) if (m.mat === 'piston') m.stroke = 1.4;
+    const narrow = told(d);
+    expect(narrow.verdict).toMatchObject({ kind: 'crash', boat: 'tallship', bridge: 'open', cause: null });
+    expect(narrow.words).toContain('plus de course');
+  });
+
+  it('tells its story in order: the van across, the leaves up, the three-master through, the leaves down and locked, the car across', () => {
+    const { world, events } = story(level.id);
+    const at = (pick: (e: SimEvent) => boolean) => events.find(pick)!.t;
+    const pistons = world.hydraulics!;
+    const open = at((e) => e.type === 'stage' && e.open);
+    const close = at((e) => e.type === 'stage' && !e.open);
+    const boat = world.boats!.list[0];
+    expect(pistons.pistons).toHaveLength(2);
+    expect(pistons.log[0].done).toBeGreaterThan(open + 6);
+    expect(pistons.log[0].done).toBeLessThan(boat.enter - 0.3);
+    expect(boat.leave).toBeLessThan(close);
+    expect(pistons.log[1].done).toBeGreaterThan(close + 5);
+    expect(at((e) => e.type === 'arrive' && e.vehicle === 0)).toBeLessThan(boat.enter);
+    expect(at((e) => e.type === 'arrive' && e.vehicle === 1)).toBeGreaterThan(pistons.log[1].done);
+    expect(world.endTime).toBeLessThan(45);
+  });
+});
+
+describe('le-pont-levant: a span hung from two balance beams, lifted whole', () => {
+  const level = byId('le-pont-levant');
+  const each = (d: Design, change: (m: DesignMember) => void): Design => {
+    d.members.forEach(change);
+    return d;
+  };
+  const strokes = (stroke: number): Design =>
+    each(clone(level.solution), (m) => {
+      if (m.mat === 'piston') m.stroke = stroke;
+    });
+  function told(d: Design): { world: World; verdict: ReturnType<Port['verdict']>; words: string } {
+    const port = new Port(level);
+    port.setDesign(d);
+    const { world } = story(level.id, d);
+    const verdict = port.verdict(world, d.members);
+    const said = verdict ? portFailure(verdict, level, world.failReason!) : null;
+    return { world, verdict, words: said ? [said.title, said.text, said.why, said.tip].join(' ') : '' };
+  }
+  /** The span lifted by the level's own orders with nobody about: how high, how level, how hard on the pistons. */
+  function lifted(d: Design): { world: World; rise: number; tilt: number; sway: number; peak: number; stalled: boolean } {
+    const world = new World({ ...level, vehicles: [], boats: undefined }, d);
+    const pistons = world.hydraulics!;
+    const [left, mid, right] = [world.nodeAt(22, 0), world.nodeAt(28, 0), world.nodeAt(36, 0)];
+    world.advance(SETTLE_TIME + level.stages![0].time + LOCK_TIME + travelTime(2.3, true) + 1.5);
+    const x = world.x[mid];
+    const rise = 0.5 * (world.y[left] + world.y[right]);
+    return {
+      world,
+      rise,
+      tilt: Math.abs(world.y[left] - world.y[right]),
+      sway: Math.abs(x - 28),
+      peak: Math.max(...pistons.pistons.map((p) => world.mPeak[p.member])),
+      stalled: pistons.pistons.some((p) => p.stalledAt >= 0),
+    };
+  }
+
+  it('is what its briefing says: eighteen metres of water, a mast six metres above the road, pistons that change by two or three metres', () => {
+    const zone = level.movers![0];
+    expect(level.anchors.filter((a) => a.y === 0 && a.x >= zone.x1 && a.x <= zone.x2).map((a) => a.x)).toEqual([20, 38]);
+    expect(level.water!.level + BOAT_SPECS.trawler.height).toBe(6);
+    expect(level.brief).toContain('dix-huit mètres');
+    expect(level.brief).toContain('six mètres');
+    // No ring under the road: an axle at the top of each pylon, and a ring behind it.
+    for (const a of level.anchors) if (a.x < 50) expect(a.y === 0 || a.y >= 6).toBe(true);
+    const piston = level.solution.members.find((m) => m.mat === 'piston')!;
+    expect(Math.hypot(piston.x2 - piston.x1, piston.y2 - piston.y1)).toBe(6);
+    expect(strokeOf({ ...piston, stroke: -9 })).toBeCloseTo(-2.4, 6);
+    expect(strokeOf({ ...piston, stroke: 9 })).toBeCloseTo(3.6, 6);
+    // Two boats: the trawler through the gate, the barge under the way up to the town, outside the stretch that moves.
+    expect(level.boats!.map((b) => b.type).sort()).toEqual(['barge', 'trawler']);
+    const barge = level.boats!.find((b) => b.type === 'barge')!;
+    expect(barge.x - BOAT_SPECS.barge.beam / 2).toBeGreaterThan(zone.x2 + 10);
+    expect(level.fittings).toEqual(['weight', 'lock']);
+  });
+
+  it('lifts its span four times as far as its pistons pull: level, without a sway, nine metres for 2.3 m', () => {
+    const up = lifted(level.solution);
+    expect(up.world.breaks).toHaveLength(0);
+    expect(up.rise).toBeGreaterThan(8.6);
+    expect(up.rise).toBeLessThan(9.8);
+    expect(up.rise / 2.3).toBeGreaterThan(3.7);
+    expect(up.tilt).toBeLessThan(0.05);
+    expect(up.sway).toBeLessThan(0.1);
+  });
+
+  it('asks four times the effort of them: without counterweights they stall under a span of steel; with 4.5 t behind each axle they have a quarter to spare', () => {
+    const bare = clone(level.solution);
+    delete bare.weights;
+    const alone = lifted(bare);
+    expect(alone.stalled).toBe(true);
+    expect(alone.rise).toBeLessThan(0.3);
+    expect(alone.world.breaks).toHaveLength(0);
+    const said = told(bare);
+    expect(said.verdict).toMatchObject({ kind: 'crash', boat: 'trawler', cause: 'stall' });
+    expect(said.words).toContain('contrepoids');
+    const balanced = lifted(level.solution);
+    expect(balanced.stalled).toBe(false);
+    expect(balanced.peak).toBeGreaterThan(0.4);
+    expect(balanced.peak).toBeLessThan(0.78);
+  });
+
+  it('answers pistons that lengthen, as they are drawn: they push the span down on its seats, and are told which way to go', () => {
+    const said = told(strokes(1.5));
+    expect(said.verdict).toMatchObject({ kind: 'crash', boat: 'trawler', cause: 'block' });
+    expect(said.words).toContain('un vérin qui se raccourcit tire');
+  });
+
+  it('rises as far as its stroke says: with 1.6 m the mast of the trawler finds the span, with 2 m it is clear', () => {
+    const low = told(strokes(-1.6));
+    expect(low.verdict).toMatchObject({ kind: 'crash', boat: 'trawler', bridge: 'open', cause: null });
+    const { world } = story(level.id, strokes(-2));
+    expect(world.status).toBe('success');
+  });
+
+  it('lets the barge under its way up to the town as long as nothing hangs under that deck', () => {
+    const { world } = story(level.id);
+    const barge = world.boats!.list.find((b) => b.spec.id === 'barge')!;
+    expect(barge.state).toBe('through');
+    // The lorry was on that very span while the barge went under it.
+    expect(barge.enter).toBeLessThan(13);
+    expect(barge.leave).toBeGreaterThan(13);
+    // The same crossing on a truss hung under the deck: the barge runs into it.
+    const under = clone(level.solution);
+    under.members = under.members.filter((m) => Math.min(m.x1, m.x2) < 60);
+    const b = new Blueprint(level.anchors);
+    b.road(60, 0, 76, 4);
+    for (let k = 0; k < 8; k++) b.steel([60 + 2 * k, 0.5 * k], [61 + 2 * k, Math.round(0.5 * k - 1.75)], [62 + 2 * k, 0.5 * k + 0.5]);
+    for (let k = 0; k < 7; k++) b.steel([61 + 2 * k, Math.round(0.5 * k - 1.75)], [63 + 2 * k, Math.round(0.5 * k - 1.25)]);
+    under.members.push(...b.build().members);
+    const said = told(under);
+    expect(said.verdict).toMatchObject({ kind: 'crash', boat: 'barge', bridge: 'fixed' });
+    expect(said.words).toContain('là où ton pont ne bouge pas');
+  });
+
+  it('tells its story in order: the lorry over the barge, the span up, the trawler under it, the span down and locked, the van across', () => {
+    const { world, events } = story(level.id);
+    const at = (pick: (e: SimEvent) => boolean) => events.find(pick)!.t;
+    const pistons = world.hydraulics!;
+    const open = at((e) => e.type === 'stage' && e.open);
+    const close = at((e) => e.type === 'stage' && !e.open);
+    const trawler = world.boats!.list.find((b) => b.spec.id === 'trawler')!;
+    expect(pistons.pistons).toHaveLength(2);
+    expect(pistons.log[0].done).toBeGreaterThan(open + 6);
+    expect(pistons.log[0].done).toBeLessThan(trawler.enter - 0.3);
+    expect(trawler.leave).toBeLessThan(close);
+    expect(pistons.log[1].done).toBeGreaterThan(close + 6);
+    expect(at((e) => e.type === 'arrive' && e.vehicle === 1)).toBeGreaterThan(pistons.log[1].done);
+    expect(world.endTime).toBeLessThan(42);
+  });
+});
+
+describe('la-grande-passe: the whole harbour at dusk, every bridge at its hour', () => {
+  const level = byId('la-grande-passe');
+  function told(d: Design): { world: World; verdict: ReturnType<Port['verdict']>; words: string } {
+    const port = new Port(level);
+    port.setDesign(d);
+    const { world } = story(level.id, d);
+    const verdict = port.verdict(world, d.members);
+    const said = verdict ? portFailure(verdict, level, world.failReason!) : null;
+    return { world, verdict, words: said ? [said.title, said.text, said.why, said.tip].join(' ') : '' };
+  }
+
+  it('is what its briefing says: four boats of four heights, one of them leaving, and a road driven both ways at dusk', () => {
+    expect(level.theme).toBe('portdusk');
+    const boats = level.boats!;
+    expect(boats.map((b) => b.type)).toEqual(['barge', 'tallship', 'trawler', 'yacht']);
+    const heights = boats.map((b) => BOAT_SPECS[b.type].height);
+    expect(new Set(heights).size).toBe(4);
+    expect(boats.filter((b) => b.dir === -1).map((b) => b.type)).toEqual(['yacht']);
+    expect(level.vehicles.some((v) => v.dir === -1) && level.vehicles.some((v) => v.dir !== -1)).toBe(true);
+    // The barge goes under the road: its whole height fits under a deck with nothing hung from it.
+    expect(level.water!.level + BOAT_SPECS.barge.height).toBeLessThan(2 - 0.5);
+    // Two bridges that move, each with its own orders; between them and before them, stretches that do not.
+    expect(level.movers).toHaveLength(2);
+    for (const k of [0, 1]) expect(level.stages!.filter((s) => s.bridge === k).map((s) => s.open)).toEqual([true, false]);
+    expect(level.fittings).toEqual(['weight', 'lock']);
+  });
+
+  it('sends each boat where it belongs: the barge under the canal bridge, the three-master between the leaves, the trawler and the yacht through the pass', () => {
+    const port = new Port(level);
+    port.setDesign(level.solution);
+    for (let i = 0; i < 40000 && !port.settled; i++) port.think(50, 1 / 60);
+    const plan = port.plan.value;
+    expect(plan.boats.map((b) => b.mover)).toEqual([-1, 0, 1, 1]);
+    expect(plan.boats.some((b) => b.clash)).toBe(false);
+    expect(plan.vehicles.some((v) => v.on.some((w) => w.clash))).toBe(false);
+    expect(plan.movers.some((m) => m.jam)).toBe(false);
+    // In the pass the two boats are abreast for a while, one coming in and one going out, and clear of one another.
+    const [trawler, yacht] = [plan.boats[2], plan.boats[3]];
+    expect(Math.min(trawler.leave, yacht.leave) - Math.max(trawler.enter, yacht.enter)).toBeGreaterThan(2);
+    const gap = level.boats![3].x - BOAT_SPECS.yacht.beam / 2 - (level.boats![2].x + BOAT_SPECS.trawler.beam / 2);
+    expect(gap).toBeGreaterThan(0.8);
+    // Every vehicle crosses both bridges.
+    for (const v of plan.vehicles) expect(v.on.map((w) => w.mover).sort()).toEqual([0, 1]);
+  });
+
+  it('answers a truss hung under the canal bridge: the barge runs into it', () => {
+    const d = clone(level.solution);
+    d.members = d.members.filter((m) => Math.max(m.x1, m.x2) > 16 || m.mat === 'road');
+    const b = new Blueprint(level.anchors);
+    for (let x = 0; x < 16; x += 2) b.steel([x, 2], [x + 1, 0], [x + 2, 2]);
+    b.steel([1, 0], [3, 0], [5, 0], [7, 0], [9, 0], [11, 0], [13, 0], [15, 0]);
+    d.members.push(...b.build().members);
+    const said = told(d);
+    expect(said.verdict).toMatchObject({ kind: 'crash', boat: 'barge', bridge: 'fixed' });
+  });
+
+  it('has a bascule on the pass that its counterweight relieves: without it the piston gets through at its limit, with it at three quarters', () => {
+    const peak = (d: Design): number => {
+      const { world } = story(level.id, d);
+      expect(world.status).toBe('success');
+      const pass = world.hydraulics!.pistons.find((p) => p.mover === 1)!;
+      return world.mPeak[pass.member];
+    };
+    const bare = clone(level.solution);
+    delete bare.weights;
+    expect(peak(bare)).toBeGreaterThan(0.97);
+    expect(peak(level.solution)).toBeLessThan(0.8);
+  });
+
+  it('answers one leaf across the great channel: it tears at its root when its lock lets go', () => {
+    const d = clone(level.solution);
+    // The right-hand piston and the lock in the middle taken away, the two trusses joined, a lock on the far pier: one leaf of twenty metres.
+    d.members = d.members.filter((m) => !(m.mat === 'piston' && m.x1 === 44));
+    d.members.push({ mat: 'steel', x1: 33, y1: 4, x2: 35, y2: 4 });
+    d.locks = d.locks!.filter((l) => l.x !== 34).concat([{ x: 44, y: 2 }]);
+    const said = told(d);
+    expect(said.world.status).toBe('failed');
+    // The van and the car were across: it is the opening that it cannot do.
+    expect(said.world.vehicles[0].state).toBe('arrived');
+    expect(said.verdict).toMatchObject({ kind: 'manoeuvre', cause: 'lift', during: 'opening' });
+    expect(said.words).toContain('porte-à-faux');
+  });
+
+  it('tells its story in order, and ends with both bridges shut', () => {
+    const { world, events } = story(level.id);
+    const at = (pick: (e: SimEvent) => boolean) => events.find(pick)!.t;
+    const pistons = world.hydraulics!;
+    expect(world.status).toBe('success');
+    const byType = (id: string) => world.boats!.list.find((b) => b.spec.id === id)!;
+    const orders = (k: number) => pistons.log.filter((o) => o.mover === k);
+    // The great channel: open before the three-master, closing after it.
+    expect(orders(0)[0].done).toBeLessThan(byType('tallship').enter - 0.3);
+    expect(byType('tallship').leave).toBeLessThan(orders(0)[1].t);
+    // The pass: open before the trawler, closing once the yacht and the trawler are both through.
+    expect(orders(1)[0].done).toBeLessThan(byType('trawler').enter - 0.3);
+    expect(Math.max(byType('trawler').leave, byType('yacht').leave)).toBeLessThan(orders(1)[1].t);
+    // The van and the car cross before anything opens; the lorry after everything is shut.
+    for (const v of [0, 1]) expect(at((e) => e.type === 'arrive' && e.vehicle === v)).toBeLessThan(byType('tallship').enter);
+    expect(at((e) => e.type === 'arrive' && e.vehicle === 2)).toBeGreaterThan(Math.max(orders(0)[1].done, orders(1)[1].done));
+    expect(pistons.shut).toBe(true);
+    expect(world.endTime).toBeLessThan(52);
   });
 });

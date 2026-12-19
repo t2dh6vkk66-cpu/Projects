@@ -114,6 +114,11 @@ export function PlanStrip({ game, onOpen }: { game: Game; onOpen: () => void }) 
   const marks: number[] = [];
   for (let t = 5; t < plan.end; t += 5) marks.push(t);
   const trouble = plan.boats.some((b) => b.clash) || plan.vehicles.some((v) => v.on.some((w) => w.clash)) || plan.movers.some((m) => m.jam);
+  // With several bridges, each boat is shown on the line of the bridge it goes through, under the time that bridge is open:
+  // on a line of their own, three boats that pass at once would be one bar.
+  const several = plan.movers.length > 1;
+  const apart = several ? plan.boats.filter((b) => b.mover < 0) : plan.boats;
+  const boat = (b: (typeof plan.boats)[number], i: number) => <i key={'b' + i} class={'plan-span' + (b.clash ? ' clash' : '') + (b.mover < 0 ? ' under' : '')} style={span(b.enter, b.leave)} />;
   return (
     <button class={'plan' + (trouble ? ' trouble' : '')} onClick={onOpen} aria-label={'Plan de la manœuvre' + (trouble ? ' : quelque chose ne va pas' : '')}>
       <div class="plan-body">
@@ -131,14 +136,13 @@ export function PlanStrip({ game, onOpen }: { game: Game; onOpen: () => void }) 
             {mover.orders.map((o, i) => (
               <i key={i} class={'plan-order' + (o.open ? ' open' : '')} style={{ left: at(o.t) }} />
             ))}
+            {several && plan.boats.map((b, i) => (b.mover === k ? boat(b, i) : null))}
           </div>
         ))}
-        {plan.boats.length > 0 && (
+        {apart.length > 0 && (
           <div class="plan-row boats">
             <RowIcon kind="boat" />
-            {plan.boats.map((b, i) => (
-              <i key={i} class={'plan-span' + (b.clash ? ' clash' : '') + (b.mover < 0 ? ' under' : '')} style={span(b.enter, b.leave)} />
-            ))}
+            {apart.map(boat)}
           </div>
         )}
         <div class="plan-row cars">
