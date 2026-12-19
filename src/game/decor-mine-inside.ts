@@ -1,6 +1,7 @@
 import type { Vec2 } from '../sim/types';
 import type { Camera } from './camera';
 import type { Scene } from './decor';
+import { releaseCanvas } from './release';
 import { hashString, mixHex, seeded } from './scenery';
 
 type Ctx = CanvasRenderingContext2D;
@@ -630,6 +631,18 @@ interface Pictures {
 
 let pictures: Pictures | null = null;
 let lastScale = 0;
+
+/** A new set of pictures; those of the set before are handed back at once (see release.ts). */
+function fresh(of: string, scale: number, density: number, room: number): Pictures {
+  releaseInside();
+  return { of, scale, density, room, tiles: new Map() };
+}
+
+/** Gives the pictures back: the mine is being left, or they no longer hold. */
+export function releaseInside(): void {
+  if (pictures) for (const tile of pictures.tiles.values()) releaseCanvas(tile.canvas);
+  pictures = null;
+}
 let steady = 0;
 let frame = 0;
 
@@ -650,11 +663,11 @@ export function drawInside(ctx: Ctx, cam: Camera, scene: Scene): void {
   const of = `${scene.level.id}/${scene.level.theme}@${density}`;
   const size = () => TILE / pictures!.scale;
   const count = () => Math.ceil((whole.x2 - whole.x1) / size() + 1) * Math.ceil((Math.min(whole.y2, inside.top) - whole.y1) / size() + 1);
-  if (!pictures || pictures.of !== of) pictures = { of, scale: cam.scale, density, room, tiles: new Map() };
+  if (!pictures || pictures.of !== of) pictures = fresh(of, cam.scale, density, room);
   else if (pictures.scale !== cam.scale) {
     const ratio = cam.scale / pictures.scale;
     // Made again once the view is still; at once if stretching them further would blur them or take too many.
-    if (steady >= 3 || ratio > 1.9 || count() > room - 4) pictures = { of, scale: cam.scale, density, room, tiles: new Map() };
+    if (steady >= 3 || ratio > 1.9 || count() > room - 4) pictures = fresh(of, cam.scale, density, room);
   }
   const set = pictures;
   const w = size();
@@ -698,7 +711,10 @@ export function drawInside(ctx: Ctx, cam: Camera, scene: Scene): void {
   if (set.tiles.size > set.room) {
     // The pictures the view left longest ago make room.
     const old = [...set.tiles.entries()].sort((a, b) => a[1].used - b[1].used);
-    for (let i = 0; i < old.length - set.room; i++) set.tiles.delete(old[i][0]);
+    for (let i = 0; i < old.length - set.room; i++) {
+      releaseCanvas(old[i][1].canvas);
+      set.tiles.delete(old[i][0]);
+    }
   }
 }
 
