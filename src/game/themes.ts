@@ -351,7 +351,8 @@ export const THEMES: Record<ThemeId, Theme> = {
     turfDark: '#41803f',
     soilTop: '#8290a3',
     soilBottom: '#4a566a',
-    strata: 'rgba(8, 12, 24, 0.17)',
+    // The beds of this mountain dip: the decor draws them, with what the miners dug between them.
+    strata: 'rgba(0, 0, 0, 0)',
     backdrop: '#8f9bab',
     backdropEdge: '#667284',
     waterTop: 'rgba(74, 160, 170, 0.74)',
@@ -380,7 +381,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     turfDark: '#32483e',
     soilTop: '#4b4f66',
     soilBottom: '#20223a',
-    strata: 'rgba(6, 6, 20, 0.24)',
+    strata: 'rgba(0, 0, 0, 0)',
     backdrop: '#5b5e7e',
     backdropEdge: '#424564',
     waterTop: 'rgba(64, 84, 140, 0.72)',

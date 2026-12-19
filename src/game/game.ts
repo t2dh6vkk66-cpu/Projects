@@ -873,7 +873,9 @@ export class Game {
       const v = world.vehicles[this.follow.lead];
       // Closing in on a long course seen whole: an eighth of the way each frame.
       const closer = this.follow.scale;
-      if (closer) cam.scale += (closer - cam.scale) * 0.12;
+      // There once it is within a twentieth of a pixel per metre: a scale that crept towards it for ever
+      // would have every picture kept at the scale of the view painted again at each frame.
+      if (closer) cam.scale = Math.abs(closer - cam.scale) < 0.05 ? closer : cam.scale + (closer - cam.scale) * 0.12;
       const target = Math.min(this.follow.home, v.x + (0.3 * cam.width) / cam.scale);
       cam.cx += (target - cam.cx) * 0.2;
       // In height, the leader is kept in the middle of the free part of the screen.
@@ -885,10 +887,12 @@ export class Game {
       if (off !== 0) cam.cy -= (off / cam.scale) * 0.2;
       if (closer) {
         // Close enough, and on the leader: from here the view keeps the whole convoy, as on any course.
-        if (Math.abs(closer - cam.scale) < 0.05 && Math.abs(cam.cx - target) * cam.scale < 0.5) {
-          cam.scale = closer;
-          this.follow = null;
-        }
+        // Or close enough and the leader already where `chaseLast` keeps a convoy: at a low frame rate
+        // the glide never catches up with a leader that is under way, and to wait for it would be to
+        // watch the leader alone for the whole test, with the rest of the convoy out of the picture.
+        const free = cam.width - this.insets.left - this.insets.right;
+        const at = cam.sx(v.x) - this.insets.left;
+        if (cam.scale === closer && (Math.abs(cam.cx - target) * cam.scale < 0.5 || (at > 0.14 * free && at < 0.7 * free))) this.follow = null;
       } else if (target === this.follow.home && Math.abs(cam.cx - target) * cam.scale < 0.5) {
         cam.cx = target;
         this.follow = null;

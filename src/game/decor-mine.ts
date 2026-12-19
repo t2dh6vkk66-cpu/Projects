@@ -3,6 +3,7 @@ import type { Vec2 } from '../sim/types';
 import { courseHeight } from '../sim/world';
 import type { Camera } from './camera';
 import type { Scene, ThemeDecor } from './decor';
+import { drawInside, insideLamps } from './decor-mine-inside';
 import type { Light } from './lighting';
 import { mixHex } from './scenery';
 
@@ -213,9 +214,29 @@ function lampPost(ctx: Ctx, cam: Camera, at: Vec2, dusk: boolean): void {
   lantern(ctx, cam, at.x + 0.5, at.y + LAMP_HEIGHT - 0.52, dusk);
 }
 
+let glow: HTMLCanvasElement | null = null;
+
+/** The glow of a lamp in a drift, painted once. */
+function glowPicture(): HTMLCanvasElement | null {
+  if (glow || typeof document === 'undefined') return glow;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const c = canvas.getContext('2d');
+  if (!c) return null;
+  const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255, 206, 130, 0.42)');
+  g.addColorStop(0.3, 'rgba(255, 176, 96, 0.13)');
+  g.addColorStop(1, 'rgba(255, 160, 80, 0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 128);
+  glow = canvas;
+  return canvas;
+}
+
 export const mineDecor: ThemeDecor = {
   behind(ctx, cam, scene) {
     const mine = plan(scene);
+    drawInside(ctx, cam, scene);
     if (mine.portal) portal(ctx, cam, scene, mine.portal, mine.dusk);
     if (mine.bins) bins(ctx, cam, scene, mine.bins, mine.dusk);
     for (const at of mine.lamps) lampPost(ctx, cam, at, mine.dusk);
@@ -246,6 +267,16 @@ export const mineDecor: ThemeDecor = {
       glow.addColorStop(1, 'rgba(255, 160, 80, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(x - 4.5 * s, y - 4.5 * s, 9 * s, 9 * s);
+    }
+    // The lamps of the drifts, inside the mountain: what the dusk has dimmed of them is given back.
+    const halo = glowPicture();
+    if (halo) {
+      for (const l of insideLamps(scene)) {
+        const x = cam.sx(l.x);
+        const y = cam.sy(l.y);
+        if (x < -3 * s || x > cam.width + 3 * s || y < -3 * s || y > cam.height + 3 * s) continue;
+        ctx.drawImage(halo, x - 2.6 * s, y - 2.6 * s, 5.2 * s, 5.2 * s);
+      }
     }
     ctx.restore();
   },
