@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { LESSONS } from '../src/data/lessons';
+import { STONE_LESSONS } from '../src/data/lessons-stone';
 import { levelById } from '../src/data/levels';
 import { ringAt } from '../src/data/levels-stone';
 import { EditorModel } from '../src/game/editor';
@@ -9,6 +11,7 @@ import { MATERIAL_LIST, type MaterialId } from '../src/sim/materials';
 import type { Design, LevelSim } from '../src/sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
 import { F_PRESS_ONLY, SETTLE_TIME, World } from '../src/sim/world';
+import { STONE_FIGURES } from '../src/ui/figures-stone';
 import { breakTip, openedSentence, openedTip } from '../src/ui/format';
 import { loadExpert } from './expert';
 
@@ -439,8 +442,8 @@ describe('la culée', () => {
     const opened = openedJoint(world, open.members)!;
     expect(opened).not.toBeNull();
     expect(opened.x).toBe(72);
-    expect(['foot', 'column']).toContain(opened.place);
-    expect(openedSentence(opened.place)).toContain('le pilier a basculé');
+    expect(opened.place).toBe('foot');
+    expect(openedSentence(opened.place)).toContain('le pilier a basculé, en s’ouvrant comme une charnière à son pied');
     expect(level.failTips!.opened).toContain('une demi-voûte qui part du banc de roche');
   });
 
@@ -502,6 +505,39 @@ describe('la culée', () => {
     const world = new World({ ...level, vehicles: [] }, open, { hz: 4800 });
     world.advance(SETTLE_TIME + 1.5);
     expect(openedJoint(world, open.members)!.x).toBe(72);
+  });
+});
+
+describe('the pages of the notebook that stone opens', () => {
+  it('come right after the page on the arch, in the order of the levels that open them', () => {
+    const ids = LESSONS.map((l) => l.id);
+    const after = ids.indexOf('arc') + 1;
+    expect(after).toBeGreaterThan(0);
+    expect(ids.slice(after, after + STONE_LESSONS.length)).toEqual(STONE_LESSONS.map((l) => l.id));
+    expect(STONE_LESSONS.map((l) => l.id)).toEqual(['voute', 'poussee', 'culee']);
+    expect(['le-pont-de-pierre', 'les-cinq-voutes', 'la-culee'].map((id) => levelById(id)!.lesson)).toEqual(['voute', 'poussee', 'culee']);
+  });
+
+  it('have a figure each', () => {
+    for (const lesson of STONE_LESSONS) expect(STONE_FIGURES[lesson.id], lesson.id).toBeTypeOf('function');
+  });
+
+  it('say of thrust what the rings of the engine do: nearly four times for twice the span, nearly half for twice the rise', () => {
+    // A ring alone, drawn in two strokes; what it pushes its left support with once it has settled.
+    const thrust = (span: number, rise: number) => {
+      const anchors = [
+        { x: 0, y: 0 },
+        { x: span, y: 0 },
+      ];
+      const ring = new Blueprint(anchors).add('ashlar', 0, 0, span / 2, rise).add('ashlar', span / 2, rise, span, 0).build();
+      return Math.abs(reaction({ terrain: [], anchors, vehicles: [], bounds: { minX: -60, maxX: 120, minY: -80, maxY: 80 } }, ring, 0, 0).rx);
+    };
+    const wide = thrust(32, 6) / thrust(16, 6);
+    expect(wide).toBeGreaterThan(3.4);
+    expect(wide).toBeLessThan(4);
+    const tall = thrust(24, 4) / thrust(24, 8);
+    expect(tall).toBeGreaterThan(1.6);
+    expect(tall).toBeLessThan(2);
   });
 });
 

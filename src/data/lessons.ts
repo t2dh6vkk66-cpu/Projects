@@ -1,3 +1,5 @@
+import { STONE_LESSONS } from './lessons-stone';
+
 export interface Lesson {
   id: string;
   title: string;
@@ -154,6 +156,7 @@ export const LESSONS: Lesson[] = [
     takeaway: 'L’arc est un câble à l’envers : la traction devient compression, et il pousse sur ses appuis.',
     didYouKnow: 'Le pont du Gard, bâti par les Romains il y a deux mille ans, tient sans mortier : ses pierres ne travaillent qu’en compression.',
   },
+  ...STONE_LESSONS,
   {
     id: 'porte-a-faux',
     title: 'Le porte-à-faux',

@@ -69,6 +69,7 @@ function lePontDePierre(): LevelDef {
     world: 10,
     name: 'Le pont de pierre',
     concept: 'La voûte',
+    lesson: 'voute',
     brief:
       'Une rivière de 84 m entre deux falaises, et deux rochers au milieu du courant : de quoi poser trois voûtes. La pierre porte un poids énorme, mais elle ne sait que pousser : tirée, elle ne tient rien. Un seul trait de pierre, du rocher vers le haut, et une demi-voûte se dessine. Une charrette, puis un chariot de plus de quatre tonnes doivent passer.',
     terrain: [
@@ -134,6 +135,7 @@ function lesCinqVoutes(): LevelDef {
     world: 10,
     name: 'Les cinq voûtes',
     concept: 'L’équilibre des poussées',
+    lesson: 'poussee',
     brief:
       'La route doit franchir une vallée de 104 m, à trente mètres au-dessus du torrent. Le rocher n’affleure qu’en quatre endroits : quatre piliers, et cinq voûtes qui n’auront pas toutes la même largeur. Sur un pilier, deux voûtes s’appuient l’une contre l’autre : si l’une pousse plus fort que l’autre, le pilier bascule. Un cavalier et une charrette doivent passer.',
     terrain: [
@@ -177,7 +179,7 @@ function lesCinqVoutes(): LevelDef {
     expertBudget: 53200,
     hints: [
       'Monte d’abord les quatre piliers en blocs, du rocher jusqu’à 10 m sous la route : c’est la hauteur des appuis qui t’attendent sur les deux versants. Lance ensuite une voûte entre chaque paire d’appuis voisins, des poteaux de pierre jusqu’à la route, et teste : avant même que le cavalier s’élance, tout est joué.',
-      'Une voûte pousse ses appuis d’autant plus fort qu’elle est large, et d’autant moins qu’elle est haute : deux fois plus large, quatre fois plus de poussée ; deux fois plus haute, deux fois moins. Tes voûtes de 24 m poussent bien plus fort que celles de 16 m, et les piliers penchent vers les petites. Dans la vue « Efforts », le chemin de la poussée doit descendre au milieu de chaque pilier.',
+      'Une voûte pousse ses appuis d’autant plus fort qu’elle est large, et d’autant moins qu’elle est haute : deux fois plus large, près de quatre fois plus de poussée ; deux fois plus haute, près de deux fois moins. Tes voûtes de 24 m poussent bien plus fort que celles de 16 m, et les piliers penchent vers les petites. Dans la vue « Efforts », le chemin de la poussée doit descendre au milieu de chaque pilier.',
       'Les trois voûtes de 24 m : sommet à 1 m sous la route, soit 9 m de haut. Les deux voûtes de 16 m : sommet à 5 m sous la route, soit 5 m de haut seulement ; leurs poteaux n’en sont que plus longs. Voûtes et piliers en blocs ; en pierre simple, un poteau tous les 2 m et une colonne au-dessus de chaque pilier.',
     ],
     solution: b.build(),
@@ -212,6 +214,7 @@ function laCulee(): LevelDef {
     world: 10,
     name: 'La culée',
     concept: 'La poussée va au rocher',
+    lesson: 'culee',
     brief:
       'Une vallée sèche de 82 m, trois rochers pour trois piliers : trois belles voûtes de 24 m. Mais la falaise d’en face est en pierre friable : rien ne peut s’y appuyer, sauf tout en bas, sur un banc de roche dure. Le dernier pilier aura donc une voûte d’un côté, et rien de l’autre. Une charrette et un chariot doivent passer.',
     terrain: [
@@ -236,8 +239,8 @@ function laCulee(): LevelDef {
     expertBudget: 36900,
     hints: [
       'Construis ce que tu sais faire : trois piliers en blocs jusqu’à 8 m sous la route, trois voûtes de 24 m, des poteaux. Puis teste, sans rien derrière le dernier pilier : regarde de quel côté il part.',
-      'Un pilier entre deux voûtes égales ne reçoit que du poids : leurs poussées s’annulent. Le dernier n’a qu’une voûte, et toute sa poussée le renverse. Il lui faut quelque chose qui pousse en sens inverse, et qui repose sur du rocher. Une demi-voûte pousse autant qu’une voûte entière.',
-      'Un seul trait de blocs, du banc de roche au pied de la falaise jusqu’à la tête du dernier pilier : une demi-voûte se dessine, à plat là où elle s’appuie sur le pilier. Elle lui rend la poussée de la dernière voûte, et la conduit au rocher. Pose dessus trois poteaux de pierre pour la route, et une colonne sur le banc de roche.',
+      'Un pilier entre deux voûtes égales ne reçoit que du poids : leurs poussées s’annulent. Le dernier n’a qu’une voûte, et toute sa poussée le renverse. Il lui faut quelque chose qui pousse en sens inverse, et qui repose sur du rocher : une demi-voûte y suffit.',
+      'Un seul trait de blocs, du banc de roche au pied de la falaise jusqu’à la tête du dernier pilier : une demi-voûte se dessine, à plat là où elle s’appuie sur le pilier. Elle repousse le pilier comme le ferait une voûte voisine, et conduit la poussée au rocher. Pose dessus trois poteaux de pierre pour la route, et une colonne sur le banc de roche.',
     ],
     solution: b.build(),
     failTips: {
