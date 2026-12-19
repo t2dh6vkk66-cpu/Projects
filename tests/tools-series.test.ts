@@ -214,6 +214,34 @@ describe('a truss in one stroke', () => {
     expect(draw(other, 'wood', [6, 0], [[9.4, -1]]).parts.length).toBe(4 + 1);
   });
 
+  it('with the mirror on, half a truss and its image meet at the axis: the chord is whole', () => {
+    const editor = deck(flat, 0, 0, 16, 0);
+    // From the left end to the middle of the span, the site being symmetric about 8 m.
+    const { plan, mirror } = stroke(editor, 'wood', [0, 0], [[7.4, -2]], EVERY_SERIES, 8);
+    // Four V's, the three pieces of chord between their points, and the piece that crosses the axis.
+    expect(plan!.parts.length).toBe(8 + 3 + 1);
+    expect(has(plan!.parts, 'wood', 7, -2, 9, -2)).toBe(true);
+    expect(mirror?.parts.length).toBe(8 + 3);
+    editor.commit([plan!, mirror!]);
+    const wanted = new Blueprint(flat.anchors);
+    deckOnTruss(wanted, 0, 0, 16, 0, { web: () => 'wood', chord: 'wood' });
+    expectSame(editor.members, wanted.build().members);
+    editor.undo();
+    expect(editor.members.length).toBe(8);
+    // From the middle outwards, the same.
+    const out = stroke(editor, 'wood', [8, 0], [[15.2, -2]], EVERY_SERIES, 8);
+    expect(out.plan!.parts.length + out.mirror!.parts.length).toBe(23);
+    // Short of the middle, the two halves do not meet: nothing crosses the axis.
+    const short = stroke(editor, 'wood', [0, 0], [[5.4, -2]], EVERY_SERIES, 8);
+    expect(short.plan!.parts.length).toBe(6 + 2);
+    // And where the image cannot be laid (a rock under the far half), the near half ends at its last point.
+    const rocky: LevelDef = { ...flat, id: 'half', terrain: [...flat.terrain, points([8.6, -14], [8.8, -1.2], [15.4, -1.2], [15.6, -14])] };
+    const alone = deck(rocky, 0, 0, 16, 0);
+    const half = stroke(alone, 'wood', [0, 0], [[7.4, -2]], EVERY_SERIES, 8);
+    expect(half.mirror).toBeNull();
+    expect(half.plan!.parts.length).toBe(8 + 3);
+  });
+
   it('lays a single V where the finger passes a single piece: the way to strengthen a truss V by V', () => {
     const editor = deck(flat, 0, 0, 16, 0);
     draw(editor, 'wood', [0, 0], [[15.2, -2]]);
@@ -555,6 +583,45 @@ describe('a material the site rations', () => {
     // Three V's and two pieces of chord: 17.4 m, and as much again for the image: only one of them fits.
     expect(plan?.ok).toBe(true);
     expect(mirror).toBeNull();
+  });
+});
+
+describe('a material whose strokes have a shape of their own', () => {
+  /**
+   * A cable that hangs when it is pulled from a joint to a lower one, as the main cable of another
+   * branch does: the editor answers with the pieces of a curve, not of the straight line asked for.
+   */
+  class Hanging extends EditorModel {
+    plan(mat: MaterialId, x1: number, y1: number, x2: number, y2: number): Plan {
+      const plan = super.plan(mat, x1, y1, x2, y2);
+      if (mat !== 'cable' || y1 === y2 || Math.abs(x2 - x1) < Math.abs(y2 - y1)) return plan;
+      const midX = (x1 + x2) / 2;
+      const midY = Math.min(y1, y2) + Math.abs(y2 - y1) / 4;
+      return { ...plan, ok: true, issue: undefined, parts: [
+        { x1, y1, x2: midX, y2: midY, mat },
+        { x1: midX, y1: midY, x2, y2, mat },
+      ] };
+    }
+  }
+
+  it('is left to the ordinary tool where a series would bend it: a series is made of straight pieces', () => {
+    const level: LevelDef = { ...flat, id: 'hanging', anchors: points([0, 0], [16, 0], [-2, 6], [18, 6]) };
+    const editor = new Hanging(level);
+    editor.commit([editor.plan('road', 0, 0, 16, 0)]);
+    // A fan of it from a high anchor: each piece would hang. Not a series.
+    expect(stroke(editor, 'cable', [-2, 6], [[4, 0], [10, 0]]).plan).toBeNull();
+    // Steel from the same anchor is a fan like any other: nothing is said of steel.
+    expect(stroke(editor, 'steel', [-2, 6], [[2, 0], [2.1, 0]]).plan?.series).toBe('fan');
+  });
+
+  it('is laid by the tool where it stays straight: upright, it hangs no differently from any cable', () => {
+    const level: LevelDef = { ...flat, id: 'upright', anchors: points([0, 0], [16, 0], [0, 5], [16, 5]) };
+    const editor = new Hanging(level);
+    editor.commit([editor.plan('road', 0, 0, 16, 0)]);
+    editor.commit([editor.plan('road', 0, 5, 16, 5)]);
+    const plan = draw(editor, 'cable', [0, 0], [[16, 0]]);
+    expect(plan.series).toBe('posts');
+    expect(plan.count).toBe(7);
   });
 });
 

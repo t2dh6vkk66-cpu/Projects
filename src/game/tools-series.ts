@@ -99,6 +99,8 @@ interface Shape {
   units: Unit[];
   /** The truss is shallower than the finger asks: its bars reach no further. */
   shallow?: boolean;
+  /** The chord of the truss goes on to the image of its last point in the mirror: it counts on that image being laid. */
+  acrossAxis?: boolean;
 }
 
 const key = (x: number, y: number): string => x + ',' + y;
@@ -229,9 +231,10 @@ function pointHeight(road: number, depth: number, side: 1 | -1): number {
  * chord from the point before. A start that is not on the deck is the first joint of the chord;
  * a joint under the finger at the end, its last. Where the truss stops one piece short of a joint
  * that stands where its next point would, a truss laid earlier ends there: the chord goes on to
- * it, unless something joins them already.
+ * it, unless something joins them already. So it does to the image of its own last point about
+ * `axis`, when the mirror is on and the two halves of a truss meet there.
  */
-function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2, side: 1 | -1, depth: number, fx: number, snap: Vec2 | null, maxLength: number): Shape | null {
+function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2, side: 1 | -1, depth: number, fx: number, snap: Vec2 | null, maxLength: number, axis?: number): Shape | null {
   const dir = fx >= from.x ? 1 : -1;
   const onDeck = decks.has(from.x, from.y);
   const order = dir > 0 ? chain : chain.slice().reverse();
@@ -244,13 +247,20 @@ function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2
     const px = Math.round((a.x + b.x) / 2);
     return { x: px, y: pointHeight(a.y + ((b.y - a.y) * (px - a.x)) / (b.x - a.x), deep, side) };
   };
-  /** The point of a truss that is already there, next to the one this stroke lays at `p`, and not yet joined to it. */
+  let acrossAxis = false;
+  /**
+   * The point of a truss next to the one this stroke lays at `p`, and not yet joined to it: one
+   * that is already there, or the image of `p` itself in the mirror.
+   */
   const neighbour = (i: number, deep: number, p: Vec2): Vec2 | null => {
     if (i < 0 || i + 1 >= order.length) return null;
     const q = pointOf(i, deep);
-    if (same(q, p) || decks.has(q.x, q.y) || !editor.hasNode(q.x, q.y)) return null;
+    if (same(q, p) || decks.has(q.x, q.y)) return null;
+    const image = axis !== undefined && q.x === 2 * axis - p.x && q.y === p.y;
+    if (!image && !editor.hasNode(q.x, q.y)) return null;
     const link: DesignMember = { x1: q.x, y1: q.y, x2: p.x, y2: p.y, mat: 'wood' };
     if ([...(editor.level.preset ?? []), ...editor.members].some((m) => sameSlot(m, link))) return null;
+    if (image && !editor.hasNode(q.x, q.y)) acrossAxis = true;
     return q;
   };
   const build = (deep: number): Unit[] | null => {
@@ -295,6 +305,7 @@ function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2
     if (!onDeck) return null;
     // Deeper than the bars of the first V can reach: as deep as they do.
     for (let deep = depth - 0.5; deep >= MIN_DEPTH; deep -= 0.5) {
+      acrossAxis = false;
       const again = build(deep);
       if (!again || again.length === 0) break;
       units = again;
@@ -308,7 +319,7 @@ function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2
     const joined = units[units.length - 1].lines.some(([, , x2, y2]) => x2 === snap.x && y2 === snap.y);
     if (!joined && across > -1e-9 && across <= END_ACROSS && Math.abs(snap.y - end.y) <= END_UP) units.push({ lines: [[end.x, end.y, snap.x, snap.y]], end: snap });
   }
-  return { kind: 'truss', units, shallow };
+  return { kind: 'truss', units, shallow, acrossAxis };
 }
 
 /**
@@ -521,8 +532,8 @@ export function deckRuns(editor: EditorModel): Vec2[][] {
   return runs;
 }
 
-/** Which series, if any, a stroke from a joint to where the finger is describes. */
-function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2, touch: Touch, memory: SeriesMemory, allow: SeriesAllow): Shape | null {
+/** Which series, if any, a stroke from a joint to where the finger is describes; `axis` when the mirror is on. */
+function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2, touch: Touch, memory: SeriesMemory, allow: SeriesAllow, axis?: number): Shape | null {
   const spec = MATERIALS[mat];
   // A deck is already laid piece after piece by a single stroke.
   if (spec.deck) return null;
@@ -546,7 +557,7 @@ function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2,
     if (!allow.truss || !bars) return null;
     const deep = Math.max(MIN_DEPTH, Math.abs(offset));
     if (!(Math.abs(deep - memory.depth) <= DEPTH_SLACK)) memory.depth = deep;
-    return trussShape(editor, decks, chain, from, offset < 0 ? -1 : 1, memory.depth, finger.x, snap, spec.maxLength);
+    return trussShape(editor, decks, chain, from, offset < 0 ? -1 : 1, memory.depth, finger.x, snap, spec.maxLength, axis);
   }
 
   // The stroke began away from the deck. Is it on one now?
@@ -577,7 +588,7 @@ function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2,
       const chain = decks.chain(deck.joint);
       // The finger keeps to the line of the chord: one that makes for the deck is drawing something else.
       const stray = (finger.y - heightAt(chain, finger.x)) * side - depth;
-      if (depth >= OFF_DECK && Math.abs(stray) <= Math.max(ON_CHORD, 1.5 * touch.waver)) return trussShape(editor, decks, chain, from, side, Math.max(MIN_DEPTH, depth), finger.x, snap, spec.maxLength);
+      if (depth >= OFF_DECK && Math.abs(stray) <= Math.max(ON_CHORD, 1.5 * touch.waver)) return trussShape(editor, decks, chain, from, side, Math.max(MIN_DEPTH, depth), finger.x, snap, spec.maxLength, axis);
     }
   }
   return null;
@@ -590,7 +601,7 @@ function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2,
  * shape.
  */
 export function planSeries(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2, memory: SeriesMemory, allow: SeriesAllow = EVERY_SERIES, touch: Touch = STEADY, axis?: number): SeriesPlan | null {
-  const shape = shapeOf(editor, mat, from, finger, touch, memory, allow);
+  const shape = shapeOf(editor, mat, from, finger, touch, memory, allow, axis);
   if (!shape) {
     memory.signature = '';
     memory.plan = null;
@@ -602,6 +613,11 @@ export function planSeries(editor: EditorModel, mat: MaterialId, from: Vec2, fin
     memory.signature = signature;
     memory.plan = lay(editor, mat, shape, from);
     memory.mirror = axis === undefined || !memory.plan ? null : mirrorSeries(editor, mat, memory.plan, axis);
+    if (shape.acrossAxis && !memory.mirror) {
+      // The image cannot be laid: the chord has nothing to go on to across the axis.
+      const alone = shapeOf(editor, mat, from, finger, touch, memory, allow);
+      memory.plan = alone ? lay(editor, mat, alone, from) : null;
+    }
   }
   return memory.plan;
 }
