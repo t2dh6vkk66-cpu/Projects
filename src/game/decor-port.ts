@@ -4,6 +4,7 @@ import type { Camera } from './camera';
 import type { Scene, ThemeDecor } from './decor';
 import type { Light } from './lighting';
 import { EYE, farScale, seaRise } from './port-view';
+import { Terrain } from '../sim/terrain';
 import { hashString, mixHex, seeded } from './scenery';
 import { THEMES } from './themes';
 
@@ -77,6 +78,10 @@ interface HarbourPlan {
   mole: 1 | -1;
   docks: number | null;
   ship: number | null;
+  /** Towers standing on the piers: where an anchor hangs well above a pier, there is a tower to carry it. The road runs through its arch. */
+  towers: { x: number; base: number; top: number; width: number }[];
+  /** Dry pits cut into the stone, open at the top: the chamber a counterweight comes down into. */
+  pits: { x1: number; x2: number; floor: number; rim: number }[];
   lampLights?: Light[];
 }
 
@@ -232,8 +237,38 @@ function plan(scene: Scene): HarbourPlan {
   open.sort((a, b) => b[1] - b[0] - (a[1] - a[0]));
   const mid = (gap: [number, number] | undefined) => (gap ? 0.5 * (gap[0] + gap[1]) : null);
   const lighthouse = mid(open[0]);
+  // A pit: the stone goes straight down, runs level, and comes straight up again, above the water.
+  const pits: HarbourPlan['pits'] = [];
+  const dry = level.water ? level.water.level + (level.water.waveAmp ?? 0) : -Infinity;
+  level.terrain.forEach((poly, i) => {
+    if (level.groundStyles?.[i] !== 'masonry') return;
+    for (let k = 0; k < poly.length; k++) {
+      const [a, b, c, d] = [0, 1, 2, 3].map((o) => poly[(k + o) % poly.length]);
+      if (a.x === b.x && c.x === d.x && b.y === c.y && b.y < a.y && c.y < d.y && c.x > b.x && b.y > dry) pits.push({ x1: b.x, x2: c.x, floor: b.y, rim: Math.min(a.y, d.y) });
+    }
+  });
+  // A tower for the anchors that hang five metres or more above a quay, those within three metres of
+  // one another on the same tower: as wide as the quay allows, six metres at most.
+  const towers: HarbourPlan['towers'] = [];
+  const ground = new Terrain(level.terrain);
+  const sea = level.water ? level.water.level : -Infinity;
+  const high = level.anchors.filter((a) => ground.groundY(a.x) > sea && a.y >= ground.groundY(a.x) + 5).sort((a, b) => a.x - b.x);
+  for (let i = 0; i < high.length; ) {
+    let j = i;
+    while (j + 1 < high.length && high[j + 1].x - high[j].x <= 3) j++;
+    const x = 0.5 * (high[i].x + high[j].x);
+    const base = ground.groundY(x);
+    // As far as the ground is level on either side of it.
+    let room = 0;
+    while (room < 3 && Math.abs(ground.groundY(x - room - 0.5) - base) < 0.05 && Math.abs(ground.groundY(x + room + 0.5) - base) < 0.05) room += 0.5;
+    const top = Math.max(...high.slice(i, j + 1).map((a) => a.y));
+    if (room >= 1.5) towers.push({ x, base, top, width: 2 * room });
+    i = j + 1;
+  }
   const made: HarbourPlan = {
     dusk,
+    towers,
+    pits,
     quays,
     bollards,
     lamps,
@@ -308,6 +343,53 @@ function drawSea(ctx: Ctx, cam: Camera, scene: Scene, p: HarbourPlan): void {
     }
   }
   ctx.globalAlpha = 1;
+}
+
+/** The back wall of a pit: stone in the shade, darker towards the bottom, with the damp of its floor. */
+function drawPit(ctx: Ctx, cam: Camera, pit: HarbourPlan['pits'][number], dusk: boolean): void {
+  const x1 = cam.sx(pit.x1) - 1;
+  const x2 = cam.sx(pit.x2) + 1;
+  if (x2 < 0 || x1 > cam.width) return;
+  const top = cam.sy(pit.rim);
+  const bottom = cam.sy(pit.floor) + 1;
+  const s = cam.scale;
+  const wall = ctx.createLinearGradient(0, top, 0, bottom);
+  wall.addColorStop(0, shade('#6f6a6c', dusk, 0.6));
+  wall.addColorStop(0.35, shade('#55525a', dusk, 0.6));
+  wall.addColorStop(1, shade('#33323d', dusk, 0.6));
+  ctx.fillStyle = wall;
+  ctx.fillRect(x1, top, x2 - x1, bottom - top);
+  // Courses of stone, a metre high, their joints staggered.
+  ctx.strokeStyle = dusk ? 'rgba(10, 12, 30, 0.35)' : 'rgba(20, 20, 30, 0.28)';
+  ctx.lineWidth = Math.max(1, 0.035 * s);
+  ctx.beginPath();
+  let row = 0;
+  for (let y = pit.rim - 1; y > pit.floor + 0.2; y -= 1, row++) {
+    ctx.moveTo(x1, cam.sy(y));
+    ctx.lineTo(x2, cam.sy(y));
+    for (let x = pit.x1 + (row % 2 ? 1.6 : 0.8); x < pit.x2 - 0.2; x += 1.6) {
+      ctx.moveTo(cam.sx(x), cam.sy(y));
+      ctx.lineTo(cam.sx(x), cam.sy(Math.max(pit.floor, y - 1)));
+    }
+  }
+  ctx.stroke();
+  // The shade of each side wall, and of the rim.
+  const depth = Math.min(1.2, 0.25 * (pit.x2 - pit.x1)) * s;
+  for (const [from, to] of [
+    [x1, x1 + depth],
+    [x2, x2 - depth],
+  ]) {
+    const side = ctx.createLinearGradient(from, 0, to, 0);
+    side.addColorStop(0, 'rgba(12, 12, 24, 0.45)');
+    side.addColorStop(1, 'rgba(12, 12, 24, 0)');
+    ctx.fillStyle = side;
+    ctx.fillRect(Math.min(from, to), top, depth, bottom - top);
+  }
+  const damp = ctx.createLinearGradient(0, bottom - 0.9 * s, 0, bottom);
+  damp.addColorStop(0, 'rgba(10, 14, 24, 0)');
+  damp.addColorStop(1, 'rgba(10, 14, 24, 0.5)');
+  ctx.fillStyle = damp;
+  ctx.fillRect(x1, bottom - 0.9 * s, x2 - x1, 0.9 * s);
 }
 
 /** What stands on the horizon: the breakwater and its lighthouse, the cranes of the far docks, a ship at anchor. */
@@ -577,6 +659,149 @@ function drawBox(ctx: Ctx, cam: Camera, b: Box, dusk: boolean): void {
   }
 }
 
+/** A tower of dressed stone astride the road: two legs, the arch the road runs through, a storey above it, and a roof of slate. */
+function drawTower(ctx: Ctx, cam: Camera, t: HarbourPlan['towers'][number], stone: { top: string; bottom: string; joint: string; coping: string; copingEdge: string } | undefined, dusk: boolean): void {
+  const s = cam.scale;
+  const half = t.width / 2;
+  const x1 = cam.sx(t.x - half);
+  const x2 = cam.sx(t.x + half);
+  const base = cam.sy(t.base);
+  const top = cam.sy(t.top + 0.9);
+  const leg = Math.min(1.1, t.width * 0.2) * s;
+  const arch = cam.sy(t.base + Math.min(5, 0.6 * (t.top - t.base)));
+  const light = stone?.top ?? '#d8cdb8';
+  const dark = stone?.bottom ?? '#8a8071';
+  const wall = ctx.createLinearGradient(x1, 0, x2, 0);
+  wall.addColorStop(0, mixHex(light, dark, 0.35));
+  wall.addColorStop(0.45, light);
+  wall.addColorStop(1, mixHex(light, dark, 0.55));
+  ctx.fillStyle = wall;
+  ctx.beginPath();
+  ctx.moveTo(x1, base);
+  ctx.lineTo(x1, top);
+  ctx.lineTo(x2, top);
+  ctx.lineTo(x2, base);
+  ctx.lineTo(x2 - leg, base);
+  // The arch: straight sides, then a pointed head.
+  const spring = arch + 1.1 * s;
+  ctx.lineTo(x2 - leg, spring);
+  ctx.quadraticCurveTo(x2 - leg, arch, (x1 + x2) / 2, arch - 0.5 * s);
+  ctx.quadraticCurveTo(x1 + leg, arch, x1 + leg, spring);
+  ctx.lineTo(x1 + leg, base);
+  ctx.closePath();
+  ctx.fill();
+  // Courses of stone, a string course over the arch, a window in the storey.
+  ctx.strokeStyle = stone?.joint ?? 'rgba(60, 48, 34, 0.26)';
+  ctx.lineWidth = Math.max(1, 0.03 * s);
+  ctx.beginPath();
+  for (let y = t.base + 1; y < t.top + 0.8; y += 1) {
+    const sy = cam.sy(y);
+    if (sy > arch - 0.5 * s) {
+      ctx.moveTo(x1, sy);
+      ctx.lineTo(x1 + leg, sy);
+      ctx.moveTo(x2 - leg, sy);
+      ctx.lineTo(x2, sy);
+    } else {
+      ctx.moveTo(x1, sy);
+      ctx.lineTo(x2, sy);
+    }
+  }
+  ctx.stroke();
+  ctx.fillStyle = stone?.coping ?? '#f0e8d8';
+  ctx.fillRect(x1 - 0.15 * s, arch - 1.15 * s, x2 - x1 + 0.3 * s, 0.3 * s);
+  ctx.fillRect(x1 - 0.2 * s, top - 0.1 * s, x2 - x1 + 0.4 * s, 0.35 * s);
+  const wy = cam.sy(t.top - 1.1);
+  ctx.fillStyle = dusk ? 'rgba(255, 214, 140, 0.9)' : 'rgba(40, 44, 60, 0.55)';
+  ctx.beginPath();
+  ctx.moveTo(cam.sx(t.x) - 0.35 * s, wy + 0.9 * s);
+  ctx.lineTo(cam.sx(t.x) - 0.35 * s, wy);
+  ctx.quadraticCurveTo(cam.sx(t.x), wy - 0.55 * s, cam.sx(t.x) + 0.35 * s, wy);
+  ctx.lineTo(cam.sx(t.x) + 0.35 * s, wy + 0.9 * s);
+  ctx.closePath();
+  ctx.fill();
+  // The roof: a steep pavilion of slate, and its finial.
+  ctx.fillStyle = shade('#4f5b6e', dusk, 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x1 - 0.2 * s, top - 0.1 * s);
+  ctx.lineTo(cam.sx(t.x) - 0.5 * s, top - 2.4 * s);
+  ctx.lineTo(cam.sx(t.x) + 0.5 * s, top - 2.4 * s);
+  ctx.lineTo(x2 + 0.2 * s, top - 0.1 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = shade('#3a4353', dusk, 0.5);
+  ctx.lineWidth = Math.max(1, 0.08 * s);
+  ctx.beginPath();
+  ctx.moveTo(cam.sx(t.x), top - 2.4 * s);
+  ctx.lineTo(cam.sx(t.x), top - 3.5 * s);
+  ctx.stroke();
+}
+
+/** A pylon of riveted steel astride the road: two legs that lean together, cross-braced, and the cabin of its machinery at the top. */
+function drawPylon(ctx: Ctx, cam: Camera, t: HarbourPlan['towers'][number], dusk: boolean): void {
+  const s = cam.scale;
+  const cx = cam.sx(t.x);
+  const base = cam.sy(t.base);
+  const head = t.top + 0.6;
+  const wide = t.width / 2 - 0.3;
+  const narrow = Math.min(wide, 1.3);
+  const half = (y: number) => wide + ((narrow - wide) * (y - t.base)) / (head - t.base);
+  const steel = shade('#55647a', dusk, 0.55);
+  const dark = shade('#3b4658', dusk, 0.55);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // The bracing first, thin; then the legs and the girts over it.
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = Math.max(1, 0.1 * s);
+  ctx.beginPath();
+  const clear = t.base + 4.6;
+  const bays = Math.max(2, Math.round((head - clear) / 2.4));
+  for (let k = 0; k < bays; k++) {
+    const y0 = clear + ((head - clear) * k) / bays;
+    const y1 = clear + ((head - clear) * (k + 1)) / bays;
+    ctx.moveTo(cx - half(y0) * s, cam.sy(y0));
+    ctx.lineTo(cx + half(y1) * s, cam.sy(y1));
+    ctx.moveTo(cx + half(y0) * s, cam.sy(y0));
+    ctx.lineTo(cx - half(y1) * s, cam.sy(y1));
+  }
+  ctx.stroke();
+  ctx.strokeStyle = steel;
+  ctx.lineWidth = Math.max(1.5, 0.34 * s);
+  ctx.beginPath();
+  for (const dir of [-1, 1]) {
+    ctx.moveTo(cx + dir * wide * s, base);
+    ctx.lineTo(cx + dir * narrow * s, cam.sy(head));
+  }
+  ctx.stroke();
+  ctx.lineWidth = Math.max(1.2, 0.2 * s);
+  ctx.beginPath();
+  for (let k = 0; k <= bays; k++) {
+    const y = clear + ((head - clear) * k) / bays;
+    ctx.moveTo(cx - half(y) * s, cam.sy(y));
+    ctx.lineTo(cx + half(y) * s, cam.sy(y));
+  }
+  ctx.stroke();
+  // The footings, the cabin, its roof and its lamp.
+  ctx.fillStyle = shade('#8d8478', dusk, 0.5);
+  for (const dir of [-1, 1]) ctx.fillRect(cx + dir * wide * s - 0.5 * s, base - 0.45 * s, s, 0.45 * s);
+  const top = cam.sy(head);
+  ctx.fillStyle = shade('#6c7a8f', dusk, 0.55);
+  ctx.fillRect(cx - (narrow + 0.5) * s, top - 1.5 * s, 2 * (narrow + 0.5) * s, 1.5 * s);
+  ctx.fillStyle = dusk ? 'rgba(255, 214, 140, 0.92)' : 'rgba(222, 236, 246, 0.9)';
+  ctx.fillRect(cx - (narrow + 0.1) * s, top - 1.15 * s, 2 * (narrow + 0.1) * s, 0.55 * s);
+  ctx.fillStyle = dark;
+  ctx.fillRect(cx - (narrow + 0.8) * s, top - 1.75 * s, 2 * (narrow + 0.8) * s, 0.28 * s);
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = Math.max(1, 0.07 * s);
+  ctx.beginPath();
+  ctx.moveTo(cx, top - 1.75 * s);
+  ctx.lineTo(cx, top - 3 * s);
+  ctx.stroke();
+  ctx.fillStyle = dusk ? '#ff6a5a' : shade('#c9463a', dusk, 0.3);
+  ctx.beginPath();
+  ctx.arc(cx, top - 3 * s, Math.max(1.5, 0.16 * s), 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function drawShed(ctx: Ctx, cam: Camera, sh: HarbourPlan['sheds'][number], dusk: boolean): void {
   const s = cam.scale;
   const x = cam.sx(sh.x);
@@ -721,6 +946,7 @@ const portDecor: ThemeDecor = {
     drawSea(ctx, cam, scene, p);
     drawHorizon(ctx, cam, scene, p);
     drawGulls(ctx, cam, scene, p);
+    for (const pit of p.pits) drawPit(ctx, cam, pit, p.dusk);
   },
 
   behind(ctx, cam, scene) {
@@ -728,6 +954,12 @@ const portDecor: ThemeDecor = {
     const s = cam.scale;
     const lo = cam.wx(0) - 20;
     const hi = cam.wx(cam.width) + 20;
+    for (const t of p.towers) {
+      if (t.x < lo - 6 || t.x > hi + 6) continue;
+      // A tower of stone up to ten metres; taller, a pylon of riveted steel.
+      if (t.top - t.base > 8.5) drawPylon(ctx, cam, t, p.dusk);
+      else drawTower(ctx, cam, t, scene.scenery.theme.masonry, p.dusk);
+    }
     for (const sh of p.sheds) if (sh.x + sh.w > lo && sh.x < hi) drawShed(ctx, cam, sh, p.dusk);
     for (const c of p.cranes) if (c.x > lo - 10 && c.x < hi + 10) drawCrane(ctx, cam, c, scene.time, p.dusk);
     for (const b of p.boxes) if (b.x + b.w > lo && b.x < hi) drawBox(ctx, cam, b, p.dusk);

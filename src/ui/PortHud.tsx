@@ -137,7 +137,7 @@ export function PlanStrip({ game, onOpen }: { game: Game; onOpen: () => void }) 
           <div class="plan-row boats">
             <RowIcon kind="boat" />
             {plan.boats.map((b, i) => (
-              <i key={i} class={'plan-span' + (b.clash ? ' clash' : '')} style={span(b.enter, b.leave)} />
+              <i key={i} class={'plan-span' + (b.clash ? ' clash' : '') + (b.mover < 0 ? ' under' : '')} style={span(b.enter, b.leave)} />
             ))}
           </div>
         )}
@@ -215,7 +215,10 @@ export function PlanSheet({ game, level, onClose }: { game: Game; level: LevelDe
       t: b.enter,
       kind: 'boat',
       title: `${capital(BOAT_THE[b.type])} ${b.dir === 1 ? 'arrive' : 's’en va'}`,
-      text: `Il franchit la ligne du pont de ${seconds(b.enter)} à ${seconds(b.leave)}.` + (b.clash ? ' À ce moment-là, le pont ne sera ni ouvert en grand, ni fermé.' : ''),
+      text:
+        b.mover < 0
+          ? `Il passe là où le pont ne bouge pas, de ${seconds(b.enter)} à ${seconds(b.leave)} : rien ne doit couper sa silhouette.`
+          : `Il franchit la ligne du pont de ${seconds(b.enter)} à ${seconds(b.leave)}.` + (b.clash ? ' À ce moment-là, le pont ne sera ni ouvert en grand, ni fermé.' : ''),
       bad: b.clash,
     });
   });

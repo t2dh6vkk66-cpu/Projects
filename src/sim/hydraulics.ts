@@ -179,6 +179,8 @@ export interface Piston {
   effort: number;
   /** The work it has done on the bridge since the test began, J: what it gave while lifting, less what it took back while braking. */
   work: number;
+  /** The most the bridge, still whole, has pulled it along while it was opening, N: a bridge that opens by itself has more counterweight than leaf. */
+  hauled: number;
 }
 
 /** A lock of the bridge under test. */
@@ -272,8 +274,10 @@ export class Hydraulics {
   readonly locks: Lock[] = [];
   readonly weights: Hung[] = [];
   readonly movers: Mover[];
-  /** 1 for the nodes where the deck folds freely. */
+  /** 1 for the nodes where the deck folds freely: those fitted with a hinge, and the anchors a moving stretch of deck passes over. */
   readonly hinged: Uint8Array;
+  /** 1 for the nodes that are fitted with a hinge. */
+  readonly fitted: Uint8Array;
   /** For each member of the world, the piston it is (its index + 1), or 0. */
   readonly pistonOf: Int32Array;
   /** For each node that is the free side of a lock on an anchor, that anchor's node + 1; 0 for the others. */
@@ -305,6 +309,7 @@ export class Hydraulics {
     this.zones = level.movers?.length ? level.movers : [{ x1: -Infinity, x2: Infinity }];
     this.movers = this.zones.map(() => ({ open: false, since: -1, rate: 0, home: true, out: false, progress: 0, waiting: false }));
     this.hinged = new Uint8Array(world.x.length);
+    this.fitted = new Uint8Array(world.x.length);
     this.pistonOf = new Int32Array(world.ma.length);
     this.socket = new Int32Array(world.nNodes);
 
@@ -316,7 +321,7 @@ export class Hydraulics {
       const mover = this.moverAt(0.5 * (source.x1 + source.x2));
       longest[mover] = Math.max(longest[mover], Math.abs(stroke));
       this.pistonOf[m] = this.pistons.length + 1;
-      this.pistons.push({ member: m, closed: world.mL0[m], stroke, mover, u: 0, rate: 0, clock: 0, speed: 0, moving: false, stalled: false, stallTime: 0, stalledAt: -1, stalledU: 0, effort: 0, work: 0 });
+      this.pistons.push({ member: m, closed: world.mL0[m], stroke, mover, u: 0, rate: 0, clock: 0, speed: 0, moving: false, stalled: false, stallTime: 0, stalledAt: -1, stalledU: 0, effort: 0, work: 0, hauled: 0 });
     }
     this.movers.forEach((mover, i) => (mover.rate = longest[i] > 0 ? PISTON_SPEED / longest[i] : 0));
 
@@ -332,7 +337,14 @@ export class Hydraulics {
 
     for (const h of design.hinges ?? []) {
       const node = world.nodeAt(h.x, h.y);
-      if (node >= 0) this.hinged[node] = 1;
+      if (node >= 0) this.hinged[node] = this.fitted[node] = 1;
+    }
+    // An anchor is a pin. Where the deck of a stretch that moves passes over one, it turns about it
+    // freely: that joint is the axis of a leaf, whatever the deck does on the other side of it.
+    if (level.movers?.length) {
+      for (let i = 0; i < world.nNodes; i++) {
+        if (world.fixed[i] && level.movers.some((z) => world.x[i] > z.x1 - 1e-6 && world.x[i] < z.x2 + 1e-6)) this.hinged[i] = 1;
+      }
     }
 
     (design.locks ?? []).forEach((l, i) => {
@@ -502,6 +514,9 @@ export class Hydraulics {
       const way = left > 0 ? 1 : -1;
       if (way > 0 && mover.waiting) {
         // Told to open, it waits for the locks of its bridge to have let go: it does not push against them.
+        // What they let go of may already be pulling it along.
+        const along = (p.stroke > 0 ? 1 : -1) * mK[m] * (mLen[m] - mL0[m]);
+        if (world.breaks.length === 0 && along > p.hauled) p.hauled = along;
         p.rate = 0;
         p.effort = 0;
         p.moving = true;
@@ -529,6 +544,8 @@ export class Hydraulics {
       mL0[m] = length;
       p.moving = p.u !== target;
       p.effort = share > 0 ? Math.min(1, share) : 0;
+      // (While the bridge is whole: what is left of a broken one pulls any way it falls.)
+      if (way > 0 && world.breaks.length === 0 && -against > p.hauled) p.hauled = -against;
       // A piston that strains is near its limit, as a bar near its strength is: the gauge shows it.
       if (p.effort > mPeak[m]) mPeak[m] = p.effort;
       if (flow < 0.05) {

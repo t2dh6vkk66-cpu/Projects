@@ -249,7 +249,7 @@ export function drawWorldFittings(ctx: Ctx, cam: Camera, world: World, time: num
   const hyd = world.hydraulics;
   if (!hyd) return;
   const s = cam.scale;
-  for (let i = 0; i < world.nNodes; i++) if (hyd.hinged[i]) drawHinge(ctx, s, cam.sx(world.x[i]), cam.sy(world.y[i]));
+  for (let i = 0; i < world.nNodes; i++) if (hyd.fitted[i]) drawHinge(ctx, s, cam.sx(world.x[i]), cam.sy(world.y[i]));
   for (const lock of hyd.locks) {
     const a = lock.nodes[0];
     const mover = hyd.movers[lock.mover];

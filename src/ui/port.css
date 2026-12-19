@@ -129,6 +129,12 @@
   box-shadow: 0 0 0 0.1rem rgba(229, 72, 77, 0.3);
 }
 
+/* A boat that goes where nothing moves, under a fixed stretch: no bridge has to open for it. */
+.plan-span.under {
+  background: rgba(23, 131, 156, 0.22);
+  box-shadow: inset 0 0 0 0.1rem #17839c;
+}
+
 /* A vehicle on its way, from the instant it sets off to the instant it gets there. */
 .plan-way {
   position: absolute;

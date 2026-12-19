@@ -1,12 +1,12 @@
 import { signal } from '@preact/signals';
 import type { LevelDef } from '../data/level-types';
 import { BOAT_SPECS, clearance, standOutline, type BoatSpec, type BoatState } from '../sim/boats';
-import { LOCK_TIME, strokeOf, travelTime } from '../sim/fittings';
+import { LOCK_TIME, PISTON_PUSH, strokeOf, travelTime } from '../sim/fittings';
 import { moverOf } from '../sim/hydraulics';
 import { MATERIAL_LIST, type MaterialId } from '../sim/materials';
 import type { BoatId, BoatPass, BreakMode, Design, DesignMember, LevelSim, Vec2, VehicleId, WaterDef } from '../sim/types';
 import { VEHICLE_SPECS } from '../sim/vehicles';
-import { GRAVITY, PHYSICS_HZ, SETTLE_TIME, World } from '../sim/world';
+import { F_TENSION_ONLY, GRAVITY, PHYSICS_HZ, SETTLE_TIME, World } from '../sim/world';
 
 /**
  * A harbour site as the player is shown it: the plan of the manoeuvre (what opens when, which
@@ -150,8 +150,11 @@ export type PortVerdict =
     }
   | {
       kind: 'manoeuvre';
-      /** What the shape of the bridge has to do with it, if anything; `lift`: a piece gave way under the weight of the bridge itself. */
-      cause: Exclude<Cause, 'stall'> | 'lift';
+      /**
+       * What the shape of the bridge has to do with it, if anything; `lift`: a piece gave way under the weight of the
+       * bridge itself; `overweight`: under a counterweight that outweighs the leaf, and ran away with it.
+       */
+      cause: Exclude<Cause, 'stall'> | 'lift' | 'overweight';
       /** What the bridge was doing when the piece gave way. */
       during: 'opening' | 'open' | 'closing';
       mat: MaterialId;
@@ -161,6 +164,12 @@ export type PortVerdict =
 /** What stops a moving bridge short of its mark: `stall`, a piston without the strength; the others, its own shape (see `Jam`). */
 export type Cause = 'stall' | 'held' | 'dead' | 'block' | 'fold' | 'limp';
 
+/** How far beyond the stretch that moves its machinery may stand, m: the back arm of a balance beam, the tail of a bascule. */
+const REACH = 12;
+/** A piece that gives way this much of the stroke before the place where the mechanism stops on the plan gave way for another reason. */
+const EARLY = 0.25;
+/** Pulled along by the bridge with more than this share of what its pump can give, a piston that opens is holding back a counterweight that is too heavy. */
+const OVERWEIGHT = 0.5;
 /** How far a mechanism has to have got for what stops it to be something other than being held fast, from 0 to 1. */
 const STARTED = 0.12;
 /** A piston is at its dead point, or near enough, when it has less than this much of a lever left (see `lever`). */
@@ -251,6 +260,12 @@ export class Port {
   private pivots: number[] = [];
   /** The moving bridges that end their stroke at the dead point of their pistons, or nearly: open, the least push on them strains everything. */
   private strained: boolean[] = [];
+  /** For each moving bridge: what one of its pistons pushes is attached to the ground in several places. */
+  private tied: boolean[] = [];
+  /** The joints of the bridge that lie against the ground as it is drawn. */
+  private resting = new Set<number>();
+  /** For each moving bridge: its counterweights outweigh what they are there to balance. */
+  private outweighed: boolean[] = [];
 
   /** The vehicles driven along the road as if the bridge were the ground: the drive under way, what it has found, and until then a guess. */
   private road: World | null = null;
@@ -326,8 +341,12 @@ export class Port {
     this.closing = false;
     this.dry = new World(this.dryLevel, this.design);
     this.trail = (this.dry.hydraulics?.pistons ?? []).map(() => []);
+    this.tied = this.zones.map(() => false);
+    this.resting = new Set<number>();
+    for (let i = 0; i < this.dry.nNodes; i++) if (!this.dry.fixed[i] && this.dry.terrain.nearest(this.dry.x[i], this.dry.y[i], 0.05)) this.resting.add(i);
     this.pivots = (this.dry.hydraulics?.pistons ?? []).map((_, i) => this.pivotOf(this.dry!, i));
     this.strained = this.zones.map(() => false);
+    this.outweighed = this.zones.map((_, k) => this.tips(this.dry!, k));
     this.closedGaps = this.gaps(this.dry);
     if (!this.dry.hydraulics?.pistons.length) {
       // Nothing moves: open or closed, the bridge is as it is drawn.
@@ -415,7 +434,8 @@ export class Port {
           } else if (e.type === 'break') {
             const mover = moverOf(this.zones, e.x);
             const bent = e.mode === 'bending';
-            this.jam = { kind: bent ? (this.hinges(dry, e.x, e.y) ? 'fold' : 'limp') : this.stopped(dry, mover), x: e.x, y: e.y, mover, u: pistons.movers[mover].progress };
+            // Held in several places, a bridge that is pushed bends wherever it is weakest: that is not what is wrong with it.
+            this.jam = { kind: bent && !this.tied[mover] ? (this.hinges(dry, e.x, e.y) ? 'fold' : 'limp') : this.stopped(dry, mover, true), x: e.x, y: e.y, mover, u: pistons.movers[mover].progress };
           }
         }
         dry.events.length = 0;
@@ -474,7 +494,8 @@ export class Port {
     while (queue.length) {
       const n = queue.pop()!;
       for (let m = 0; m < dry.nMembers; m++) {
-        if (dry.mBroken[m] || pistons.pistonOf[m]) continue;
+        // A cable holds nothing it can go slack on: a stay does not make an axis, nor keep a leaf from lifting.
+        if (dry.mBroken[m] || pistons.pistonOf[m] || dry.mFlags[m] & F_TENSION_ONLY) continue;
         const other = dry.ma[m] === n ? dry.mb[m] : dry.mb[m] === n ? dry.ma[m] : -1;
         if (other < 0 || seen.has(other)) continue;
         seen.add(other);
@@ -482,7 +503,45 @@ export class Port {
         else queue.push(other);
       }
     }
+    // Attached to the ground in several places, the part cannot turn about any of them.
+    if (anchors.size > 1) this.tied[p.mover] = true;
     return anchors.size === 1 ? [...anchors][0] : -1;
+  }
+
+  /**
+   * Does a bridge have more counterweight than leaf? About the axis its pistons turn it on, the
+   * moment of its counterweights is then the greater, and the other way from that of the rest.
+   */
+  private tips(dry: World, mover: number): boolean {
+    const pistons = dry.hydraulics;
+    if (!pistons || !pistons.weights.length) return false;
+    const index = pistons.pistons.findIndex((p, i) => p.mover === mover && this.pivots[i] >= 0);
+    if (index < 0) return false;
+    const pivot = this.pivots[index];
+    const hung = new Map<number, number>();
+    for (const w of pistons.weights) hung.set(w.node, (hung.get(w.node) ?? 0) + w.mass);
+    // Everything that turns with the joint the piston pushes.
+    const p = pistons.pistons[index];
+    const start = dry.fixed[dry.ma[p.member]] ? dry.mb[p.member] : dry.ma[p.member];
+    const seen = new Set<number>([start]);
+    const queue = [start];
+    let weights = 0;
+    let rest = 0;
+    while (queue.length) {
+      const n = queue.pop()!;
+      const arm = dry.x[n] - dry.x[pivot];
+      const w = hung.get(n) ?? 0;
+      weights += w * arm;
+      rest += (dry.gmass[n] - w) * arm;
+      for (let m = 0; m < dry.nMembers; m++) {
+        if (pistons.pistonOf[m]) continue;
+        const other = dry.ma[m] === n ? dry.mb[m] : dry.mb[m] === n ? dry.ma[m] : -1;
+        if (other < 0 || seen.has(other) || dry.fixed[other]) continue;
+        seen.add(other);
+        queue.push(other);
+      }
+    }
+    return weights * rest < 0 && Math.abs(weights) > Math.abs(rest);
   }
 
   /**
@@ -513,13 +572,23 @@ export class Port {
   }
 
   /** What has stopped a moving bridge that neither folds nor bends: its pistons at their dead point, its own ends, or something in its way. */
-  private stopped(dry: World, mover: number): Jam['kind'] {
+  private stopped(dry: World, mover: number, broke = false): Jam['kind'] {
     const pistons = dry.hydraulics!;
+    if (this.tied[mover]) return 'held';
     let least = 1;
     pistons.pistons.forEach((p, i) => {
       if (p.mover === mover) least = Math.min(least, this.lever(dry, i));
     });
     if (least < DEAD) return 'dead';
+    // Something of it has come up against the ground since it was drawn: it is pushed against what does not give.
+    const zone = this.zones[mover];
+    for (let i = 0; i < dry.nNodes; i++) {
+      if (dry.fixed[i] || this.resting.has(i) || dry.x[i] < zone.x1 - 1 || dry.x[i] > zone.x2 + 1) continue;
+      if (dry.terrain.nearest(dry.x[i], dry.y[i], 0.05) && !pistons.seated(i)) return 'block';
+    }
+    // A piece that gives way with nothing in its way, at the mere effort of being moved: the bridge is too limp for its own weight.
+    if (broke) return 'limp';
+    // Never got going, with nothing to show why: as good as held.
     return pistons.movers[mover].progress < STARTED ? 'held' : 'block';
   }
 
@@ -703,7 +772,8 @@ export class Port {
         dir: v.dir ?? 1,
         depart: drive.depart,
         arrive: drive.arrive,
-        on: drive.on.map((w) => ({ ...w, clash: opennessBetween(movers[w.mover].spans, w.t0, w.t1).most > 0.001 })),
+        // While its times are still a guess from its speed and the distance, it is not yet told it will find the bridge open.
+        on: drive.on.map((w) => ({ ...w, clash: !this.road && opennessBetween(movers[w.mover].spans, w.t0, w.t1).most > 0.001 })),
       };
     });
     let end = 6;
@@ -774,9 +844,15 @@ export class Port {
       const mid = 0.5 * (piece.x1 + piece.x2);
       const k = moverOf(this.zones, mid);
       const state = pistons.stateAt(k, first.t);
-      if (mid > this.zones[k].x1 - 1 && mid < this.zones[k].x2 + 1 && state !== 'closed' && pistons.movers[k].rate > 0 && !this.loadedAt(k, first.t)) {
-        const why = cause(k) ?? (this.strained[k] ? 'dead' : null);
-        return { kind: 'manoeuvre', cause: why === null || why === 'stall' ? 'lift' : why, during: state, mat: piece.mat, mode: first.mode };
+      if (mid > this.zones[k].x1 - REACH && mid < this.zones[k].x2 + REACH && state !== 'closed' && pistons.movers[k].rate > 0 && !this.loadedAt(k, first.t)) {
+        let why = cause(k) ?? (this.strained[k] ? 'dead' : null);
+        // What stopped the mechanism on the plan, far into its stroke, does not explain a piece that gave way at the start of it.
+        const jam = this.jam && this.jam.mover === k ? this.jam : null;
+        if (jam && why === jam.kind && jam.kind !== 'held' && state === 'opening' && opennessAt(this.plan.value.movers[k]?.spans ?? [], first.t) < jam.u - EARLY) why = null;
+        if (why !== null && why !== 'stall') return { kind: 'manoeuvre', cause: why, during: state, mat: piece.mat, mode: first.mode };
+        // A bridge that pulled its pistons along as it opened did not need lifting: its counterweight is the heavier side.
+        const runaway = pistons.weights.length > 0 && (this.outweighed[k] || (state !== 'closing' && pistons.pistons.some((p) => p.mover === k && p.hauled > OVERWEIGHT * PISTON_PUSH)));
+        return { kind: 'manoeuvre', cause: runaway ? 'overweight' : 'lift', during: state, mat: piece.mat, mode: first.mode };
       }
     }
 

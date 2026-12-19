@@ -147,6 +147,15 @@ export function portFailure(verdict: PortVerdict, level: LevelDef, reason: FailR
   }
   const title = verdict.during === 'opening' ? 'Le pont a cédé en s’ouvrant' : verdict.during === 'open' ? 'Le pont a cédé une fois ouvert' : 'Le pont a cédé en se refermant';
   const text = `${capital(MATERIAL_NOUN[verdict.mat])} a lâché ${verdict.during === 'open' ? 'alors que le pont était ouvert' : 'pendant la manœuvre'}, sans aucun véhicule dessus.`;
+  if (verdict.cause === 'overweight') {
+    return {
+      title,
+      text,
+      why: 'Le contrepoids l’emporte sur le pont : une fois le verrou ouvert, c’est lui qui entraîne tout, et le vérin doit retenir au lieu de pousser. Ce poids en trop, lancé puis arrêté, a eu raison du tablier.',
+      tip: 'Allège le contrepoids, ou rapproche-le de l’axe : il doit équilibrer le pont, pas peser plus que lui.',
+      blink: true,
+    };
+  }
   if (verdict.cause !== 'lift') return { title, text, ...because(verdict.cause, level, 0), blink: true };
   return {
     title,
