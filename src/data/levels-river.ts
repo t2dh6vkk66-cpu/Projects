@@ -2,7 +2,7 @@ import { Blueprint } from '../sim/design';
 import type { Design } from '../sim/types';
 import { car, scooter, truck, van } from './level-kit';
 import { ground, points, viewBox, type LevelDef } from './level-types';
-import { deckOnTruss, trussPoint } from './trusses';
+import { deckOnTruss } from './trusses';
 import { sky } from './weather';
 
 // ───────────────────────────── 3. Le fleuve ─────────────────────────────
@@ -290,136 +290,97 @@ function leCroisement(): LevelDef {
 }
 
 
+/** The lake: 72 m from cliff to cliff. The road comes down 4 m in the first 16, runs level 3 m over the joints of the floats, and climbs 4 m in the last 16. */
+export const LAKE = { length: 72, top: 7, low: 3, ramp: 16 };
+/** Height of the road over the lake. */
+export const lakeRoad = (x: number): number => (x < LAKE.ramp ? LAKE.top - x / 4 : x > LAKE.length - LAKE.ramp ? LAKE.top - (LAKE.length - x) / 4 : LAKE.low);
+/** An anchor in the face of each cliff, four metres under the road. */
+export const LAKE_CLIFFS: [number, number][] = [
+  [0, 3],
+  [LAKE.length, 3],
+];
+/** Where the floats stand: one every four metres, from 8 m off each cliff. */
+export const LAKE_FLOATS = Array.from({ length: (LAKE.length - 16) / 4 + 1 }, (_, i) => 8 + 4 * i);
+
+/**
+ * The road on its floats. From each cliff, a leg to the two joints within reach. From each float:
+ * a post to the joint above it (`posts`), a leg to the joint on either side where five metres of
+ * steel reach it (`legs`); and a keel of wood from float to float (`keel`). Wood where four metres
+ * are enough, steel elsewhere. `every` keeps one float in so many.
+ */
+export function lakeViaduct(o: { posts: boolean; legs: boolean; keel: boolean; every?: number }): Design {
+  const { length, ramp } = LAKE;
+  const b = new Blueprint(points([0, LAKE.top], [length, LAKE.top], ...LAKE_CLIFFS));
+  for (const [from, to] of [
+    [0, ramp],
+    [ramp, length - ramp],
+    [length - ramp, length],
+  ]) {
+    b.road(from, lakeRoad(from), to, lakeRoad(to));
+  }
+  // No bar is longer than five metres: the joint six metres from each cliff is out of reach of rock and float alike.
+  const bar = (x1: number, y1: number, x2: number, y2: number) => {
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    if (length <= 5.01) b.add(length <= 4.01 ? 'wood' : 'steel', x1, y1, x2, y2);
+  };
+  for (const [x, y] of LAKE_CLIFFS) for (const d of [2, 4]) bar(x, y, x === 0 ? d : length - d, lakeRoad(d));
+  LAKE_FLOATS.forEach((x, i) => {
+    if (i % (o.every ?? 1) === 0) b.float(x, 0);
+    if (o.posts) bar(x, 0, x, lakeRoad(x));
+    if (o.legs) {
+      bar(x, 0, x - 2, lakeRoad(x - 2));
+      bar(x, 0, x + 2, lakeRoad(x + 2));
+    }
+  });
+  if (o.keel) for (let i = 0; i + 1 < LAKE_FLOATS.length; i++) b.wood([LAKE_FLOATS[i], 0], [LAKE_FLOATS[i + 1], 0]);
+  return b.build();
+}
+
 function laDescenteAuLac(): LevelDef {
-  const anchors = points(
-    // From the cliff down to the terrace, over a rock.
-    [0, 9],
-    [12, 6],
-    [0, 6],
-    [12, 3],
-    [6, 4],
-    // From the terrace down to the shore.
-    [20, 4],
-    [32, 1],
-    [20, 1],
-    [32, 0],
-    // The lake: nothing but water between the two shores.
-    [38, 1],
-    [62, 1],
-    // Up to the far cliff, over a rock.
-    [74, 3],
-    [90, 7],
-    [74, 0],
-    [90, 4],
-    [82, 2],
-  );
-  const b = new Blueprint(anchors);
-  const wood = { web: () => 'wood' as const, chord: 'wood' as const };
-  deckOnTruss(b, 0, 9, 12, 6, wood);
-  const first = (k: number) => trussPoint(0, 9, 12, 6, k);
-  b.steel([0, 6], first(0)).steel([6, 4], first(2)).steel([6, 4], first(3)).steel(first(5), [12, 3]);
-  // The second bridge skims the water at its foot: a shallower truss.
-  deckOnTruss(b, 20, 4, 32, 1, { ...wood, depth: 1.5 });
-  const second = (k: number) => trussPoint(20, 4, 32, 1, k, 1.5);
-  b.steel([20, 1], second(0)).steel(second(5), [32, 0]);
-  // On the lake: a float every four metres, and a low truss above the deck to make them work together.
-  b.road(38, 1, 62, 1);
-  for (const x of [42, 46, 50, 54, 58]) b.float(x, 1);
-  for (let x = 38; x < 62; x += 2) b.wood([x, 1], [x + 1, 2], [x + 2, 1]);
-  for (let x = 39; x < 61; x += 2) b.wood([x, 2], [x + 2, 2]);
-  deckOnTruss(b, 74, 3, 90, 7, wood);
-  const last = (k: number) => trussPoint(74, 3, 90, 7, k);
-  b.steel([74, 0], last(0)).steel([82, 2], last(3)).steel([82, 2], last(4)).steel(last(7), [90, 4]);
+  const { length, top, low, ramp } = LAKE;
   return {
     id: 'la-descente-au-lac',
+    rev: 2,
     world: 3,
     name: 'La descente au lac',
-    concept: 'Descendre, flotter, remonter',
+    concept: 'Un pont sur pilotis flottants',
     brief:
-      'La route quitte la falaise, neuf mètres au-dessus du lac, descend jusqu’à la rive par deux ponts en pente, traverse vingt-quatre mètres d’eau, puis remonte de l’autre côté. Quatre brèches sur quatre-vingt-dix mètres. Là-haut, des parois et des rochers où s’appuyer ; en bas, rien que de l’eau : c’est l’affaire des flotteurs. Trois véhicules attendent au sommet.',
-    terrain: [
-      ground(
-        [0, 9],
-        [0, 3],
-        [0.6, -4],
-        [0, -14],
-        [4.6, -14],
-        [5.6, -4],
-        [5.8, 4],
-        [6.2, 4],
-        [6.4, -4],
-        [7.4, -14],
-        [12, -14],
-        [11.4, -3],
-        [12, 1],
-        [12, 6],
-        [20, 4],
-        [20, -1],
-        [20.6, -6],
-        [20, -14],
-        [32, -14],
-        [31.4, -6],
-        [32, -2],
-        [32, 1],
-        [38, 1],
-        [38, -2],
-        [38.6, -6],
-        [38, -14],
-        [62, -14],
-        [61.4, -6],
-        [62, -2],
-        [62, 1],
-        [66, 1],
-        [74, 3],
-        [74, -1],
-        [74.6, -6],
-        [74, -14],
-        [80.4, -14],
-        [81.4, -6],
-        [81.6, 2],
-        [82.4, 2],
-        [82.6, -6],
-        [83.6, -14],
-        [90, -14],
-        [89.4, -4],
-        [90, 2],
-        [90, 7],
-      ),
-    ],
+      'La route descend vers le lac, le franchit à trois mètres au-dessus de l’eau, puis remonte la falaise d’en face : soixante-douze mètres d’une rive à l’autre. Le lac est profond, sans un rocher. Pour porter le tablier, il n’y a que la roche des falaises, à chaque bout, et entre les deux… des flotteurs. Un flotteur porte, mais il ne tient rien en place. Une voiture et deux scooters attendent là-haut.',
+    terrain: [ground([-16, top + 4], [0, top], [0, -8], [2.5, -12], [length - 2.5, -12], [length, -8], [length, top], [length + 8, top + 2])],
     course: [
-      [-60, 9],
-      [0, 9],
-      [12, 6],
-      [20, 4],
-      [32, 1],
-      [38, 1],
-      [62, 1],
-      [66, 1],
-      [74, 3],
-      [90, 7],
-      [160, 7],
+      [-140, top + 4],
+      [-16, top + 4],
+      [0, top],
+      [ramp, low],
+      [length - ramp, low],
+      [length, top],
+      [length + 8, top + 2],
+      [200, top + 2],
     ],
-    anchors,
-    vehicles: [van(-6, 109), car(-16, 102), scooter(-24, 96)],
-    bounds: { minX: -80, maxX: 180, minY: -50, maxY: 50 },
-    view: viewBox(-10, 100, -6, 14),
-    axis: 50,
-    water: { level: -0.8, waveAmp: 0.05, waveLength: 11, wavePeriod: 3.4 },
+    anchors: points([0, top], [length, top], ...LAKE_CLIFFS),
+    vehicles: [car(-21, 94), scooter(-27, 89.5), scooter(-31, 86)],
+    bounds: { minX: -100, maxX: 190, minY: -50, maxY: 50 },
+    view: viewBox(-25, 96, -6, 16),
+    axis: length / 2,
+    water: { level: -1.8, waveAmp: 0.05, waveLength: 11, wavePeriod: 3.4 },
     materials: ['road', 'wood', 'steel', 'cable'],
     floats: true,
-    budget: 42500,
-    expertBudget: 34500,
+    budget: 65500,
+    expertBudget: 54000,
     hints: [
-      'Trace d’abord les quatre tabliers, d’ancrage en ancrage. Puis occupe-toi d’une brèche à la fois, de gauche à droite, en testant après chacune : le convoi te dira jusqu’où il va.',
-      'Les trois ponts en pente reposent sur des treillis : des V sous la route, une membrure de pointe en pointe, des jambes d’acier depuis les ancrages des parois et des rochers. Sur le lac, des flotteurs sous le tablier, et un petit treillis au-dessus pour qu’ils travaillent ensemble.',
-      'Sous chaque pont en pente : des V de bois dont les pointes restent à 2 m environ sous la route (1,5 m pour le deuxième, qui frôle l’eau), une membrure de bois de pointe en pointe, et une jambe d’acier de chaque ancrage vers les pointes voisines. Sur le lac : un flotteur tous les 4 m, de 4 à 20 m de la rive ; puis, au-dessus du tablier, un V renversé de bois sur chaque tronçon, pointe à 1 m de haut, et une membrure qui relie les pointes.',
+      'Trace le tablier en trois traits : la descente, la traversée, la montée. Pose un flotteur tous les 4 m, au niveau de l’eau, et dresse de chacun un poteau jusqu’au tablier. Teste : tout tient… puis tout penche. Un flotteur pousse vers le haut, jamais de côté.',
+      'De chaque flotteur, deux jambes vers les joints voisins du tablier : ces triangles empêchent tout de pencher. Puis relie les flotteurs entre eux, d’un bout à l’autre, par une longue quille de bois. Sans elle, chaque flotteur s’enfonce seul sous la voiture ; avec elle, tous se partagent son poids. Près des falaises, la route est trop haute pour les flotteurs : là, c’est la roche qui porte.',
+      'De l’ancrage de chaque falaise, une jambe vers les deux premiers joints du tablier. Puis quinze flotteurs, un tous les 4 m, de 8 à 64 m de la rive. De chacun : un poteau vers le joint juste au-dessus et une jambe vers le joint de chaque côté, en bois là où 4 m suffisent, en acier sinon. Enfin une quille de bois, de flotteur en flotteur. Pour l’étoile d’économie : si chaque flotteur a déjà ses deux jambes, son poteau est-il indispensable ?',
     ],
-    solution: b.build(),
+    solution: lakeViaduct({ posts: true, legs: true, keel: true }),
+    failTips: {
+      bending:
+        'Le tablier s’est plié jusqu’à se briser. Si les poteaux ont penché avant : un flotteur ne retient rien de côté, il faut des triangles, deux jambes de chaque flotteur vers les joints voisins. Si un joint s’est enfoncé sous la voiture : relie les flotteurs par une quille, pour qu’ils portent ensemble. Et s’il manque des flotteurs, tout s’enfonce : chacun ne porte que le poids de l’eau qu’il déplace.',
+    },
     lesson: 'pente',
-    ...sky.clear(),
+    ...sky.cloudy(),
     theme: 'river',
   };
 }
 
-/** The levels of this world, in the order the player meets them. */
 export const RIVER_LEVELS = [archimede, laHoule, leChenal, leCroisement, laDescenteAuLac];

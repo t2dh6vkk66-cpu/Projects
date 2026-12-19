@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { finishBackX, finishX, type LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
-import { CHANNEL, CROSSING_ROAD, LAKE_ARMS, SWELL, SWELL_LAKE, channelTruss, pontoons, swellBridge } from '../src/data/levels-river';
+import { CHANNEL, CROSSING_ROAD, LAKE, LAKE_ARMS, LAKE_CLIFFS, LAKE_FLOATS, SWELL, SWELL_LAKE, channelTruss, lakeRoad, lakeViaduct, pontoons, swellBridge } from '../src/data/levels-river';
 import { deckOnTruss } from '../src/data/trusses';
 import { Blueprint, designCost, memberLength } from '../src/sim/design';
 import { runDesign } from '../src/sim/run';
@@ -641,5 +641,172 @@ describe('the crossing', () => {
       if (m.x1 > 40 && m.x2 < 58) expect(depth).toBe(3);
       else expect(depth).toBeLessThanOrEqual(2.5);
     }
+  });
+});
+
+describe('the descent to the lake: a road on stilts that float', () => {
+  const lake = level('la-descente-au-lac');
+  const ref = lake.solution;
+  const built = (o: { posts: boolean; legs: boolean; keel: boolean; every?: number }) => lakeViaduct(o);
+  /** How far the floats go, across and down, in a test where nothing can break. */
+  const drift = (d: Design, seconds: number) => {
+    const world = new World(lake, d, { unbreakable: true });
+    world.advance(1.5);
+    const nodes = d.floats.map((f) => world.nodeAt(f.x, f.y));
+    const x0 = nodes.map((n) => world.x[n]);
+    const y0 = nodes.map((n) => world.y[n]);
+    let across = 0;
+    let down = 0;
+    while (world.status === 'running' && world.time < seconds) {
+      world.advance(0.05);
+      nodes.forEach((n, i) => {
+        across = Math.max(across, Math.abs(world.x[n] - x0[i]));
+        down = Math.max(down, y0[i] - world.y[n]);
+      });
+    }
+    return { across, down };
+  };
+  /** The mass of the water the floats displace, kg. */
+  const displaced = (world: World) => {
+    let volume = 0;
+    for (let i = 0; i < world.nNodes; i++) {
+      if (!world.floatR[i]) continue;
+      const r = FLOAT_RADIUS;
+      const h = Math.max(0, Math.min(2 * r, lake.water!.level - (world.y[i] - FLOAT_DROP - r)));
+      volume += (r * r * Math.acos(Math.max(-1, Math.min(1, (r - h) / r))) - (r - h) * Math.sqrt(Math.max(0, r * r - (r - h) ** 2))) * FLOAT_WIDTH;
+    }
+    return volume * RHO_WATER;
+  };
+
+  it('comes down four metres in sixteen, runs level three metres over its floats, and climbs four metres in sixteen: 72 m with no rock but the two cliffs', () => {
+    expect(lake.rev).toBe(2);
+    expect(LAKE).toEqual({ length: 72, top: 7, low: 3, ramp: 16 });
+    expect(lakeRoad(0)).toBe(7);
+    expect(lakeRoad(16)).toBe(3);
+    expect(lakeRoad(36)).toBe(3);
+    expect(lakeRoad(72)).toBe(7);
+    const deck = ref.members.filter((m) => m.mat === 'road');
+    expect(deck.length).toBe(36);
+    expect(deck.filter((m) => Math.abs(Math.abs((m.y2 - m.y1) / (m.x2 - m.x1)) - 0.25) < 1e-9).length).toBe(16);
+    // Two anchors on each cliff: the road's, and one four metres under it. Nothing else to stand on.
+    expect(lake.anchors.length).toBe(4);
+    expect(LAKE_CLIFFS.map(([, y]) => lakeRoad(0) - y)).toEqual([4, 4]);
+    // The road comes to the cliff from eleven metres up, at the slope of the ramp: the crest is on the rock.
+    const course = lake.course!;
+    const edge = course.findIndex(([x]) => x === 0);
+    expect((course[edge][1] - course[edge - 1][1]) / (course[edge][0] - course[edge - 1][0])).toBeCloseTo(-0.25, 9);
+    expect(course[0][1] - lakeRoad(36)).toBe(8);
+    // Fifteen floats, one every four metres from 8 m off each cliff; next to the cliffs the road is out of their reach.
+    expect(LAKE_FLOATS.length).toBe(15);
+    expect(ref.floats.map((f) => f.x)).toEqual(LAKE_FLOATS);
+    expect(ref.members.some((m) => (m.x1 === 6 && m.y1 === lakeRoad(6)) || (m.x2 === 6 && m.y2 === lakeRoad(6)) ? m.mat !== 'road' : false)).toBe(false);
+  });
+
+  it('stands on posts alone until the floats wander: they hold nothing sideways, drift two metres, and the road comes down', () => {
+    const posts = built({ posts: true, legs: false, keel: false });
+    const rest = new World({ ...lake, vehicles: [] }, posts);
+    rest.advance(4);
+    expect(rest.breaks.length).toBe(0);
+    const wandering = drift(posts, 12);
+    expect(wandering.across).toBeGreaterThan(1.5);
+    const run = runDesign(lake, posts, 80);
+    expect(run.status).toBe('failed');
+    // Not at once: the car is two thirds of the way across when the first piece gives.
+    expect(run.breaks[0].t).toBeGreaterThan(10);
+    expect(run.breaks[0].mode).toBe('bending');
+    // A keel between the floats does not stop them: a row of posts on a bar is still a row of posts.
+    expect(runDesign(lake, built({ posts: true, legs: false, keel: true }), 80).status).toBe('failed');
+  });
+
+  it('is held by triangles: two legs from each float to the joints on either side, and the floats stay within a hand of their place', () => {
+    const fans = built({ posts: true, legs: true, keel: false });
+    const held = drift(fans, 30);
+    expect(held.across).toBeLessThan(0.25);
+    const run = runDesign(lake, fans, 80);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    // It crosses, but on the edge: each float sinks alone under the car.
+    expect(run.peakUtil).toBeGreaterThan(0.93);
+    expect(held.down).toBeGreaterThan(0.16);
+  });
+
+  it('shares the car among all its floats once a keel joins them: the most a float goes down is 14 cm, and the bridge works at 85 %', () => {
+    const run = runDesign(lake, ref, 80);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeGreaterThan(0.78);
+    expect(run.peakUtil).toBeLessThan(0.9);
+    const together = drift(ref, 30);
+    expect(together.across).toBeLessThan(0.08);
+    expect(together.down).toBeLessThan(0.16);
+    expect(together.down).toBeLessThan(drift(built({ posts: true, legs: true, keel: false }), 30).down - 0.02);
+    // The pieces that work hardest are the deck next to the cliffs, where what floats meets what does not.
+    const worst = ref.members[Array.from(run.peaks).indexOf(run.peakUtil)];
+    expect(worst.mat).toBe('road');
+    expect(Math.min(worst.x1, LAKE.length - worst.x2)).toBeLessThan(8);
+  });
+
+  it('floats by Archimedes: at rest its floats displace ten tonnes of water; with the car at mid-lake, a car more', () => {
+    const calm: LevelDef = { ...lake, water: { ...lake.water!, waveAmp: 0 } };
+    const rest = new World({ ...calm, vehicles: [] }, ref);
+    rest.advance(12);
+    const empty = displaced(rest);
+    expect(empty).toBeGreaterThan(9500);
+    expect(empty).toBeLessThan(10800);
+    const world = new World({ ...calm, vehicles: [lake.vehicles[0]] }, ref);
+    const car = world.vehicles[0];
+    while (world.status === 'running' && car.x < 36) world.advance(0.02);
+    let most = 0;
+    for (let k = 0; k < 10; k++) {
+      world.advance(0.05);
+      most = Math.max(most, displaced(world));
+    }
+    const mass = vehicleMass(VEHICLE_SPECS.car);
+    expect((most - empty) / mass).toBeGreaterThan(0.9);
+    expect((most - empty) / mass).toBeLessThan(1.1);
+    // With one float in two, the bridge sits twice as deep at rest, and the car is too much.
+    expect(runDesign(lake, built({ posts: true, legs: true, keel: true, every: 2 }), 80).status).toBe('failed');
+  });
+
+  it('holds the car on its ramps by the grip of its tyres alone: a quarter of its weight, back on the way down, forward on the way up', () => {
+    const world = new World({ ...lake, vehicles: [lake.vehicles[0]] }, ref);
+    const car = world.vehicles[0];
+    const R = car.spec.wheelRadius;
+    const along = vehicleMass(car.spec) * GRAVITY * Math.sin(Math.atan2(1, 4));
+    const grip = (from: number, to: number) => {
+      let sum = 0;
+      let looks = 0;
+      while (world.status === 'running' && car.x < to) {
+        world.advance(0.02);
+        if (car.x < from) continue;
+        const asked = Math.min(car.cruise, car.speedLimit) / R;
+        for (let i = 0; i < car.n; i++) sum += (car.motorGain * (asked + car.dir * car.wOmega[i])) / R;
+        looks++;
+      }
+      expect(looks).toBeGreaterThan(50);
+      return sum / looks;
+    };
+    const down = grip(2, 14);
+    const up = grip(58, 70);
+    expect(down / along).toBeLessThan(-0.9);
+    expect(down / along).toBeGreaterThan(-1.15);
+    expect(up / along).toBeGreaterThan(0.95);
+    expect(up / along).toBeLessThan(1.2);
+    // 283 kg of the car's 1 168.
+    expect(along / GRAVITY).toBeGreaterThan(275);
+    expect(along / GRAVITY).toBeLessThan(290);
+  });
+
+  it('gives its third star for leaving the posts out once the keel is there: each joint of the deck still has a leg or two', () => {
+    const lean = built({ posts: false, legs: true, keel: true });
+    const run = runDesign(lake, lean, 80);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeLessThan(0.94);
+    expect(lake.expertBudget / designCost(lean)).toBeGreaterThan(1.05);
+    expect(lake.expertBudget / designCost(lean)).toBeLessThan(1.08);
+    expect(designCost(ref)).toBeGreaterThan(lake.expertBudget);
+    // Without the keel, the legs alone do not do.
+    expect(runDesign(lake, built({ posts: false, legs: true, keel: false }), 80).status).toBe('failed');
   });
 });
