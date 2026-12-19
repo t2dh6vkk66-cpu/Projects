@@ -11,13 +11,15 @@ import type { Design } from '../src/sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
 import { GRAVITY, World, courseHeight } from '../src/sim/world';
 
-// Courses of a hundred metres, simulated from end to end several times in a test, and more of them with each world
-// that is rebuilt: twenty seconds of computing, minutes on a busy machine.
+// Courses of a hundred metres, simulated from end to end: a second of computing each, a minute on a busy machine.
+// What drives a course has a test for each course, so that no test grows with the number of worlds.
 vi.setConfig({ testTimeout: 240000 });
 
 const ridge = LEVELS.find((l) => l.id === 'la-route-des-cretes')!;
 /** Levels whose road climbs and comes down over several gaps. */
 const long = LEVELS.filter((l) => l.course);
+/** The same, each with its name: one test for each course. */
+const each = long.map((level): [string, LevelDef] => [level.id, level]);
 /** The deck of a level's reference bridge, and of the bridge that stands on the site already, where there is one. */
 const deckOf = (level: LevelDef) => [...(level.preset ?? []), ...level.solution.members].filter((m) => m.mat === 'road');
 /** Is the course in the air at this abscissa: over a gap the level says is flown across, not bridged? */
@@ -90,32 +92,30 @@ describe('every long course', () => {
     }
   });
 
-  it('declares a road that its ground and its bridges really follow', () => {
-    for (const level of long) {
-      const course = level.course!;
-      const world = new World(level, level.solution);
-      // Every piece of deck of the reference bridge lies on the course.
-      for (const m of deckOf(level)) {
-        expect(Math.abs(m.y1 - courseHeight(course, m.x1)), `${level.id} deck at ${m.x1}`).toBeLessThan(0.01);
-        expect(Math.abs(m.y2 - courseHeight(course, m.x2)), `${level.id} deck at ${m.x2}`).toBeLessThan(0.01);
-      }
-      // Between two bridges, the ground is the road: within a hand of the course wherever no deck is,
-      // but for the gaps that are flown across.
-      const decked = (x: number) => deckOf(level).some((m) => x > Math.min(m.x1, m.x2) - 0.01 && x < Math.max(m.x1, m.x2) + 0.01);
-      const first = level.vehicles[0];
-      for (let x = first.x; x <= first.goalX; x += 0.5) {
-        if (decked(x) || flown(level, x)) continue;
+  it.each(each)('%s declares a road that its ground and its bridges really follow', (_id, level) => {
+    const course = level.course!;
+    const world = new World(level, level.solution);
+    // Every piece of deck of the reference bridge lies on the course.
+    for (const m of deckOf(level)) {
+      expect(Math.abs(m.y1 - courseHeight(course, m.x1)), `deck at ${m.x1}`).toBeLessThan(0.01);
+      expect(Math.abs(m.y2 - courseHeight(course, m.x2)), `deck at ${m.x2}`).toBeLessThan(0.01);
+    }
+    // Between two bridges, the ground is the road: within a hand of the course wherever no deck is,
+    // but for the gaps that are flown across.
+    const decked = (x: number) => deckOf(level).some((m) => x > Math.min(m.x1, m.x2) - 0.01 && x < Math.max(m.x1, m.x2) + 0.01);
+    const first = level.vehicles[0];
+    for (let x = first.x; x <= first.goalX; x += 0.5) {
+      if (decked(x) || flown(level, x)) continue;
+      const road = courseHeight(course, x);
+      expect(Math.abs(world.terrain.groundNear(x, road) - road), `ground at ${x}`).toBeLessThan(0.1);
+    }
+    // And what a level says is flown across is a gap indeed: neither ground nor deck along the course there.
+    for (const [from, to] of level.flights ?? []) {
+      expect(to - from, `flight from ${from}`).toBeGreaterThan(1);
+      for (let x = from + 0.5; x <= to - 0.5; x += 0.5) {
         const road = courseHeight(course, x);
-        expect(Math.abs(world.terrain.groundNear(x, road) - road), `${level.id} ground at ${x}`).toBeLessThan(0.1);
-      }
-      // And what a level says is flown across is a gap indeed: neither ground nor deck along the course there.
-      for (const [from, to] of level.flights ?? []) {
-        expect(to - from, `${level.id} flight from ${from}`).toBeGreaterThan(1);
-        for (let x = from + 0.5; x <= to - 0.5; x += 0.5) {
-          const road = courseHeight(course, x);
-          expect(decked(x), `${level.id} deck in the flight at ${x}`).toBe(false);
-          expect(Math.abs(world.terrain.groundNear(x, road) - road), `${level.id} ground in the flight at ${x}`).toBeGreaterThan(0.5);
-        }
+        expect(decked(x), `deck in the flight at ${x}`).toBe(false);
+        expect(Math.abs(world.terrain.groundNear(x, road) - road), `ground in the flight at ${x}`).toBeGreaterThan(0.5);
       }
     }
   });
@@ -142,29 +142,27 @@ describe('every long course', () => {
     expect(asked).toBeGreaterThan(0);
   });
 
-  it('judges a fall against the road where the vehicle is, not against where it set off from', () => {
-    for (const level of long) {
-      const world = new World(level, level.solution);
-      const lead = world.vehicles[0];
-      expect(lead.onCourse, level.id).toBe(true);
-      const start = lead.y;
-      let highest = -Infinity;
-      let lowest = Infinity;
-      while (world.status === 'running' && world.time < 120) {
-        world.advance(0.05);
-        highest = Math.max(highest, lead.y);
-        lowest = Math.min(lowest, lead.y);
-        // The height under which it would count as fallen follows the road under it, to within what it
-        // has driven since the engine last looked (every 16 steps): next to nothing at 20 km/h, up to a
-        // hand at the speed of a tub coming down an incline.
-        const driven = Math.hypot(lead.vx, lead.vy) * 16 * world.dt;
-        expect(Math.abs(lead.failY - (courseHeight(level.course!, lead.x) - 4.5)), level.id).toBeLessThan(0.05 + driven);
-      }
-      expect(world.status, level.id).toBe('success');
-      expect(world.breaks.length, level.id).toBe(0);
-      // It has been well above or well below where it set off from, and nobody called that a fall.
-      expect(Math.max(highest - start, start - lowest), level.id).toBeGreaterThan(1.5);
+  it.each(each)('%s judges a fall against the road where the vehicle is, not against where it set off from', (_id, level) => {
+    const world = new World(level, level.solution);
+    const lead = world.vehicles[0];
+    expect(lead.onCourse).toBe(true);
+    const start = lead.y;
+    let highest = -Infinity;
+    let lowest = Infinity;
+    while (world.status === 'running' && world.time < 120) {
+      world.advance(0.05);
+      highest = Math.max(highest, lead.y);
+      lowest = Math.min(lowest, lead.y);
+      // The height under which it would count as fallen follows the road under it, to within what it
+      // has driven since the engine last looked (every 16 steps): next to nothing at 20 km/h, up to a
+      // hand at the speed of a tub coming down an incline.
+      const driven = Math.hypot(lead.vx, lead.vy) * 16 * world.dt;
+      expect(Math.abs(lead.failY - (courseHeight(level.course!, lead.x) - 4.5))).toBeLessThan(0.05 + driven);
     }
+    expect(world.status).toBe('success');
+    expect(world.breaks.length).toBe(0);
+    // It has been well above or well below where it set off from, and nobody called that a fall.
+    expect(Math.max(highest - start, start - lowest)).toBeGreaterThan(1.5);
   });
 });
 
