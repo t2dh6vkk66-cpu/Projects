@@ -29,7 +29,11 @@ export function pastTheParking(scene: Scene): number[] {
 /** A windmill on the far bank, seen through the haze: its sails turn with the wind. */
 function windmill(ctx: Ctx, cam: Camera, scene: Scene): void {
   const { level, scenery } = scene;
-  const at = levelGround(scene, [level.view.maxX - 7, level.view.maxX - 13, level.view.minX + 6], 5);
+  // Not behind the windsock nor behind the finish flag, which stand a few metres past the bridge.
+  const busy = [scenery.gapMax + 2.5, finishX(level)];
+  const free = (x: number) => busy.every((b) => Math.abs(b - x) > 5);
+  const last = pastTheParking(scene)[0];
+  const at = levelGround(scene, [level.view.maxX - 7, level.view.maxX - 13, last + 9, last + 14, level.view.minX + 6].filter(free), 5);
   if (!at) return;
   const s = cam.scale;
   const x = cam.sx(at.x);
