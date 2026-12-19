@@ -507,6 +507,20 @@ function decksOf(editor: EditorModel): Decks {
   return cached.decks;
 }
 
+/** Every deck of the bridge as the tool sees it: its joints from left to right. */
+export function deckRuns(editor: EditorModel): Vec2[][] {
+  const decks = decksOf(editor);
+  const seen = new Set<string>();
+  const runs: Vec2[][] = [];
+  for (const m of [...(editor.level.preset ?? []), ...editor.members]) {
+    if (!MATERIALS[m.mat].deck || seen.has(key(m.x1, m.y1))) continue;
+    const run = decks.chain({ x: m.x1, y: m.y1 });
+    for (const j of run) seen.add(key(j.x, j.y));
+    runs.push(run);
+  }
+  return runs;
+}
+
 /** Which series, if any, a stroke from a joint to where the finger is describes. */
 function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2, touch: Touch, memory: SeriesMemory, allow: SeriesAllow): Shape | null {
   const spec = MATERIALS[mat];
