@@ -3,6 +3,7 @@ import { finishBackX, finishX, type LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
 import { CHANNEL, CROSSING_ROAD, LAKE, LAKE_ARMS, LAKE_CLIFFS, LAKE_FLOATS, SWELL, SWELL_LAKE, channelTruss, lakeRoad, lakeViaduct, pontoons, swellBridge } from '../src/data/levels-river';
 import { deckOnTruss } from '../src/data/trusses';
+import { sky } from '../src/data/weather';
 import { Blueprint, designCost, memberLength } from '../src/sim/design';
 import { runDesign } from '../src/sim/run';
 import type { Design, DesignMember } from '../src/sim/types';
@@ -818,6 +819,28 @@ describe('the descent to the lake: a road on stilts that float', () => {
     // 283 kg of the car's 1 168.
     expect(along / GRAVITY).toBeGreaterThan(275);
     expect(along / GRAVITY).toBeLessThan(290);
+  });
+
+  it('sits in a game where a wet or a snowy road is climbed less steeply than a dry one: a van takes a slope of one in two dry or in the rain, not on snow', () => {
+    // Nine metres to climb on solid ground, at one in two, then at two in five.
+    const climb = (slope: number, weather: ReturnType<typeof sky.clear>) => {
+      const length = 9 / slope;
+      const hill = {
+        terrain: [[{ x: -200, y: 0 }, { x: 0, y: 0 }, { x: length, y: 9 }, { x: length + 200, y: 9 }, { x: length + 200, y: -80 }, { x: -200, y: -80 }]],
+        anchors: [],
+        vehicles: [{ type: 'van' as const, x: -8, goalX: length + 30 }],
+        course: [[-200, 0], [0, 0], [length, 9], [length + 200, 9]] as [number, number][],
+        grip: weather.grip,
+        bounds: { minX: -140, maxX: length + 140, minY: -60, maxY: 60 },
+      };
+      const world = new World(hill, { members: [], floats: [] });
+      while (world.status === 'running' && world.time < 60) world.advance(0.05);
+      return world.status;
+    };
+    expect(climb(0.5, sky.clear())).toBe('success');
+    expect(climb(0.5, sky.rain())).toBe('success');
+    expect(climb(0.5, sky.snow())).toBe('failed');
+    expect(climb(0.4, sky.snow())).toBe('success');
   });
 
   it('gives its third star for leaving the posts out once the keel is there: each joint of the deck still has a leg or two', () => {
