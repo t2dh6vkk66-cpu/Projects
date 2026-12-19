@@ -52,6 +52,7 @@ function lePremierBoulet(): LevelDef {
     world: 6,
     name: 'Le premier boulet',
     concept: 'Le choc',
+    lesson: 'choc',
     brief:
       'Le château est assiégé, et son pont a brûlé. Une charrette de vivres attend sur la rive : rebâtis-lui un passage. Mais sur la butte, une catapulte est pointée sur ton chantier. Le tracé en pointillés montre où tombera son boulet, et à quel instant : 190 kg, lancés à 60 km/h.',
     terrain: [earth([0, 0], [0, -4], [1, -9], [8, -9], [9, -4], [11, -4], [12, -9], [20, -9]), rampart([20, 0], [23, 0], [31, 1.5])],
@@ -98,6 +99,7 @@ function leBouclier(): LevelDef {
     world: 6,
     name: 'Le bouclier',
     concept: 'Arrêter en douceur',
+    lesson: 'amortir',
     brief:
       'Cette fois, la catapulte ne vise plus le pont : elle vise le chariot. Le tracé le montre : son boulet tombera sur la bâche, au milieu de la traversée. Le pont n’y peut rien… à moins de tendre un bouclier entre les deux tours. Et la route grimpe : la porte du château est deux mètres plus haut que la rive.',
     terrain: [earth([0, 0], [0, -4], [1, -8], [10, -8], [11, -3], [13, -3], [14, -8], [24, -8]), rampart([24, 2])],
@@ -147,6 +149,7 @@ function tirCroise(): LevelDef {
     world: 6,
     name: 'Tir croisé',
     concept: 'Deux chemins',
+    lesson: 'redondance',
     brief:
       'Une pile de pierre se dresse au milieu de la rivière : de quoi haubaner tout le pont depuis son sommet, ou le poser dessus. Mais l’ennemi tient les hauteurs des deux rives, et ses deux catapultes tirent l’une après l’autre. Ici, un pont qui ne compte que sur une seule sorte d’appui ne passera pas la journée.',
     terrain: [earth([0, 0], [0, -4], [1, -9], [27, -9], [28, -4], [28, 0], [148, 0])],
@@ -208,6 +211,7 @@ function leSiege(): LevelDef {
     world: 6,
     name: 'Le siège',
     concept: 'Tout à la fois',
+    lesson: 'parabole',
     brief:
       'Le château est assiégé. Un cavalier ouvre la route à un char à bœufs chargé de pierre de taille, de quoi relever le rempart : 8,6 tonnes, le plus lourd que tu aies eu à faire passer. La route descend jusqu’à la barbacane, au milieu des douves, puis remonte vers la porte : deux ponts à bâtir. Et la catapulte tirera quatre fois. Regarde où tombe chaque boulet, et qui sera là à cet instant.',
     terrain: [

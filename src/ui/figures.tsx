@@ -10,6 +10,7 @@ const LOAD = '#c026d3';
 const WOOD = '#c58a52';
 const STEEL = '#8a9bb0';
 const GROUND = '#9aa7b8';
+const STONE = '#a49d92';
 
 function Frame({ children }: { children: ComponentChildren }) {
   return (
@@ -777,6 +778,120 @@ const FIGURES: Record<string, () => JSX.Element> = {
       </Label>
     </Frame>
   ),
+  choc: () => (
+    <Frame>
+      <Bar x1={24} y1={92} x2={136} y2={92} color="#3b4252" width={8} />
+      <Support x={30} y={97} />
+      <Support x={130} y={97} />
+      <circle cx={80} cy={77} r={10} fill={STONE} stroke={INK} stroke-width="2.5" />
+      <Arrow x1={80} y1={44} x2={80} y2={58} color={LOAD} width={3} />
+      <Label x={80} y={132} size={11}>
+        posé : 1,9 kN
+      </Label>
+      <Label x={80} y={146} size={10} color="#5b6478">
+        son poids, rien de plus
+      </Label>
+      <Bar x1={184} y1={92} x2={296} y2={92} color="#3b4252" width={8} />
+      <Support x={190} y={97} />
+      <Support x={290} y={97} />
+      <path d="M208 20L217 46M196 28L205 54" stroke={GROUND} stroke-width="3" stroke-linecap="round" />
+      <circle cx={240} cy={77} r={10} fill={STONE} stroke={INK} stroke-width="2.5" />
+      <Arrow x1={240} y1={8} x2={240} y2={50} color={PUSH} width={5} />
+      <Label x={246} y={132} size={11} color={PUSH}>
+        lancé à 15 m/s : 140 kN
+      </Label>
+      <Label x={246} y={146} size={10} color="#5b6478">
+        pendant 0,02 s
+      </Label>
+    </Frame>
+  ),
+  amortir: () => (
+    <Frame>
+      <path d="M20 40L85 49L150 40" fill="none" stroke="#2b303b" stroke-width="3.5" stroke-linejoin="round" />
+      <Joint x={20} y={40} anchor />
+      <Joint x={150} y={40} anchor />
+      <circle cx={85} cy={39} r={9} fill={STONE} stroke={INK} stroke-width="2.5" />
+      <Arrow x1={72} y1={60} x2={26} y2={54} color={PULL} width={5} />
+      <Arrow x1={98} y1={60} x2={144} y2={54} color={PULL} width={5} />
+      <Arrow x1={85} y1={62} x2={85} y2={76} color={LOAD} width={3} />
+      <Label x={85} y={98} size={11} color={PULL}>
+        presque droit : il tire 4 fois
+      </Label>
+      <Label x={85} y={112} size={11} color={PULL}>
+        la charge
+      </Label>
+      <path d="M180 26L240 76L300 26" fill="none" stroke="#2b303b" stroke-width="3.5" stroke-linejoin="round" />
+      <Joint x={180} y={26} anchor />
+      <Joint x={300} y={26} anchor />
+      <circle cx={240} cy={66} r={9} fill={STONE} stroke={INK} stroke-width="2.5" />
+      <Arrow x1={226} y1={80} x2={212} y2={68} color={PULL} width={3} />
+      <Arrow x1={254} y1={80} x2={268} y2={68} color={PULL} width={3} />
+      <Arrow x1={240} y1={88} x2={240} y2={102} color={LOAD} width={3} />
+      <Label x={240} y={124} size={11} color="#1f8a4c">
+        bien creusé : moins que la charge
+      </Label>
+    </Frame>
+  ),
+  redondance: () => (
+    <Frame>
+      {[0, 160].map((dx) => (
+        <g key={dx}>
+          <Bar x1={dx + 22} y1={84} x2={dx + 138} y2={84} color="#3b4252" width={7} />
+          <Bar x1={dx + 80} y1={84} x2={dx + 48} y2={118} color={dx ? OK : WOOD} width={dx ? 6 : 5} />
+          <Bar x1={dx + 80} y1={84} x2={dx + 112} y2={118} color={dx ? OK : WOOD} width={dx ? 6 : 5} />
+          <Bar x1={dx + 22} y1={84} x2={dx + 48} y2={118} color={WOOD} width={4} />
+          <Bar x1={dx + 138} y1={84} x2={dx + 112} y2={118} color={WOOD} width={4} />
+          <Bar x1={dx + 48} y1={118} x2={dx + 112} y2={118} color={WOOD} width={4} />
+          <Joint x={dx + 22} y={84} anchor />
+          <Joint x={dx + 138} y={84} anchor />
+          <Joint x={dx + 48} y={118} />
+          <Joint x={dx + 112} y={118} />
+          <Joint x={dx + 124} y={18} anchor />
+          <Arrow x1={dx + 80} y1={48} x2={dx + 80} y2={72} color={LOAD} width={4} />
+        </g>
+      ))}
+      <line x1={80} y1={84} x2={124} y2={18} stroke="#2b303b" stroke-width="3.5" stroke-linecap="round" />
+      <Joint x={80} y={84} />
+      <line x1={240} y1={84} x2={258} y2={57} stroke="#2b303b" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="5 6" opacity="0.45" />
+      <line x1={270} y1={39} x2={284} y2={18} stroke="#2b303b" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="5 6" opacity="0.45" />
+      <path d="M256 40l16 14M272 40l-16 14" stroke={PUSH} stroke-width="3.5" stroke-linecap="round" />
+      <Joint x={240} y={84} />
+      <Label x={80} y={142} size={11}>
+        deux chemins : chacun sa part
+      </Label>
+      <Label x={240} y={142} size={11} color="#1f8a4c">
+        l’un cède : l’autre tient
+      </Label>
+    </Frame>
+  ),
+  parabole: () => {
+    // A throw of 10 m/s forwards and 10 m/s upwards, drawn every fifth of a second: 13 px to the metre.
+    const at = (t: number) => ({ x: 30 + 13 * 10 * t, y: 112 - 13 * (10 * t - 4.9 * t * t) });
+    const steps = Array.from({ length: 11 }, (_, i) => at(i * 0.2));
+    const path = Array.from({ length: 41 }, (_, i) => at(i * 0.05))
+      .map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+      .join('');
+    return (
+      <Frame>
+        <line x1={14} y1={124} x2={306} y2={124} stroke={GROUND} stroke-width="5" stroke-linecap="round" />
+        <path d={path} fill="none" stroke={BEND} stroke-width="2.5" stroke-dasharray="2 5" stroke-linecap="round" />
+        {steps.map((p, i) => (
+          <circle key={i} cx={p.x} cy={p.y} r={i === 0 || i === 10 ? 7 : 3.5} fill={STONE} stroke={INK} stroke-width={i === 0 || i === 10 ? 2.5 : 1.5} />
+        ))}
+        {[0, 5, 10].map((i) => (
+          <Arrow key={i} x1={steps[i].x} y1={steps[i].y} x2={steps[i].x + 30} y2={steps[i].y} color={OK} width={3} />
+        ))}
+        <Arrow x1={steps[0].x} y1={steps[0].y} x2={steps[0].x} y2={steps[0].y - 30} color={PULL} width={3} />
+        <Arrow x1={steps[10].x} y1={steps[10].y - 38} x2={steps[10].x} y2={steps[10].y - 10} color={PULL} width={3} />
+        <Label x={160} y={30} size={11} color="#1f8a4c">
+          vers l’avant : toujours 10 m/s
+        </Label>
+        <Label x={160} y={144} size={11} color={PULL}>
+          vers le haut : 10 m/s de moins à chaque seconde
+        </Label>
+      </Frame>
+    );
+  },
 };
 
 export function LessonFigure({ id }: { id: string }) {
