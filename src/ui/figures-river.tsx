@@ -1,5 +1,5 @@
 // The figures of the pages the river adds to the notebook.
-import { GROUND, INK, OK, PULL, PUSH, STEEL, WOOD, Frame, Arrow, Bar, Joint, Label, type Figure } from './figure-kit';
+import { GROUND, INK, LOAD, OK, PULL, PUSH, STEEL, STONE, WOOD, Frame, Arrow, Bar, Joint, Label, type Figure } from './figure-kit';
 
 const WATER = '#7cc4ea';
 const FLOAT = '#f5a524';
@@ -156,3 +156,45 @@ export const PEAKS_FIGURES: Record<string, Figure> = {
     );
   },
 };
+
+/** The figure of the page the canal adds. */
+export const CANAL_FIGURES: Record<string, Figure> = {
+  raideur: () => {
+    // One tower, the same load on two joints: the one held by a short steep cable hardly moves, the one held by a long flat cable goes down five times as far.
+    const head = { x: 58, y: 22 };
+    const deck = 112;
+    const near = { x: 104, y: deck + 2 };
+    const far = { x: 262, y: deck + 14 };
+    return (
+      <Frame>
+        <path d={`M48 138L52 ${head.y + 6}L46 ${head.y + 4}L46 ${head.y - 6}L70 ${head.y - 6}L70 ${head.y + 4}L64 ${head.y + 6}L68 138z`} fill={STONE} />
+        {/* Where the deck would be with no load. */}
+        <path d={`M68 ${deck}H306`} stroke={INK} stroke-width="1.5" stroke-dasharray="4 4" opacity="0.45" />
+        <path d={`M68 ${deck}L${near.x} ${near.y}L150 ${deck + 3}L206 ${deck + 8}L${far.x} ${far.y}L306 ${deck + 3}`} fill="none" stroke="#3b4252" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" />
+        <line x1={head.x} y1={head.y} x2={near.x} y2={near.y} stroke={PULL} stroke-width="3" />
+        <line x1={head.x} y1={head.y} x2={far.x} y2={far.y} stroke={PULL} stroke-width="3" />
+        <Joint x={head.x} y={head.y} anchor />
+        <Joint x={near.x} y={near.y} />
+        <Joint x={far.x} y={far.y} />
+        <Arrow x1={near.x} y1={deck - 40} x2={near.x} y2={deck - 12} color={LOAD} width={4} />
+        <Arrow x1={far.x} y1={deck - 40} x2={far.x} y2={deck - 6} color={LOAD} width={4} />
+        <Label x={150} y={deck - 6} size={11} color={LOAD}>
+          même poids
+        </Label>
+        <Label x={near.x} y={140} size={11} color={OK}>
+          2 cm
+        </Label>
+        <Label x={far.x} y={146} size={11} color={PUSH}>
+          10 cm
+        </Label>
+        <Label x={128} y={30} size={11} color={PULL} anchor="start">
+          court, debout : raide
+        </Label>
+        <Label x={304} y={60} size={11} color={PULL} anchor="end">
+          long, couché : mou
+        </Label>
+      </Frame>
+    );
+  },
+};
+

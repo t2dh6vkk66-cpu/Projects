@@ -1,6 +1,6 @@
 import { LOAD_STOPS, loadColor } from '../game/themes';
 import { INK, PULL, PUSH, BEND, OK, LOAD, WOOD, STEEL, GROUND, STONE, Frame, Arrow, Label, Bar, Joint, Support, type Figure } from './figure-kit';
-import { PEAKS_FIGURES, RIVER_FIGURES } from './figures-river';
+import { CANAL_FIGURES, PEAKS_FIGURES, RIVER_FIGURES } from './figures-river';
 
 /** A figure for each lesson, by lesson id. A world that adds lessons keeps their figures in its own `figures-<world>.tsx`, spread in here. */
 const FIGURES: Record<string, Figure> = {
@@ -578,6 +578,7 @@ const FIGURES: Record<string, Figure> = {
       </Frame>
     );
   },
+  ...CANAL_FIGURES,
   piles: () => (
     <Frame>
       {[60, 160, 260].map((x) => (

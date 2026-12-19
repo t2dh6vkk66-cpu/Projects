@@ -415,7 +415,7 @@ function laDescenteAuLac(): LevelDef {
       'Sous chaque pont en pente : des V de bois dont les pointes restent à 2 m environ sous la route (1,5 m pour le deuxième, qui frôle l’eau), une membrure de bois de pointe en pointe, et une jambe d’acier de chaque ancrage vers les pointes voisines. Sur le lac : un flotteur tous les 4 m, de 4 à 20 m de la rive ; puis, au-dessus du tablier, un V renversé de bois sur chaque tronçon, pointe à 1 m de haut, et une membrure qui relie les pointes.',
     ],
     solution: b.build(),
-    lesson: 'archimede',
+    lesson: 'pente',
     ...sky.clear(),
     theme: 'river',
   };

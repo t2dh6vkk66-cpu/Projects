@@ -43,3 +43,20 @@ export const PEAKS_LESSONS: Lesson[] = [
     didYouKnow: 'L’aileron d’une voiture de course est une aile montée à l’envers. À pleine vitesse, l’air plaque une Formule 1 au sol avec une force supérieure à son poids.',
   },
 ];
+
+/** The page the canal adds; it comes after the page on slopes. */
+export const CANAL_LESSONS: Lesson[] = [
+  {
+    id: 'raideur',
+    title: 'La raideur',
+    summary: 'Un câble est un ressort : il s’allonge quand on le tire.',
+    body: [
+      'Rien n’est parfaitement rigide. Tire sur un câble d’acier : il s’allonge, très peu, comme un ressort très dur. Deux fois plus de force, deux fois plus d’allongement. Et deux fois plus de longueur, deux fois plus d’allongement aussi : un câble long est un ressort plus mou qu’un câble court.',
+      'Pour un hauban, l’inclinaison compte encore davantage. Presque vertical, il retient le tablier de toute sa raideur. Couché, il doit tirer bien plus fort pour porter le même poids, et chaque centimètre dont il s’allonge fait descendre le tablier de plusieurs. Sur le pont du canal, sous l’autobus, le joint voisin d’une tour, tenu par un câble de 8 m presque debout, descend de 2 cm. Celui du milieu de la grande travée, tenu par un câble de 14 m très couché, descend de 10 cm : cinq fois plus. Or un tablier casse dès qu’un de ses joints descend nettement plus bas que ses voisins.',
+      'Le remède : mettre de la matière là où c’est mou. Deux câbles qui tiennent le même joint se partagent l’effort, et chacun s’allonge deux fois moins : avec un second câble, le joint du milieu ne descend plus que de 4 à 5 cm. Un pont ne doit pas seulement résister : il doit à peine bouger.',
+    ],
+    takeaway: 'Plus un câble est long et couché, plus il est mou. Deux câbles sur le même joint sont deux fois plus raides qu’un seul.',
+    didYouKnow: 'C’est Robert Hooke, au XVIIe siècle, qui a énoncé cette loi : l’allongement d’un ressort grandit comme la force qui le tire.',
+  },
+];
+

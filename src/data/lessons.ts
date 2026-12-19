@@ -1,4 +1,4 @@
-import { PEAKS_LESSONS, RIVER_LESSONS } from './lessons-river';
+import { CANAL_LESSONS, PEAKS_LESSONS, RIVER_LESSONS } from './lessons-river';
 
 export interface Lesson {
   id: string;
@@ -255,6 +255,7 @@ export const LESSONS: Lesson[] = [
     takeaway: 'Sur une pente, une part du poids court le long de la route : elle grandit avec la pente, et seule l’adhérence des pneus la retient. Le poids, lui, reste vertical.',
     didYouKnow: 'Une route de montagne dépasse rarement 10 % de pente, une voie ferrée 4 % : l’acier d’une roue glisse bien plus facilement sur l’acier d’un rail qu’un pneu sur le bitume. C’est pourquoi les trains des cols s’aident d’une crémaillère.',
   },
+  ...CANAL_LESSONS,
   {
     id: 'piles',
     title: 'Les piles hautes',

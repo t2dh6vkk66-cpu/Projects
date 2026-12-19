@@ -1,4 +1,5 @@
 import { Blueprint } from '../sim/design';
+import type { Design } from '../sim/types';
 import { bounds, bus, car, metro, truck, van } from './level-kit';
 import { points, viewBox, type LevelDef } from './level-types';
 import { deckOnTruss, trussPoint } from './trusses';
@@ -10,42 +11,143 @@ import { sky } from './weather';
 export const quay = (edge: number, top: number, side: 'left' | 'right'): { x: number; y: number }[] =>
   side === 'left' ? points([edge - 120, top], [edge, top], [edge, -80], [edge - 120, -80]) : points([edge, top], [edge + 120, top], [edge + 120, -80], [edge, -80]);
 
+/** The canal: from the low quay to the high one, 56 m further and 7 m higher; two old piers stand in the water. */
+export const CANAL = { length: 56, rise: 7, piers: [16, 40] };
+/** Height of the road over the canal: it climbs one in eight. */
+export const canalRoad = (x: number): number => x / 8;
+/**
+ * What a cable can hang from: the head of the tower on each pier, 8 m over the road, and a ledge on
+ * its face, 5 m over it; and the head of the post on each quay, 5 m over the road.
+ */
+export const CANAL_HOLDS: [number, number][] = [
+  [0, 5],
+  [16, 10],
+  [16, 7],
+  [40, 13],
+  [40, 10],
+  [56, 12],
+];
+
+/** The holds a cable of 14 m reaches a joint of the deck from, the steepest first, with the slope of each cable in degrees. */
+export function canalReach(x: number): { hold: [number, number]; degrees: number; length: number }[] {
+  const y = canalRoad(x);
+  return CANAL_HOLDS.map((hold) => {
+    const length = Math.hypot(hold[0] - x, hold[1] - y);
+    return { hold, length, degrees: (Math.asin((hold[1] - y) / length) * 180) / Math.PI };
+  })
+    .filter((c) => c.length <= 14.01)
+    .sort((p, q) => q.degrees - p.degrees);
+}
+
+/**
+ * The bridge of the canal: a deck in three spans, and to each of its joints a cable from the hold
+ * that reaches it most steeply. The joints named in `doubled` (by their abscissa) get a second
+ * cable, from the next steepest hold.
+ */
+export function canalBridge(doubled: number[]): Design {
+  const stops = [0, ...CANAL.piers, CANAL.length];
+  const b = new Blueprint(points(...stops.map((x): [number, number] => [x, canalRoad(x)]), ...CANAL_HOLDS));
+  for (let i = 0; i + 1 < stops.length; i++) b.road(stops[i], canalRoad(stops[i]), stops[i + 1], canalRoad(stops[i + 1]));
+  for (let x = 2; x < CANAL.length; x += 2) {
+    if (stops.includes(x)) continue;
+    const reach = canalReach(x);
+    b.cable(reach[0].hold, [x, canalRoad(x)]);
+    if (doubled.includes(x)) b.cable(reach[1].hold, [x, canalRoad(x)]);
+  }
+  return b.build();
+}
+
+/** The joints whose steepest cable is flatter than so many degrees. */
+export const canalFlat = (degrees: number): number[] => {
+  const out: number[] = [];
+  for (let x = 2; x < CANAL.length; x += 2) if (!CANAL.piers.includes(x) && canalReach(x)[0].degrees < degrees) out.push(x);
+  return out;
+};
+
 function leCanal(): LevelDef {
-  const anchors = points([0, 0], [24, 3], [0, -2], [24, 0], [12, -1]);
-  // Height of the deck at abscissa x: it climbs three metres in twenty-four.
-  const up = (x: number): [number, number] => [x, x / 8];
-  const b = new Blueprint(anchors).road(0, 0, 24, 3);
-  // From each support, struts to the joints of the deck within reach.
-  for (const x of [8, 10, 12, 14, 16]) b.steel([12, -1], up(x));
-  for (const x of [2, 4]) b.steel([0, -2], up(x));
-  for (const x of [20, 22]) b.steel([24, 0], up(x));
-  // The joints out of their reach stand on a chord stretched from support to support under the deck.
-  b.steel([0, -2], [4, -1], [8, -1], [12, -1], [16, 0], [20, 0], [24, 0]);
-  b.steel(up(4), [4, -1], up(6), [8, -1], up(8)).steel(up(16), [16, 0], up(18), [20, 0], up(20));
+  const [first, second] = CANAL.piers;
+  const anchors = points([0, 0], [first, canalRoad(first)], [second, canalRoad(second)], [CANAL.length, CANAL.rise], ...CANAL_HOLDS);
+  /** A stone tower standing on a pier, behind the road: its head at (x, top), a ledge on its face three metres lower. */
+  const tower = (x: number, foot: number, top: number): [number, number][] => [
+    [x - 1, foot],
+    [x - 0.8, top - 3.3],
+    [x - 1.1, top - 3.1],
+    [x - 1.1, top - 2.7],
+    [x - 0.7, top - 2.6],
+    [x - 0.6, top - 0.5],
+    [x - 0.9, top - 0.4],
+    [x - 0.9, top + 0.2],
+    [x - 0.35, top + 0.2],
+    [x, top + 0.9],
+    [x + 0.35, top + 0.2],
+    [x + 0.9, top + 0.2],
+    [x + 0.9, top - 0.4],
+    [x + 0.6, top - 0.5],
+    [x + 0.7, top - 2.6],
+    [x + 1.1, top - 2.7],
+    [x + 1.1, top - 3.1],
+    [x + 0.8, top - 3.3],
+    [x + 1, foot],
+  ];
+  /** A stone post at the edge of a quay, its head at (x, top). */
+  const post = (x: number, foot: number, top: number, side: 1 | -1): [number, number][] => [
+    [x - side * 0.9, foot],
+    [x - side * 0.75, top - 0.5],
+    [x - side * 0.95, top - 0.4],
+    [x - side * 0.95, top + 0.1],
+    [x - side * 0.35, top + 0.6],
+    [x + side * 0.25, top + 0.1],
+    [x + side * 0.25, top - 0.4],
+    [x + side * 0.05, top - 0.5],
+    [x + side * 0.1, foot],
+  ];
   return {
     id: 'le-canal',
+    rev: 2,
     world: 5,
     name: 'Le canal',
-    concept: 'Un pont qui monte',
+    concept: 'La raideur',
     brief:
-      'La ville haute domine l’autre quai de trois mètres : ce pont-ci monte. Le tablier se trace d’un seul trait, d’un ancrage à l’autre, quelle que soit sa pente. Au milieu du canal, une vieille pile de pierre ne demande qu’à servir. Mais c’est un autobus de 12,9 tonnes qui arrive : ici, le bois ne fait plus le poids.',
-    terrain: [quay(0, 0, 'left'), quay(24, 3, 'right'), points([0, -6], [24, -6], [24, -80], [0, -80]), points([11, -1], [13, -1], [13.6, -6.5], [10.4, -6.5])],
-    groundStyles: ['masonry', 'masonry', 'earth', 'masonry'],
-    anchors,
-    vehicles: [bus(-8, 36), car(-20, 27)],
-    bounds,
-    view: viewBox(-10, 34, -7, 11),
-    water: { level: -2.2, waveAmp: 0.04, waveLength: 9, wavePeriod: 3.4 },
-    materials: ['road', 'wood', 'steel'],
-    budget: 33000,
-    expertBudget: 22500,
-    hints: [
-      'Trace le tablier d’un seul geste, de l’ancrage du quai bas à celui du quai haut, puis teste-le seul. Regarde où il casse, et compte les joints qui restent sans soutien.',
-      'Sous un autobus, chaque joint du tablier doit être soutenu. De la pile et des ancrages des quais, des jambes de force en acier atteignent les joints voisins. Pour ceux qui sont trop loin, tends une membrure d’acier sous le tablier, d’appui en appui : ils s’appuieront dessus.',
-      'Tout en acier. Depuis la pile : une jambe de force vers chaque joint du tablier, de 8 à 16 m de la rive. Depuis l’ancrage bas de chaque quai : vers les deux joints les plus proches. Puis une membrure d’appui en appui, 2 à 3 m sous le tablier, reliée par des V aux joints situés à 4, 6, 8 m et à 16, 18, 20 m.',
+      'La ville haute domine le quai de sept mètres, et le canal est large : cinquante-six mètres, à franchir en montant. Deux vieilles piles sont restées dans l’eau, chacune coiffée de sa tour de pierre ; sur chaque quai, un pylône. Les péniches passent entre les piles : rien ne doit descendre sous le tablier. Le pont sera donc pendu à des câbles… et c’est un autobus de 12,9 tonnes qui s’y engage. Un câble ne casse pas facilement. Mais il s’allonge.',
+    terrain: [
+      // The street climbs to the low quay at the slope of the bridge: the foot of the ramp is on the ground.
+      points([-120, -1], [-8, -1], [0, 0], [0, -80], [-120, -80]),
+      quay(CANAL.length, CANAL.rise, 'right'),
+      points([0, -6], [CANAL.length, -6], [CANAL.length, -80], [0, -80]),
+      // The piers: their heads lie just under the line of the road.
+      points([first - 1, canalRoad(first - 1) - 0.04], [first + 1, canalRoad(first + 1) - 0.04], [first + 1.5, -6.5], [first - 1.5, -6.5]),
+      points([second - 1, canalRoad(second - 1) - 0.04], [second + 1, canalRoad(second + 1) - 0.04], [second + 1.5, -6.5], [second - 1.5, -6.5]),
     ],
-    solution: b.build(),
-    lesson: 'pente',
+    groundStyles: ['masonry', 'masonry', 'earth', 'masonry', 'masonry'],
+    backdrop: [tower(first, 1.6, 10), tower(second, 4.6, 13), post(0, -0.2, 5, 1), post(CANAL.length, 6.8, 12, -1)].map((shape) => points(...shape)),
+    course: [
+      [-140, -1],
+      [-8, -1],
+      [0, 0],
+      [CANAL.length, CANAL.rise],
+      [200, CANAL.rise],
+    ],
+    anchors,
+    vehicles: [bus(-16, 72), car(-28, 63)],
+    bounds: { minX: -100, maxX: 170, minY: -40, maxY: 50 },
+    view: viewBox(-22, 74, -8, 16),
+    water: { level: -2.2, waveAmp: 0.04, waveLength: 9, wavePeriod: 3.4 },
+    noBuild: [{ x1: first + 1.6, y1: -6, x2: second - 1.6, y2: 1.4, label: 'Chenal des péniches' }],
+    materials: ['road', 'steel', 'cable'],
+    budget: 62500,
+    expertBudget: 54000,
+    hints: [
+      'Trace le tablier en trois traits : du quai à la première pile, d’une pile à l’autre, puis jusqu’au quai haut. Tends ensuite un câble vers chaque joint, depuis l’ancrage qui le tient le plus droit : la tête de la tour la plus proche, ou le pylône du quai pour les deux joints voisins de chaque quai. Teste, et regarde le tablier sous les roues de l’autobus : où s’enfonce-t-il le plus ?',
+      'Un câble est un ressort. Plus il est long, plus il s’allonge ; et plus il est couché, plus le tablier descend pour chaque centimètre dont il s’allonge. Près d’une tour, un joint descend de 2 cm sous l’autobus ; au milieu de la grande travée, de 10 cm, et le tablier casse. Deux câbles sur le même joint se partagent l’effort : chacun s’allonge deux fois moins. Chaque tour porte un second ancrage, trois mètres sous sa tête. Mais le budget ne paie pas un second câble partout : cherche les joints les plus mous.',
+      'Un câble vers chaque joint, depuis l’ancrage qui le tient le plus droit. Puis un second câble, depuis l’ancrage voisin, pour les sept joints dont le câble est le plus couché : celui qui est à 6 m du quai bas ; les quatre du milieu de la grande travée, de 8 à 14 m de la première tour ; et ceux qui sont à 6 et 8 m du quai haut. Pour l’étoile d’économie, ne double que les quatre plus mous : ceux dont le câble est à la fois long et couché.',
+    ],
+    solution: canalBridge(canalFlat(45)),
+    failTips: {
+      bending:
+        'Le tablier s’est plié jusqu’à se briser. Regarde où : c’est là que ses câbles sont les plus longs et les plus couchés. Ils n’ont pas cassé, ils se sont allongés, et le joint est descendu plus bas que ses voisins. Donne-lui un second câble, depuis un autre ancrage : à deux, ils s’allongent deux fois moins.',
+      tension: 'Un câble a cédé. Plus un câble est couché, plus il doit tirer fort pour porter le même poids. Donne au joint un second câble, depuis un autre ancrage, pour partager l’effort.',
+    },
+    lesson: 'raideur',
     ...sky.clear(),
     theme: 'city',
   };
