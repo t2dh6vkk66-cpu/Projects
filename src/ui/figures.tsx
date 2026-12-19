@@ -1,6 +1,9 @@
 import { LOAD_STOPS, loadColor } from '../game/themes';
 import { INK, PULL, PUSH, BEND, OK, LOAD, WOOD, STEEL, GROUND, STONE, Frame, Arrow, Label, Bar, Joint, Support, type Figure } from './figure-kit';
 import { CANYON_FIGURES } from './figures-canyon';
+import { CANAL_FIGURES, PEAKS_FIGURES, RIVER_FIGURES } from './figures-river';
+import { PORT_FIGURES } from './figures-port';
+import { SPEED_FIGURES } from './figures-speed';
 
 /** A figure for each lesson, by lesson id. A world that adds lessons keeps their figures in its own `figures-<world>.tsx`, spread in here. */
 const FIGURES: Record<string, Figure> = {
@@ -303,6 +306,7 @@ const FIGURES: Record<string, Figure> = {
       </Label>
     </Frame>
   ),
+  ...RIVER_FIGURES,
   vent: () => (
     <Frame>
       {[22, 46, 70, 94].map((y, i) => (
@@ -358,6 +362,7 @@ const FIGURES: Record<string, Figure> = {
       </Label>
     </Frame>
   ),
+  ...PEAKS_FIGURES,
   vitesse: () => (
     <Frame>
       <path d="M8 86C40 86 52 118 86 118C120 118 132 86 160 86C190 86 200 58 234 58C268 58 280 86 312 86V150H8z" fill={GROUND} opacity="0.45" />
@@ -583,6 +588,7 @@ const FIGURES: Record<string, Figure> = {
       </Frame>
     );
   },
+  ...CANAL_FIGURES,
   piles: () => (
     <Frame>
       {[60, 160, 260].map((x) => (
@@ -692,6 +698,7 @@ const FIGURES: Record<string, Figure> = {
       </Label>
     </Frame>
   ),
+  ...PORT_FIGURES,
   securite: () => (
     <Frame>
       <rect x={20} y={56} width={130} height={26} rx={8} fill={OK} />
@@ -752,30 +759,49 @@ const FIGURES: Record<string, Figure> = {
       </Label>
     </Frame>
   ),
+  // Three spans on the same piers under the same shaking: the one whose own rhythm is the ground's
+  // swings further at each push; the quicker one and the slower one hardly move.
   seisme: () => (
     <Frame>
-      <rect x={20} y={118} width={280} height={14} rx={4} fill={GROUND} />
-      <path d="M92 142H20" stroke={PUSH} stroke-width="3" marker-end={`url(#arrow-${PUSH.slice(1)})`} stroke-linecap="round" />
-      <path d="M228 142H300" stroke={PUSH} stroke-width="3" marker-end={`url(#arrow-${PUSH.slice(1)})`} stroke-linecap="round" />
-      <Label x={160} y={146} color={PUSH} size={11}>
-        le sol bouge
+      <rect x={12} y={112} width={296} height={12} rx={4} fill={GROUND} />
+      {[20, 113, 230, 300].map((x) => (
+        <rect key={x} x={x - 5} y={54} width={10} height={60} rx={2} fill={STONE} stroke={INK} stroke-width="1.5" />
+      ))}
+      <path d="M112 138H62" stroke={PUSH} stroke-width="3" marker-end={`url(#arrow-${PUSH.slice(1)})`} stroke-linecap="round" />
+      <path d="M208 138H258" stroke={PUSH} stroke-width="3" marker-end={`url(#arrow-${PUSH.slice(1)})`} stroke-linecap="round" />
+      <Label x={160} y={142} color={PUSH} size={11}>
+        le sol tremble
       </Label>
-      <Bar x1={50} y1={118} x2={66} y2={48} />
-      <Bar x1={120} y1={118} x2={136} y2={48} />
-      <Bar x1={66} y1={48} x2={136} y2={48} color="#3b4252" width={8} />
-      <Label x={96} y={34} color={PUSH} size={11}>
-        sans diagonale
+      <path d="M25 54H108" stroke={INK} stroke-width="1.5" stroke-dasharray="4 4" opacity="0.45" />
+      <path d="M25 54Q66 96 108 54" fill="none" stroke={PUSH} stroke-width="6" stroke-linecap="round" />
+      <path d="M25 54Q66 30 108 54" fill="none" stroke={PUSH} stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round" opacity="0.7" />
+      <path d="M66 58V72" stroke={INK} stroke-width="1.5" marker-start={`url(#arrow-${INK.slice(1)})`} marker-end={`url(#arrow-${INK.slice(1)})`} />
+      <Label x={66} y={92} color={PUSH} size={11}>
+        24 m :
       </Label>
-      <Bar x1={200} y1={118} x2={200} y2={48} />
-      <Bar x1={270} y1={118} x2={270} y2={48} />
-      <Bar x1={200} y1={48} x2={270} y2={48} color="#3b4252" width={8} />
-      <Bar x1={200} y1={118} x2={270} y2={48} color={OK} width={4} />
-      <Bar x1={270} y1={118} x2={200} y2={48} color={OK} width={4} />
-      <Label x={236} y={34} color={OK} size={11}>
-        contreventé
+      <Label x={66} y={106} color={PUSH} size={11}>
+        à son rythme
+      </Label>
+      <path d="M118 54Q171 62 225 54" fill="none" stroke={OK} stroke-width="6" stroke-linecap="round" />
+      <Label x={171} y={82} color={OK} size={11}>
+        30 m : plus lente
+      </Label>
+      <path d="M235 54H295" fill="none" stroke={OK} stroke-width="6" stroke-linecap="round" />
+      <Label x={265} y={82} color={OK} size={11}>
+        18 m :
+      </Label>
+      <Label x={265} y={96} color={OK} size={11}>
+        plus vive
+      </Label>
+      <Label x={160} y={22} size={11}>
+        la même secousse, trois rythmes
+      </Label>
+      <Label x={160} y={38} size={10} color="#5b6478">
+        la résonance n’en déchire qu’une
       </Label>
     </Frame>
   ),
+  ...SPEED_FIGURES,
   choc: () => (
     <Frame>
       <Bar x1={24} y1={92} x2={136} y2={92} color="#3b4252" width={8} />

@@ -1,4 +1,4 @@
-export type MaterialId = 'road' | 'wood' | 'steel' | 'cable' | 'maincable' | 'girder';
+export type MaterialId = 'road' | 'wood' | 'steel' | 'cable' | 'maincable' | 'girder' | 'piston' | 'damper';
 
 export interface Material {
   id: MaterialId;
@@ -46,6 +46,11 @@ export interface Material {
    */
   bendEI: number;
   bendMax: number;
+  /**
+   * A damper: what it pushes back with for each metre per second at which its two ends move apart or
+   * together, N·s/m. It then answers speed, not load, and is judged on that push. Unset for all else.
+   */
+  viscous?: number;
 }
 
 const PI2 = Math.PI * Math.PI;
@@ -178,9 +183,62 @@ export const MATERIALS: Record<MaterialId, Material> = {
     bendEI: 5e7,
     bendMax: 300e3,
   },
+  // A hydraulic cylinder: a stout steel tube full of oil, heavy and dear. At rest it is a bar, as
+  // strong pushed as pulled, and too thick to buckle at any length its rod can reach. What makes it
+  // move, and how hard it can push while it does, is in `fittings.ts` and `hydraulics.ts`.
+  piston: {
+    id: 'piston',
+    index: 6,
+    density: 60,
+    EA: 2.5e7,
+    tensionMax: 300e3,
+    crushMax: 300e3,
+    EI: eulerEI(300e3, 10),
+    tensionOnly: false,
+    maxLength: 6.01,
+    cost: 700,
+    damping: 0.12,
+    windWidth: 0.3,
+    bulkDensity: 4000,
+    deck: false,
+    bendEI: 0,
+    bendMax: 0,
+  },
+  // A cylinder of oil and its rod, as under a car: next to no spring (a three-hundredth of a wooden bar's), so
+  // that it carries next to nothing of a load that comes slowly; 30 kN of push for each metre per second it is moved at.
+  // Only offered by the levels that name it.
+  damper: {
+    id: 'damper',
+    index: 7,
+    density: 25,
+    EA: 2e4,
+    tensionMax: 80e3,
+    crushMax: 80e3,
+    EI: eulerEI(80e3, 4.01),
+    tensionOnly: false,
+    maxLength: 4.01,
+    cost: 500,
+    damping: 0,
+    windWidth: 0.2,
+    bulkDensity: 7800,
+    deck: false,
+    bendEI: 0,
+    bendMax: 0,
+    viscous: 30e3,
+  },
 };
 
-export const MATERIAL_LIST: Material[] = [MATERIALS.road, MATERIALS.wood, MATERIALS.steel, MATERIALS.cable, MATERIALS.maincable, MATERIALS.girder];
+/** Every material, each at the place its `index` says: a new one takes the next line and the next index. */
+export const MATERIAL_LIST: Material[] = [
+  MATERIALS.road,
+  MATERIALS.wood,
+  MATERIALS.steel,
+  MATERIALS.cable,
+  MATERIALS.maincable,
+  MATERIALS.girder,
+  MATERIALS.piston,
+  MATERIALS.damper,
+];
 
 /** Euler's critical load for a pin-ended member: P = π²·E·I / L². */
 export function eulerLoad(mat: Material, length: number): number {

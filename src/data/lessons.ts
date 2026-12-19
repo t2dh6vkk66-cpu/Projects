@@ -1,4 +1,7 @@
 import { CANYON_LESSONS } from './lessons-canyon';
+import { CANAL_LESSONS, PEAKS_LESSONS, RIVER_LESSONS } from './lessons-river';
+import { PORT_LESSONS } from './lessons-port';
+import { SPEED_LESSONS } from './lessons-speed';
 
 export interface Lesson {
   id: string;
@@ -178,21 +181,22 @@ export const LESSONS: Lesson[] = [
     summary: 'Pourquoi un flotteur porte un pont.',
     body: [
       'Tout corps plongé dans l’eau reçoit une poussée vers le haut, égale au poids de l’eau qu’il déplace. Un mètre cube d’eau pèse une tonne : un flotteur d’un mètre cube peut donc porter jusqu’à une tonne.',
-      'Un flotteur s’enfonce jusqu’à déplacer exactement le poids qu’il porte. Chargé davantage, il s’enfonce un peu plus. Complètement immergé, il ne peut plus rien donner : au-delà, il coule.',
+      'Un flotteur s’enfonce jusqu’à déplacer exactement le poids qu’il porte. Chargé davantage, il s’enfonce un peu plus. Complètement immergé, il ne peut plus rien donner : au-delà, il coule. Dans le jeu, quand une voiture de 1,2 tonne passe sur un pont flottant, ses flotteurs descendent d’une vingtaine de centimètres au plus, et déplacent à eux tous 1,2 tonne d’eau de plus ; il en faudrait plus de sept pour en noyer un seul.',
       'Un pont flottant bouge donc sous la charge. Il lui faut assez de flotteurs, et un tablier assez raide pour répartir le poids entre eux.',
     ],
     takeaway: 'Poussée = poids de l’eau déplacée. Plus de charge demande plus de volume immergé.',
     didYouKnow: 'Le bois flotte parce qu’il est moins dense que l’eau ; l’acier coule, sauf s’il a la forme d’une coque creuse.',
   },
+  ...RIVER_LESSONS,
   {
     id: 'superposition',
     title: 'Additionner les charges',
     summary: 'Deux charges, deux fois l’effort : le pire moment.',
     body: [
       'Un pont ne porte presque jamais une seule charge. Quand deux véhicules s’y trouvent ensemble, chaque barre subit la somme de ce que chacun lui demanderait seul. Les ingénieurs appellent cela le principe de superposition.',
-      'Les efforts s’ajoutent avec leur sens. Quand deux camions se croisent au milieu, la membrure est tirée deux fois plus fort… mais les diagonales du milieu, elles, se reposent : ce que l’un leur demande, l’autre le défait.',
-      'Tout dépend donc de l’endroit où sont les charges. Pour la membrure d’une poutre posée sur deux appuis, le pire moment est celui où tout le monde est au milieu. Pour les diagonales proches d’une rive, c’est l’instant où les poids lourds pèsent ensemble sur le pont.',
-      'Un pont à double sens se calcule pour l’instant où deux camions s’y croisent, même si cela n’arrive qu’une fois par jour. Dans la vue Charge, la jauge garde la trace de ce pire moment : le trait qui reste là où elle est montée le plus haut.',
+      'Les efforts s’ajoutent avec leur sens. Quand deux camions se croisent au milieu d’une travée, ses membrures travaillent près de deux fois plus fort… mais les diagonales du milieu, elles, se reposent : ce que l’un leur demande, l’autre le défait.',
+      'Tout dépend donc de l’endroit où sont les charges. Pour les membrures d’une poutre posée sur deux appuis, le pire moment est celui où tout le monde est au milieu. Pour les diagonales proches d’un appui, c’est l’instant où les poids lourds pèsent ensemble sur la travée.',
+      'Un vrai pont à double sens se calcule pour le jour où deux camions se croisent là où il est le plus fragile, même si cela n’arrive qu’une fois par an. Ici, tu sais où ils se croiseront : c’est cette travée-là, et elle seule, que ton budget permet de renforcer. Dans la vue Charge, la jauge garde la trace de ce pire moment : le trait qui reste là où elle est montée le plus haut.',
     ],
     takeaway: 'Un pont se calcule pour son pire moment, pas pour son quotidien. Cherche où et quand les charges s’ajoutent.',
     didYouKnow: 'Avant son ouverture, en 2004, le viaduc de Millau a été éprouvé pour de bon : 28 camions chargés, 960 tonnes en tout, se sont arrêtés là où ils le faisaient plier le plus, pendant que des géomètres mesuraient sa flèche.',
@@ -203,10 +207,10 @@ export const LESSONS: Lesson[] = [
     summary: 'Une force qui grandit comme le carré de la vitesse.',
     body: [
       'Le vent pousse sur tout ce qu’il rencontre. Sa pression dépend du carré de sa vitesse : un vent deux fois plus rapide pousse quatre fois plus fort.',
-      'Il pousse surtout sur les grandes surfaces qui lui font face. Un tablier incliné ou pris dans un courant ascendant se comporte comme une aile : il peut être soulevé.',
-      'Le vent souffle par rafales, et secoue les structures souples. Pour lui résister : des haubans qui retiennent dans les deux sens, des triangles, et un tablier lourd ou bien tenu vers le bas.',
+      'Il pousse surtout sur les grandes surfaces qui lui font face. Un tablier incliné ou pris dans un courant ascendant se comporte comme une aile : il peut être soulevé. Sur la passerelle, des rafales de 145 km/h soulèvent chaque mètre de tablier avec près de deux fois son poids, puis le rabattent plus fort qu’il ne pèse.',
+      'Or un câble ne sait que tirer. Celui qui porte le tablier se détend dès que le vent le soulève, et tout retombe ensuite d’un coup. Il faut donc retenir dans les deux sens : des câbles au-dessus, d’autres en dessous. Et le vent pèse, lui aussi : quand il rabat le tablier de la passerelle, son câble porteur est deux fois et demie plus tendu que par temps calme.',
     ],
-    takeaway: 'Vitesse × 2 = force × 4. Contre le vent : contreventer, haubaner, raidir.',
+    takeaway: 'Vitesse × 2 = force × 4. Le vent soulève autant qu’il appuie : retiens ton pont vers le bas comme vers le haut.',
     didYouKnow: 'Les ingénieurs testent les maquettes des grands ponts en soufflerie avant de les construire.',
   },
   {
@@ -214,13 +218,14 @@ export const LESSONS: Lesson[] = [
     title: 'Charges réparties',
     summary: 'La neige pèse partout à la fois.',
     body: [
-      'Un véhicule appuie en quelques points : ses roues. C’est une charge ponctuelle, et elle se déplace. La neige, elle, s’étale sur tout le tablier : c’est une charge répartie. Le poids propre du pont, la foule ou le vent en sont d’autres.',
-      'À poids égal, une charge répartie fait deux fois moins fléchir une travée qu’une charge concentrée en son milieu. Mais elle agit sur tous les tronçons en même temps, sans répit : chaque barre porte sa part avant même qu’un véhicule n’arrive.',
-      'Sous une charge répartie, l’effort grandit vers le milieu de la portée en dessinant une parabole. C’est pourquoi les câbles des ponts suspendus et les arcs prennent cette forme. Et c’est pourquoi encastrer un pont dans ses appuis, au lieu de simplement l’y poser, soulage tant son milieu.',
+      'Un véhicule appuie en quelques points : ses roues. C’est une charge ponctuelle, et elle se déplace. La neige, elle, s’étale sur tout le tablier : c’est une charge répartie. Le poids propre du pont, la foule ou le vent en sont d’autres. Elle agit sur tous les tronçons en même temps, sans répit : chaque barre porte sa part avant même qu’un véhicule n’arrive.',
+      'Une charge répartie grandit avec le pont. Deux fois plus long, il porte deux fois plus de neige, et cette neige agit avec un bras de levier deux fois plus grand : l’effort dans ses membrures est multiplié par quatre. Sur la route du col, les deux vieux ponts de bois sont les mêmes, à 4 m près. Sous 150 kg de neige par mètre, la membrure basse du pont de 12 m travaille à 30 % de sa résistance, celle du pont de 16 m à 53 %. Le premier supporte encore la camionnette ; le second casse.',
+      'Premier remède : encastrer le pont dans ses appuis, au lieu de simplement l’y poser. Reliée aux parois par ses deux bouts, la membrure basse du pont de 16 m ne travaille plus qu’à 33 %. Mais un pont encastré force le plus là où il est tenu, près des parois : c’est là qu’il lui faut de la hauteur, et il peut s’amincir vers le milieu. Cette silhouette a un nom : c’est un arc.',
     ],
-    takeaway: 'Une charge répartie agit partout à la fois, et le plus fort au milieu : renforce les membrures, ou encastre le pont dans ses appuis.',
+    takeaway: 'Une charge répartie agit partout à la fois. Portée × 2 = effort × 4. Encastre le pont dans ses appuis, et donne-lui de la hauteur là où il est tenu.',
     didYouKnow: 'La neige fraîche pèse environ 100 kg par mètre cube ; mouillée, jusqu’à 500. En montagne, on calcule les toits et les ponts pour en porter plusieurs centaines de kilos par mètre carré.',
   },
+  ...PEAKS_LESSONS,
   {
     id: 'tranchant',
     title: 'L’effort tranchant',
@@ -251,12 +256,13 @@ export const LESSONS: Lesson[] = [
     summary: 'Sur une rampe, le poids se partage en deux.',
     body: [
       'Sur un tablier à plat, le poids d’un véhicule appuie droit sur la route. Sur un tablier qui monte, il se partage : une part appuie toujours sur la route, l’autre tire le véhicule vers le bas de la pente.',
-      'Cette seconde part, ce sont les pneus qui la retiennent, par adhérence : ils poussent la route vers l’arrière, et la route les pousse vers l’avant. Pour une pente de 12 %, elle vaut 12 % du poids : sous un autobus de 12,9 tonnes, une tonne et demie, tout le temps qu’il monte. Sur une route mouillée ou enneigée, les pneus retiennent moins, et la pente qu’un véhicule peut gravir diminue d’autant.',
+      'Cette seconde part, ce sont les pneus qui la retiennent, par adhérence : ils poussent la route vers l’arrière, et la route les pousse vers l’avant. Sur les rampes du pont du lac, à 25 %, elle vaut près d’un quart du poids : 280 kg pour une voiture de 1,2 tonne, à la descente comme à la montée. Pour une pente de 12 %, elle vaut 12 % du poids : sous un autobus de 12,9 tonnes, une tonne et demie, tout le temps qu’il monte. Sur une route mouillée ou enneigée, les pneus retiennent moins, et la pente qu’un véhicule peut gravir diminue d’autant.',
       'Le pont, lui, ne porte rien de plus : un poids reste vertical, pente ou pas, et c’est à la verticale que les appuis le reprennent. Mais regarde tes pièces : sous une route qui monte, un poteau planté d’équerre au tablier n’est plus d’aplomb, et un triangle dessiné comme à plat penche avec elle. Pour porter droit, c’est la verticale qu’il faut suivre, pas la route.',
     ],
     takeaway: 'Sur une pente, une part du poids court le long de la route : elle grandit avec la pente, et seule l’adhérence des pneus la retient. Le poids, lui, reste vertical.',
     didYouKnow: 'Une route de montagne dépasse rarement 10 % de pente, une voie ferrée 4 % : l’acier d’une roue glisse bien plus facilement sur l’acier d’un rail qu’un pneu sur le bitume. C’est pourquoi les trains des cols s’aident d’une crémaillère.',
   },
+  ...CANAL_LESSONS,
   {
     id: 'piles',
     title: 'Les piles hautes',
@@ -293,6 +299,7 @@ export const LESSONS: Lesson[] = [
     takeaway: 'Suis le poids jusqu’au sol : chaque pièce porte tout ce qui est au-dessus d’elle. Plus le chemin est droit, moins il coûte.',
     didYouKnow: 'À Paris, sur le pont de Bir-Hakeim, le métro roule au-dessus des voitures depuis le début du XXe siècle : sa voie repose sur deux rangées de fines colonnes d’acier, hautes de 6,90 m, debout sur le pont routier.',
   },
+  ...PORT_LESSONS,
   {
     id: 'choc',
     title: 'Le choc',
@@ -371,22 +378,24 @@ export const LESSONS: Lesson[] = [
     body: [
       'La masse mesure la quantité de matière ; elle est la même partout. Le poids est la force avec laquelle un astre attire cette masse : il dépend de l’endroit où l’on se trouve.',
       'Sur Terre, la pesanteur vaut 9,8 N par kilogramme. Sur la Lune, 1,6 seulement. Un camion de 10 tonnes y pèse autant qu’une voiture chez nous.',
-      'Mais sa masse n’a pas changé : il est toujours aussi difficile à lancer et à arrêter. Et un pont lunaire pourrait être six fois plus léger… ou franchir bien plus loin.',
+      'Mais sa masse n’a pas changé : il est toujours aussi difficile à lancer et à arrêter. Et un pont lunaire pourrait être six fois plus léger… ou franchir bien plus loin. Dans le jeu, un tablier de 60 m qui pend d’un bord à l’autre d’un cratère, tiré comme une corde, y porte un camion de 9,6 tonnes ; sur Terre, ce même pont se déchirerait sous son propre poids en moins de deux secondes.',
     ],
     takeaway: 'Poids = masse × pesanteur. La masse ne change pas, le poids si.',
   },
   {
     id: 'seisme',
     title: 'Les séismes',
-    summary: 'Quand c’est le sol qui bouge.',
+    summary: 'Quand le sol tremble au rythme du pont.',
     body: [
-      'Pendant un tremblement de terre, le sol se déplace brusquement d’un côté puis de l’autre. Le pont, lui, voudrait rester où il est : c’est l’inertie.',
-      'Tout se passe comme si une force horizontale secouait chaque partie du pont, d’autant plus fort qu’elle est lourde. Un pont conçu seulement pour porter du poids vers le bas peut s’effondrer sur le côté.',
-      'Pour résister : des triangles dans tous les sens, des appuis larges, et pas de masse inutile en hauteur.',
+      'Pendant un tremblement de terre, le sol va et vient, plus d’une fois par seconde. Le pont, lui, voudrait rester où il est : c’est l’inertie. Tout se passe comme si chacune de ses parties était secouée, d’autant plus fort qu’elle est lourde. Tant que le pont suit le sol sans broncher, ce n’est que du poids en plus, par moments moitié plus : une bonne marge suffit.',
+      'Mais un pont a son propre rythme. Lâche une balançoire : elle va et vient toujours à la même cadence. Une travée aussi. Dans le jeu, sur un treillis d’acier de 2 m, une travée de 18 m vibre trois fois par seconde, une de 24 m un peu moins de deux fois, une de 30 m à peine plus d’une fois. Si le sol tremble au rythme d’une travée, chaque secousse arrive au bon moment pour l’envoyer un peu plus loin que la précédente, comme on pousse la balançoire : c’est la résonance. Secouée à son rythme, la travée de 24 m s’écarte de 32 cm de sa place, puis se déchire ; sous la même secousse, ses voisines de 18 et de 30 m tiennent.',
+      'Pour y échapper, deux chemins. Changer de rythme : plus raide, la travée vibre plus vite que le sol (un appui sous son milieu, et elle ne bouge presque plus) ; plus souple, elle vibre plus lentement et laisse passer la secousse. Méfie-toi du contraire : renforcer une travée souple peut l’amener juste au rythme du séisme. Ou bien freiner : un amortisseur ne porte rien, mais il résiste à tout ce qui le bouge vite. Entre un point fixe et le milieu de la travée qui s’emballe, il retient son balancement à 14 cm.',
     ],
-    takeaway: 'Un séisme pousse à l’horizontale : contrevente dans les deux sens.',
-    didYouKnow: 'Au Japon, des ponts reposent sur des appuis en caoutchouc qui filtrent les secousses.',
+    takeaway: 'Chaque pont a son rythme. Si le sol tremble à ce rythme, les secousses s’ajoutent : change le rythme du pont, ou amortis-le.',
+    didYouKnow:
+      'Le Millennium Bridge de Londres a ouvert le 10 juin 2000. Deux jours plus tard, il a fallu le fermer : il se balançait de côté sous les pas de ses promeneurs. Il a rouvert en 2002, équipé d’amortisseurs.',
   },
+  ...SPEED_LESSONS,
 ];
 
 export function lessonById(id: string): Lesson | undefined {

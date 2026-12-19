@@ -1,3 +1,6 @@
+import { Boats } from './boats';
+import { Hydraulics, lockParts } from './hydraulics';
+import { coast, coastingVerdict, standOnSlope } from './coasting';
 import { FLOAT_DROP, FLOAT_MASS, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, MATERIAL_LIST, bucklingGoverns, compressionCapacity } from './materials';
 import { Projectiles } from './projectiles';
 import { Terrain } from './terrain';
@@ -35,6 +38,8 @@ export const F_DECK = 1;
 export const F_TENSION_ONLY = 2;
 export const F_DEBRIS = 4;
 export const F_LOCKED = 8;
+/** A damper: its push comes from the speed of its ends, and that is what it is judged on. */
+export const F_VISCOUS = 16;
 
 export type WorldStatus = 'running' | 'success' | 'failed';
 
@@ -188,6 +193,10 @@ export class World {
   bumps = 0;
   /** The boulders thrown at the bridge, where the level has any. */
   readonly projectiles: Projectiles | null;
+  /** The moving parts of the bridge, where it has any: pistons, locks, hinges, counterweights. */
+  readonly hydraulics: Hydraulics | null;
+  /** The boats that cross the line of the bridge, where the level has any. */
+  readonly boats: Boats | null;
   /** When a boulder last pressed hard on the bridge or on a vehicle, s. */
   blowTime = -Infinity;
   private hasTrains = false;
@@ -269,9 +278,11 @@ export class World {
     this.mSource = new Int32Array(maxMembers);
     this.mRho = new Float64Array(maxMembers);
 
+    // A lock cuts its joint into as many nodes as it has sides: each member is told which side it is on.
+    const sides = design.locks?.length ? lockParts(level.anchors, all, design.locks) : null;
     const index = this.nodeIndex;
-    const nodeAt = (px: number, py: number): number => {
-      const key = nodeKey(px, py);
+    const nodeAt = (px: number, py: number, half = 0): number => {
+      const key = half ? nodeKey(px, py) + '#' + half : nodeKey(px, py);
       let i = index.get(key);
       if (i === undefined) {
         i = this.nNodes++;
@@ -288,8 +299,8 @@ export class World {
     const snow = level.deckLoad ?? 0;
     all.forEach((d, source) => {
       if (d.x1 === d.x2 && d.y1 === d.y2) return;
-      const a = nodeAt(d.x1, d.y1);
-      const b = nodeAt(d.x2, d.y2);
+      const a = nodeAt(d.x1, d.y1, sides ? sides.halves[2 * source] : 0);
+      const b = nodeAt(d.x2, d.y2, sides ? sides.halves[2 * source + 1] : 0);
       const mat = MATERIALS[d.mat];
       // Two nodes may be joined by one deck member and one structural member.
       const pair = (a < b ? a + ':' + b : b + ':' + a) + (mat.deck ? 'd' : 's');
@@ -309,6 +320,7 @@ export class World {
       this.mInvCapC[m] = capC > 0 ? 1 / capC : 0;
       this.mMat[m] = mat.index;
       this.mFlags[m] = (mat.deck ? F_DECK : 0) | (mat.tensionOnly ? F_TENSION_ONLY : 0) | (source < presetCount ? F_LOCKED : 0);
+      if (mat.viscous) this.mFlags[m] |= F_VISCOUS;
       this.mSource[m] = source;
       this.mRho[m] = mat.density + (mat.deck ? snow : 0);
       const half = (this.mRho[m] * len) / 2;
@@ -330,6 +342,7 @@ export class World {
       sumK[this.ma[m]] += this.mK[m];
       sumK[this.mb[m]] += this.mK[m];
     }
+    this.hydraulics = Hydraulics.attach(this, design, all, sides, sumK);
     for (let i = 0; i < this.nNodes; i++) {
       this.mass[i] = Math.max(this.gmass[i], sumK[i] * this.dt * this.dt);
     }
@@ -346,6 +359,8 @@ export class World {
       stiffAt[this.mb[m]].push(m);
     }
     for (let j = 0; j < this.nNodes; j++) {
+      // At a hinge the deck folds freely.
+      if (this.hydraulics?.hinged[j]) continue;
       const list = stiffAt[j];
       for (let p = 0; p < list.length; p++) {
         for (let q = p + 1; q < list.length; q++) {
@@ -415,6 +430,7 @@ export class World {
         const road = Math.min(ground, this.terrain.groundNear(s.goalX, ground));
         spawnGround = Math.min(spawnGround, road);
         const v = new Vehicle(spec, this.vehicles.length, x, ground, dir, s.goalX, SETTLE_TIME + (s.delay ?? 0), s.speed ?? spec.speed, this.dt);
+        if (spec.coasts !== undefined) standOnSlope(v, this.terrain, ground);
         v.failY = level.failY ?? (isFinite(road) ? road - 4.5 : level.bounds.minY - 5);
         v.downY = level.failY ?? (isFinite(road) ? road - 1.5 : v.failY);
         // On a site that declares its course, a vehicle that sets off from it is judged against it all the way.
@@ -454,6 +470,7 @@ export class World {
     }
 
     this.projectiles = level.attacks?.length ? new Projectiles(this, level.attacks) : null;
+    this.boats = level.boats?.length ? new Boats(this, level.boats) : null;
   }
 
   private setDamping(m: number): void {
@@ -467,11 +484,14 @@ export class World {
     else if (mB === Infinity) reduced = mA;
     else reduced = (mA * mB) / (mA + mB);
     this.mC[m] = this.conservative ? 0 : 2 * MATERIAL_LIST[this.mMat[m]].damping * Math.sqrt(this.mK[m] * reduced);
+    // A damper's coefficient is its own; never so much that it would turn the speed of a light joint round within a step.
+    const viscous = MATERIAL_LIST[this.mMat[m]].viscous;
+    if (viscous && !this.conservative) this.mC[m] = Math.min(viscous, (0.5 * reduced) / this.dt);
   }
 
-  /** Index of the node at a grid point of the original design, or -1. */
-  nodeAt(px: number, py: number): number {
-    return this.nodeIndex.get(nodeKey(px, py)) ?? -1;
+  /** Index of the node at a grid point of the original design, or -1. At a lock, `half` says which of its sides: the first by default. */
+  nodeAt(px: number, py: number, half = 0): number {
+    return this.nodeIndex.get(half ? nodeKey(px, py) + '#' + half : nodeKey(px, py)) ?? -1;
   }
 
   /** Re-applies mass scaling to a node after the members attached to it changed. */
@@ -529,7 +549,10 @@ export class World {
 
     const shots = this.projectiles;
     if (shots) shots.reach(g);
+    const moving = this.hydraulics;
+    if (moving) moving.drive();
     this.memberForces();
+    if (moving) moving.forces(g);
     if (this.nBends > 0) this.bendingForces();
     if (this.hasWind) this.windForces();
     if (this.water) this.waterForces(this.water, g, t);
@@ -567,6 +590,7 @@ export class World {
 
     if ((this.steps & 3) === 0) this.collideNodes();
     if (this.breakQueue.length || this.bendQueue.length) this.processBreaks();
+    if (this.boats) this.boats.sail();
     if ((this.steps & 15) === 0) this.updateVehicleStates();
 
     this.time = t + dt;
@@ -620,7 +644,7 @@ export class World {
       fx[b] -= px;
       fy[b] -= py;
 
-      const fs = mForce[m] + (elastic - mForce[m]) * alpha;
+      const fs = mForce[m] + ((flags & F_VISCOUS ? f : elastic) - mForce[m]) * alpha;
       mForce[m] = fs;
       const util = fs >= 0 ? fs * mInvCapT[m] : -fs * mInvCapC[m];
       mUtil[m] = util;
@@ -1088,6 +1112,7 @@ export class World {
       }
     }
 
+    if (spec.coasts !== undefined) coast(this, v);
     if (this.hasWind) {
       const rx = this.wind[0] - v.vx;
       const ry = this.wind[1] - v.vy;
@@ -1362,9 +1387,12 @@ export class World {
     if (T.edgeCount === 0) return;
     const { x, y, vx, vy, fixed } = this;
     const n = this.nNodes;
+    const moving = this.hydraulics;
     for (let i = 0; i < n; i++) {
       if (fixed[i]) continue;
       if (!T.inside(x[i], y[i])) continue;
+      // The end of a moving bridge in the socket of its lock does not touch the ground there.
+      if (moving !== null && moving.seated(i)) continue;
       if (!T.nearest(x[i], y[i], 3)) continue;
       const e = T.nEdge;
       const nx = T.enx[e];
@@ -1569,10 +1597,12 @@ export class World {
       v.tippedTime = v.y < v.downY && tilt > 0.9 ? v.tippedTime + interval : 0;
       if (!reason && (v.y < v.failY || (v.y < v.downY && stalled > 1.2) || v.tippedTime > 0.4)) reason = soaked ? 'water' : 'fall';
       if (!reason && v.flippedTime > 1.5) reason = 'flipped';
+      if (!reason && v.spec.coasts !== undefined) reason = coastingVerdict(this, v, interval, stalled, tilt);
       if (!reason && stalled > 5) reason = 'stuck';
       if (reason) this.failVehicle(v, reason);
     }
-    if (this.status === 'running' && this.vehicles.length > 0 && arrived === this.vehicles.length) {
+    // Where boats sail, the test is won once the last of them is through as well.
+    if (this.status === 'running' && this.vehicles.length > 0 && arrived === this.vehicles.length && (!this.boats || this.boats.through)) {
       this.status = 'success';
       this.endTime = t;
     }
@@ -1624,7 +1654,7 @@ export class World {
       if (u > out[bm2[b]]) out[bm2[b]] = u;
       if (u > most) most = u;
     }
-    return most;
+    return this.hydraulics ? this.hydraulics.loads(out, most) : most;
   }
 
   /** Total mass of the structure (members, joints and floats), kg. */

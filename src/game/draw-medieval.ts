@@ -2,6 +2,7 @@ import type { VehicleId } from '../sim/types';
 import type { Vehicle, VehicleSpec } from '../sim/vehicles';
 import { VEHICLE_SPECS } from '../sim/vehicles';
 import type { Camera } from './camera';
+import { COASTING_LANTERNS } from './draw-coasting';
 import type { Light } from './lighting';
 
 type Ctx = CanvasRenderingContext2D;
@@ -569,6 +570,7 @@ const LANTERNS: Partial<Record<VehicleId, [number, number] | null>> = {
   cart: null,
   wagon: [0.97, bodyGround(VEHICLE_SPECS.wagon) + 1.87],
   oxcart: [1.64, bodyGround(VEHICLE_SPECS.oxcart) + 1.9],
+  ...COASTING_LANTERNS,
 };
 
 /**

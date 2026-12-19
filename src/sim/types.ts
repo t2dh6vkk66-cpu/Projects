@@ -11,15 +11,58 @@ export interface DesignMember {
   x2: number;
   y2: number;
   mat: MaterialId;
+  /** A piston's change of length when the bridge opens, m: positive, it lengthens; negative, it shortens. */
+  stroke?: number;
+}
+
+/** A counterweight hung on a joint: a mass, kg. */
+export interface Counterweight {
+  x: number;
+  y: number;
+  mass: number;
 }
 
 /** A bridge: members between grid points, plus floats attached to some nodes. */
 export interface Design {
   members: DesignMember[];
   floats: Vec2[];
+  /** Counterweights hung on joints. */
+  weights?: Counterweight[];
+  /** Joints where the deck folds freely: the hinge a leaf turns on. */
+  hinges?: Vec2[];
+  /** Joints that part when the bridge opens, and lock again once it has closed. */
+  locks?: Vec2[];
 }
 
-export type VehicleId = 'scooter' | 'car' | 'van' | 'truck' | 'bus' | 'metro' | 'rider' | 'cart' | 'wagon' | 'oxcart';
+/** An order given to the moving parts of a bridge during a test: open, or close. */
+export interface Stage {
+  /** Seconds after the bridge has settled. */
+  time: number;
+  open: boolean;
+  /** Which of the site's moving bridges obeys, where it has several (see `LevelSim.movers`); all of them when not given. */
+  bridge?: number;
+}
+
+export type BoatId = 'barge' | 'yacht' | 'trawler' | 'tallship' | 'coaster';
+
+/**
+ * A boat that crosses the line of the bridge. The site is seen in section, so a boat sails
+ * across the picture: it comes from the far side towards the viewer, or away from them, and what
+ * the bridge must let through is its outline seen from the bow.
+ */
+export interface BoatPass {
+  type: BoatId;
+  /** Abscissa of the middle of its lane: where its keel crosses the line of the bridge. */
+  x: number;
+  /** Seconds after the bridge has settled at which its bow reaches the bridge. */
+  time: number;
+  /** +1 comes from the far side towards the viewer, -1 sails away from them; +1 by default. */
+  dir?: 1 | -1;
+  /** m/s; the speed of its kind by default. */
+  speed?: number;
+}
+
+export type VehicleId = 'scooter' | 'car' | 'van' | 'truck' | 'bus' | 'metro' | 'rider' | 'cart' | 'wagon' | 'oxcart' | 'tub' | 'orecar';
 
 export interface VehicleSpawn {
   type: VehicleId;
@@ -107,6 +150,8 @@ export interface LevelSim {
   wind?: WindDef;
   quake?: QuakeDef;
   gravity?: number;
+  /** Density of the air that slows what rolls with no engine, kg/m³: that of the Earth at sea level by default, 0 where there is none. */
+  air?: number;
   /** Tyre grip relative to a dry road: 1 by default, less on a wet or snowy one. */
   grip?: number;
   /** Mass of snow lying on every metre of deck, kg/m. */
@@ -126,11 +171,21 @@ export interface LevelSim {
    * where it set off from.
    */
   course?: [number, number][];
+  /** The orders given to the moving parts of the bridge during the test, in order of time. */
+  stages?: Stage[];
+  /** The boats that cross the line of the bridge during the test, each at its own time. */
+  boats?: BoatPass[];
+  /**
+   * The moving bridges of the site, where it has several that open at different times: each is the
+   * stretch of the site between two abscissas, and the pistons and locks that stand there obey its
+   * orders. A site that declares none has a single one.
+   */
+  movers?: { x1: number; x2: number }[];
 }
 
 export type BreakMode = 'tension' | 'compression' | 'buckling' | 'bending';
-/** How a test is lost; `struck`: a boulder has hit a vehicle. */
-export type FailReason = 'water' | 'fall' | 'flipped' | 'stuck' | 'timeout' | 'struck';
+/** How a test is lost; `struck`: a boulder has hit a vehicle; `boat`: a boat has run into the bridge; `spent`: a vehicle with no engine has run out of speed. */
+export type FailReason = 'water' | 'fall' | 'flipped' | 'stuck' | 'timeout' | 'struck' | 'boat' | 'spent';
 
 export type SimEvent =
   | {
@@ -152,7 +207,15 @@ export type SimEvent =
   /** A boulder leaves its sling; `shot` is its index among the level's attacks. */
   | { type: 'launch'; t: number; shot: number; x: number; y: number }
   /** A boulder runs into something, at `speed` m/s across the surface it meets; `mat` is the piece of bridge it met, `vehicle` the vehicle. */
-  | { type: 'strike'; t: number; shot: number; x: number; y: number; speed: number; on: 'bridge' | 'ground' | 'vehicle' | 'boulder'; mat?: MaterialId; vehicle?: number };
+  | { type: 'strike'; t: number; shot: number; x: number; y: number; speed: number; on: 'bridge' | 'ground' | 'vehicle' | 'boulder'; mat?: MaterialId; vehicle?: number }
+  /** An order is given to the moving parts of the bridge: `stage` is its index among the level's stages. */
+  | { type: 'stage'; t: number; stage: number; open: boolean }
+  /** A lock lets go of the two sides it held, or takes hold of them again; `lock` is its index among the bridge's locks. */
+  | { type: 'lock'; t: number; lock: number; x: number; y: number; locked: boolean }
+  /** A piston is asked for more than it can push or pull with: it has stopped short of its mark. */
+  | { type: 'stall'; t: number; member: number; x: number; y: number }
+  /** A boat runs into the bridge, at (x, y); `boat` is its index among the level's boats, `member` the piece it met, or -1. */
+  | { type: 'crash'; t: number; boat: number; x: number; y: number; member: number };
 
 export function nodeKey(x: number, y: number): string {
   return x + ',' + y;

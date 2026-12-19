@@ -39,6 +39,8 @@ export const MATERIAL_NAMES: Record<MaterialId, string> = {
   cable: 'Câble',
   maincable: 'Porteur',
   girder: 'Poutre',
+  piston: 'Vérin',
+  damper: 'Amortisseur',
 };
 
 /** "une barre de bois", "un câble"… for sentences about a member. */
@@ -49,6 +51,8 @@ export const MATERIAL_NOUN: Record<MaterialId, string> = {
   cable: 'un câble',
   maincable: 'un câble porteur',
   girder: 'une poutre d’acier',
+  piston: 'un vérin',
+  damper: 'un amortisseur',
 };
 
 export const MATERIAL_BLURB: Record<MaterialId, string> = {
@@ -60,6 +64,9 @@ export const MATERIAL_BLURB: Record<MaterialId, string> = {
     'Le câble porteur : quatre câbles réunis en un seul. Quatre fois plus résistant qu’un câble, quatre fois plus lourd, quatre fois plus cher. Il ne se tend pas, il pend : tire-le d’un point haut vers un point plus bas, il y arrive à plat. Une grande travée en a besoin : sur cent mètres, un câble seul casse sous le poids du pont, avant même le premier véhicule.',
   girder:
     'La poutre d’acier : épaisse, elle résiste à la flexion. Des barres mises bout à bout se plient à chaque joint ; ses tronçons, eux, restent dans le prolongement l’un de l’autre. Couchée, c’est une poutre ; dressée, une colonne. Et lancée d’un point bas vers un point plus haut, elle se cintre et arrive à plat à son sommet : c’est un arc, un câble porteur à l’envers. Deux fois plus résistante qu’une barre d’acier, deux fois plus lourde, trois fois plus chère.',
+  piston: 'Une barre qui change de longueur quand le pont s’ouvre ou se ferme. En mouvement, il pousse ou tire jusqu’à 90 kN ; au-delà, il cale. À l’arrêt, c’est une barre solide, lourde et chère.',
+  damper:
+    'Un cylindre plein d’huile et sa tige, comme sous une voiture. Il résiste à ce qui le bouge vite, pas à ce qui le charge lentement : il ne porte rien, mais il freine ce qui se balance. Sous une travée de 30 m secouée à son propre rythme, un seul ramène le rebond de 2 m à 10 cm.',
 };
 
 export const FAIL_TITLES: Record<FailReason, string> = {
@@ -69,6 +76,8 @@ export const FAIL_TITLES: Record<FailReason, string> = {
   stuck: 'Véhicule bloqué',
   timeout: 'Trop lent…',
   struck: 'Touché !',
+  boat: 'Collision !',
+  spent: 'À court d’élan',
 };
 
 export const FAIL_TEXT: Record<FailReason, string> = {
@@ -78,6 +87,8 @@ export const FAIL_TEXT: Record<FailReason, string> = {
   stuck: 'Un véhicule n’arrive plus à avancer.',
   timeout: 'Les véhicules n’ont pas atteint l’autre rive à temps.',
   struck: 'Un boulet a frappé le convoi de plein fouet.',
+  boat: 'Un bateau a heurté le pont.',
+  spent: 'Un wagonnet s’est arrêté avant l’arrivée : il n’avait plus assez de vitesse.',
 };
 
 /** A sentence explaining how the first member failed. */
@@ -126,6 +137,19 @@ export const BLOW_TIP =
 export const STRUCK_WHY = 'Le boulet et le convoi se sont trouvés au même endroit au même instant. Sur ton plan, la silhouette en pointillés montre où sera le convoi quand chaque boulet tombera.';
 export const STRUCK_TIP = 'Mets quelque chose sur le chemin du boulet, au-dessus du convoi : tout ce qu’il rencontre avant l’arrête ou le dévie.';
 
+/**
+ * Why a vehicle with no engine ran out of speed, and what to try, where the level has nothing more specific to say.
+ * `lacking`: how much higher its road still climbed ahead of it, m.
+ */
+export function spentWhy(lacking: number | undefined): string {
+  const start = 'Rien ne le pousse : toute sa vitesse vient de la hauteur qu’il a descendue, et chaque montée la lui reprend.';
+  if (lacking === undefined) return start;
+  if (lacking < 0.05) return `${start} Ici la route ne montait plus : ce sont ses roues et l’air qui ont usé ce qui lui restait.`;
+  return `${start} Il lui manquait encore ${metres(lacking)} de hauteur pour passer le haut de la montée.`;
+}
+export const SPENT_TIP =
+  'Sa vitesse, c’est de la hauteur : garde-la-lui. Chaque cassure de la route, chaque creux brutal, chaque saut reçu à plat lui en prend une part ; les roues et l’air aussi, à chaque mètre. Donne-lui une route lisse, sans bosse inutile, et le chemin le plus court.';
+
 /** "un boulet de 190 kg", "3 boulets de 190 kg", "3 boulets de 120 à 190 kg". */
 export function boulders(masses: number[]): string {
   const round = (kg: number) => Math.round(kg / 10) * 10;
@@ -134,6 +158,17 @@ export function boulders(masses: number[]): string {
   const weight = least === most ? `${most}${NBSP}kg` : `${least} à ${most}${NBSP}kg`;
   return masses.length === 1 ? `un boulet de ${weight}` : `${masses.length} boulets de ${weight}`;
 }
+
+/**
+ * What a deck did in an earthquake before it gave way, when it swung in time with the ground. `amplitude` in metres.
+ */
+export function swingSentence(amplitude: number): string {
+  return `Avant de céder, la travée s’est balancée au rythme du sol, un peu plus loin à chaque balancement : jusqu’à ${Math.round(amplitude * 100)}${NBSP}cm de sa place. C’est la résonance.`;
+}
+
+/** What to try against it, where the level has nothing more specific to say. */
+export const SWING_TIP =
+  'Change le rythme de cette travée, ou freine-la. Un appui ou une barre de plus près de son milieu la fait vibrer plus vite que le sol ne tremble ; un amortisseur, au même endroit, l’empêche de s’emballer.';
 
 /**
  * What to try after a break, in the terms of what the level offers: never a material it does not have,
