@@ -9,7 +9,7 @@ import { vehicleMass } from '../sim/vehicles';
 import { F_DEBRIS, F_DECK, PHYSICS_HZ, World, waterSurface, windAt } from '../sim/world';
 import { Camera, type Framing, type Insets } from './camera';
 import { drawAnchors, drawDesign, drawFloat, drawMember, drawNode, drawWorld, pickWorldMember, snowDepth } from './draw-structure';
-import { drawBirds } from './ambient';
+import { drawBirds, drawWaterLife } from './ambient';
 import { Blockers, Outline, drawBeam, drawDropShadow, drawLitBars, drawReflections, sunDirection, vehicleLights, type Light } from './lighting';
 import { DECOR, type Scene } from './decor';
 import { drawHeadlights, drawFarVehicle, drawVehicle } from './draw-vehicles';
@@ -1105,6 +1105,7 @@ export class Game {
     scenery.drawHills(ctx, cam);
     decor?.far?.(ctx, cam, scene);
     drawBirds(ctx, cam, scene);
+    drawWaterLife(ctx, cam, scene);
     scenery.drawGorge(ctx, cam, now, simTime);
     scenery.drawBackdrop(ctx, cam);
     if (this.lighting && this.shade > 0.03) {

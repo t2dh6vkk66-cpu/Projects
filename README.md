@@ -17,7 +17,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 - **De grands ouvrages en ville** : quatre ponts de 24 à 40 m, entre des quais de pierre, sous les toits de zinc. Un tablier qui monte de trois mètres d’un quai à l’autre ; un viaduc sur trois piles de trois hauteurs, au-dessus d’une rue qu’il faut laisser libre ; une rame de métro de trois voitures attelées, aussi longue que le pont ; un pont à deux étages, où le métro roule au-dessus des voitures.
 - **Du relief** : la route ne reste pas à plat. Un col où elle monte sur un rocher puis redescend, en deux rampes de seize mètres ; un canal entre deux quais de hauteurs différentes ; un pont à deux étages ; un tremplin. Un tablier se trace d’un seul trait entre deux ancrages, quelle que soit sa pente, et se découpe en tronçons égaux.
 - **Des niveaux qui sortent du rang** : un vieux pont de bois, classé, qu’il faut renforcer sans lui retirer une pièce, en lisant ses charges ; un pont à double sens où deux camions partis de chaque rive se croisent au milieu ; un tremplin d’où la voiture s’envole par-dessus une faille.
-- **Un atelier libre** : on choisit le site (ravin, canyon, fleuve), la portée (8 à 30 m), la météo et les véhicules, sans budget ni étoiles.
+- **Un atelier libre** : on choisit le site (ravin, canyon, fleuve, ville), la portée (8 à 40 m), le dénivelé entre les deux rives (jusqu’à 4 m), la météo et les véhicules, sans budget ni étoiles.
 - **Une météo qui compte** : beau temps, nuages, grand vent, pluie, orage, neige. Elle change le décor (ciel, lumière, nuages, pluie ou neige inclinées par le vent, éclairs, arbres et manche à air qui plient, phares, neige au sol), le son, et la physique :
   - le vent pousse sur chaque barre, par rafales ;
   - la neige ajoute son poids sur chaque mètre de tablier ;
@@ -32,7 +32,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   - sur l’eau, leur reflet, qui ondule et s’efface avec la profondeur, le scintillement du soleil et les traînées des réverbères ;
   - de nuit, le faisceau de chaque phare, rayon par rayon, jusqu’à ce qu’il rencontre la route, le sol ou le véhicule de devant, et la lueur que phares, réverbères et voitures de métro éclairées posent sur les barres qu’ils approchent. Sur la Lune, sans air, on ne voit pas le faisceau : seulement l’endroit où il se pose.
   - C’est un lancer de rayons en deux dimensions, pas le « ray tracing » en trois dimensions des jeux sur console.
-- **Un décor qui vit** : des oiseaux passent par beau temps ; en ville, des voitures, des camionnettes et des cyclistes circulent sur le boulevard derrière le viaduc, une cane et ses canetons traversent le canal, une barque tire sur son amarre, des fenêtres s’allument et s’éteignent.
+- **Un décor qui vit** : des oiseaux passent par beau temps ; sur l’eau, une cane et ses canetons vont d’une rive à l’autre ; en ville, des voitures, des camionnettes et des cyclistes circulent sur le boulevard derrière le viaduc, une barque tire sur son amarre, des fenêtres s’allument et s’éteignent.
 - Pendant un test :
   - la **charge** de chaque pièce, du vert au rouge, et une jauge qui suit la pièce la plus chargée en gardant la trace du pire moment ;
   - la vue **Efforts**, qui dit de quelle façon chaque pièce travaille : bleu pour la traction, rouge pour la compression, orange pour la flexion ;
@@ -81,7 +81,7 @@ Une différence reste visible dans le simulateur : l’écran de lancement que d
 Le reste est vérifié dans des navigateurs, par des outils qui se relancent à volonté (voir [Développement](#développement)) :
 
 - les 29 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
-- chaque écran, chaque panneau et chaque niveau (1 554 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ; au retour d’un test, le chantier doit aussi se retrouver au point près là où il était ;
+- chaque écran, chaque panneau et chaque niveau (1 542 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ; au retour d’un test, le chantier doit aussi se retrouver au point près là où il était ;
 - la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, écran de lancement levé une seule fois et sur un écran déjà dessiné, démarrage même si le système ne répond pas.
 
 Ce qui n’a pas été vérifié :
