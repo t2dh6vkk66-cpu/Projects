@@ -13,6 +13,7 @@ import { drawBirds, drawWaterLife } from './ambient';
 import { Blockers, Outline, drawBeam, drawDropShadow, drawLitBars, drawReflections, sunDirection, vehicleLights, type Light } from './lighting';
 import { DECOR, type Scene } from './decor';
 import { drawHeadlights, drawFarVehicle, drawVehicle } from './draw-vehicles';
+import type { Refusal } from '../data/limits';
 import { EditorModel, type Plan, type PlanIssue } from './editor';
 import { Effects } from './effects';
 import { governor } from './governor';
@@ -79,6 +80,8 @@ export class Game {
   readonly tool = signal<Tool>('build');
   readonly pick = signal<Pick>('road');
   readonly cost = signal(0);
+  /** Bumped on every change to the bridge: what is left of what the site rations is read again. */
+  readonly edits = signal(0);
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
   readonly isEmpty = signal(true);
@@ -416,6 +419,12 @@ export class Game {
     this.toast.value = { text, id: ++this.toastId };
   }
 
+  /** The words for a refusal: the site's own where it rations what was asked, the general ones otherwise. */
+  private refused(issue: PlanIssue, short: boolean, own: Refusal | null | undefined = this.editor.refusal): string {
+    if (issue === 'limit' && own) return short ? own.short : own.text;
+    return (short ? ISSUE_SHORT : ISSUE_TEXT)[issue];
+  }
+
   /** Runs the test ahead by `seconds` at once (used by automated checks). */
   fastForward(seconds: number): void {
     if (!this.world) return;
@@ -439,6 +448,7 @@ export class Game {
     this.seenVersion = this.editor.version;
     this.siege?.plan(this.editor.members);
     this.cost.value = this.editor.cost;
+    this.edits.value = this.editor.version;
     this.canUndo.value = this.editor.canUndo;
     this.canRedo.value = this.editor.canRedo;
     this.isEmpty.value = this.editor.members.length === 0 && this.editor.floats.length === 0;
@@ -635,7 +645,7 @@ export class Game {
       } else if (g.plan && g.plan.issue && g.plan.issue !== 'exists') {
         sfx.invalid();
         haptic.warning();
-        this.say(ISSUE_TEXT[g.plan.issue]);
+        this.say(this.refused(g.plan.issue, false, g.plan.refusal));
       }
     } else if (g.kind === 'erase') {
       if (!g.changed) this.editor.cancelStroke();
@@ -649,7 +659,7 @@ export class Game {
         else {
           sfx.invalid();
           haptic.warning();
-          if (g.issue) this.say(ISSUE_TEXT[g.issue]);
+          if (g.issue) this.say(this.refused(g.issue, false));
         }
         this.afterEdit();
       }
@@ -660,7 +670,7 @@ export class Game {
       } else {
         sfx.invalid();
         haptic.warning();
-        this.say('Un flotteur s’accroche à un joint du pont, pas à un ancrage.');
+        this.say(this.editor.refusal?.text ?? 'Un flotteur s’accroche à un joint du pont, pas à un ancrage.');
       }
     }
   };
@@ -752,7 +762,7 @@ export class Game {
     g.mirror = null;
     const axis = this.level.axis;
     if (this.symmetry.value && axis !== undefined && plan.ok) {
-      const mirrored = this.editor.plan(mat, 2 * axis - g.from.x, g.from.y, 2 * axis - plan.x2, plan.y2);
+      const mirrored = this.editor.plan(mat, 2 * axis - g.from.x, g.from.y, 2 * axis - plan.x2, plan.y2, plan.parts);
       if (mirrored.ok) g.mirror = mirrored;
     }
   }
@@ -1620,7 +1630,7 @@ export class Game {
         const over = !this.level.sandbox && this.editor.cost + total > this.level.budget;
         this.pill(ctx, text, tx, ty - Math.max(46, s * 0.9), over ? 'rgba(220, 50, 40, 0.95)' : 'rgba(22, 28, 40, 0.9)', '#fff', 14);
       } else if (plan.issue) {
-        this.pill(ctx, ISSUE_SHORT[plan.issue], tx, ty - Math.max(46, s * 0.9), 'rgba(220, 50, 40, 0.95)', '#fff', 14);
+        this.pill(ctx, this.refused(plan.issue, true, plan.refusal), tx, ty - Math.max(46, s * 0.9), 'rgba(220, 50, 40, 0.95)', '#fff', 14);
       }
     } else if (g.kind === 'move') {
       const ok = !g.issue;
@@ -1637,7 +1647,7 @@ export class Game {
       ctx.beginPath();
       ctx.arc(cam.sx(g.to.x), cam.sy(g.to.y), Math.max(15, s * 0.5), 0, Math.PI * 2);
       ctx.stroke();
-      if (g.issue) this.pill(ctx, ISSUE_SHORT[g.issue], cam.sx(g.to.x), cam.sy(g.to.y) - Math.max(46, s * 0.9), 'rgba(220, 50, 40, 0.95)', '#fff', 14);
+      if (g.issue) this.pill(ctx, this.refused(g.issue, true), cam.sx(g.to.x), cam.sy(g.to.y) - Math.max(46, s * 0.9), 'rgba(220, 50, 40, 0.95)', '#fff', 14);
     } else if (g.kind === 'float') {
       drawFloat(ctx, s, cam.sx(g.x), cam.sy(g.y), 0.5);
     }
@@ -1718,6 +1728,7 @@ const ISSUE_TEXT: Record<PlanIssue, string> = {
   zone: 'Cette zone doit rester libre.',
   bounds: 'Trop loin du chantier.',
   exists: 'Il y a déjà une barre ici.',
+  limit: 'Le chantier n’en a plus à donner.',
 };
 
 const ISSUE_SHORT: Record<PlanIssue, string> = {
@@ -1726,4 +1737,5 @@ const ISSUE_SHORT: Record<PlanIssue, string> = {
   zone: 'Zone interdite',
   bounds: 'Hors chantier',
   exists: 'Déjà construit',
+  limit: 'Rationné',
 };

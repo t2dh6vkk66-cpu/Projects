@@ -61,6 +61,7 @@ import {
   WeatherIcon,
 } from './icons';
 import { LessonCard } from './LessonCard';
+import { ConstraintRows, RationLeft } from './Rations';
 import { Sheet } from './Sheet';
 
 interface Props {
@@ -389,6 +390,7 @@ function BuildBar({ game, level, barRef, onMaterialInfo, onClear }: { game: Game
                   <IconInfo size={14} />
                 </span>
               )}
+              <RationLeft game={game} level={level} pick={p} />
               <Swatch pick={p} />
               <span class="mat-name">{p === 'float' ? 'Flotteur' : MATERIAL_NAMES[p]}</span>
               <span class="mat-price">{p === 'float' ? euros(FLOAT_COST) : MATERIALS[p].cost + ' €/m'}</span>
@@ -649,6 +651,7 @@ function BriefPanel({ level, number, onClose }: { level: LevelDef; number: numbe
                   <dd>{c}</dd>
                 </div>
               ))}
+              <ConstraintRows level={level} />
             </dl>
           </div>
           <button class="btn primary wide" onClick={close}>
