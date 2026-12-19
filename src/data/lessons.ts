@@ -233,7 +233,7 @@ export const LESSONS: Lesson[] = [
     body: [
       'Pose une poutre sur deux appuis et charge-la. Deux efforts la parcourent. Le premier la fait plier : c’est la flexion, la plus forte au milieu de la portée, nulle aux appuis. Le second cherche à la cisailler, comme une paire de ciseaux : c’est l’effort tranchant, le plus fort près des appuis, presque nul au milieu.',
       'Dans un treillis, chacun a ses pièces. Les membrures, en haut et en bas, reprennent la flexion : elles forcent au milieu. Les diagonales reprennent l’effort tranchant : elles forcent près des appuis. C’est par elles que toute la charge finit par descendre dans le sol.',
-      'L’ingénieur met donc la matière là où est l’effort : des diagonales robustes aux extrémités, plus légères au centre ; des membrures fortes au milieu, plus fines vers les bouts. Le même pont, avec moins de matière.',
+      'L’ingénieur met donc la matière là où est l’effort : des diagonales robustes aux extrémités, plus légères au centre ; des membrures fortes au milieu, plus fines vers les bouts. Le même pont, avec moins de matière. Et il pose ses charges où elles coûtent le moins : une colonne dressée au-dessus d’un appui descend tout droit dans le sol ; la même, au milieu de la travée, fait travailler toutes les diagonales, d’un bout à l’autre.',
     ],
     takeaway: 'Près des appuis, ce sont les diagonales qui forcent ; au milieu, les membrures. Mets la matière où est l’effort.',
     didYouKnow: 'Dans une poutre en béton armé, des cadres d’acier appelés étriers reprennent l’effort tranchant. Sur un chantier, on les voit serrés près des appuis et plus espacés au milieu de la poutre.',

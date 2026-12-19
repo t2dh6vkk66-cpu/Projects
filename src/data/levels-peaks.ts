@@ -506,7 +506,8 @@ function leCol(): LevelDef {
     world: 4,
     name: 'Le col',
     concept: 'L’effort tranchant',
-    brief: 'TODO',
+    brief:
+      'La route du col fait un lacet : elle franchit deux fois la même gorge. En bas, elle monte sur le rocher qui barre la gorge et redescend. Huit mètres plus haut, après le virage, elle repasse d’une corniche à l’autre : cinquante mètres d’un seul trait. Un camion sur chaque route, en sens inverse : ils passeront l’un au-dessus de l’autre. La route du haut n’a rien sous elle… que le pont du bas. Mais un pont ne se laisse pas charger n’importe où.',
     terrain: [
       ground([0, 0], [0, -5], [0.5, -9], [0, -34], [10, -34], [12, -10], [14, -4], [15, -1], [16, 2], [18, 2], [19, -1], [20, -4], [22, -10], [24, -34], [34, -34], [33.5, -9], [34, -5], [34, 0]),
       // The ledges of the upper road, cut in the mountainside above the lower one.
@@ -534,12 +535,19 @@ function leCol(): LevelDef {
     view: viewBox(-14, 54, -7, 14),
     axis: 17,
     materials: ['road', 'wood', 'steel', 'girder'],
-    budget: 90000,
-    expertBudget: 80000,
-    hints: ['TODO', 'TODO', 'TODO'],
+    // Girder for four columns, eight metres on each bank and six at each end of the rock: none to lay along a deck.
+    limits: { girder: { metres: 28 } },
+    budget: 124500,
+    expertBudget: 104000,
+    hints: [
+      'Le pont du bas d’abord : deux rampes en treillis, de l’acier dans les deux V voisins de chaque appui, du bois au milieu, là où les diagonales forcent peu. Puis le tablier du haut, d’une corniche à l’autre, et des colonnes pour le porter : la poutre d’acier, tracée debout, ne plie pas. Pose-les où cela te semble naturel, teste, et regarde le pont du bas quand le camion du haut passe sur une colonne.',
+      'Une colonne posée au milieu d’une rampe y apporte tout son poids d’un coup : les diagonales de bois du milieu, qui ne portaient presque rien, doivent l’emmener jusqu’aux appuis, et l’une d’elles flambe. Posée juste au-dessus d’un appui, une rive ou le rocher, la même colonne descend tout droit dans la roche : le pont du bas ne sent rien.',
+      'Quatre colonnes de poutre : une sur chaque rive du pont du bas, une à chaque bout du rocher. Sous le tablier du haut, d’une corniche à l’autre, un treillis d’acier : un V sous chaque tronçon, pointes à 2 m sous la route, et une membrure d’acier de pointe en pointe, interrompue au droit des colonnes. Pour l’étoile d’économie : les colonnes des rives sont à 8 m des corniches. Sont-elles indispensables ?',
+    ],
     solution: colBridge([0, 16, 18, 34]),
     failTips: {
-      buckling: 'Une diagonale a flambé. Regarde où elle était : près d’un appui, là où toute la charge de la rampe descend vers le sol. C’est là que les diagonales doivent être en acier.',
+      buckling:
+        'Une diagonale a flambé. Si elle est sous une colonne, au milieu d’une rampe : la colonne y apporte le poids de la route du haut, là où le bois ne portait presque rien. Dresse tes colonnes au-dessus des appuis, une rive ou le rocher. Si elle est près d’un appui : c’est là que toute la charge descend vers le sol, il y faut de l’acier.',
     },
     lesson: 'tranchant',
     ...sky.clear(),

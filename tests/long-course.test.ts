@@ -94,10 +94,11 @@ describe('every long course', () => {
     for (const level of long) {
       const course = level.course!;
       const world = new World(level, level.solution);
-      // Every piece of deck of the reference bridge lies on the course.
+      // Every piece of deck of the reference bridge lies on the course, or on the road of a vehicle that has one of its own.
+      const roads = [course, ...level.vehicles.flatMap((v) => (v.course ? [v.course] : []))];
       for (const m of deckOf(level)) {
-        expect(Math.abs(m.y1 - courseHeight(course, m.x1)), `${level.id} deck at ${m.x1}`).toBeLessThan(0.01);
-        expect(Math.abs(m.y2 - courseHeight(course, m.x2)), `${level.id} deck at ${m.x2}`).toBeLessThan(0.01);
+        const off = Math.min(...roads.map((road) => Math.max(Math.abs(m.y1 - courseHeight(road, m.x1)), Math.abs(m.y2 - courseHeight(road, m.x2)))));
+        expect(off, `${level.id} deck at ${m.x1}`).toBeLessThan(0.01);
       }
       // Between two bridges, the ground is the road: within a hand of the course wherever no deck is,
       // but for the gaps that are flown across.
