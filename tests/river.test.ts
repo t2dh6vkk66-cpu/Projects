@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { finishBackX, finishX, type LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
-import { CROSSING_ROAD } from '../src/data/levels-river';
+import { CROSSING_ROAD, SWELL, SWELL_LAKE, swellBridge } from '../src/data/levels-river';
 import { deckOnTruss } from '../src/data/trusses';
 import { Blueprint, designCost } from '../src/sim/design';
 import { runDesign } from '../src/sim/run';
@@ -14,6 +14,142 @@ vi.setConfig({ testTimeout: 60000 });
 
 const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
 const is = (m: DesignMember, x1: number, y1: number, x2: number, y2: number) => (m.x1 === x1 && m.y1 === y1 && m.x2 === x2 && m.y2 === y2) || (m.x1 === x2 && m.y1 === y2 && m.x2 === x1 && m.y2 === y1);
+
+describe('the swell: a floating bridge two waves long', () => {
+  const lake = level('la-houle');
+  const calm: LevelDef = { ...lake, water: { ...SWELL, waveAmp: 0 } };
+  const gentle: LevelDef = { ...lake, water: { ...SWELL, waveAmp: 0.3 } };
+  /** The bridge with nobody on it: what breaks, or how far its deck rides the swell and how loaded its chords and its deck get. */
+  const ride = (lv: LevelDef, d: Design, seconds = 40) => {
+    const broken = new World({ ...lv, vehicles: [] }, d);
+    broken.advance(seconds);
+    const world = new World({ ...lv, vehicles: [] }, d, { unbreakable: true });
+    world.advance(10);
+    const nodes = [8, 16, 32, 48].map((x) => world.nodeAt(x, 0));
+    const hi = nodes.map(() => -Infinity);
+    const lo = nodes.map(() => Infinity);
+    for (let k = 0; k < 1200; k++) {
+      world.advance(0.025);
+      nodes.forEach((n, i) => {
+        hi[i] = Math.max(hi[i], world.y[n]);
+        lo[i] = Math.min(lo[i], world.y[n]);
+      });
+    }
+    const sway = nodes.map((_, i) => (hi[i] - lo[i]) / 2);
+    let chord = 0;
+    let deck = 0;
+    for (let m = 0; m < broken.nMembers; m++) {
+      if (broken.mFlags[m] & F_DEBRIS) continue;
+      const s = d.members[broken.mSource[m]];
+      if (s.mat === 'road') deck = Math.max(deck, broken.mPeak[m]);
+      else if (s.y1 === s.y2) chord = Math.max(chord, broken.mPeak[m]);
+    }
+    return { breaks: broken.breaks.map((b) => d.members[b.source]), most: Math.max(...sway), least: Math.min(...sway), chord, deck };
+  };
+  const crossed = (lv: LevelDef, d: Design) => {
+    const run = runDesign(lv, d, 60);
+    return run.status === 'success' && run.breaks.length === 0 ? run.peakUtil : Infinity;
+  };
+
+  it('is sixty-four metres of lake under a swell of 1.2 m from trough to crest, two of whose waves fit under the bridge', () => {
+    expect(lake.water).toEqual(SWELL);
+    expect(SWELL_LAKE).toBe(64);
+    expect(SWELL_LAKE / SWELL.waveLength).toBe(2);
+    expect(2 * SWELL.waveAmp).toBeCloseTo(1.2, 9);
+    // A wave of that length on deep water takes about that long to pass: the square root of 2 π L / g.
+    expect(Math.abs(SWELL.wavePeriod - Math.sqrt((2 * Math.PI * SWELL.waveLength) / 9.81))).toBeLessThan(0.1);
+    const deck = lake.solution.members.filter((m) => m.mat === 'road');
+    expect(deck.length).toBe(32);
+    expect(deck.every((m) => m.y1 === 0 && m.y2 === 0)).toBe(true);
+    // The reference bridge: a float every four metres, and a wooden truss one metre high from shore to shore.
+    expect(lake.solution).toEqual(swellBridge(4, 1));
+    expect(lake.solution.floats.length).toBe(15);
+    expect(lake.solution.members.every((m) => m.mat === 'road' || m.mat === 'wood')).toBe(true);
+    // The road comes down four metres to the shore and climbs four on the other side.
+    const world = new World(lake, lake.solution);
+    const van = world.vehicles[0];
+    const start = van.y;
+    let lowest = Infinity;
+    while (world.status === 'running' && world.time < 60) {
+      world.advance(0.05);
+      lowest = Math.min(lowest, van.y);
+    }
+    expect(world.status).toBe('success');
+    expect(start - lowest).toBeGreaterThan(3.8);
+    expect(Math.abs(van.y - start)).toBeLessThan(0.3);
+  });
+
+  it('would be crossed on calm water by a deck on floats close enough together; a truss lets them stand further apart', () => {
+    // A float under every joint: the van gets across, with little to spare. Every four metres: the deck folds under it.
+    expect(crossed(calm, swellBridge(2, 0))).toBeLessThan(0.9);
+    expect(crossed(calm, swellBridge(4, 0))).toBe(Infinity);
+    expect(crossed(calm, swellBridge(4, 1))).toBeLessThan(0.55);
+    // And the water does nothing to the bridge: it lies still.
+    const still = ride(calm, swellBridge(4, 1));
+    expect(still.most).toBeLessThan(0.03);
+    expect(still.chord).toBeLessThan(0.08);
+  });
+
+  it('breaks a deck that merely floats, with nobody on it, next to a shore: there the land is still and the bridge is not', () => {
+    for (const every of [2, 4]) {
+      const bare = ride(lake, swellBridge(every, 0));
+      expect(bare.breaks.length).toBeGreaterThan(0);
+      const first = bare.breaks[0];
+      expect(first.mat).toBe('road');
+      expect(Math.min(first.x1, first.x2) <= 4 || Math.max(first.x1, first.x2) >= SWELL_LAKE - 4).toBe(true);
+      // Left alone, such a deck goes up and down with the water under it, almost all the way.
+      expect(bare.most).toBeGreaterThan(0.5);
+    }
+    // In a swell half as high it survives, bent to two thirds of what it can take and more.
+    const half = ride(gentle, swellBridge(4, 0));
+    expect(half.breaks.length).toBe(0);
+    expect(half.deck).toBeGreaterThan(0.6);
+  });
+
+  it('is held in one piece by a truss: the bridge rides little more than half the swell, and the swell alone takes three quarters of the strength of its chords', () => {
+    const beam = ride(lake, lake.solution);
+    expect(beam.breaks.length).toBe(0);
+    // The water goes up and down 0.6 m; the bridge, 0.33 to 0.37 m.
+    expect(beam.most).toBeLessThan(0.42);
+    expect(beam.least).toBeGreaterThan(0.28);
+    expect(beam.chord).toBeGreaterThan(0.68);
+    expect(beam.chord).toBeLessThan(0.8);
+    // The van and the car add next to nothing: the swell is the load.
+    const run = runDesign(lake, lake.solution, 60);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeGreaterThan(beam.chord - 0.01);
+    expect(run.peakUtil).toBeLessThan(beam.chord + 0.05);
+    const most = lake.solution.members[run.peaks.indexOf(run.peakUtil)];
+    expect(most.mat).toBe('wood');
+    expect(most.y1).toBe(1);
+    expect(most.y2).toBe(1);
+    // Half the swell: half the effort, and the vehicles count again.
+    const less = ride(gentle, lake.solution);
+    expect(less.chord / beam.chord).toBeGreaterThan(0.4);
+    expect(less.chord / beam.chord).toBeLessThan(0.6);
+  });
+
+  it('moves half as much with a truss twice as high, whose chords work less', () => {
+    const low = ride(lake, swellBridge(4, 1));
+    const high = ride(lake, swellBridge(4, 2));
+    expect(high.breaks.length).toBe(0);
+    expect(high.most / low.most).toBeGreaterThan(0.45);
+    expect(high.most / low.most).toBeLessThan(0.7);
+    expect(high.chord).toBeLessThan(low.chord - 0.1);
+    expect(crossed(lake, swellBridge(4, 2))).toBeLessThan(0.72);
+  });
+
+  it('does as well on half as many floats, and no longer on a quarter of them', () => {
+    // The idea of the third star: so stiff a beam shares each load between floats that stand far apart.
+    const thrifty = swellBridge(8, 1);
+    expect(thrifty.floats.length).toBe(7);
+    expect(designCost(thrifty)).toBeLessThanOrEqual(lake.expertBudget);
+    expect(designCost(thrifty)).toBeGreaterThan(lake.expertBudget * 0.92);
+    expect(crossed(lake, thrifty)).toBeLessThan(0.8);
+    expect(crossed(lake, swellBridge(16, 1))).toBe(Infinity);
+  });
+});
 
 describe('the crossing', () => {
   const crossing = level('le-croisement');

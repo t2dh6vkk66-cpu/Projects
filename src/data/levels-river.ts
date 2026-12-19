@@ -1,4 +1,5 @@
 import { Blueprint } from '../sim/design';
+import type { Design } from '../sim/types';
 import { bounds, car, scooter, truck, van } from './level-kit';
 import { ground, points, viewBox, type LevelDef } from './level-types';
 import { deckOnTruss, trussPoint } from './trusses';
@@ -38,40 +39,64 @@ function archimede(): LevelDef {
   };
 }
 
+/** The lake of the swell, from shore to shore, and the swell itself: two of its waves fit under the bridge. */
+export const SWELL_LAKE = 64;
+export const SWELL: { level: number; waveAmp: number; waveLength: number; wavePeriod: number } = { level: -1.8, waveAmp: 0.6, waveLength: 32, wavePeriod: 4.5 };
+
+/**
+ * A floating bridge across the lake of the swell: a deck from shore to shore, a float every
+ * `every` metres, and over the deck a wooden truss `height` metres high (none at 0).
+ */
+export function swellBridge(every: number, height: number): Design {
+  const b = new Blueprint(points([0, 0], [SWELL_LAKE, 0])).road(0, 0, SWELL_LAKE, 0);
+  for (let x = every; x < SWELL_LAKE; x += every) b.float(x, 0);
+  if (height > 0) {
+    for (let x = 0; x < SWELL_LAKE; x += 2) b.wood([x, 0], [x + 1, height], [x + 2, 0]);
+    b.wood(...Array.from({ length: SWELL_LAKE / 2 }, (_, i): [number, number] => [2 * i + 1, height]));
+  }
+  return b.build();
+}
+
 function laHoule(): LevelDef {
-  const anchors = points([0, 0], [20, 0]);
-  const b = new Blueprint(anchors).road(0, 0, 20, 0);
-  for (let x = 4; x <= 16; x += 4) b.float(x, 0);
-  for (let x = 0; x < 20; x += 2) b.wood([x, 0], [x + 1, 1], [x + 2, 0]);
-  b.wood([1, 1], [3, 1], [5, 1], [7, 1], [9, 1], [11, 1], [13, 1], [15, 1], [17, 1], [19, 1]);
   return {
     id: 'la-houle',
+    rev: 2,
     world: 3,
     name: 'La houle',
     concept: 'Raidir un pont flottant',
     brief:
-      'Le lac est agité, et c’est une camionnette qui doit passer. Chaque flotteur monte et descend avec les vagues, puis s’enfonce sous la charge : un tablier seul se tordrait. Il lui faut une poutre qui le raidisse.',
-    terrain: [ground([0, 0], [0, -2], [2, -7], [18, -7], [20, -2], [20, 0])],
-    anchors,
-    vehicles: [van(-6, 26)],
-    bounds,
-    view: viewBox(-8, 28, -5, 5),
-    axis: 10,
-    water: { level: -1.8, waveAmp: 0.3, waveLength: 11, wavePeriod: 3.2 },
+      'Soixante-quatre mètres de lac, et une tempête qui y lève une houle de plus d’un mètre de creux : deux de ses vagues tiennent sous le pont. Chaque flotteur monte et descend avec la sienne. Une camionnette et une voiture attendent en haut de la dune. Sur l’eau calme, il suffisait de flotter ; ici, il faut aussi tenir d’une seule pièce.',
+    terrain: [ground([-26, 4], [-10, 0], [0, 0], [0, -2.4], [2.5, -8], [10, -10], [54, -10], [61.5, -8], [64, -2.4], [64, 0], [74, 0], [90, 4])],
+    course: [
+      [-146, 4],
+      [-26, 4],
+      [-10, 0],
+      [0, 0],
+      [64, 0],
+      [74, 0],
+      [90, 4],
+      [210, 4],
+    ],
+    anchors: points([0, 0], [SWELL_LAKE, 0]),
+    vehicles: [van(-31.5, 103), car(-41, 95.5)],
+    bounds: { minX: -160, maxX: 220, minY: -50, maxY: 50 },
+    view: viewBox(-36, 100, -9, 11),
+    axis: 32,
+    water: SWELL,
     materials: ['road', 'wood'],
     floats: true,
-    budget: 12500,
-    expertBudget: 10800,
+    budget: 40000,
+    expertBudget: 33500,
     hints: [
-      'Des flotteurs sous chaque joint ne suffisent pas : celui qui est sous la roue s’enfonce plus que ses voisins, et le tablier casse en flexion.',
-      'Un treillis le long du tablier répartit la charge d’une roue sur plusieurs flotteurs. Même bas, 1 m de haut, il change tout.',
-      'Un flotteur tous les 4 m. Au-dessus du tablier, un petit treillis : un V renversé sur chaque tronçon, pointe à 1 m de haut, et une membrure qui relie les pointes.',
+      'Comme sur l’eau calme : un tablier de rive à rive, et un flotteur tous les 4 m. Teste, et regarde le pont avant même que la camionnette n’y arrive : chaque flotteur monte et descend avec sa vague, et le tablier plie pour les suivre tous. C’est près d’une rive qu’il casse : là, la terre ne bouge pas, et le pont bouge.',
+      'Un treillis tout le long du tablier est trop raide pour épouser chaque vague : il oblige les flotteurs à travailler ensemble, et le pont ne suit plus que la moyenne de l’eau qui est sous lui. Même bas, 1 m de haut, il change tout.',
+      'Un flotteur tous les 4 m. Au-dessus du tablier, un treillis de bois : un V renversé sur chaque tronçon, pointe à 1 m de haut, et une membrure qui relie toutes les pointes, d’une rive à l’autre. Pour l’étoile d’économie, demande-toi si une poutre aussi raide a encore besoin d’autant de flotteurs…',
     ],
-    solution: b.build(),
+    solution: swellBridge(4, 1),
     failTips: {
-      bending: 'Le flotteur qui est sous la roue s’enfonce plus que ses voisins, et le tablier plie entre eux. Un treillis tout le long du tablier répartirait la charge sur plusieurs flotteurs.',
+      bending: 'Le tablier a plié jusqu’à casser. Chaque flotteur suit sa vague, et le tablier doit se tordre pour les suivre tous ; sous une roue, il plie encore entre deux flotteurs. Un treillis tout le long du tablier les ferait travailler ensemble.',
     },
-    lesson: 'archimede',
+    lesson: 'houle',
     ...sky.rain(7),
     theme: 'river',
   };

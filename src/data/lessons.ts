@@ -1,3 +1,5 @@
+import { RIVER_LESSONS } from './lessons-river';
+
 export interface Lesson {
   id: string;
   title: string;
@@ -178,6 +180,7 @@ export const LESSONS: Lesson[] = [
     takeaway: 'Poussée = poids de l’eau déplacée. Plus de charge demande plus de volume immergé.',
     didYouKnow: 'Le bois flotte parce qu’il est moins dense que l’eau ; l’acier coule, sauf s’il a la forme d’une coque creuse.',
   },
+  ...RIVER_LESSONS,
   {
     id: 'superposition',
     title: 'Additionner les charges',
