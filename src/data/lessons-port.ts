@@ -43,7 +43,7 @@ export const PORT_LESSONS: Lesson[] = [
     title: 'Le balancier',
     summary: 'Un levier peut multiplier la course au lieu de la force.',
     body: [
-      'Un vérin est fort, mais il ne va pas loin : il ne s’allonge ou ne se raccourcit que d’une moitié de sa longueur. Pour lever une travée de sept ou huit mètres, il faut multiplier sa course. C’est ce que fait un balancier : une poutre qui tourne autour d’un axe, avec un petit bras d’un côté et un grand de l’autre.',
+      'Un vérin est fort, mais il ne va pas loin : il ne s’allonge ou ne se raccourcit que de la moitié de sa longueur, à peu près. Pour lever une travée de sept ou huit mètres, il faut multiplier sa course. C’est ce que fait un balancier : une poutre qui tourne autour d’un axe, avec un petit bras d’un côté et un grand de l’autre.',
       'Tire le petit bras de deux mètres vers le bas : le bout du grand bras, quatre fois plus long, monte de huit. Mais le levier ne donne rien pour rien. Ce qui pend au bout du grand bras pèse quatre fois plus lourd sur le petit : la course est multipliée, l’effort aussi.',
       'Heureusement, le petit bras peut porter autre chose que le vérin : un contrepoids. Placé derrière l’axe, il équilibre la travée comme sur une balance, et le vérin n’a plus qu’à mettre l’ensemble en mouvement. Les grands ponts levants cachent leurs contrepoids dans leurs pylônes ; les ponts-levis de Hollande les portent bien en vue, au bout de leurs balanciers.',
     ],
