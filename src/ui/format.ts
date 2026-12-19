@@ -55,7 +55,7 @@ export const MATERIAL_BLURB: Record<MaterialId, string> = {
   steel: 'Cinq fois plus résistant que le bois, mais trois fois plus lourd et plus cher. Garde toute sa force jusqu’à 3 m.',
   cable: 'Très résistant pour son poids, et il peut être long. Mais il ne sait que tirer : poussé, il se détend.',
   maincable:
-    'Le câble porteur des grands ponts suspendus : quatre câbles réunis en un seul. Quatre fois plus résistant qu’un câble, mais aussi quatre fois plus lourd et quatre fois plus cher. Comme lui, il ne sait que tirer. Garde-le pour ce qu’un câble seul ne peut pas porter : toute une grande travée.',
+    'Le câble porteur : quatre câbles réunis en un seul. Quatre fois plus résistant qu’un câble, quatre fois plus lourd, quatre fois plus cher. Il ne se tend pas, il pend : tire-le d’un point haut vers un point plus bas, il y arrive à plat. Une grande travée en a besoin : sur cent mètres, un câble seul casse sous le poids du pont, avant même le premier véhicule.',
 };
 
 export const FAIL_TITLES: Record<FailReason, string> = {

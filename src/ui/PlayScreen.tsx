@@ -813,8 +813,8 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
               <dd>{mat.density} kg par mètre</dd>
             </div>
             <div>
-              <dt>Longueur maximale</dt>
-              <dd>{length(mat.maxLength)}</dd>
+              <dt>{mat.hangs ? 'Longueur' : 'Longueur maximale'}</dt>
+              <dd>{mat.hangs ? 'aussi loin qu’on le tire' : length(mat.maxLength)}</dd>
             </div>
             <div>
               <dt>Résistance en traction</dt>
