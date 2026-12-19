@@ -3,6 +3,7 @@ import { aim, boulderMass } from '../sim/projectiles';
 import type { Attack, Vec2 } from '../sim/types';
 import { bounds, spawn } from './level-kit';
 import { SLING, points, viewBox, type Catapult, type LevelDef, type WorldDef } from './level-types';
+import { deckOnTruss, trussPoint } from './trusses';
 import { sky } from './weather';
 
 export const FORTRESS: WorldDef = { id: 6, name: 'La forteresse', subtitle: 'Tenir sous les boulets', theme: 'castle' };
@@ -13,13 +14,6 @@ const rider = spawn('rider');
 const cart = spawn('cart');
 const wagon = spawn('wagon');
 const oxcart = spawn('oxcart');
-
-/** The left bank, the bed of the moat and what stands in it, as one piece of earth: `pts` from the bank to the foot of the castle wall. */
-function earth(...pts: [number, number][]): Vec2[] {
-  const first = pts[0];
-  const last = pts[pts.length - 1];
-  return [{ x: first[0] - 120, y: first[1] }, ...pts.map(([x, y]) => ({ x, y })), { x: last[0], y: -80 }, { x: first[0] - 120, y: -80 }];
-}
 
 /** An outline of ground, point by point. */
 const outline = (...pts: [number, number][]): Vec2[] => pts.map(([x, y]) => ({ x, y }));
@@ -43,41 +37,105 @@ function shot(from: Catapult, time: number, to: [number, number], seconds: numbe
 }
 
 function lePremierBoulet(): LevelDef {
-  const anchors = points([0, 0], [20, 0], [0, -3], [20, -3], [10, -4]);
-  const catapult: Catapult = { x: -9, y: 3, dir: 1 };
-  const b = new Blueprint(anchors).road(0, 0, 20, 0);
-  for (let x = 0; x < 20; x += 2) b.wood([x, 0], [x + 1, -2], [x + 2, 0]);
-  b.wood([1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2], [13, -2], [15, -2], [17, -2], [19, -2]);
-  // One piece from the rock to the joint the catapult is aimed at.
-  b.steel([10, -4], [10, 0]);
+  // The road climbs 12 m to the castle on its hill: a bridge over a stream, a steep stretch of
+  // hillside under a crag the besiegers hold, then a viaduct of 40 m over a dry ravine where three
+  // rocks stand. The catapult is on the crag, above the road: its boulders come down on the viaduct.
+  const anchors = points(
+    // The stream: its banks and the foot of each wall.
+    [0, 0],
+    [14, 2],
+    [0, -3],
+    [14, -1],
+    // The ravine: its banks, the foot of each wall, and the top of each rock.
+    [30, 6],
+    [70, 12],
+    [30, 3],
+    [70, 9],
+    [40, 4],
+    [52, 6],
+    [56, 6],
+  );
+  const catapult: Catapult = { x: 21.5, y: 13, dir: 1 };
+  const viaduct = (x: number) => Math.round((6 + 0.15 * (x - 30)) * 1000) / 1000;
+  const b = new Blueprint(anchors);
+  // A wooden truss under each deck, and a wooden leg from the foot of each wall: enough for two carts.
+  deckOnTruss(b, 0, 0, 14, 2, { web: () => 'wood', chord: 'wood' });
+  b.wood([0, -3], trussPoint(0, 0, 14, 2, 0)).wood(trussPoint(0, 0, 14, 2, 6), [14, -1]);
+  deckOnTruss(b, 30, 6, 70, 12, { web: () => 'wood', chord: 'wood' });
+  b.wood([30, 3], trussPoint(30, 6, 70, 12, 0)).wood(trussPoint(30, 6, 70, 12, 19), [70, 9]);
+  // Under the first boulder, which lands above a rock: a steel post straight down to it.
+  b.steel([40, 4], [40, viaduct(40)]);
+  // Under the second, which lands between two rocks: a steel leg from each, meeting under the blow.
+  b.steel([52, 6], [54, viaduct(54)]).steel([56, 6], [54, viaduct(54)]);
   return {
     id: 'le-premier-boulet',
+    rev: 2,
     world: 6,
-    name: 'Le premier boulet',
+    name: 'Sous la falaise',
     concept: 'Le choc',
     lesson: 'choc',
     brief:
-      'Le château est assiégé, et son pont a brûlé. Une charrette de vivres attend sur la rive : rebâtis-lui un passage. Mais sur la butte, une catapulte est pointée sur ton chantier. Le tracé en pointillés montre où tombera son boulet, et à quel instant : 190 kg, lancés à 60 km/h.',
-    terrain: [earth([0, 0], [0, -4], [1, -9], [8, -9], [9, -4], [11, -4], [12, -9], [20, -9]), rampart([20, 0], [23, 0], [31, 1.5])],
-    groundStyles: ['earth', 'masonry'],
+      'La route monte au château : un pont sur le ruisseau, une côte raide, puis quarante mètres de viaduc au-dessus d’un ravin sec. L’ennemi tient la falaise qui domine la côte, et sa catapulte tirera deux fois sur le viaduc. Le tracé en pointillés montre où tombera chaque boulet, et à quel instant. Deux charrettes de vivres doivent passer.',
+    terrain: [
+      outline([-150, 0], [0, 0], [0, -4], [1, -7], [13, -7], [13, -80], [-150, -80]),
+      outline([14, 2], [30, 6], [30, 1], [31, -2], [31, -80], [13, -80], [13, -7], [14, -3]),
+      outline(
+        [31, -2],
+        [38.6, -2],
+        [39.4, 3.4],
+        [39.7, 4],
+        [40.3, 4],
+        [40.6, 3.4],
+        [41.4, -2],
+        [50.2, -2],
+        [51.3, 5.4],
+        [51.7, 6],
+        [52.3, 6],
+        [52.8, 5],
+        [53.4, 3.6],
+        [54.6, 3.6],
+        [55.2, 5],
+        [55.7, 6],
+        [56.3, 6],
+        [56.7, 5.4],
+        [57.8, -2],
+        [70, -2],
+        [70, -80],
+        [31, -80],
+      ),
+      rampart([70, 12]),
+    ],
+    groundStyles: ['earth', 'earth', 'earth', 'masonry'],
+    // The crag above the steep stretch of road: the catapult stands on top of it.
+    backdrop: [outline([11.5, -8], [13.2, 3], [15, 8.2], [16.8, 12.2], [18, 13], [25.4, 13], [26.6, 12.3], [28.2, 9], [29.6, 4.5], [31.5, -8])],
+    // The road: up over the stream, up the hillside, up over the ravine to the gate.
+    course: [
+      [-80, 0],
+      [0, 0],
+      [14, 2],
+      [30, 6],
+      [70, 12],
+      [190, 12],
+    ],
     anchors,
-    vehicles: [cart(-6, 31)],
-    attacks: [shot(catapult, 0.1, [10, 0], 2.3, 0.3)],
+    vehicles: [cart(-6, 86), cart(-27, 78)],
+    // The first lands 8 m ahead of the first cart; the second between the two, far from both.
+    attacks: [shot(catapult, 7.06, [40, viaduct(40)], 2.3, 0.3), shot(catapult, 15.53, [54, viaduct(54)], 2.7, 0.3)],
     catapults: [catapult],
-    bounds,
-    view: viewBox(-14, 33, -6, 13),
-    axis: 10,
+    bounds: { ...bounds, maxX: 200, maxY: 50 },
+    view: viewBox(-31, 86, -8, 26),
+    water: { level: -3.5, waveAmp: 0.04, waveLength: 8, wavePeriod: 3.2 },
     materials: ['road', 'wood', 'steel'],
-    budget: 12500,
-    expertBudget: 10200,
+    budget: 36000,
+    expertBudget: 28500,
     hints: [
-      'Construis d’abord le pont qu’il faudrait à la charrette seule, et teste-le. Le boulet ne pèse que 190 kg, huit fois moins qu’elle… mais regarde la jauge à l’instant où il frappe.',
-      'Un choc n’est pas un poids. Le boulet arrive à 60 km/h et s’arrête en deux centièmes de seconde : pendant cet instant, il pousse comme une charge de quinze tonnes. Il lui faut un chemin solide entre le point d’impact et la roche, juste en dessous.',
-      'Un treillis de bois sous le tablier : un V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure. Puis une pile d’acier d’un seul tenant, de l’ancrage du rocher jusqu’au joint du tablier que vise la catapulte. Un poteau de bois de 4 m flamberait au premier choc.',
+      'Construis d’abord ce qu’il faut aux charrettes seules : un treillis de bois sous chaque tablier, et des appuis sur les rochers du ravin, car quarante mètres d’une seule portée ne tiennent pas. Teste. Un boulet ne pèse que 190 kg, huit fois moins qu’une charrette… mais regarde la jauge à l’instant où il frappe.',
+      'Un choc n’est pas un poids. Le boulet arrive à près de 70 km/h et s’arrête en deux centièmes de seconde : pendant cet instant, il pousse comme une charge de plus de quinze tonnes. Il lui faut un chemin court, droit et solide jusqu’à la roche. Le premier tombe juste au-dessus d’un rocher. Le second tombe entre deux rochers : rien n’est dessous.',
+      'Sur le ruisseau et sur le ravin, un treillis de bois sous le tablier : un V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure, et une jambe de bois depuis le pied de chaque mur. Sous le premier point de chute, un poteau d’acier d’un seul tenant, du rocher au tablier : en bois, il flamberait. Sous le second, deux béquilles d’acier, une depuis chacun des deux rochers, qui se rejoignent au joint du tablier où tombe le boulet.',
     ],
     solution: b.build(),
     failTips: {
-      blow: 'Un choc n’est pas un poids : ce boulet de 190 kg a poussé un instant comme une charge de quinze tonnes. Donne-lui un chemin solide jusqu’à la roche : une pile d’acier sous le point d’impact, ou des barres de bois courtes tenues par des triangles.',
+      blow: 'Un choc n’est pas un poids : ce boulet de 190 kg a poussé un instant comme une charge de quinze tonnes. Donne-lui un chemin court et solide jusqu’à la roche : un poteau d’acier sous le point de chute, ou deux béquilles d’acier depuis les rochers voisins.',
     },
     ...sky.clear(),
     theme: 'castle',
@@ -154,56 +212,80 @@ function leBouclier(): LevelDef {
       struck: 'Le pont a tenu, mais rien n’a arrêté le boulet. Tends un bouclier sur son chemin, au-dessus du chariot : un filet de câbles accroché aux deux tours, avec du mou pour qu’il plie sans casser.',
       blow: 'Le bouclier a pris le choc de plein fouet. Un câble trop tendu ne plie pas : il arrête le boulet net et casse. Laisse pendre ton filet d’une tour à l’autre : plus il a de mou, moins il souffre.',
     },
-    ...sky.clear(),
+    ...sky.cloudy(),
     theme: 'castle',
   };
 }
 
 function tirCroise(): LevelDef {
-  // A stone pier in the middle of the river: the deck climbs to it from each bank, and its top is there to hang things from.
-  const anchors = points([0, 0], [28, 0], [14, 2], [14, 8], [0, -3], [28, -3]);
+  // The road dives 5 m into a valley, crosses the river on 52 m of bridge and climbs 5 m to the
+  // fortress. Two stone piers stand in the river, each with a mast to hang the bridge from. The
+  // besiegers hold both slopes: a catapult on each, which fires on its own end of the bridge.
+  const anchors = points([0, 0], [52, 0], [14, 1], [38, 1], [14, 9], [38, 9], [0, -3], [52, -3]);
   const left: Catapult = { x: -8, y: 3, dir: 1 };
-  const right: Catapult = { x: 36, y: 3, dir: -1 };
-  // The deck climbs two metres in twelve, runs level past the pier, and comes down again:
-  // its joints are two metres apart, a third of a metre up or down at each on the slopes.
-  const rise = (x: number) => Math.round((Math.min(x, 28 - x, 12) / 6) * 1000) / 1000;
-  // Under it, a girder one metre deep that follows the hump.
+  const right: Catapult = { x: 60, y: 3, dir: -1 };
+  // The deck climbs one metre to each pier and runs level between them.
+  const rise = (x: number) => Math.round((Math.min(x, 52 - x, 14) / 14) * 1000) / 1000;
+  // Under it, a girder one metre deep that follows it.
   const low = (x: number) => Math.round(rise(x)) - 1;
-  const b = new Blueprint(anchors).road(0, 0, 12, 2).road(12, 2, 16, 2).road(16, 2, 28, 0);
-  for (let x = 0; x < 28; x += 2) b.wood([x, rise(x)], [x + 1, low(x + 1)], [x + 2, rise(x + 2)]);
-  for (let x = 1; x < 27; x += 2) b.wood([x, low(x)], [x + 2, low(x + 2)]);
-  // Stays to the joints the boulders come down on: there the blow has two ways to go.
-  for (const x of [8, 10, 18, 20]) b.cable([14, 8], [x, rise(x)]);
+  const b = new Blueprint(anchors).road(0, 0, 14, 1).road(14, 1, 38, 1).road(38, 1, 52, 0);
+  for (let x = 0; x < 52; x += 2) b.wood([x, rise(x)], [x + 1, low(x + 1)], [x + 2, rise(x + 2)]);
+  for (let x = 1; x < 51; x += 2) b.wood([x, low(x)], [x + 2, low(x + 2)]);
+  // Stays from each mast: two to its side span, one of them to the joint the boulder comes down
+  // on, where the blow then has two ways to go; two to the long span between the piers.
+  for (const x of [6, 10]) b.cable([14, 9], [x, rise(x)]).cable([38, 9], [52 - x, rise(52 - x)]);
+  for (const x of [18, 22]) b.cable([14, 9], [x, 1]).cable([38, 9], [52 - x, 1]);
   return {
     id: 'tir-croise',
+    rev: 2,
     world: 6,
     name: 'Tir croisé',
     concept: 'Deux chemins',
     lesson: 'redondance',
     brief:
-      'Une pile de pierre se dresse au milieu de la rivière : de quoi haubaner tout le pont depuis son sommet, ou le poser dessus. Mais l’ennemi tient les hauteurs des deux rives, et ses deux catapultes tirent l’une après l’autre. Ici, un pont qui ne compte que sur une seule sorte d’appui ne passera pas la journée.',
-    terrain: [earth([0, 0], [0, -4], [1, -9], [27, -9], [28, -4], [28, 0], [148, 0])],
+      'Trois cavaliers portent un message à la forteresse. La route plonge dans la vallée, franchit la rivière et remonte vers la porte : cinquante-deux mètres de pont, avec deux piles de pierre pour le porter et deux mâts pour le haubaner. Mais l’ennemi tient les deux versants, et ses deux catapultes tirent l’une après l’autre, chacune sur son bout du pont. La pluie ne les arrête pas.',
+    terrain: [
+      outline([-160, 5], [-22, 5], [-4, 0], [0, 0], [0, -4], [1, -9], [1, -80], [-160, -80]),
+      outline([1, -9], [51, -9], [51, -80], [1, -80]),
+      outline([52, 0], [56, 0], [74, 5], [74, -80], [51, -80], [51, -9], [52, -4]),
+      rampart([74, 5]),
+    ],
+    groundStyles: ['earth', 'earth', 'earth', 'masonry'],
+    // The road: level on the hilltop, down into the valley, over the river, up to the fortress.
+    course: [
+      [-100, 5],
+      [-22, 5],
+      [-4, 0],
+      [0, 0],
+      [14, 1],
+      [38, 1],
+      [52, 0],
+      [56, 0],
+      [74, 5],
+      [200, 5],
+    ],
     anchors,
-    vehicles: [rider(-3, 44), cart(-8, 38)],
-    attacks: [shot(left, 4.1, [8, 1.33], 2.2, 0.3), shot(right, 6.9, [20, 1.33], 2.2, 0.3)],
+    vehicles: [rider(-23.5, 96), rider(-31.5, 88), rider(-39.5, 80)],
+    // The first falls far ahead of the riders, on the far end of the bridge; the second behind the last of them.
+    attacks: [shot(right, 5.41, [46, rise(46)], 2.2, 0.3), shot(left, 6.89, [6, rise(6)], 2.2, 0.3)],
     catapults: [left, right],
-    bounds,
-    view: viewBox(-13, 41, -6, 13),
-    axis: 14,
+    bounds: { ...bounds, minX: -120, maxX: 200 },
+    view: viewBox(-42, 92, -7, 17),
+    axis: 26,
     water: { level: -4.5, waveAmp: 0.06, waveLength: 10, wavePeriod: 3.6 },
     materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 19000,
-    expertBudget: 14800,
+    budget: 38000,
+    expertBudget: 24000,
     hints: [
-      'Essaie les deux ponts que tu connais. Suspendu à ses seuls haubans, le tablier se déchire : le câble frappé tire d’un coup sec sur son joint. Posé sur un simple treillis, il casse aussi : le boulet tombe en pleine travée, loin de tout appui.',
-      'Aucun des deux ne tient seul, mais ensemble ils tiennent. Là où le boulet tombe, le choc a alors deux chemins pour s’en aller : le hauban, vers le sommet de la pile, et le treillis, vers les appuis. Chacun n’en porte qu’une part. Ne laisse jamais une charge dépendre d’une seule pièce : c’est la redondance.',
-      'Le tablier en trois parties : une rampe depuis chaque rive, un palier devant la pile. Dessous, un treillis de bois d’un mètre de haut, qui suit la pente : un V sous chaque tronçon, pointes reliées par une membrure. Et quatre haubans depuis le sommet de la pile, vers les joints situés à 8 et 10 m de chaque rive, là où tombent les boulets.',
+      'Les cavaliers ne pèsent presque rien : ici, c’est pour les boulets qu’il faut construire. Regarde où tombe chacun : près d’une rive, loin des piles. Essaie un pont posé sur un simple treillis : il casse là où le boulet tombe. Essaie un pont suspendu à ses seuls haubans : le tablier se déchire.',
+      'Aucun des deux ne tient seul, mais ensemble ils tiennent. Là où le boulet tombe, le choc a alors deux chemins pour s’en aller : le hauban, vers le sommet du mât, et le treillis, vers les appuis. Chacun n’en porte qu’une part. Ne laisse jamais une charge dépendre d’une seule pièce : c’est la redondance.',
+      'Sous tout le tablier, un treillis de bois d’un mètre de haut : un V sous chaque tronçon, pointes reliées par une membrure. Depuis le sommet de chaque mât, quatre haubans : deux vers la travée de rive, aux joints situés à 6 et 10 m de la rive (le boulet tombe sur le premier), et deux vers la grande travée, à 4 et 8 m de la pile. L’outil Miroir construit l’autre moitié.',
     ],
     solution: b.build(),
     failTips: {
-      blow: 'Là où ce boulet est tombé, le choc n’avait qu’un chemin pour s’en aller, et ce chemin a cédé. Donne-lui-en deux : un treillis tout le long du tablier, qui relie chaque joint à ses voisins, et un hauban vers le joint où tombe le boulet.',
+      blow: 'Là où ce boulet est tombé, le choc n’avait qu’un chemin pour s’en aller, et ce chemin a cédé. Donne-lui-en deux : un treillis tout le long du tablier, qui relie chaque joint à ses voisins, et un hauban depuis le mât vers le joint où tombe le boulet.',
     },
-    ...sky.cloudy(),
+    ...sky.rain(),
     theme: 'castle',
   };
 }

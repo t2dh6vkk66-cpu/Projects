@@ -20,30 +20,56 @@ describe('the fortress', () => {
   describe('le-premier-boulet: the shock', () => {
     const l = level('le-premier-boulet');
     const bridge = l.solution.members;
+    const calm: LevelDef = { ...l, attacks: undefined };
+    const post = (m: DesignMember) => m.mat === 'steel' && m.x1 === 40 && m.x2 === 40;
+    const leg = (m: DesignMember) => m.mat === 'steel' && !post(m);
 
-    it('holds with a steel post under the place where the boulder lands', () => {
+    it('is a road of 70 m that climbs 12 m to the gate, over a stream and then a ravine of 40 m', () => {
+      const decks = bridge.filter((m) => m.mat === 'road');
+      expect(Math.max(...decks.map((m) => Math.max(m.x1, m.x2))) - Math.min(...decks.map((m) => Math.min(m.x1, m.x2)))).toBe(70);
+      expect(decks.filter((m) => Math.min(m.x1, m.x2) >= 30).length).toBe(20);
+      const heights = l.course!.map(([, y]) => y);
+      expect(heights[heights.length - 1] - heights[0]).toBe(12);
+      // It never comes down: each stretch of the course climbs or runs level.
+      for (let k = 1; k < heights.length; k++) expect(heights[k]).toBeGreaterThanOrEqual(heights[k - 1]);
+    });
+
+    it('holds with a steel post under the first boulder and two steel legs under the second', () => {
+      expect(bridge.filter(post).length).toBe(1);
+      expect(bridge.filter(leg).length).toBe(2);
       const r = play(l, bridge);
       expect(r.status).toBe('success');
       expect(r.breaks.length).toBe(0);
     });
 
-    it('is brought down by the blow without that post', () => {
+    it('loses its post to the first boulder if that post is of wood: three and a half metres of it buckle', () => {
       const r = play(
         l,
-        bridge.filter((m) => m.mat !== 'steel'),
-      );
-      expect(r.status).toBe('failed');
-      expect(r.breaks[0].blow).toBe(true);
-    });
-
-    it('is no better off with a post of wood: four metres of it buckle under the blow', () => {
-      const r = play(
-        l,
-        bridge.map((m) => (m.mat === 'steel' ? { ...m, mat: 'wood' as const } : m)),
+        bridge.map((m) => (post(m) ? { ...m, mat: 'wood' as const } : m)),
       );
       expect(r.status).toBe('failed');
       expect(r.breaks[0].mode).toBe('buckling');
       expect(r.breaks[0].blow).toBe(true);
+    });
+
+    it('carries both carts without the two legs, as long as nothing is thrown at it', () => {
+      const r = play(
+        calm,
+        bridge.filter((m) => !leg(m)),
+      );
+      expect(r.status).toBe('success');
+      expect(r.breaks.length).toBe(0);
+    });
+
+    it('is brought down by the second boulder without them: the blow has no direct way to the rock', () => {
+      const r = play(
+        l,
+        bridge.filter((m) => !leg(m)),
+      );
+      expect(r.status).toBe('failed');
+      expect(r.breaks[0].blow).toBe(true);
+      // Not before the second boulder: the first one found its post.
+      expect(r.breaks[0].t).toBeGreaterThan(SETTLE_TIME + l.attacks![1].time + 2);
     });
   });
 
@@ -82,8 +108,32 @@ describe('the fortress', () => {
   describe('tir-croise: two paths', () => {
     const l = level('tir-croise');
     const bridge = l.solution.members;
+    const calm: LevelDef = { ...l, attacks: undefined };
+    /** The stays that come down on the joints the boulders land on, 6 m from each bank. */
+    const struck = (m: DesignMember) => m.mat === 'cable' && [m.x1, m.x2].some((x) => x === 6 || x === 46);
+    const spare = (m: DesignMember) => m.mat === 'cable' && [m.x1, m.x2].some((x) => x === 10 || x === 42);
 
-    it('falls when it stands on its girder alone', () => {
+    it('is a road of 96 m that dives 5 m into a valley and climbs 5 m out of it, over 52 m of bridge', () => {
+      const decks = bridge.filter((m) => m.mat === 'road');
+      expect(Math.max(...decks.map((m) => Math.max(m.x1, m.x2))) - Math.min(...decks.map((m) => Math.min(m.x1, m.x2)))).toBe(52);
+      const heights = l.course!.map(([, y]) => y);
+      expect(heights[0] - Math.min(...heights)).toBe(5);
+      expect(heights[heights.length - 1] - Math.min(...heights)).toBe(5);
+      const [first] = l.course!.filter(([, y], k, all) => k + 1 < all.length && all[k + 1][1] < y);
+      const [last] = l.course!.filter(([, y], k, all) => k > 0 && all[k - 1][1] < y).slice(-1);
+      expect(last[0] - first[0]).toBe(96);
+    });
+
+    it('carries the three riders on its girder alone: their weight is not what it is built for', () => {
+      const r = play(
+        calm,
+        bridge.filter((m) => m.mat !== 'cable'),
+      );
+      expect(r.status).toBe('success');
+      expect(r.breaks.length).toBe(0);
+    });
+
+    it('falls to the first boulder when it stands on its girder alone', () => {
       const r = play(
         l,
         bridge.filter((m) => m.mat !== 'cable'),
@@ -100,17 +150,27 @@ describe('the fortress', () => {
       expect(r.status).toBe('failed');
     });
 
-    it('holds with both, and still holds with half of its stays', () => {
+    it('holds with both: where a boulder lands, the blow has the stay and the girder to go by', () => {
       const whole = play(l, bridge);
       expect(whole.status).toBe('success');
       expect(whole.breaks.length).toBe(0);
-      const inner = (m: DesignMember) => m.mat === 'cable' && [m.x1, m.x2].some((x) => x === 10 || x === 18);
-      const half = play(
+    });
+
+    it('needs the stay that comes down where the boulder lands, and can do without its neighbour', () => {
+      expect(bridge.filter(struck).length).toBe(2);
+      expect(bridge.filter(spare).length).toBe(2);
+      const without = play(
         l,
-        bridge.filter((m) => !inner(m)),
+        bridge.filter((m) => !struck(m)),
       );
-      expect(half.status).toBe('success');
-      expect(half.breaks.length).toBe(0);
+      expect(without.status).toBe('failed');
+      expect(without.breaks[0].blow).toBe(true);
+      const lighter = play(
+        l,
+        bridge.filter((m) => !spare(m)),
+      );
+      expect(lighter.status).toBe('success');
+      expect(lighter.breaks.length).toBe(0);
     });
   });
 
