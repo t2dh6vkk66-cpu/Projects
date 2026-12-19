@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { defineConfig, type Plugin } from 'vite';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 const SERVICE_WORKER = `// Generated at build time: keeps the game playable without a connection.
 const CACHE = 'atelier-__VERSION__';
@@ -102,4 +103,7 @@ export default defineConfig({
   },
   server: { host: '127.0.0.1', port: 5173 },
   preview: { host: '127.0.0.1', port: 4173 },
+  // A level of a hundred metres simulated from end to end takes seconds, and several times as
+  // long on a machine busy with something else: the default of 5 s failed tests at random.
+  test: { testTimeout: 120000 },
 });
