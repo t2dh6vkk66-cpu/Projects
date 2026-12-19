@@ -236,6 +236,8 @@ function missionLune(): LevelDef {
     failTips: {
       buckling:
         'Si la barre a flambé là où le camion s’est posé : sur la Lune il pèse six fois moins, mais sa masse est la même, et le choc d’une réception vaut presque son poids terrestre. Remplace les longues béquilles par des barres de 2 m au plus, assemblées en triangles. Si c’est dans le grand treillis : fais-le plus haut, 3 m au-dessus du tablier.',
+      compression:
+        'La membrure du haut du grand treillis a été écrasée : même ici, 36 m, c’est long. Plus un treillis est haut, moins ses membrures travaillent : fais-le monter à 3 m au-dessus du tablier au lieu de 2.',
     },
     lesson: 'pesanteur',
     ...sky.space(),
@@ -316,6 +318,10 @@ function leGrandPont(): LevelDef {
       'La lagune : un treillis d’acier sous le tablier (un V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure), et depuis chaque rocher deux barres d’acier vers les deux pointes voisines. Chaque rampe : le même treillis, et une barre d’acier depuis l’aiguille vers la pointe située juste au-dessus. Le chenal : le même treillis encore, et quatre câbles depuis chaque aiguille, vers les joints du tablier situés à 6, 10, 14 et 18 m du bord. Vise une charge maximale de 75 % : c’est ta marge.',
     ],
     solution: b.build(),
+    failTips: {
+      tension:
+        'Si c’est le tablier du chenal qui s’est déchiré : 36 m, c’est trop pour un treillis seul. Regarde au-dessus de lui : les deux aiguilles de roche. Des câbles tendus depuis leur sommet jusqu’aux joints du tablier le tiennent d’en haut, comme autant d’appuis.',
+    },
     lesson: 'securite',
     ...sky.rain(10),
     theme: 'river',
