@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { lessonById } from '../data/lessons';
 import type { LevelDef } from '../data/level-types';
+import { levelKey } from '../data/level-types';
 import { WORLDS } from '../data/levels';
 import { WEATHER_NAMES, weatherEffects, weatherFigure, weatherMatters, weatherSummary } from '../data/weather';
 import { drawVehicleIcon } from '../game/draw-vehicles';
@@ -95,21 +96,21 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
   const rulersRef = useRef<HTMLDivElement>(null);
   const [game, setGame] = useState<Game | null>(null);
   const sandbox = !!level.sandbox;
-  const firstVisit = !sandbox && levelProgress(level.id).attempts === 0 && !loadDesign(level.id);
+  const firstVisit = !sandbox && levelProgress(levelKey(level)).attempts === 0 && !loadDesign(levelKey(level));
   const [panel, setPanel] = useState<Panel>(firstVisit ? { kind: 'brief' } : null);
   const [gained, setGained] = useState<Gained>(null);
 
   useEffect(() => {
-    const g = new Game(canvasRef.current!, level, loadDesign(level.id));
+    const g = new Game(canvasRef.current!, level, loadDesign(levelKey(level)));
     g.slowMotion = settings.value.slowMotion;
     g.view.value = settings.value.loadView;
-    g.guide = number === 1 && !levelProgress(level.id).stars.crossed;
-    g.onChange = (design) => saveDesign(level.id, design);
+    g.guide = number === 1 && !levelProgress(levelKey(level)).stars.crossed;
+    g.onChange = (design) => saveDesign(levelKey(level), design);
     g.onOutcome = (outcome) => {
       if (sandbox) setGained(null);
-      else if (outcome.stars.crossed) setGained(recordResult(level.id, outcome.stars, outcome.cost));
+      else if (outcome.stars.crossed) setGained(recordResult(levelKey(level), outcome.stars, outcome.cost));
       else {
-        countAttempt(level.id);
+        countAttempt(levelKey(level));
         setGained(null);
       }
     };
@@ -710,11 +711,11 @@ function ConditionsPanel({ level, onClose }: { level: LevelDef; onClose: () => v
 }
 
 function HintsPanel({ level, game, onClose, onLesson }: { level: LevelDef; game: Game; onClose: () => void; onLesson: (id: string) => void }) {
-  const [revealed, setRevealed] = useState(levelProgress(level.id).hints);
+  const [revealed, setRevealed] = useState(levelProgress(levelKey(level)).hints);
   const lesson = level.lesson ? lessonById(level.lesson) : undefined;
   const reveal = (n: number) => {
     sfx.tap();
-    revealHint(level.id, n);
+    revealHint(levelKey(level), n);
     setRevealed(n);
   };
   return (

@@ -28,6 +28,13 @@ export interface Zone {
 
 export interface LevelDef extends LevelSim {
   id: string;
+  /**
+   * Which making of the level this is: 2 and up for a level rebuilt under the id it already had.
+   * The player's stars and saved bridge are kept under the id and this number together (see
+   * `levelKey`), so that a bridge drawn for the old site never appears on the new one, and the new
+   * level starts with no stars.
+   */
+  rev?: number;
   world: number;
   name: string;
   /** The idea the level teaches, in two or three words. */
@@ -184,4 +191,9 @@ export function points(...pts: [number, number][]): Vec2[] {
 
 export function viewBox(minX: number, maxX: number, minY: number, maxY: number): Bounds {
   return { minX, maxX, minY, maxY };
+}
+
+/** The name under which a level's stars and saved bridge are kept: its id, and which making of it this is. */
+export function levelKey(level: { id: string; rev?: number }): string {
+  return level.rev && level.rev > 1 ? `${level.id}@${level.rev}` : level.id;
 }

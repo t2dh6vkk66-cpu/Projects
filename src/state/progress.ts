@@ -111,8 +111,9 @@ export function starCount(id: string): number {
   return (s.crossed ? 1 : 0) + (s.intact ? 1 : 0) + (s.thrifty ? 1 : 0);
 }
 
-export function totalStars(): number {
-  return Object.keys(store.levels).reduce((sum, id) => sum + starCount(id), 0);
+/** Stars won on the levels kept under these names (`levelKey`): what is on file for levels that no longer exist does not count. */
+export function totalStars(keys: readonly string[]): number {
+  return keys.reduce((sum, key) => sum + starCount(key), 0);
 }
 
 /** Records the result of a test; stars are only ever gained. Returns the stars newly earned. */

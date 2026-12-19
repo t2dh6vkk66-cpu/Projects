@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { LESSONS } from '../data/lessons';
-import type { LevelDef } from '../data/level-types';
+import { levelKey, type LevelDef } from '../data/level-types';
 import { LEVELS, WORLDS, levelById } from '../data/levels';
 import { SANDBOX_VEHICLES, SANDBOX_WEATHERS, SITES, SPAN_MAX, SPAN_MIN, cleanConfig, maxRise, sandboxLevel, type SandboxConfig } from '../data/sandbox';
 import { WEATHER_NAMES, weatherEffects, weatherMatters } from '../data/weather';
@@ -15,6 +15,9 @@ import { IconBack, IconBook, IconBoulder, IconCheck, IconFlask, IconGear, IconGr
 import { LessonCard } from './LessonCard';
 import { PlayScreen, VehicleBadge } from './PlayScreen';
 import { Sheet } from './Sheet';
+
+/** The names under which the stars of the levels that exist are kept. */
+const LEVEL_KEYS = LEVELS.map(levelKey);
 
 type Route =
   | { name: 'home' }
@@ -65,11 +68,11 @@ export function goBack(): boolean {
 export function isUnlocked(level: LevelDef): boolean {
   if (settings.value.unlockAll) return true;
   const i = LEVELS.indexOf(level);
-  return i <= 0 || levelProgress(LEVELS[i - 1].id).stars.crossed;
+  return i <= 0 || levelProgress(levelKey(LEVELS[i - 1])).stars.crossed;
 }
 
 function nextToPlay(): LevelDef {
-  return LEVELS.find((l) => !levelProgress(l.id).stars.crossed && isUnlocked(l)) ?? LEVELS[LEVELS.length - 1];
+  return LEVELS.find((l) => !levelProgress(levelKey(l)).stars.crossed && isUnlocked(l)) ?? LEVELS[LEVELS.length - 1];
 }
 
 type Go = (route: Route) => void;
@@ -194,7 +197,7 @@ function Logo() {
 
 function Home({ go }: { go: Go }) {
   const next = nextToPlay();
-  const started = LEVELS.some((l) => levelProgress(l.id).attempts > 0);
+  const started = LEVELS.some((l) => levelProgress(levelKey(l)).attempts > 0);
   const number = LEVELS.indexOf(next) + 1;
   return (
     <main class="home">
@@ -231,7 +234,7 @@ function Home({ go }: { go: Go }) {
           </button>
         </div>
         <div class="home-stars">
-          <IconStar size={18} filled /> {totalStars()} / {LEVELS.length * 3}
+          <IconStar size={18} filled /> {totalStars(LEVEL_KEYS)} / {LEVELS.length * 3}
         </div>
       </div>
     </main>
@@ -267,7 +270,7 @@ function Levels({ go }: { go: Go }) {
         go={go}
         right={
           <span class="star-total">
-            <IconStar size={18} filled /> {totalStars()} / {LEVELS.length * 3}
+            <IconStar size={18} filled /> {totalStars(LEVEL_KEYS)} / {LEVELS.length * 3}
           </span>
         }
       />
@@ -275,7 +278,7 @@ function Levels({ go }: { go: Go }) {
         {WORLDS.map((world) => {
           const levels = LEVELS.filter((l) => l.world === world.id);
           if (levels.length === 0) return null;
-          const earned = levels.reduce((sum, l) => sum + starCount(l.id), 0);
+          const earned = levels.reduce((sum, l) => sum + starCount(levelKey(l)), 0);
           return (
             <section key={world.id} class={'world theme-' + world.theme}>
               <div class="world-head">
@@ -291,12 +294,12 @@ function Levels({ go }: { go: Go }) {
               <div class="level-grid">
                 {levels.map((level) => {
                   const unlocked = isUnlocked(level);
-                  const stars = levelProgress(level.id).stars;
+                  const stars = levelProgress(levelKey(level)).stars;
                   const number = LEVELS.indexOf(level) + 1;
                   return (
                     <button
                       key={level.id}
-                      class={'level-card' + (unlocked ? '' : ' locked') + (starCount(level.id) === 3 ? ' perfect' : '')}
+                      class={'level-card' + (unlocked ? '' : ' locked') + (starCount(levelKey(level)) === 3 ? ' perfect' : '')}
                       disabled={!unlocked}
                       onClick={() => go({ name: 'play', id: level.id })}
                     >
@@ -535,7 +538,7 @@ function Settings({ go }: { go: Go }) {
         <section class="card">
           <h2>Progression</h2>
           <p>
-            {totalStars()} étoile{totalStars() > 1 ? 's' : ''} sur {LEVELS.length * 3}. Tes ponts et tes étoiles sont enregistrés sur cet appareil.
+            {totalStars(LEVEL_KEYS)} étoile{totalStars(LEVEL_KEYS) > 1 ? 's' : ''} sur {LEVELS.length * 3}. Tes ponts et tes étoiles sont enregistrés sur cet appareil.
           </p>
           {confirming ? (
             <div class="row end">
