@@ -477,14 +477,6 @@ function joinedUpright(editor: EditorModel, a: Vec2, b: Vec2): boolean {
   return covered >= high - low - 1e-6;
 }
 
-/** `plan`, told what the same stroke lays besides: a site that rations a material judges the whole stroke at once. */
-type PlanAlong = (mat: MaterialId, x1: number, y1: number, x2: number, y2: number, along?: DesignMember[]) => Plan;
-
-const planner =
-  (editor: EditorModel): PlanAlong =>
-  (mat, x1, y1, x2, y2, along) =>
-    (editor.plan as PlanAlong).call(editor, mat, x1, y1, x2, y2, along);
-
 const slotOf = (m: DesignMember): string => {
   const forward = m.x1 < m.x2 || (m.x1 === m.x2 && m.y1 <= m.y2);
   return (forward ? `${m.x1},${m.y1},${m.x2},${m.y2}` : `${m.x2},${m.y2},${m.x1},${m.y1}`) + (MATERIALS[m.mat].deck ? 'd' : 's');
@@ -514,43 +506,82 @@ function straight(parts: DesignMember[], [x1, y1, x2, y2]: Line): boolean {
 }
 
 /**
+ * What a whole stroke asks of a site that rations its material, from the line the site refused
+ * onwards: every piece the editor would cut, and the site's words for the lot. Each line is judged
+ * along with all that comes before it, so that the refusal of the last one says how much the
+ * whole stroke needs, not how much the first piece too many would have needed. `laid` is what
+ * the stroke lays before that line; `spare` says which lines the series leaves out anyway.
+ */
+function askAll(editor: EditorModel, mat: MaterialId, lines: Line[], laid: DesignMember[], first: Plan, spare: (parts: DesignMember[]) => boolean): { asked: DesignMember[]; said: Plan } {
+  const asked = [...laid];
+  const slots = new Set(asked.map(slotOf));
+  let said = first;
+  for (const [x1, y1, x2, y2] of lines) {
+    const one = editor.plan(mat, x1, y1, x2, y2, asked);
+    if ((!one.ok && one.issue !== 'limit') || spare(one.parts)) continue;
+    if (!one.ok) said = one;
+    for (const p of one.parts) {
+      const slot = slotOf(p);
+      // What is already there in this material is no part of what is asked.
+      if (slots.has(slot) || editor.members.some((q) => q.mat === p.mat && sameSlot(q, p))) continue;
+      slots.add(slot);
+      asked.push(p);
+    }
+  }
+  return { asked, said };
+}
+
+/**
  * Plans the units of a series one after the other, each line as a stroke of its own. The series
  * goes as far as it can: a unit that cannot be built (too long, in the rock, in a zone to keep
- * clear) stops it there, and is kept aside to be shown. A material the site rations is another
- * matter: if the whole stroke does not fit in what is left, none of it is laid.
+ * clear) stops it there, and is kept aside to be shown.
+ *
+ * A material the site rations is another matter: if the whole stroke does not fit in what is left,
+ * none of it is laid. Which joints go without is the puzzle of such a site, and the player's to
+ * solve: the tool does not choose them by laying what fits. The answer is the site's refusal, with
+ * its words for what the whole stroke asks, and the whole stroke to show; a finger that comes back
+ * along the deck finds the stretch that fits.
  *
  * Null for a material that gives its strokes a shape of its own (a cable that hangs, an arch that
- * takes its curve): a series is made of straight pieces, and such a material is drawn by hand.
+ * takes its curve), or that takes away what it is pulled from to lay it anew: a series is made of
+ * straight pieces that add to the bridge, and such a material is drawn by hand.
  *
  * A row of cables never takes the place of a bar: hangers swept along a deck leave the mast that
  * stands on it alone. (A truss laid over another of a different material does replace it: that is
  * how a truss is strengthened.) Null too when that was all the stroke had to lay.
  */
 function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): SeriesPlan | null {
-  const plan = planner(editor);
   const parts: DesignMember[] = [];
   const taken = new Set<string>();
   let end = from;
   let count = 0;
   let spared = 0;
-  let refused: { plan: Plan; line: Line; unit: number } | null = null;
+  let refused: { plan: Plan; line: Line } | null = null;
   const pulls = MATERIALS[mat].tensionOnly && shape.kind !== 'truss';
   const isBar = (p: DesignMember): boolean => editor.members.some((q) => sameSlot(q, p) && !MATERIALS[q.mat].tensionOnly);
+  const spare = (list: DesignMember[]): boolean => pulls && list.some(isBar);
   for (let u = 0; u < shape.units.length; u++) {
     const unit = shape.units[u];
     const fresh: DesignMember[] = [];
     const slots: string[] = [];
-    for (const line of unit.lines) {
-      const one = plan(mat, line[0], line[1], line[2], line[3], [...parts, ...fresh]);
-      if (!straight(one.parts, line)) return null;
-      if (pulls && one.ok && one.parts.some(isBar)) {
+    for (let l = 0; l < unit.lines.length; l++) {
+      const line = unit.lines[l];
+      const one = editor.plan(mat, line[0], line[1], line[2], line[3], [...parts, ...fresh]);
+      if (!straight(one.parts, line) || one.drops?.length) return null;
+      if ((one.ok || one.issue === 'limit') && spare(one.parts)) {
         spared++;
         continue;
       }
       if (!one.ok) {
         // Already there: nothing to lay, and nothing in the way.
         if (one.issue === 'exists' || one.issue === undefined) continue;
-        refused = { plan: one, line, unit: u };
+        if (one.issue === 'limit') {
+          const rest = [...unit.lines.slice(l), ...shape.units.slice(u + 1).flatMap((next) => next.lines)];
+          const { asked, said } = askAll(editor, mat, rest, [...parts, ...fresh], one, spare);
+          const last = shape.units[shape.units.length - 1].end;
+          return { ...said, series: shape.kind, count: 0, leashed: false, parts: asked, ok: false, cost: 0, length: 0, x2: last.x, y2: last.y };
+        }
+        refused = { plan: one, line };
         break;
       }
       for (const p of one.parts) {
@@ -571,12 +602,6 @@ function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): Se
   if (refused) {
     const [x1, y1, x2, y2] = refused.line;
     blocked = refused.plan.parts.length ? refused.plan.parts : [{ x1, y1, x2, y2, mat }];
-    if ((refused.plan.issue as string) === 'limit') {
-      // What the site rations is refused with the site's own words, which come with the refusal;
-      // and what is shown is the whole stroke that was asked for, not the part of it that would fit.
-      const asked = shape.units.slice(refused.unit).flatMap((unit) => unit.lines.map(([ax, ay, bx, by]): DesignMember => ({ x1: ax, y1: ay, x2: bx, y2: by, mat })));
-      return { ...refused.plan, ...base, count: 0, parts: [...parts, ...asked], ok: false };
-    }
     if (parts.length === 0) return { ...base, parts: blocked, ok: false, issue: refused.plan.issue, x2, y2 };
   }
   if (parts.length === 0) return spared ? null : { ...base, parts: [], ok: false, issue: 'exists' };
@@ -587,20 +612,22 @@ function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): Se
  * The mirror image of a series about the vertical line x = axis, as one plan: every piece of it
  * that is not already part of the stroke itself. All of it or none: half a truss in the rock of
  * the other bank is of no use. Where it is the site's rations that refuse the image, the answer
- * is that refusal, whole stroke shown: the player asked for both sides, and is told why not.
+ * is that refusal, with the site's words for what the two sides ask together and the whole image
+ * to show: the player asked for both sides, and is told why not.
  */
 export function mirrorSeries(editor: EditorModel, mat: MaterialId, series: SeriesPlan, axis: number): Plan | null {
   if (!series.ok) return null;
-  const plan = planner(editor);
   const taken = new Set(series.parts.map(slotOf));
   const parts: DesignMember[] = [];
-  for (const p of series.parts) {
-    const one = plan(mat, 2 * axis - p.x1, p.y1, 2 * axis - p.x2, p.y2, [...series.parts, ...parts]);
+  for (let i = 0; i < series.parts.length; i++) {
+    const p = series.parts[i];
+    const one = editor.plan(mat, 2 * axis - p.x1, p.y1, 2 * axis - p.x2, p.y2, [...series.parts, ...parts]);
     if (!one.ok) {
       if (one.issue === 'exists' || one.issue === undefined) continue;
-      if ((one.issue as string) !== 'limit') return null;
-      const asked = series.parts.map((q): DesignMember => ({ x1: 2 * axis - q.x1, y1: q.y1, x2: 2 * axis - q.x2, y2: q.y2, mat }));
-      return { ...one, parts: asked, ok: false, cost: 0, length: 0, x2: 2 * axis - series.x2, y2: series.y2 };
+      if (one.issue !== 'limit') return null;
+      const rest = series.parts.slice(i).map((q): Line => [2 * axis - q.x1, q.y1, 2 * axis - q.x2, q.y2]);
+      const { asked, said } = askAll(editor, mat, rest, [...series.parts, ...parts], one, () => false);
+      return { ...said, parts: asked.slice(series.parts.length), ok: false, cost: 0, length: 0, x2: 2 * axis - series.x2, y2: series.y2 };
     }
     for (const q of one.parts) {
       const slot = slotOf(q);

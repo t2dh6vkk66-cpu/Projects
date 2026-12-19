@@ -664,82 +664,98 @@ describe('a row of floats in one stroke', () => {
 });
 
 describe('a material the site rations', () => {
-  /** A site that gives thirty metres of wood and no more, as the levels that ration a material will: the editor answers `limit`, with its words. */
-  class Rationed extends EditorModel {
-    plan(mat: MaterialId, x1: number, y1: number, x2: number, y2: number, along: DesignMember[] = []): Plan {
-      const plan = super.plan(mat, x1, y1, x2, y2);
-      if (!plan.ok || mat !== 'wood') return plan;
-      const length = (list: DesignMember[]): number => list.filter((m) => m.mat === 'wood').reduce((sum, m) => sum + Math.hypot(m.x2 - m.x1, m.y2 - m.y1), 0);
-      if (length(this.members) + length(along) + length(plan.parts) <= 30) return plan;
-      return { ...plan, ok: false, issue: 'limit' as Plan['issue'], refusal: { short: 'Plus de bois', text: 'Le chantier n’a que 30 m de bois.' } } as Plan;
-    }
-  }
+  const NBSP = '\u00a0';
+  /** A site that gives thirty metres of wood and no more. */
+  const thirty: LevelDef = { ...flat, id: 'thirty', limits: { wood: { metres: 30 } } };
+  /** A site with two rings high on its banks, and so many cables to hang its deck from them. */
+  const rings = (cables: number): LevelDef => ({ ...flat, id: 'rings', anchors: points([0, 0], [16, 0], [-2, 6], [18, 6]), limits: { cable: { pieces: cables } } });
 
-  it('refuses the whole stroke, with the site’s words, if the whole stroke does not fit', () => {
-    const editor = new Rationed(flat);
-    editor.commit([editor.plan('road', 0, 0, 16, 0)]);
+  it('refuses the whole stroke if the whole stroke does not fit, with the site’s words for what the whole stroke asks', () => {
+    const editor = deck(thirty, 0, 0, 16, 0);
     // Eight V's and their chord are 49.8 m of wood.
     const { plan } = stroke(editor, 'wood', [0, 0], [[15.2, -2]]);
-    expect(plan).toMatchObject({ ok: false, issue: 'limit', refusal: { short: 'Plus de bois', text: 'Le chantier n’a que 30 m de bois.' } });
+    expect(plan).toMatchObject({ ok: false, issue: 'limit', count: 0, refusal: { short: 'Pas assez de bois', text: `Il ne reste que 30${NBSP}m de bois : il en faudrait 49,8${NBSP}m.` } });
     // What is shown is the stroke that was asked for, not the part of it that would fit.
     expect(plan!.parts.length).toBe(23);
     // Four V's and three pieces of chord are 23.9 m: that stroke fits, and is laid whole.
     const fits = draw(editor, 'wood', [0, 0], [[7.4, -2]]);
     expect(fits.parts.length).toBe(11);
     // What is left is 6.1 m: not enough for one more V and the piece of chord that ties it to the others.
-    expect(stroke(editor, 'wood', [8, 0], [[9.4, -2]]).plan).toMatchObject({ ok: false, issue: 'limit' });
+    expect(stroke(editor, 'wood', [8, 0], [[9.4, -2]]).plan).toMatchObject({ ok: false, issue: 'limit', refusal: { text: `Il ne reste que 6,1${NBSP}m de bois : il en faudrait 6,5${NBSP}m.` } });
     // Steel is not rationed here.
     expect(draw(editor, 'steel', [8, 0], [[15.2, -2]]).count).toBe(4);
   });
 
   it('with the mirror on, refuses both sides if the two together do not fit: the player asked for both', () => {
-    const editor = new Rationed(flat);
-    editor.commit([editor.plan('road', 0, 0, 16, 0)]);
+    const editor = deck(thirty, 0, 0, 16, 0);
     // Three V's and two pieces of chord are 17.4 m, and as much again for the image: more than the 30 m there are.
     const { plan, mirror } = stroke(editor, 'wood', [0, 0], [[5.4, -2]], EVERY_SERIES, 8);
-    expect(plan).toMatchObject({ ok: false, issue: 'limit', refusal: { short: 'Plus de bois' } });
+    expect(plan).toMatchObject({ ok: false, issue: 'limit', refusal: { short: 'Pas assez de bois', text: `Il ne reste que 30${NBSP}m de bois : il en faudrait 34,9${NBSP}m.` } });
     expect(mirror).toBeNull();
     // Both sides are shown, as asked.
     expect(plan!.parts.length).toBe(2 * 8);
     // Without the mirror, the near side fits and is laid.
     expect(draw(editor, 'wood', [0, 0], [[5.4, -2]]).parts.length).toBe(8);
   });
+
+  it('counts pieces as it counts metres: a fan that asks for five cables where three are left lays none, and says five', () => {
+    const editor = deck(rings(3), 0, 0, 16, 0);
+    // From the ring to the joints at 2, 4 … 10 m: five cables. The end of the deck is an anchor, like the ring.
+    const { plan } = stroke(editor, 'cable', [-2, 6], [[2, 0], [10, 0]]);
+    expect(plan).toMatchObject({ ok: false, issue: 'limit', count: 0, refusal: { short: 'Pas assez de câble', text: 'Il ne reste que 3 câbles : il en faudrait 5.' } });
+    expect(plan!.parts.length).toBe(5);
+    expect(editor.members.filter((m) => m.mat === 'cable').length).toBe(0);
+    // The finger comes back along the deck: the three that fit are laid, as one step.
+    const fits = draw(editor, 'cable', [-2, 6], [[2, 0], [10, 0], [6, 0]]);
+    expect(fits.count).toBe(3);
+    expect(editor.members.filter((m) => m.mat === 'cable').length).toBe(3);
+    // And then there are none left.
+    expect(stroke(editor, 'cable', [18, 6], [[14, 0], [12, 0]]).plan).toMatchObject({ ok: false, issue: 'limit', refusal: { short: 'Plus de câble', text: 'Les 3 câbles du chantier sont posés : il n’en reste plus.' } });
+    editor.undo();
+    expect(editor.members.filter((m) => m.mat === 'cable').length).toBe(0);
+  });
+
+  it('counts the pieces as the site does: a stay too long for one cable is two, cut where the game cuts it', () => {
+    const editor = deck(rings(8), 0, 0, 16, 0);
+    // To the joints at 2, 4 … 14 m: seven stays, the two longest of them in two pieces each.
+    const { plan } = stroke(editor, 'cable', [-2, 6], [[2, 0], [14, 0]]);
+    expect(plan).toMatchObject({ ok: false, issue: 'limit', refusal: { text: 'Il ne reste que 8 câbles : il en faudrait 9.' } });
+    expect(plan!.parts.length).toBe(9);
+  });
+
+  it('a fan and its image are counted together: ten cables where eight are left lay none on either side', () => {
+    const editor = deck(rings(8), 0, 0, 16, 0);
+    const both = stroke(editor, 'cable', [-2, 6], [[2, 0], [10, 0]], EVERY_SERIES, 8);
+    expect(both.plan).toMatchObject({ ok: false, issue: 'limit', refusal: { text: 'Il ne reste que 8 câbles : il en faudrait 10.' } });
+    expect(both.mirror).toBeNull();
+    expect(both.plan!.parts.length).toBe(10);
+    // Four and four fit.
+    const fits = stroke(editor, 'cable', [-2, 6], [[2, 0], [8, 0]], EVERY_SERIES, 8);
+    expect([fits.plan?.ok, fits.plan?.parts.length, fits.mirror?.parts.length]).toEqual([true, 4, 4]);
+  });
 });
 
 describe('a material whose strokes have a shape of their own', () => {
-  /**
-   * A cable that hangs when it is pulled from a joint to a lower one, as the main cable of another
-   * branch does: the editor answers with the pieces of a curve, not of the straight line asked for.
-   */
-  class Hanging extends EditorModel {
-    plan(mat: MaterialId, x1: number, y1: number, x2: number, y2: number): Plan {
-      const plan = super.plan(mat, x1, y1, x2, y2);
-      if (mat !== 'cable' || y1 === y2 || Math.abs(x2 - x1) < Math.abs(y2 - y1)) return plan;
-      const midX = (x1 + x2) / 2;
-      const midY = Math.min(y1, y2) + Math.abs(y2 - y1) / 4;
-      return { ...plan, ok: true, issue: undefined, parts: [
-        { x1, y1, x2: midX, y2: midY, mat },
-        { x1: midX, y1: midY, x2, y2, mat },
-      ] };
-    }
-  }
+  /** A site that has the cable that hangs: pulled from a joint to a lower one, it comes down as a curve. */
+  const hangs = (Object.keys(MATERIALS) as MaterialId[]).find((m) => MATERIALS[m].hangs);
+  const withIt = (level: LevelDef): LevelDef => ({ ...level, materials: [...level.materials, hangs!] });
 
-  it('is left to the ordinary tool where a series would bend it: a series is made of straight pieces', () => {
-    const level: LevelDef = { ...flat, id: 'hanging', anchors: points([0, 0], [16, 0], [-2, 6], [18, 6]) };
-    const editor = new Hanging(level);
-    editor.commit([editor.plan('road', 0, 0, 16, 0)]);
-    // A fan of it from a high anchor: each piece would hang. Not a series.
-    expect(stroke(editor, 'cable', [-2, 6], [[4, 0], [10, 0]]).plan).toBeNull();
+  it.skipIf(!hangs)('is left to the ordinary tool where a series would bend it: a series is made of straight pieces', () => {
+    const level: LevelDef = withIt({ ...flat, id: 'hanging', anchors: points([0, 0], [16, 0], [-2, 6], [18, 6]) });
+    const editor = deck(level, 0, 0, 16, 0);
+    // By hand, a stroke of it from the high ring to the deck hangs: its joints are not on the straight line.
+    expect(editor.plan(hangs!, -2, 6, 10, 0).parts.length).toBeGreaterThan(1);
+    // A fan of it from that ring: each piece would hang. Not a series.
+    expect(stroke(editor, hangs!, [-2, 6], [[4, 0], [10, 0]]).plan).toBeNull();
     // Steel from the same anchor is a fan like any other: nothing is said of steel.
     expect(stroke(editor, 'steel', [-2, 6], [[2, 0], [2.1, 0]]).plan?.series).toBe('fan');
   });
 
-  it('is laid by the tool where it stays straight: upright, it hangs no differently from any cable', () => {
-    const level: LevelDef = { ...flat, id: 'upright', anchors: points([0, 0], [16, 0], [0, 5], [16, 5]) };
-    const editor = new Hanging(level);
-    editor.commit([editor.plan('road', 0, 0, 16, 0)]);
+  it.skipIf(!hangs)('is laid by the tool where it stays straight: upright, it hangs no differently from any cable', () => {
+    const level: LevelDef = withIt({ ...flat, id: 'upright', anchors: points([0, 0], [16, 0], [0, 5], [16, 5]) });
+    const editor = deck(level, 0, 0, 16, 0);
     editor.commit([editor.plan('road', 0, 5, 16, 5)]);
-    const plan = draw(editor, 'cable', [0, 0], [[16, 0]]);
+    const plan = draw(editor, hangs!, [0, 0], [[16, 0]]);
     expect(plan.series).toBe('posts');
     expect(plan.count).toBe(7);
   });
