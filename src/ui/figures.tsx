@@ -592,28 +592,41 @@ const FIGURES: Record<string, Figure> = {
           <line x1={x - 36} y1={128} x2={x + 36} y2={128} stroke={GROUND} stroke-width="5" stroke-linecap="round" />
         </g>
       ))}
-      <Bar x1={60} y1={128} x2={60} y2={86} color={STEEL} width={7} />
-      <rect x={42} y={34} width={36} height={52} fill={GROUND} opacity="0.55" />
+      {/* One file of bars: it folds at its joints. */}
+      <path d="M60 128L74 97L46 66L60 34" fill="none" stroke={PUSH} stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
       <Joint x={60} y={128} anchor />
-      <Joint x={60} y={86} />
-      <Label x={60} y={146} size={11} color="#1f8a4c">
-        courte : tient
+      <Joint x={74} y={97} />
+      <Joint x={46} y={66} />
+      <Label x={60} y={146} size={11} color={PUSH}>
+        une file : plie
       </Label>
-      <path d="M160 128Q182 104 160 79Q138 54 160 34" fill="none" stroke={PUSH} stroke-width="7" stroke-linecap="round" />
-      <Joint x={160} y={128} anchor />
-      <Joint x={160} y={79} />
+      {/* Two legs and their rungs: a ladder, which lies down. */}
+      {[0, 1, 2].map((k) => (
+        <g key={k}>
+          <Bar x1={146 + k * 7} y1={128 - k * 31} x2={153 + k * 7} y2={97 - k * 31} color={PUSH} width={5} />
+          <Bar x1={174 + k * 7} y1={128 - k * 31} x2={181 + k * 7} y2={97 - k * 31} color={PUSH} width={5} />
+          {k > 0 && <Bar x1={146 + k * 7} y1={128 - k * 31} x2={174 + k * 7} y2={128 - k * 31} color={STEEL} width={4} />}
+        </g>
+      ))}
+      <Joint x={146} y={128} anchor />
+      <Joint x={174} y={128} anchor />
       <Label x={160} y={146} size={11} color={PUSH}>
-        haute : plie au joint
+        une échelle : se couche
       </Label>
-      <Bar x1={260} y1={128} x2={260} y2={34} color={STEEL} width={7} />
-      <Bar x1={232} y1={128} x2={260} y2={81} color={OK} width={4} />
-      <Bar x1={288} y1={128} x2={260} y2={81} color={OK} width={4} />
-      <Joint x={260} y={128} anchor />
-      <Joint x={232} y={128} anchor />
-      <Joint x={288} y={128} anchor />
-      <Joint x={260} y={81} />
+      {/* Two ties crossed in every panel: a tower. */}
+      {[0, 1, 2].map((k) => (
+        <g key={k}>
+          <Bar x1={246} y1={128 - k * 31} x2={274} y2={97 - k * 31} color={PULL} width={2.5} />
+          <Bar x1={274} y1={128 - k * 31} x2={246} y2={97 - k * 31} color={PULL} width={2.5} />
+          {k > 0 && <Bar x1={246} y1={128 - k * 31} x2={274} y2={128 - k * 31} color={STEEL} width={4} />}
+        </g>
+      ))}
+      <Bar x1={246} y1={128} x2={246} y2={34} color={STEEL} width={6} />
+      <Bar x1={274} y1={128} x2={274} y2={34} color={STEEL} width={6} />
+      <Joint x={246} y={128} anchor />
+      <Joint x={274} y={128} anchor />
       <Label x={260} y={146} size={11} color="#1f8a4c">
-        contreventée
+        en croix : tient
       </Label>
     </Frame>
   ),

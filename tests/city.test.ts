@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { LESSONS } from '../src/data/lessons';
 import { LEVELS } from '../src/data/levels';
 import type { LevelDef } from '../src/data/level-types';
 import { viaductBridge, type ViaductPlan } from '../src/data/levels-city';
 import { Blueprint, designCost, memberLength } from '../src/sim/design';
+import { compressionCapacity, MATERIALS } from '../src/sim/materials';
 import { runDesign } from '../src/sim/run';
 import type { Design, DesignMember } from '../src/sim/types';
 import { vehicleMass } from '../src/sim/vehicles';
@@ -114,8 +116,7 @@ describe('the viaduct: tall piers', () => {
     expect(site.axis).toBe(L / 2);
     expect(site.materials).toEqual(['road', 'steel', 'cable', 'girder']);
     // The valley is thirty metres deep under the middle of the bridge.
-    const floor = Math.min(...site.terrain[2].filter((p) => p.y > -40).map((p) => p.y));
-    expect(floor).toBe(-30);
+    expect(Math.max(...site.terrain[2].map((p) => p.y))).toBe(-30);
     const world = new World(site, site.solution);
     expect(world.vehicles.map((v) => v.spec.id)).toEqual(['bus', 'truck']);
   });
@@ -161,6 +162,17 @@ describe('the viaduct: tall piers', () => {
     expect(used).toBeLessThanOrEqual(ration);
     // Three columns of girder would take fifty-six metres more.
     expect(used + 16 + 24 + 16).toBeGreaterThan(ration + 40);
+  });
+
+  it('is what its page of the notebook says of a steel bar: 400 kN up to 3 m, 225 at 4 m, 144 at 5 m', () => {
+    const steel = MATERIALS.steel;
+    expect(compressionCapacity(steel, 2)).toBe(400e3);
+    expect(compressionCapacity(steel, 3)).toBeCloseTo(400e3, 0);
+    expect(compressionCapacity(steel, 4)).toBeCloseTo(225e3, 0);
+    expect(compressionCapacity(steel, 5)).toBeCloseTo(144e3, 0);
+    expect(Math.floor(steel.maxLength)).toBe(5);
+    const page = LESSONS.find((l) => l.id === site.lesson)!;
+    expect(page.body.join(' ')).toContain('400 kN, jusqu’à 3 m ; à 4 m il lui en reste 225, et à 5 m, sa longueur maximale, 144');
   });
 
   it('folds like a chain when a pier is a single file of bars: before the bus is even on the bridge', () => {

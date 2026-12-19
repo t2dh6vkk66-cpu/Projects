@@ -263,10 +263,10 @@ export const LESSONS: Lesson[] = [
     summary: 'Plus un appui est haut, plus il faut le tenir.',
     body: [
       'Une pile porte le pont en compression, comme une colonne. Courte, il faudrait une charge énorme pour l’écraser. Haute et mince, elle plie bien avant : c’est le flambement, et sa résistance chute comme le carré de sa hauteur. Deux fois plus haute, quatre fois moins forte.',
-      'Dans le jeu, une barre d’acier garde toute sa force jusqu’à 3 m ; à 5 m, sa longueur maximale, il ne lui en reste guère plus du tiers. Et deux barres bout à bout ne font pas une pile : le joint entre elles est une articulation, qui plie au premier effort si rien ne le tient de côté.',
-      'Les bâtisseurs de viaducs ont deux recettes. Raccourcir la pile, en faisant descendre la poutre à sa rencontre. Ou la tenir à mi-hauteur par des triangles, qui la coupent en tronçons courts : c’est le contreventement.',
+      'Dans le jeu, une barre d’acier garde toute sa force, 400 kN, jusqu’à 3 m ; à 4 m il lui en reste 225, et à 5 m, sa longueur maximale, 144 : guère plus du tiers. Et des barres bout à bout ne font pas une pile : chaque joint entre elles est une articulation, qui plie au premier effort si rien ne le tient de côté.',
+      'Une pile de viaduc est donc une tour en treillis. Deux jambes, en barres courtes. Une traverse à chaque joint, qui les tient écartées. Et dans chaque panneau deux tirants en croix, qui empêchent l’échelle de se coucher : de quelque côté qu’elle penche, l’un des deux se tend. Les jambes portent ; traverses et tirants tiennent les joints à leur place. C’est le contreventement.',
     ],
-    takeaway: 'Une pile haute se raccourcit ou se contrevente. Un joint comprimé que rien ne tient de côté est un genou qui plie.',
+    takeaway: 'Une pile haute est une tour : deux jambes en barres courtes, une traverse à chaque joint, deux tirants croisés dans chaque panneau. Un joint comprimé que rien ne tient de côté est un genou qui plie.',
     didYouKnow: 'Les plus hautes piles du viaduc de Garabit, achevé par Gustave Eiffel en 1884, montent à 80 m. Ce sont des tours de fer en treillis, contreventées tous les dix mètres : pas une de leurs barres n’est longue.',
   },
   {
