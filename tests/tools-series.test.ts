@@ -835,14 +835,46 @@ describe('the reference bridges', () => {
     expectSame(editor.members, site.solution.members.filter((m) => Math.min(m.x1, m.x2) >= 30 && Math.max(m.x1, m.x2) <= 54));
   });
 
-  it('the two storeys: two decks, a truss and a row of posts, four strokes in all', () => {
+  it('the two storeys: the posts in one stroke, each half-span of cables from the one that is shown, eighteen strokes with the mirror', () => {
     const site = level('deux-etages');
+    const axis = site.axis!;
     const editor = new EditorModel(site);
-    editor.commit([editor.plan('road', 0, 0, 36, 0)]);
-    editor.commit([editor.plan('road', 0, 5, 36, 5)]);
-    draw(editor, 'steel', [0, -2], [[36, -2]]);
-    draw(editor, 'steel', [0, 0], [[36, 0]]);
+    let strokes = 0;
+    /** An ordinary stroke, and its image in the mirror where it has one. */
+    const line = (mat: MaterialId, from: At, to: At) => {
+      strokes++;
+      const plan = editor.plan(mat, from[0], from[1], to[0], to[1]);
+      expect(plan.ok, `${mat} from ${from} to ${to}: ${plan.issue}`).toBe(true);
+      const image = editor.plan(mat, 2 * axis - from[0], from[1], 2 * axis - plan.x2, plan.y2, plan.parts);
+      editor.commit(image.ok ? [plan, image] : [plan]);
+    };
+    const series = (mat: MaterialId, from: At, path: At[]) => {
+      strokes++;
+      return draw(editor, mat, from, path, EVERY_SERIES, axis);
+    };
+    line('road', [0, 0], [96, 0]);
+    line('road', [0, 5], [96, 5]);
+    // A post under every joint of the track: one stroke along the road as far as the middle, and the mirror lays the rest.
+    expect(series('steel', [2, 0], [[10, 0], [30, 0], [48, 0]]).count).toBe(24);
+    // The struts that hold the posts on the edges of the piers: the posts are cut where they are held.
+    line('steel', [24, 0], [22, 3]);
+    line('steel', [24, 0], [26, 3]);
+    line('steel', [48, 0], [46, 3]);
+    // In each half of a span: the two cables that reach the support, then the second repeated along the road
+    // as far as two metres beyond the middle.
+    for (const [support, dir, far] of [
+      [0, 1, 12],
+      [22, -1, 10],
+      [26, 1, 38],
+      [46, -1, 34],
+    ]) {
+      line('cable', [support + dir * 2, 0], [support, 5]);
+      line('cable', [support + dir * 4, 0], [support, 5]);
+      expect(series('cable', [support + dir * 4, 0], [[support + dir * 8, 0], [far, 0]]).count).toBe(4);
+    }
+    expect(strokes).toBe(18);
     expectSame(editor.members, site.solution.members);
     expect(editor.cost).toBeLessThanOrEqual(site.budget);
   });
+
 });
