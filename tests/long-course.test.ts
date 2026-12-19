@@ -12,8 +12,9 @@ import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
 import { GRAVITY, World, courseHeight } from '../src/sim/world';
 
 // Courses of a hundred metres, simulated from end to end several times in a test, and more of them with each world
-// that is rebuilt: twenty seconds of computing, minutes on a busy machine.
-vi.setConfig({ testTimeout: 240000 });
+// that is rebuilt: twenty seconds of computing, minutes on a busy machine. The viaducts of stone, of several hundred
+// blocks each, add fourteen seconds to a test that drives every course: it took five minutes and a half at a load of 30.
+vi.setConfig({ testTimeout: 600000 });
 
 const ridge = LEVELS.find((l) => l.id === 'la-route-des-cretes')!;
 /** Levels whose road climbs and comes down over several gaps. */
