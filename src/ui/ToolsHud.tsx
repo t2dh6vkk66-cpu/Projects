@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import type { LevelDef } from '../data/level-types';
 import type { Game } from '../game/game';
 import type { Aids } from '../game/tools-touch';
@@ -60,27 +60,32 @@ export function SeriesTool({ game, level }: { game: Game; level: LevelDef }) {
 
 /**
  * What the player is laying by hand between the deck and what runs over or under it: how many
- * pieces straight up from a joint of the deck, and how many cables that lean the same way from
- * one. The second of either says the player is about to repeat himself.
+ * pieces straight up or down from a joint of the deck to a joint of something else, and how many
+ * cables that lean the same way from one. The second of either says the player is about to
+ * repeat himself, and the tool could do it.
  */
 function byHand(game: Game): { upright: number; leaning: number } {
-  const members = game.editor.members;
+  const editor = game.editor;
   const deck = new Set<string>();
-  for (const m of members) {
+  for (const m of [...(game.level.preset ?? []), ...editor.members]) {
     if (!MATERIALS[m.mat].deck) continue;
     deck.add(m.x1 + ',' + m.y1);
     deck.add(m.x2 + ',' + m.y2);
   }
   let upright = 0;
   const leans = new Map<number, number>();
-  for (const m of members) {
+  for (const m of editor.members) {
     if (MATERIALS[m.mat].deck) continue;
     const from1 = deck.has(m.x1 + ',' + m.y1);
     const from2 = deck.has(m.x2 + ',' + m.y2);
-    if (from1 === from2) continue;
+    if (!from1 && !from2) continue;
+    const far = from1 ? { x: m.x2, y: m.y2 } : { x: m.x1, y: m.y1 };
+    // The far end is a joint of something: an anchor, or where other pieces meet. A post that stands on nothing is no row in the making.
+    if (!editor.isAnchor(far.x, far.y) && editor.membersAt(far.x, far.y).length < 2) continue;
     const dx = from1 ? m.x2 - m.x1 : m.x1 - m.x2;
+    // Straight up, between a deck and anything; leaning, a cable from the deck to something that is not a deck.
     if (dx === 0) upright++;
-    else if (MATERIALS[m.mat].tensionOnly) leans.set(dx, (leans.get(dx) ?? 0) + 1);
+    else if (from1 !== from2 && MATERIALS[m.mat].tensionOnly) leans.set(dx, (leans.get(dx) ?? 0) + 1);
   }
   return { upright, leaning: Math.max(0, ...leans.values()) };
 }
@@ -115,13 +120,14 @@ export function SeriesGuide({ game, level }: { game: Game; level: LevelDef }) {
 
   // A second piece laid by hand straight up from the deck, or a second cable that leans like the first: it could have been one stroke.
   const cost = game.cost.value;
+  const before = useRef({ upright: 0, leaning: 0 });
   useEffect(() => {
     if (!aids.posts) return;
-    const tips = settings.value.tips;
-    if (tips.includes('serie-posts') && tips.includes('serie-ties')) return;
-    const laid = byHand(game);
-    if (laid.leaning >= 2 && firstTime('serie-ties')) game.say(TIPS.ties);
-    else if (laid.upright >= 2 && !game.aids.series.value && firstTime('serie-posts')) game.say(TIPS.posts);
+    const was = before.current;
+    const laid = (before.current = byHand(game));
+    // One more than there was: laid by hand. A row of them is the tool's own doing, and needs no telling.
+    if (was.leaning === 1 && laid.leaning === 2 && firstTime('serie-ties')) game.say(TIPS.ties);
+    else if (was.upright === 1 && laid.upright === 2 && !game.aids.series.value && firstTime('serie-posts')) game.say(TIPS.posts);
   }, [game, cost]);
 
   if (!game.aids.guide.value) return null;

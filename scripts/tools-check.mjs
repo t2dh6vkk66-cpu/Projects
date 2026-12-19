@@ -544,8 +544,15 @@ const scenarios = {
     same('the whole net: 48 cables', (await count(t)).cable, 48);
     same('four gestures in all', await t.game((g) => g.editor.undoStack.length), 4);
     same('the bridge is the reference bridge, piece for piece', await isReference(t), { missing: 0, extra: 0, floats: true });
+    same('nothing was said: the net was the tool’s doing', await t.page.locator('.toast').count(), 0);
+    // By hand instead: the second cable that leans like the first brings a line about the tool.
+    await t.press('.tools .tool[aria-label="Annuler"]');
     await mirror(t, false);
     await series(t, false);
+    await t.stroke([[10, 0], [7.4, 1.4], await at(4)]);
+    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    same('a second leaning cable by hand: a line says how the tool repeats it', await t.page.locator('.toast').innerText(), 'Avec Série\u00a0: pars du joint d’où part ton premier câble et glisse le long du tablier. Les autres joints s’accrochent de la même façon.');
+    await t.shot(`${shots}/arch-5-second-cable-by-hand.png`);
   },
 
   /**
@@ -598,6 +605,28 @@ const scenarios = {
     await t.shot(`${shots}/rationed-4-steel-where-it-fits.png`);
     await mirror(t, false);
     await series(t, false);
+  },
+
+  /** The second post laid by hand between the two decks: a line says the tool would have laid them all. */
+  async hint(t) {
+    await t.go('#/jouer/deux-etages');
+    await t.stroke([[0, 0], [18, 0], [36, 0]]);
+    await t.stroke([[0, 5], [18, 5], [36, 5]]);
+    await pick(t, 3);
+    await t.stroke([[2, 0], [2, 2.5], [2, 5]]);
+    await t.page.waitForTimeout(400);
+    same('one post by hand: nothing is said', await t.page.locator('.toast').count(), 0);
+    await t.stroke([[4, 0], [4, 2.5], [4, 5]]);
+    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    same('a second one: a line says there is a quicker way', await t.page.locator('.toast').innerText(), 'Avec Série, glisse le long du tablier\u00a0: toutes ces pièces droites se posent d’un seul trait.');
+    await t.shot(`${shots}/hint-1-second-post-by-hand.png`);
+    // The line is said once: the rest of the row, laid by the tool, brings nothing more.
+    await t.page.waitForSelector('.toast', { state: 'detached', timeout: 5000 });
+    await series(t, true);
+    await t.stroke([[4, 0], [20, 0.1], [34, 0]]);
+    same('the tool lays the other fifteen', (await count(t)).steel, 17);
+    await t.page.waitForTimeout(500);
+    same('and says nothing of it', await t.page.locator('.toast').count(), 0);
   },
 
   /** The tool arrives with the second world: a line says so, the button asks to be tried, and its sheet opens the first time. Not in the valley. */
@@ -681,6 +710,8 @@ const STORES = {
   eraser: storage({ sandbox: RAVINE }),
   fan: storage({ sandbox: CANYON }),
   floats: storage({ sandbox: RIVER }),
+  hint: storage({ tips: ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-floats'] }),
+  arch: storage({ tips: ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-floats', 'serie-posts'] }),
   arrival: progress(VALLEY),
   gating: progress(VALLEY, { sandbox: CANYON }),
   learned: progress([...VALLEY, 'les-falaises'], { sandbox: CANYON, tips: ['probe', 'rotate', 'serie'] }),
