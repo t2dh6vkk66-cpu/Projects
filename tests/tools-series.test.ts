@@ -407,6 +407,20 @@ describe('a fan in one stroke', () => {
     expect(more.parts.map((p) => p.x2)).toEqual([8, 10]);
   });
 
+  it('lays stays longer than one cable as a stroke of the finger would: cut in equal lengths, their joints off the grid', () => {
+    // A ring far back from a deck that climbs: its stays are some thirty metres long, and end on joints that are off the grid.
+    const level: LevelDef = { ...slope, id: 'far', anchors: points([0, 0], [16, 4], [-27, 9]), view: viewBox(-30, 24, -10, 12) };
+    const editor = deck(level, 0, 0, 16, 4);
+    const byHand = editor.plan('cable', -27, 9, 2, 0.5);
+    expect([byHand.ok, byHand.parts.length]).toEqual([true, 3]);
+    // Cut in three, its joints are on the line to the millimetre only: it is no less a straight stay.
+    expect(Number.isInteger(byHand.parts[0].x2 * 2)).toBe(false);
+    const plan = draw(editor, 'cable', [-27, 9], [[2, 0.5], [6, 1.5]]);
+    expect(plan.series).toBe('fan');
+    expect(plan.count).toBe(3);
+    expect(plan.parts.length).toBe(9);
+  });
+
   it('is not offered before its lesson: the stroke is an ordinary one', () => {
     const editor = mast();
     expect(stroke(editor, 'cable', [10, 6], [[6, 0], [0, 0]], { truss: true, posts: true, fan: false }).plan).toBeNull();

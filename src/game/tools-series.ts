@@ -497,12 +497,16 @@ function priceOf(editor: EditorModel, parts: DesignMember[]): { cost: number; le
   return { cost, length };
 }
 
-/** Do the pieces the editor lays for a stroke lie along the straight line from one end of the stroke to the other? */
+/**
+ * Do the pieces the editor lays for a stroke lie along the straight line from one end of the
+ * stroke to the other? To two millimetres: a long cable cut off the grid has its joints on the
+ * line to the millimetre, no closer; what a material bends is off it by decimetres.
+ */
 function straight(parts: DesignMember[], [x1, y1, x2, y2]: Line): boolean {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const off = (x: number, y: number): number => Math.abs((x - x1) * dy - (y - y1) * dx) / Math.hypot(dx, dy);
-  return parts.every((p) => off(p.x1, p.y1) < 1e-6 && off(p.x2, p.y2) < 1e-6);
+  return parts.every((p) => off(p.x1, p.y1) < 2e-3 && off(p.x2, p.y2) < 2e-3);
 }
 
 /**
