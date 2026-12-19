@@ -111,7 +111,11 @@ async function stroke(finger, label, n) {
   const room = [box.right - box.left - 40, box.bottom - box.top - 40];
   const wide = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
   const whole = Math.min(room[0] / Math.max(wide[0], 1e-6), room[1] / Math.max(wide[1], 1e-6));
-  const wanted = Math.min(WORK[device], whole >= FAR ? whole : Math.max(FAR, room[1] / Math.max(wide[1], 1e-6)));
+  // A player does not touch the zoom for a stroke that fits as the view stands, unless it is a short one that asks to be seen close.
+  const short = Math.hypot(wide[0], wide[1]) < 5;
+  const stays = whole >= s.scale && s.scale >= FAR && !(short && s.scale < 0.8 * WORK[device]);
+  // And going out, goes a little further than this stroke needs: the next one is seldom shorter.
+  const wanted = stays ? s.scale : Math.min(WORK[device], whole >= FAR ? Math.max(FAR, 0.88 * whole) : Math.max(FAR, room[1] / Math.max(wide[1], 1e-6)));
   await zoom(wanted);
   s = await state();
   box = ease(s.insets);
