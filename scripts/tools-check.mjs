@@ -207,7 +207,8 @@ const scenarios = {
     const [, y0] = await t.at(0, 0);
     await t.down(...(await t.at(0, 0)));
     await t.move(edge, y0 + 4);
-    await t.page.waitForTimeout(500);
+    // The picture is taken while the view is on its way: on a phone the far quay is under the finger in half a second.
+    for (let i = 0; i < 25 && (await view(t)).cx - before.cx < 1.5; i++) await t.page.waitForTimeout(20);
     await t.shot(`${shots}/long-1-finger-at-the-edge-the-view-follows.png`);
     // The finger rests at the edge until the anchor of the far quay comes into view, then goes to it.
     await reachAfterScroll(t, 36, 0, edge);
