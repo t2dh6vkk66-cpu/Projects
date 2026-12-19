@@ -159,7 +159,7 @@ function tirCroise(): LevelDef {
     bounds,
     view: viewBox(-11, 39, -6, 13),
     axis: 14,
-    water: { level: -5, waveAmp: 0.06, waveLength: 10, wavePeriod: 3.6 },
+    water: { level: -4.5, waveAmp: 0.06, waveLength: 10, wavePeriod: 3.6 },
     materials: ['road', 'wood', 'steel', 'cable'],
     budget: 19000,
     expertBudget: 14800,
