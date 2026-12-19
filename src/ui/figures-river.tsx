@@ -101,6 +101,56 @@ export const RIVER_FIGURES: Record<string, Figure> = {
 
 /** The figures of the pages the summits add. */
 export const PEAKS_FIGURES: Record<string, Figure> = {
+  lentille: () => {
+    // A lens on two piers: the arch pushes their heads apart, the chain pulls them together, and the piers only carry.
+    const [left, right, road] = [78, 242, 84];
+    const mid = (left + right) / 2;
+    const [crown, belly] = [34, 116];
+    const at = (u: number, peak: number) => ({ x: left + (right - left) * u, y: road + (peak - road) * 4 * u * (1 - u) });
+    const curve = (peak: number) => `M${left} ${road}Q${mid} ${2 * peak - road} ${right} ${road}`;
+    return (
+      <Frame>
+        {[left, right].map((x) => (
+          <g key={x}>
+            <path d={`M${x - 12} 150L${x - 4} 138L${x + 4} 138L${x + 12} 150z`} fill={GROUND} />
+            <Bar x1={x} y1={road} x2={x} y2={138} color={STEEL} width={5} />
+          </g>
+        ))}
+        {[0.2, 0.35, 0.65, 0.8].map((u) => (
+          <g key={u}>
+            <line x1={at(u, crown).x} y1={at(u, crown).y} x2={at(u, crown).x} y2={road} stroke={INK} stroke-width="1.5" opacity="0.6" />
+            <line x1={at(u, belly).x} y1={road} x2={at(u, belly).x} y2={at(u, belly).y} stroke={STEEL} stroke-width="3" />
+          </g>
+        ))}
+        <path d={curve(crown)} fill="none" stroke={PUSH} stroke-width="5" stroke-linecap="round" />
+        <path d={curve(belly)} fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
+        <path d={`M28 ${road}H292`} fill="none" stroke="#3b4252" stroke-width="6" stroke-linecap="round" />
+        {/* On each head, the push of the arch and the pull of the chain, one above the other. */}
+        <Arrow x1={left - 5} y1={road - 13} x2={left - 32} y2={road - 13} color={PUSH} width={3} />
+        <Arrow x1={left - 32} y1={road + 13} x2={left - 5} y2={road + 13} color={PULL} width={3} />
+        <Arrow x1={right + 5} y1={road - 13} x2={right + 32} y2={road - 13} color={PUSH} width={3} />
+        <Arrow x1={right + 32} y1={road + 13} x2={right + 5} y2={road + 13} color={PULL} width={3} />
+        {/* The thickness of the lens, at mid-span. */}
+        <line x1={mid} y1={crown + 4} x2={mid} y2={belly - 3} stroke={INK} stroke-width="2" stroke-dasharray="3 3" />
+        <text x={mid + 12} y={(crown + road) / 2 + 2} fill={INK} font-size="9" font-weight="700" text-anchor="middle" transform={`rotate(-90 ${mid + 12} ${(crown + road) / 2 + 2})`}>
+          épaisseur
+        </text>
+        <Joint x={left} y={road} />
+        <Joint x={right} y={road} />
+        <Label x={mid} y={crown - 10} size={11} color={PUSH}>
+          l’arc pousse
+        </Label>
+        <Label x={mid} y={belly + 18} size={11} color={PULL}>
+          la chaîne tire
+        </Label>
+        <Label x={left} y={16} size={11} color={OK}>
+          pile : elle porte
+        </Label>
+        <Arrow x1={left} y1={22} x2={left} y2={road - 26} color={OK} width={3} />
+        <Arrow x1={right} y1={22} x2={right} y2={road - 26} color={OK} width={3} />
+      </Frame>
+    );
+  },
   portance: () => {
     // Two ramps over a crest, the wind from the left: the one that faces it is pressed, the other one is lifted.
     const crest = { x: 160, y: 66 };

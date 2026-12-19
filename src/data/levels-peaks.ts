@@ -649,7 +649,7 @@ function laRouteDesCretes(): LevelDef {
     name: 'La route des crêtes',
     concept: 'L’arc et la chaîne',
     brief:
-      'La route des crêtes saute d’une crête à l’autre : une rampe, soixante-douze mètres de vide, une autre rampe. Pour tout appui, deux piles d’acier dressées sur des aiguilles de roche : hautes et fines, elles portent, mais ne retiennent rien. Qu’on pousse ou qu’on tire sur leur tête, elles basculent. Le chantier a reçu de la poutre, de quoi cintrer un arc très plat, et du câble porteur. L’arc, tu le sais, pousse sur ses pieds. Le câble tire sur les siens. Un autocar de 12,5 tonnes monte vers le refuge.',
+      'La route des crêtes saute d’une crête à l’autre : une rampe, soixante-douze mètres de vide, une autre rampe. Pour tout appui, deux piles d’acier dressées sur des aiguilles de roche : hautes et fines, elles portent, mais ne retiennent rien. Qu’on pousse ou qu’on tire sur leur tête, elles basculent. Le chantier a reçu de la poutre, de quoi cintrer un arc très plat, et du câble porteur. L’arc, tu le sais, pousse sur ses pieds. Le câble tire sur les siens. L’autobus du refuge, près de treize tonnes, attend au pied de la rampe.',
     terrain: [
       ground(
         [left, -climb],
@@ -703,13 +703,13 @@ function laRouteDesCretes(): LevelDef {
     expertBudget: 307500,
     hints: [
       'Trace la route : une rampe, la travée entre les deux piles, l’autre rampe, et un treillis d’acier sous chaque rampe. Puis essaie l’arc du canyon : la poutre, de la tête d’une pile jusqu’à 7 m au-dessus du milieu de la travée, et des suspentes. Teste. Essaie ensuite le câble porteur seul : de la tête d’une pile jusqu’à 5 m sous le milieu, avec des poteaux d’acier entre ses joints et la route. Regarde chaque fois où vont les têtes des piles.',
-      'L’arc pousse ses pieds vers l’extérieur : les piles s’écartent, et il s’affaisse. Le câble tire les siens vers l’intérieur : les piles se rapprochent. Mets les deux sur les mêmes têtes de piles : la poussée de l’un rencontre la traction de l’autre, et les piles n’ont plus qu’à porter. Il reste le poids qui se promène : sous l’autocar, l’arc plie. Comme au pont suspendu, il faut à la route un treillis de rigidité, d’une pile à l’autre, et il le faut haut.',
+      'L’arc pousse ses pieds vers l’extérieur : les piles s’écartent, et il s’affaisse. Le câble tire les siens vers l’intérieur : les piles se rapprochent. Mets les deux sur les mêmes têtes de piles : la poussée de l’un rencontre la traction de l’autre, et les piles n’ont plus qu’à porter. Il reste le poids qui se promène : sous l’autobus, l’arc plie. Comme au pont suspendu, il faut à la route un treillis de rigidité, d’une pile à l’autre, et il le faut haut.',
       'L’arc : de chaque tête de pile jusqu’à 7 m au-dessus du milieu de la travée ; sous chacun de ses joints, une suspente de câble jusqu’au tablier. La chaîne : le câble porteur, de chaque tête de pile jusqu’à 5 m sous le milieu ; sur chacun de ses joints, un poteau d’acier jusqu’au tablier. Au-dessus du tablier, d’une pile à l’autre, un treillis d’acier haut de 4 m. Sous chaque rampe, un treillis d’acier de 2 m. Pour l’étoile d’économie : le treillis tient maintenant chaque joint du tablier. Faut-il encore une suspente à chacun ?',
     ],
     solution: ridgeBridge(),
     failTips: {
       bending:
-        'Si le tablier a plié près d’une pile, dès le départ : les têtes des piles ont bougé. Un arc seul les écarte. Un câble tendu tout droit d’une tête à l’autre le retient mal : il s’allonge, et l’arc s’aplatit. Fais pendre le câble sous la route, et pose la route dessus par des poteaux : il porte alors sa part, et tire autant que l’arc pousse. Si c’est l’arc ou le tablier qui a plié sous l’autocar : il manque un treillis de rigidité, d’une pile à l’autre, haut de 4 m.',
+        'Si le tablier a plié près d’une pile, dès le départ : les têtes des piles ont bougé. Un arc seul les écarte. Un câble tendu tout droit d’une tête à l’autre le retient mal : il s’allonge, et l’arc s’aplatit. Fais pendre le câble sous la route, et pose la route dessus par des poteaux : il porte alors sa part, et tire autant que l’arc pousse. Si c’est l’arc ou le tablier qui a plié sous l’autobus : il manque un treillis de rigidité, d’une pile à l’autre, haut de 4 m.',
       tension:
         'Le tablier a été déchiré : les têtes des piles se sont écartées, ou rapprochées. Un arc seul les pousse vers l’extérieur ; un câble seul les tire vers l’intérieur, et ce sont les rampes qui s’étirent. L’arc et le câble ensemble, sur les mêmes têtes, s’équilibrent : encore faut-il que chacun porte, l’arc par ses suspentes, le câble par ses poteaux.',
       compression:

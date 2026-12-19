@@ -44,6 +44,22 @@ export const PEAKS_LESSONS: Lesson[] = [
   },
 ];
 
+/** The page of the ridge road; it comes after the page on shear. */
+export const RIDGE_LESSONS: Lesson[] = [
+  {
+    id: 'lentille',
+    title: 'L’arc et la chaîne',
+    summary: 'L’un pousse, l’autre tire : ensemble, ils ne demandent rien à leurs appuis.',
+    body: [
+      'Un arc pousse ses pieds vers l’extérieur. Un câble qui pend tire les siens vers l’intérieur. C’est le même effort, dans un sens ou dans l’autre, et il est d’autant plus fort que la portée est longue et la courbe plate. Sur le rocher, peu importe : la roche encaisse. Sur de hautes piles, tout change : une pile sait porter, pas retenir. Poussée ou tirée par la tête, elle bascule.',
+      'Alors on marie les deux. Un arc au-dessus de la route, une chaîne en dessous, accrochés aux mêmes têtes de piles : la poussée de l’un rencontre la traction de l’autre, et elles s’annulent. Encore faut-il que chacun porte sa part de la route, l’arc par des suspentes, la chaîne par des poteaux : une chaîne qui ne porte rien ne tire pas. De loin, l’ensemble dessine une lentille.',
+      'Ce qui fait la force d’une lentille, c’est son épaisseur : la distance, au milieu, entre l’arc et la chaîne. Plus elle est épaisse, moins l’un et l’autre forcent. Un câble tendu tout droit d’un pied de l’arc à l’autre le retient aussi ; les ingénieurs l’appellent un tirant. Mais il ne porte rien : il ne reste que la flèche de l’arc, tout force davantage, et le tirant, en s’allongeant, laisse l’arc s’aplatir.',
+    ],
+    takeaway: 'Un arc pousse, une chaîne tire : accrochés aux mêmes appuis, ils s’équilibrent, et les piles n’ont plus qu’à porter. C’est l’épaisseur de la lentille qui fait sa force.',
+    didYouKnow: 'À Saltash, en Angleterre, le pont Royal Albert d’Isambard Brunel porte des trains depuis 1859 sur deux travées de 139 m. En haut, un gros tube de fer cintré en arc ; en bas, des chaînes ; dessous, le tablier, suspendu aux deux. Ses hautes piles ne reçoivent que du poids.',
+  },
+];
+
 /** The page the canal adds; it comes after the page on slopes. */
 export const CANAL_LESSONS: Lesson[] = [
   {

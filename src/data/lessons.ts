@@ -1,5 +1,5 @@
 import { CANYON_LESSONS } from './lessons-canyon';
-import { CANAL_LESSONS, PEAKS_LESSONS, RIVER_LESSONS } from './lessons-river';
+import { CANAL_LESSONS, PEAKS_LESSONS, RIDGE_LESSONS, RIVER_LESSONS } from './lessons-river';
 import { PORT_LESSONS } from './lessons-port';
 import { SPEED_LESSONS } from './lessons-speed';
 
@@ -238,6 +238,7 @@ export const LESSONS: Lesson[] = [
     takeaway: 'Près des appuis, ce sont les diagonales qui forcent ; au milieu, les membrures. Mets la matière où est l’effort.',
     didYouKnow: 'Dans une poutre en béton armé, des cadres d’acier appelés étriers reprennent l’effort tranchant. Sur un chantier, on les voit serrés près des appuis et plus espacés au milieu de la poutre.',
   },
+  ...RIDGE_LESSONS,
   {
     id: 'profil',
     title: 'Creux et bosses',
@@ -245,7 +246,7 @@ export const LESSONS: Lesson[] = [
     body: [
       'Un véhicule qui roule droit devant lui pèse son poids, ni plus ni moins. Mais au pied d’une rampe, la route se redresse sous ses roues : pour lui faire changer de direction, elle doit le pousser plus fort. Pendant un instant, il pèse plus lourd. Dans le jeu, un camion qui arrive à 20 km/h au pied d’une pente à 25 % pèse une fois et demie son poids.',
       'Au sommet d’une bosse, c’est l’inverse : la route se dérobe, et le véhicule s’allège. Le même camion, en passant une crête, ne pèse plus que la moitié de son poids. Un peu plus vite, et il décolle : c’est le tremplin du niveau « Le saut ».',
-      'L’effet grandit avec la vitesse, et avec la brutalité du changement de pente. Les ingénieurs des routes arrondissent donc les creux et les bosses, et évitent de placer un pont juste là où le profil se casse. Sur la route des crêtes, chaque cassure tombe sur le rocher : c’est lui qui encaisse, pas tes ponts.',
+      'L’effet grandit avec la vitesse, et avec la brutalité du changement de pente. Les ingénieurs des routes arrondissent donc les creux et les bosses, et évitent de placer un pont juste là où le profil se casse. Sur la route des crêtes, chaque cassure tombe sur un appui, le rocher d’une rive ou la tête d’une pile : jamais au milieu d’une travée.',
     ],
     takeaway: 'Au creux, un véhicule pèse plus lourd ; à la bosse, plus léger. Plus il va vite et plus la cassure est vive, plus l’écart est grand.',
     didYouKnow: 'Sur une pente régulière, un véhicule pèse un peu moins qu’à plat : la route ne porte que la part de son poids qui appuie sur elle. À 25 %, il en reste 97 %.',
