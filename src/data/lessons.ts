@@ -184,9 +184,9 @@ export const LESSONS: Lesson[] = [
     summary: 'Deux charges, deux fois l’effort : le pire moment.',
     body: [
       'Un pont ne porte presque jamais une seule charge. Quand deux véhicules s’y trouvent ensemble, chaque barre subit la somme de ce que chacun lui demanderait seul. Les ingénieurs appellent cela le principe de superposition.',
-      'Les efforts s’ajoutent avec leur sens. Quand deux camions se croisent au milieu, la membrure est tirée deux fois plus fort… mais les diagonales du milieu, elles, se reposent : ce que l’un leur demande, l’autre le défait.',
-      'Tout dépend donc de l’endroit où sont les charges. Pour la membrure d’une poutre posée sur deux appuis, le pire moment est celui où tout le monde est au milieu. Pour les diagonales proches d’une rive, c’est l’instant où les poids lourds pèsent ensemble sur le pont.',
-      'Un pont à double sens se calcule pour l’instant où deux camions s’y croisent, même si cela n’arrive qu’une fois par jour. Dans la vue Charge, la jauge garde la trace de ce pire moment : le trait qui reste là où elle est montée le plus haut.',
+      'Les efforts s’ajoutent avec leur sens. Quand deux camions se croisent au milieu d’une travée, ses membrures travaillent près de deux fois plus fort… mais les diagonales du milieu, elles, se reposent : ce que l’un leur demande, l’autre le défait.',
+      'Tout dépend donc de l’endroit où sont les charges. Pour les membrures d’une poutre posée sur deux appuis, le pire moment est celui où tout le monde est au milieu. Pour les diagonales proches d’un appui, c’est l’instant où les poids lourds pèsent ensemble sur la travée.',
+      'Un vrai pont à double sens se calcule pour le jour où deux camions se croisent là où il est le plus fragile, même si cela n’arrive qu’une fois par an. Ici, tu sais où ils se croiseront : c’est cette travée-là, et elle seule, que ton budget permet de renforcer. Dans la vue Charge, la jauge garde la trace de ce pire moment : le trait qui reste là où elle est montée le plus haut.',
     ],
     takeaway: 'Un pont se calcule pour son pire moment, pas pour son quotidien. Cherche où et quand les charges s’ajoutent.',
     didYouKnow: 'Avant son ouverture, en 2004, le viaduc de Millau a été éprouvé pour de bon : 28 camions chargés, 960 tonnes en tout, se sont arrêtés là où ils le faisaient plier le plus, pendant que des géomètres mesuraient sa flèche.',

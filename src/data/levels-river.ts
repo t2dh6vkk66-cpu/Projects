@@ -112,42 +112,75 @@ function leChenal(): LevelDef {
   };
 }
 
+/**
+ * The road of the crossing, from bank to bank: a humpback bridge of five spans on four stone
+ * piers. Two ramps climb from each bank, at one in four then one in eight; the span at the
+ * summit, seven metres up, is level. Every other stretch is a gap to bridge; between two gaps,
+ * the top of a pier.
+ */
+export const CROSSING_ROAD: [number, number][] = [
+  [0, 0],
+  [16, 4],
+  [20, 5],
+  [36, 7],
+  [40, 7],
+  [58, 7],
+  [62, 7],
+  [78, 5],
+  [82, 4],
+  [98, 0],
+];
+
+/** A stone pier of the crossing: its top carries the road from one bridge to the next; it widens a little down to the river bed. */
+const crossingPier = (i: number): { x: number; y: number }[] => {
+  const [x1, y1] = CROSSING_ROAD[i];
+  const [x2, y2] = CROSSING_ROAD[i + 1];
+  return points([x1, y1], [x2, y2], [x2 + 0.6, -12], [x1 - 0.6, -12]);
+};
+
 function leCroisement(): LevelDef {
-  const anchors = points([0, 0], [14, 0]);
-  const b = new Blueprint(anchors).road(0, 0, 14, 0);
-  for (let x = 0; x < 14; x += 2) {
-    // Only the V in the middle stays in wood.
-    const mat = x === 6 ? 'wood' : 'steel';
-    b.add(mat, x, 0, x + 1, -2).add(mat, x + 1, -2, x + 2, 0);
-  }
-  b.steel([1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2], [13, -2]);
+  const anchors = points(...CROSSING_ROAD);
+  const b = new Blueprint(anchors);
+  const steel = { web: () => 'steel' as const, chord: 'steel' as const };
+  // Under each ramp, the truss that carries one lorry: two metres deep.
+  for (const i of [0, 2, 6, 8]) deckOnTruss(b, ...CROSSING_ROAD[i], ...CROSSING_ROAD[i + 1], steel);
+  // Under the span where the two lorries meet, the same truss half as deep again.
+  deckOnTruss(b, 40, 7, 58, 7, { ...steel, depth: 3 });
   return {
     id: 'le-croisement',
+    rev: 2,
     world: 3,
     name: 'Le croisement',
     concept: 'Additionner les charges',
     brief:
-      'Ce pont-ci est à double sens. Un camion attend sur chaque rive : ils partiront au même instant et se croiseront au beau milieu du fleuve. Un pont taillé pour un camion n’en porte pas forcément deux : à l’instant du croisement, leurs efforts s’ajoutent, barre par barre.',
-    terrain: [ground([0, 0], [0, -3], [1, -7], [13, -7], [14, -3], [14, 0])],
+      'Un pont en dos d’âne, sur quatre piles de pierre : 98 m d’une rive à l’autre, et sept mètres à monter jusqu’à la travée du sommet. Il est à double sens. Sur chaque rive, un camion et le véhicule qui le suit attendent : ils partiront au même instant, et les deux camions se croiseront au beau milieu du sommet. Un pont taillé pour un camion n’en porte pas forcément deux : à l’instant du croisement, leurs efforts s’ajoutent, barre par barre.',
+    terrain: [ground([0, 0], [0, -3], [1.5, -8], [6, -10.5], [26, -11], [49, -10.4], [72, -11], [92, -10.5], [96.5, -8], [98, -3], [98, 0]), crossingPier(1), crossingPier(3), crossingPier(5), crossingPier(7)],
+    groundStyles: ['earth', 'masonry', 'masonry', 'masonry', 'masonry'],
+    course: [[-120, 0], ...CROSSING_ROAD, [218, 0]],
     anchors,
-    vehicles: [truck(-7, 21), { ...truck(21, -7), dir: -1 }],
+    // Same lorry, same distance to the summit, same start: they meet in the middle of the level span.
+    vehicles: [truck(-7, 108), { ...truck(105, -10.5), dir: -1 }, car(-17, 100), { ...van(115, -2), dir: -1 }],
     // A flag on each bank, just past the bridge. Each lorry waits behind the other one's, far enough
     // for the cloth, which flies away from the bridge, to stay clear of its cab.
-    finish: 15.6,
+    finish: 99.6,
     finishBack: -1.6,
-    bounds,
-    view: viewBox(-11, 25, -5, 5),
-    axis: 7,
-    water: { level: -2.7, waveAmp: 0.05, waveLength: 9, wavePeriod: 3.4 },
+    bounds: { minX: -140, maxX: 240, minY: -50, maxY: 50 },
+    view: viewBox(-12, 110, -11, 14),
+    axis: 49,
+    water: { level: -3, waveAmp: 0.05, waveLength: 9, wavePeriod: 3.4 },
     materials: ['road', 'wood', 'steel'],
-    budget: 15400,
-    expertBudget: 13200,
+    budget: 110000,
+    expertBudget: 90000,
     hints: [
-      'Construis d’abord le pont qui suffirait à un seul camion : des V sous le tablier, une membrure d’acier, de l’acier pour le V de chaque rive, du bois ailleurs. Teste-le, et surveille la jauge à l’instant où les camions se croisent.',
-      'Au croisement, chaque barre porte la somme de ce que chaque camion lui demande. Les diagonales en bois les plus proches des rives flambent les premières : passe-les en acier, en partant des rives, jusqu’à ce que le pont tienne.',
-      'Des V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure d’acier. En acier aussi : les trois V de chaque rive. En bois : le V du milieu. Pour l’étoile d’économie, repère ensuite les barres d’acier qui restent bien vertes…',
+      'Cinq travées, cinq ponts. Construis d’abord partout celui qui suffit à un camion seul : un V d’acier sous chaque tronçon du tablier, pointes à 2 m environ sous la route, et une membrure d’acier de pointe en pointe. Teste, et surveille la jauge : où sont les deux camions quand elle monte le plus haut ?',
+      'Sur les rampes, les camions passent l’un après l’autre. Sur la travée du sommet, ils se croisent : chaque pièce y porte la somme de ce que chacun lui demande, et le tablier, tiré près des piles, cède le premier. Plus un treillis est haut, moins ses membrures forcent : donne plus de hauteur à celui du sommet, et à lui seul.',
+      'Sous les quatre rampes : un V d’acier sous chaque tronçon, pointes à 2 m environ sous la route, reliées par une membrure d’acier qui monte par paliers. Sous la travée du sommet, le même treillis haut de 3 m : pointes à 3 m sous la route, membrure horizontale. Pour l’étoile d’économie, repère ensuite les barres qui restent bien vertes…',
     ],
     solution: b.build(),
+    failTips: {
+      tension:
+        'Si c’est le tablier qui a cédé, regarde où : près d’une pile, sur la travée du sommet. Il sert de membrure haute à ton treillis, et quand deux camions s’y croisent, il est tiré deux fois plus fort que sous un seul. Un treillis plus haut le soulagerait : plus les membrures sont écartées, moins elles forcent.',
+    },
     lesson: 'superposition',
     ...sky.clear(),
     theme: 'river',

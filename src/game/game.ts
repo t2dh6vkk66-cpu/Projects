@@ -16,6 +16,7 @@ import { drawHeadlights, drawFarVehicle, drawVehicle } from './draw-vehicles';
 import { EditorModel, type Plan, type PlanIssue } from './editor';
 import { Effects } from './effects';
 import { governor } from './governor';
+import { meetingFraming } from './meeting';
 import { Scenery } from './scenery';
 import { Siege } from './siege';
 import { THEMES, type LoadView } from './themes';
@@ -162,6 +163,8 @@ export class Game {
   private follow: { home: number; lead: number } | null = null;
   /** A sheet (brief, hints, result) is shown over the picture. */
   private covered = false;
+  /** A long road driven both ways: during a test the view holds both convoys, and draws in on their meeting. */
+  private readonly meeting: boolean;
   /** Set once the camera has left its framing to go with the last vehicle: where to come back to. */
   private chase: { home: number; homeY: number; homeScale: number } | null = null;
   /** The player has moved the view during this test: the camera no longer moves by itself. */
@@ -200,6 +203,7 @@ export class Game {
     sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river' || level.theme === 'castle'), water: !!level.water });
     this.preview = new World(level, { members: [], floats: [] });
     this.siege = level.attacks?.length ? new Siege(level, this.preview.terrain, this.effects) : null;
+    this.meeting = !!level.course && level.vehicles.some((v) => v.dir === -1);
     this.pick.value = level.materials[0];
     this.symmetry.value = false;
 
@@ -341,7 +345,7 @@ export class Game {
       if (v.startTime < this.world!.vehicles[lead].startTime) lead = i;
     });
     const first = this.world.vehicles[lead];
-    if (first && this.camera.sx(first.x) < 40 && first.dir === 1) {
+    if (first && !this.meeting && this.camera.sx(first.x) < 40 && first.dir === 1) {
       // The convoy waits out of the picture: the view goes and fetches it (in a glide, and in height
       // too: see `stepSim`), comes back with it, and is put back where it was when the test stops.
       this.follow = { home: this.camera.cx, lead };
@@ -900,6 +904,16 @@ export class Game {
    */
   private chaseLast(world: World): void {
     const cam = this.camera;
+    // Where vehicles cross both ways, the picture is their meeting: the view draws in on it, then opens again.
+    if (this.meeting) {
+      const to = meetingFraming(cam, this.insets, world.vehicles, this.homeFraming());
+      if (!this.chase) this.chase = { home: cam.cx, homeY: cam.cy, homeScale: cam.scale };
+      // Eased: a fourteenth of the way each frame.
+      cam.scale *= Math.pow(to.scale / cam.scale, 0.07);
+      cam.cx += (to.cx - cam.cx) * 0.07;
+      cam.cy += (to.cy - cam.cy) * 0.07;
+      return;
+    }
     let last: Vehicle | null = null;
     let lead: Vehicle | null = null;
     let highest = -Infinity;

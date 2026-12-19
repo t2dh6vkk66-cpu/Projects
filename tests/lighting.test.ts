@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/data/levels';
 import { Blockers, Outline, castFan, headlight, lightAt, raySegment, sunDirection, vehicleLights, type Light } from '../src/game/lighting';
 import { THEMES } from '../src/game/themes';
+import { Blueprint } from '../src/sim/design';
 import { F_DECK, World } from '../src/sim/world';
+import { gapLevel } from './helpers';
 
 const level = (id: string) => LEVELS.find((l) => l.id === id)!;
 
@@ -149,11 +151,15 @@ describe('a headlight', () => {
   });
 
   it('lands on the road ahead: the lower a ray points, the nearer it lands, at the height of the lamp over its tangent', () => {
-    const world = new World(crossing, crossing.solution);
+    // A lorry on level ground, before a level bridge of fourteen metres on a steel truss.
+    const flat = gapLevel(14, 12, { vehicles: [{ type: 'truck', x: -7, goalX: 21 }] });
+    const bridge = new Blueprint(flat.anchors).road(0, 0, 14, 0);
+    for (let x = 0; x < 14; x += 2) bridge.steel([x, 0], [x + 1, -2], [x + 2, 0]);
+    const world = new World(flat, bridge.steel([1, -2], [13, -2]).build());
     world.advance(1.5);
     const truck = world.vehicles[0];
     const lamp = headlight(truck);
-    const blockers = new Blockers().gather(truck.x, truck.y, 20, new Outline().addWorld(world), crossing.terrain, world.vehicles, truck);
+    const blockers = new Blockers().gather(truck.x, truck.y, 20, new Outline().addWorld(world), flat.terrain, world.vehicles, truck);
     expect(blockers.n).toBeGreaterThan(0);
     const ground = world.terrain.groundNear(lamp.x, lamp.y);
     const height = lamp.y - ground;
