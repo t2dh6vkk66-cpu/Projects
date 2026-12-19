@@ -28,8 +28,16 @@ export type Look = 'closed' | 'open';
 
 /** What stops a bridge from making its stroke, with nothing on it and almost no weight: its own shape. */
 export interface Jam {
-  /** `stall`: a piston has come to the end of what the linkage allows; `tear`: a piece has been pulled or crushed apart; `fold`: a deck has been bent where it has no hinge. */
-  kind: 'stall' | 'tear' | 'fold';
+  /**
+   * - `held`: it cannot even start, held as it is at both ends;
+   * - `dead`: a piston has come to where it no longer turns what it pushes, its line through the
+   *   axis or nearly so (its dead point);
+   * - `block`: it has been pushed against something that does not give: the bank, the bed,
+   *   another part of itself;
+   * - `fold`: a deck has been bent at the joint it should turn about, for want of a hinge;
+   * - `limp`: lifted by one joint, it has bent instead of turning in one piece.
+   */
+  kind: Exclude<Cause, 'stall'>;
   x: number;
   y: number;
   mover: number;
@@ -122,8 +130,12 @@ export type PortVerdict =
       into: MaterialId | 'float' | 'weight';
       /** What the bridge in its lane was doing: `fixed` where it does not move. */
       bridge: 'fixed' | 'closed' | 'opening' | 'open' | 'closing';
-      /** Why it was not out of the way: a piston that stalled, a shape that jams, a stretch with nothing to move it, or nothing in particular. */
-      cause: 'stall' | 'jam' | 'fold' | 'idle' | null;
+      /**
+       * Why it was not out of the way: a piston that stalled, a shape that jams, a deck with no
+       * hinge, a bridge held at both ends, one with nothing to move it, one that fell when its
+       * lock let go of it, or nothing in particular.
+       */
+      cause: Cause | 'idle' | 'dropped' | null;
       /** How far open it was, from 0 to 1. */
       progress: number;
     }
@@ -132,16 +144,29 @@ export type PortVerdict =
       vehicle: VehicleId;
       /** `unlocked`: back down, its pistons home, and its lock not holding. */
       bridge: 'opening' | 'open' | 'closing' | 'unlocked';
-      cause: 'stall' | 'jam' | 'fold' | null;
+      cause: Cause | null;
     }
   | {
       kind: 'manoeuvre';
-      /** `jam`: the linkage cannot make this stroke; `fold`: a deck bent where it has no hinge; `lift`: a piece gave way under the weight of the bridge itself. */
-      cause: 'jam' | 'fold' | 'lift';
-      opening: boolean;
+      /** What the shape of the bridge has to do with it, if anything; `lift`: a piece gave way under the weight of the bridge itself. */
+      cause: Exclude<Cause, 'stall'> | 'lift';
+      /** What the bridge was doing when the piece gave way. */
+      during: 'opening' | 'open' | 'closing';
       mat: MaterialId;
       mode: BreakMode;
     };
+
+/** What stops a moving bridge short of its mark: `stall`, a piston without the strength; the others, its own shape (see `Jam`). */
+export type Cause = 'stall' | 'held' | 'dead' | 'block' | 'fold' | 'limp';
+
+/** How far a mechanism has to have got for what stops it to be something other than being held fast, from 0 to 1. */
+const STARTED = 0.12;
+/** A piston is at its dead point, or near enough, when it has less than this much of a lever left (see `lever`). */
+const DEAD = 0.35;
+/** Open with so little lever left to its pistons, a bridge strains everything at the least push. */
+const STRAINED = 0.2;
+/** Steps of the mechanism between two looks at where its pistons' ends are: a twentieth of a second. */
+const WATCH = 120;
 
 /** Share of the site's gravity in which the mechanism is drawn open. */
 const LIGHT = 0.1;
@@ -208,6 +233,12 @@ export class Port {
   /** It was the player who asked for the bridge to be closed again: the closing is shown. */
   private closing = false;
   private deadline = 0;
+  /** For each piston of the mechanism, where its far end has been from its near end, a few times over the last quarter of a second (x, y pairs, oldest first). */
+  private trail: number[][] = [];
+  /** For each piston of the mechanism, the fixed joint that what it pushes turns about, where there is just one: -1 otherwise. */
+  private pivots: number[] = [];
+  /** The moving bridges that end their stroke at the dead point of their pistons, or nearly: open, the least push on them strains everything. */
+  private strained: boolean[] = [];
 
   /** The vehicles driven along the road as if the bridge were the ground. */
   private road: World | null = null;
@@ -281,6 +312,9 @@ export class Port {
     this.openGaps = null;
     this.closing = false;
     this.dry = new World(this.dryLevel, this.design);
+    this.trail = (this.dry.hydraulics?.pistons ?? []).map(() => []);
+    this.pivots = (this.dry.hydraulics?.pistons ?? []).map((_, i) => this.pivotOf(this.dry!, i));
+    this.strained = this.zones.map(() => false);
     this.closedGaps = this.gaps(this.dry);
     if (!this.dry.hydraulics?.pistons.length) {
       // Nothing moves: open or closed, the bridge is as it is drawn.
@@ -358,11 +392,18 @@ export class Port {
     let steps = this.showing ? Math.ceil(dt * PHYSICS_HZ * LOOK_RATE) : 1e9;
     while (steps-- > 0) {
       dry.step();
+      if (this.phase === 'opening' && dry.steps % WATCH === 0) this.watch(dry);
       if (dry.events.length) {
         for (const e of dry.events) {
           if (this.jam || this.phase !== 'opening') break;
-          if (e.type === 'stall') this.jam = { kind: 'stall', x: e.x, y: e.y, mover: pistons.pistons[pistons.pistonOf[e.member] - 1]?.mover ?? 0, u: pistons.pistons[pistons.pistonOf[e.member] - 1]?.u ?? 0 };
-          else if (e.type === 'break') this.jam = { kind: e.mode === 'bending' ? 'fold' : 'tear', x: e.x, y: e.y, mover: moverOf(this.zones, e.x), u: Math.min(...pistons.movers.map((m) => m.progress)) };
+          if (e.type === 'stall') {
+            const piston = pistons.pistons[pistons.pistonOf[e.member] - 1];
+            this.jam = { kind: this.stopped(dry, piston?.mover ?? 0), x: e.x, y: e.y, mover: piston?.mover ?? 0, u: piston?.u ?? 0 };
+          } else if (e.type === 'break') {
+            const mover = moverOf(this.zones, e.x);
+            const bent = e.mode === 'bending';
+            this.jam = { kind: bent ? (this.hinges(dry, e.x, e.y) ? 'fold' : 'limp') : this.stopped(dry, mover), x: e.x, y: e.y, mover, u: pistons.movers[mover].progress };
+          }
         }
         dry.events.length = 0;
         if (this.jam) {
@@ -381,7 +422,10 @@ export class Port {
       }
       if (dry.time > this.deadline) {
         // Out of patience: something holds it that neither stalls a piston nor breaks.
-        if (this.phase === 'opening') this.jam = { kind: 'stall', x: 0.5 * (this.zones[0].x1 + this.zones[0].x2), y: 0, mover: 0, u: Math.min(...pistons.movers.map((m) => m.progress)) };
+        if (this.phase === 'opening') {
+          const mover = Math.max(0, pistons.movers.findIndex((m) => !m.out && m.rate > 0));
+          this.jam = { kind: this.stopped(dry, mover), x: 0.5 * (this.zones[mover].x1 + this.zones[mover].x2), y: 0, mover, u: pistons.movers[mover].progress };
+        }
         this.settle(this.phase === 'opening' ? 'open' : 'closed');
         return;
       }
@@ -389,11 +433,116 @@ export class Port {
     }
   }
 
+  /** Notes where the far end of each piston is from its near end. */
+  private watch(dry: World): void {
+    const { x, y, ma, mb } = dry;
+    dry.hydraulics!.pistons.forEach((p, i) => {
+      const trail = this.trail[i];
+      trail.push(x[mb[p.member]] - x[ma[p.member]], y[mb[p.member]] - y[ma[p.member]]);
+      if (trail.length > 12) trail.splice(0, 2);
+    });
+  }
+
+  /**
+   * The fixed joint that the part a piston pushes turns about: the only anchor that part is
+   * attached to, other than through the piston itself. -1 when there is none, or several: the
+   * part then does not simply turn.
+   */
+  private pivotOf(dry: World, index: number): number {
+    const pistons = dry.hydraulics!;
+    const p = pistons.pistons[index];
+    const ends = [dry.ma[p.member], dry.mb[p.member]];
+    const free = ends.filter((n) => !dry.fixed[n]);
+    // Standing on one anchor and pushing on the bridge: anything else is not a lever about a fixed axis.
+    if (free.length !== 1) return -1;
+    const seen = new Set<number>([free[0]]);
+    const queue = [free[0]];
+    const anchors = new Set<number>();
+    while (queue.length) {
+      const n = queue.pop()!;
+      for (let m = 0; m < dry.nMembers; m++) {
+        if (dry.mBroken[m] || pistons.pistonOf[m]) continue;
+        const other = dry.ma[m] === n ? dry.mb[m] : dry.mb[m] === n ? dry.ma[m] : -1;
+        if (other < 0 || seen.has(other)) continue;
+        seen.add(other);
+        if (dry.fixed[other]) anchors.add(other);
+        else queue.push(other);
+      }
+    }
+    return anchors.size === 1 ? [...anchors][0] : -1;
+  }
+
+  /**
+   * How much of a lever a piston has right now, from 0 to 1: the share of what it does that
+   * turns the part it pushes. Where that part turns about one fixed joint, it is the distance
+   * from that joint to the line of the piston, over its distance to the piston's end: 1 when
+   * the piston pushes square to the arm, 0 when it points at the axis, its dead point. Elsewhere
+   * it is read off the piston's latest movement: along its own line, or across it.
+   */
+  private lever(dry: World, index: number): number {
+    const p = dry.hydraulics!.pistons[index];
+    const m = p.member;
+    const pivot = this.pivots[index];
+    if (pivot >= 0) {
+      const end = dry.fixed[dry.ma[m]] ? dry.mb[m] : dry.ma[m];
+      const ax = dry.x[end] - dry.x[pivot];
+      const ay = dry.y[end] - dry.y[pivot];
+      const arm = Math.hypot(ax, ay);
+      return arm > 1e-6 ? Math.abs(ax * dry.mUy[m] - ay * dry.mUx[m]) / arm : 1;
+    }
+    const trail = this.trail[index];
+    if (trail.length < 4) return 1;
+    const dx = dry.x[dry.mb[m]] - dry.x[dry.ma[m]] - trail[0];
+    const dy = dry.y[dry.mb[m]] - dry.y[dry.ma[m]] - trail[1];
+    const moved = Math.hypot(dx, dy);
+    if (moved < 0.012) return 1;
+    return Math.abs(dx * dry.mUx[m] + dy * dry.mUy[m]) / moved;
+  }
+
+  /** What has stopped a moving bridge that neither folds nor bends: its pistons at their dead point, its own ends, or something in its way. */
+  private stopped(dry: World, mover: number): Jam['kind'] {
+    const pistons = dry.hydraulics!;
+    let least = 1;
+    pistons.pistons.forEach((p, i) => {
+      if (p.mover === mover) least = Math.min(least, this.lever(dry, i));
+    });
+    if (least < DEAD) return 'dead';
+    return pistons.movers[mover].progress < STARTED ? 'held' : 'block';
+  }
+
+  /**
+   * Is the joint of the deck at (x, y) one that a moving part turns about: a joint between a
+   * piece of deck that has moved and one that has stayed where it was drawn?
+   */
+  private hinges(dry: World, x: number, y: number): boolean {
+    const all: readonly DesignMember[] = [...(this.level.preset ?? []), ...this.design.members];
+    let moved = 0;
+    let still = 0;
+    for (let m = 0; m < dry.nMembers; m++) {
+      const source = all[dry.mSource[m]];
+      if (!source || source.mat !== 'road') continue;
+      const a = dry.ma[m];
+      const b = dry.mb[m];
+      const atA = Math.hypot(dry.x[a] - x, dry.y[a] - y) < 0.35;
+      const atB = Math.hypot(dry.x[b] - x, dry.y[b] - y) < 0.35;
+      if (atA === atB) continue;
+      // Its other end, against where the design puts it.
+      const far = atA ? b : a;
+      const drawn = Math.min(Math.hypot(dry.x[far] - source.x1, dry.y[far] - source.y1), Math.hypot(dry.x[far] - source.x2, dry.y[far] - source.y2));
+      if (drawn > 0.06) moved++;
+      else still++;
+    }
+    return moved > 0 && still > 0;
+  }
+
   /** The mechanism has got where it was going. */
   private settle(at: 'open' | 'closed'): void {
     const dry = this.dry!;
     if (at === 'open') {
       this.openGaps = this.gaps(dry);
+      dry.hydraulics!.pistons.forEach((p, i) => {
+        if (this.lever(dry, i) < STRAINED) this.strained[p.mover] = true;
+      });
       // Unless the player is looking at it, it goes straight on to close again: how long that takes is part of the plan.
       if (this.look.value === 'open' || this.jam) this.phase = 'open';
       else {
@@ -551,15 +700,20 @@ export class Port {
     for (let i = 0; i < 400000 && this.phase === 'opening'; i++) this.think(1e9, 0);
   }
 
+  /** Was a vehicle on a moving bridge at an instant of the test, had the road been whole? */
+  private loadedAt(mover: number, t: number): boolean {
+    while (this.road) this.thinkRoad(performance.now(), 1e9);
+    return (this.drives ?? []).some((d) => d.on.some((w) => w.mover === mover && t > w.t0 - 0.4 && t < w.t1 + 0.4));
+  }
+
   /** Why the manoeuvre lost the test, if it did; null when the bridge failed the way any bridge does. */
   verdict(world: World, members: readonly DesignMember[]): PortVerdict | null {
     if (world.status !== 'failed') return null;
     const pistons = world.hydraulics;
-    const t = world.endTime;
-    const cause = (mover: number): 'stall' | 'jam' | 'fold' | null => {
+    const cause = (mover: number): Cause | null => {
       if (!pistons) return null;
       this.finish();
-      if (this.jam && this.jam.mover === mover) return this.jam.kind === 'fold' ? 'fold' : 'jam';
+      if (this.jam && this.jam.mover === mover) return this.jam.kind;
       return pistons.pistons.some((p) => p.mover === mover && p.stalledAt >= 0) ? 'stall' : null;
     };
     const doing = (mover: number): 'closed' | 'opening' | 'open' | 'closing' => {
@@ -569,32 +723,32 @@ export class Port {
       return pistons!.log.some((o) => o.mover === mover && !o.open && o.done >= 0 && o.t >= m.since) ? 'closed' : 'closing';
     };
 
+    // A piece of a moving bridge that gave way while it was open or on its way, with no vehicle on it: what came after came of that.
+    const first = world.breaks[0];
+    const piece = first ? [...(this.level.preset ?? []), ...members][first.source] : undefined;
+    if (first && piece && pistons && !first.blow) {
+      const mid = 0.5 * (piece.x1 + piece.x2);
+      const k = moverOf(this.zones, mid);
+      const state = pistons.stateAt(k, first.t);
+      if (mid > this.zones[k].x1 - 1 && mid < this.zones[k].x2 + 1 && state !== 'closed' && pistons.movers[k].rate > 0 && !this.loadedAt(k, first.t)) {
+        const why = cause(k) ?? (this.strained[k] ? 'dead' : null);
+        return { kind: 'manoeuvre', cause: why === null || why === 'stall' ? 'lift' : why, during: state, mat: piece.mat, mode: first.mode };
+      }
+    }
+
     const wreck = world.boats?.list.find((b) => b.state === 'wrecked');
     if (world.failReason === 'boat' && wreck) {
       const passage = this.passages[wreck.index];
       const into: MaterialId | 'float' | 'weight' = wreck.hit >= 0 ? MATERIAL_LIST[world.mMat[wreck.hit]].id : world.hydraulics?.weights.some((w) => Math.hypot(world.x[w.node] - wreck.hitX, world.y[w.node] - wreck.hitY) < w.side + 0.6) ? 'weight' : 'float';
       if (passage.mover < 0) return { kind: 'crash', boat: wreck.spec.id, into, bridge: 'fixed', cause: null, progress: 0 };
       const mover = pistons?.movers[passage.mover];
-      const bridge = doing(passage.mover);
-      const idle = !mover || mover.rate === 0;
-      return { kind: 'crash', boat: wreck.spec.id, into, bridge: idle ? 'closed' : bridge, cause: idle ? 'idle' : bridge === 'open' ? null : cause(passage.mover), progress: mover ? mover.progress : 0 };
-    }
-
-    // A piece that gave way while the bridge was on its way, with no vehicle on the stretch that moves.
-    const first = world.breaks[0];
-    if (first && pistons && !first.blow) {
-      const moving = pistons.movingAt(first.t);
-      if (moving >= 0) {
-        const zone = this.zones[moving];
-        const loaded = world.vehicles.some((v) => v.state !== 'waiting' && v.x + v.spec.length / 2 > zone.x1 && v.x - v.spec.length / 2 < zone.x2);
-        const all: readonly DesignMember[] = [...(this.level.preset ?? []), ...members];
-        const piece = all[first.source];
-        if (!loaded && piece) {
-          const order = [...pistons.log].reverse().find((o) => o.mover === moving && o.t <= first.t);
-          const why = cause(moving);
-          return { kind: 'manoeuvre', cause: why === 'fold' ? 'fold' : why === 'jam' ? 'jam' : 'lift', opening: order?.open ?? true, mat: piece.mat, mode: first.mode };
-        }
+      if (!mover || mover.rate === 0) {
+        // Nothing drives it: it has stayed where it was, or fallen when its lock let go of it.
+        const freed = !!pistons?.locks.some((l) => l.mover === passage.mover && l.freed >= 0);
+        return { kind: 'crash', boat: wreck.spec.id, into, bridge: 'closed', cause: freed ? 'dropped' : 'idle', progress: 0 };
       }
+      const bridge = doing(passage.mover);
+      return { kind: 'crash', boat: wreck.spec.id, into, bridge, cause: bridge === 'open' ? null : cause(passage.mover), progress: mover.progress };
     }
 
     // A vehicle lost on a stretch that was not closed under it.
@@ -611,7 +765,6 @@ export class Port {
         }
       }
     }
-    void t;
     return null;
   }
 }

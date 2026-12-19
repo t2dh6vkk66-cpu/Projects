@@ -44,8 +44,11 @@ function describe(level: LevelDef, design: Design, label: string, detail: boolea
 function prune(level: LevelDef, quiet = false): Design {
   let members = level.solution.members.slice();
   const floats = level.solution.floats.slice();
+  // What a bridge that moves has on its joints stays as it is: only bars are taken away.
+  const { weights, hinges, locks } = level.solution;
+  const fitted = (list: DesignMember[]): Design => ({ members: list, floats, ...(weights && { weights }), ...(hinges && { hinges }), ...(locks && { locks }) });
   const works = (list: DesignMember[]) => {
-    const r = runDesign(level, { members: list, floats }, 80);
+    const r = runDesign(level, fitted(list), 80);
     return r.status === 'success' && r.breaks.length === 0;
   };
   let improved = true;
@@ -60,7 +63,7 @@ function prune(level: LevelDef, quiet = false): Design {
       if (works(trial)) {
         members = trial;
         improved = true;
-        if (!quiet) console.log(`   removed ${name(m)} → ${designCost({ members, floats })}€`);
+        if (!quiet) console.log(`   removed ${name(m)} → ${designCost(fitted(members))}€`);
         break;
       }
       // A steel member might be enough in wood.
@@ -69,15 +72,15 @@ function prune(level: LevelDef, quiet = false): Design {
         if (works(swapped)) {
           members = swapped;
           improved = true;
-          if (!quiet) console.log(`   ${name(m)} → wood → ${designCost({ members, floats })}€`);
+          if (!quiet) console.log(`   ${name(m)} → wood → ${designCost(fitted(members))}€`);
           break;
         }
       }
     }
   }
   if (!quiet) console.log('   pruned design: ' + members.filter((m) => m.mat !== 'road').map(name).join(' '));
-  describe(level, { members, floats }, 'pruned', !quiet);
-  return { members, floats };
+  describe(level, fitted(members), 'pruned', !quiet);
+  return fitted(members);
 }
 
 

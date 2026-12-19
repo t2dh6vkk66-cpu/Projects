@@ -61,7 +61,8 @@ import {
   WeatherIcon,
 } from './icons';
 import { LessonCard } from './LessonCard';
-import { BoatBadge, JointChip, LookToggle, PistonLive, PistonSheet, PlanSheet, PlanStrip, StrokeRow, portFailure } from './PortHud';
+import { BoatBadge, JointChip, LookToggle, PistonLive, PistonSheet, PlanSheet, PlanStrip, StrokeRow } from './PortHud';
+import { portFailure } from './port-text';
 import { Sheet } from './Sheet';
 
 interface Props {

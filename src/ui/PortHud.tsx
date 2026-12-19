@@ -2,45 +2,19 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { LevelDef } from '../data/level-types';
 import { BOAT_NAMES, paintBoat } from '../game/draw-boats';
 import type { Game, Probe } from '../game/game';
-import { decimal, type PortPlan, type PortVerdict } from '../game/port';
+import type { PortPlan } from '../game/port';
 import { BOAT_SPECS } from '../sim/boats';
-import { HINGE_COST, LOCK_COST, PISTON_EXTEND, PISTON_PUSH, PISTON_RETRACT, PISTON_SPEED, WEIGHT_COST, WEIGHT_MAX, WEIGHT_MIN, WEIGHT_STEP, weightCost, type Fitting } from '../sim/fittings';
+import { PISTON_EXTEND, PISTON_PUSH, PISTON_RETRACT, PISTON_SPEED, WEIGHT_MAX, WEIGHT_MIN, WEIGHT_STEP, weightCost, type Fitting } from '../sim/fittings';
 import { MATERIALS } from '../sim/materials';
-import type { BoatId, FailReason, VehicleId } from '../sim/types';
-import { FAIL_TEXT, MATERIAL_NOUN, euros, kilonewtons, length, metres, percent, tonnes } from './format';
+import type { BoatId } from '../sim/types';
+import { euros, kilonewtons, length, metres, percent, tonnes } from './format';
 import { IconClose } from './icons';
+import { BOAT_THE, FITTING_BLURB, FITTING_NAMES, FITTING_PRICES, VEHICLE_THE, capital, seconds } from './port-text';
 import { Sheet } from './Sheet';
 import './port.css';
 
 /** What a harbour site adds to the screen: the plan of the manoeuvre, the bridge shown open, what goes on joints, and what the result sheet says of a manoeuvre gone wrong. */
 
-export const FITTING_NAMES: Record<Fitting, string> = { weight: 'Contrepoids', lock: 'Verrou', hinge: 'Charnière' };
-
-const FITTING_PRICES: Record<Fitting, string> = { weight: euros(WEIGHT_COST) + ' la tonne', lock: euros(LOCK_COST), hinge: euros(HINGE_COST) };
-
-const FITTING_BLURB: Record<Fitting, string> = {
-  lock: 'Le joint peut s’ouvrir : d’un côté ce qui se lève, de l’autre ce qui reste. Fermé, il tient comme un joint ordinaire.',
-  hinge: 'Le tablier peut plier ici. Sans elle, deux tronçons de tablier bout à bout restent droits, ou cassent.',
-  weight: 'Un bloc de béton suspendu au joint. Placé de l’autre côté de l’axe, il aide le vérin à lever le pont.',
-};
-
-const BOAT_THE: Record<BoatId, string> = { barge: 'la péniche', yacht: 'le voilier', trawler: 'le chalutier', tallship: 'le trois-mâts', coaster: 'le caboteur' };
-
-const VEHICLE_THE: Record<VehicleId, string> = {
-  scooter: 'le scooter',
-  car: 'la voiture',
-  van: 'la camionnette',
-  truck: 'le camion',
-  bus: 'l’autobus',
-  metro: 'le métro',
-  rider: 'le cavalier',
-  cart: 'la charrette',
-  wagon: 'le chariot',
-  oxcart: 'le char à bœufs',
-};
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const seconds = (t: number) => decimal(t) + '\u00a0s';
 
 // ───────────────────────────── Small pictures ─────────────────────────────
 
@@ -214,7 +188,16 @@ export function PlanSheet({ game, level, onClose }: { game: Game; level: LevelDe
           t: o.t,
           kind: 'bridge',
           title: `${name} s’ouvre… et coince`,
-          text: mover.jam.kind === 'fold' ? 'Le tablier ne peut pas plier là où le pont tourne : il y faut une charnière.' : `À ${percent(mover.jam.u)} de sa course, le vérin ne peut plus faire tourner le pont. Touche « Ouvert » pour voir où.`,
+          text:
+            mover.jam.kind === 'fold'
+              ? 'Le tablier ne peut pas plier là où le pont tourne : il y faut une charnière.'
+              : mover.jam.kind === 'held'
+                ? 'Il est tenu des deux côtés : il lui faut un verrou là où il doit se détacher.'
+                : mover.jam.kind === 'limp'
+                  ? 'Il plie au lieu de tourner d’un bloc : il lui faut un treillis.'
+                  : mover.jam.kind === 'dead'
+                    ? `À ${percent(mover.jam.u)} de sa course, le vérin arrive à son point mort : il ne fait plus tourner le pont. Touche « Ouvert » pour voir où.`
+                    : `À ${percent(mover.jam.u)} de sa course, le pont bute contre quelque chose. Touche « Ouvert » pour voir où.`,
           bad: true,
         });
       } else {
@@ -232,7 +215,7 @@ export function PlanSheet({ game, level, onClose }: { game: Game; level: LevelDe
       t: b.enter,
       kind: 'boat',
       title: `${capital(BOAT_THE[b.type])} ${b.dir === 1 ? 'arrive' : 's’en va'}`,
-      text: `Il passe sous la ligne du pont de ${seconds(b.enter)} à ${seconds(b.leave)}.` + (b.clash ? ' À ce moment-là, le pont sera en train de bouger.' : ''),
+      text: `Il franchit la ligne du pont de ${seconds(b.enter)} à ${seconds(b.leave)}.` + (b.clash ? ' À ce moment-là, le pont ne sera ni ouvert en grand, ni fermé.' : ''),
       bad: b.clash,
     });
   });
@@ -451,102 +434,4 @@ export function PistonSheet({ onClose }: { onClose: () => void }) {
       )}
     </Sheet>
   );
-}
-
-// ───────────────────────────── After a test ─────────────────────────────
-
-const INTO: Record<string, string> = { ...MATERIAL_NOUN, road: 'le tablier', float: 'un flotteur', weight: 'un contrepoids' };
-
-/** What the result sheet says of a manoeuvre that lost the test: its title, what happened, why, and what to try. */
-export function portFailure(verdict: PortVerdict, level: LevelDef, reason: FailReason): { title: string; text: string; why: string; tip: string; blink: boolean } {
-  const offers = (kind: Fitting) => !!level.fittings?.includes(kind);
-  const look = 'Touche « Ouvert », en haut à droite du chantier : tu verras ton pont ouvert, et la silhouette du bateau.';
-  if (verdict.kind === 'crash') {
-    const boat = BOAT_THE[verdict.boat];
-    const text = `${capital(boat)} a heurté ${INTO[verdict.into]}.`;
-    const title = 'Collision !';
-    if (verdict.bridge === 'fixed') {
-      return { title, text, why: 'Il est passé là où ton pont ne bouge pas, et cette pièce était sur son chemin.', tip: 'Sur le chantier, sa silhouette en pointillés montre la place qu’il lui faut : rien ne doit la couper, ni barre, ni flotteur, ni contrepoids.', blink: false };
-    }
-    if (verdict.cause === 'idle') {
-      return { title, text, why: 'Le pont est resté fermé : rien ne le fait bouger.', tip: offers('lock') ? 'Il lui faut un vérin pour le lever, et un verrou là où il doit se détacher de la rive.' : 'Il lui faut un vérin : trace-le d’un ancrage jusqu’à un joint de la partie qui doit se lever.', blink: false };
-    }
-    if (verdict.cause === 'stall') {
-      return {
-        title,
-        text,
-        why: `Le vérin a calé : pour lever le pont, il aurait dû pousser plus fort que ses ${kilonewtons(PISTON_PUSH)}. Le pont n’était ouvert qu’à ${percent(verdict.progress)}.`,
-        tip:
-          (verdict.progress < 0.02 && offers('lock') ? 'Vérifie d’abord qu’un verrou libère bien le bout du pont. Puis éloigne' : 'Éloigne') +
-          ' l’attache du vérin de l’axe, pour lui donner plus de bras de levier' +
-          (offers('weight') ? ', ou équilibre le pont avec un contrepoids de l’autre côté de l’axe.' : ', ou allège ce qu’il soulève.'),
-        blink: false,
-      };
-    }
-    if (verdict.cause === 'jam') {
-      return { title, text, why: 'Le vérin est arrivé en butée avant la fin de sa course : là où il en est, il a beau s’allonger, il ne fait plus tourner le pont.', tip: 'Raccourcis sa course, ou déplace son attache. ' + look, blink: false };
-    }
-    if (verdict.cause === 'fold') {
-      return { title, text, why: 'Le pont n’a pas pu tourner : son tablier ne plie pas là où il devrait.', tip: offers('hinge') ? 'Touche le joint autour duquel le pont tourne, et pose-y une charnière.' : 'Ne prolonge pas le tablier qui se lève par un tablier fixe.', blink: false };
-    }
-    if (verdict.bridge === 'open') {
-      return { title, text, why: 'Le pont était pourtant ouvert en grand : même ouvert, il reste sur le passage du bateau.', tip: 'Donne plus de course au vérin, ou rapproche son attache de l’axe pour que la même course lève davantage. ' + look, blink: false };
-    }
-    if (verdict.bridge === 'opening') {
-      return {
-        title,
-        text,
-        why: `Le pont n’avait pas fini de s’ouvrir : il en était à ${percent(verdict.progress)} quand le bateau est arrivé.`,
-        tip: 'Une course plus courte est plus vite faite. Pour qu’elle lève autant le pont, rapproche l’attache du vérin de l’axe. La frise, en haut, montre quand le pont sera ouvert.',
-        blink: false,
-      };
-    }
-    return { title, text, why: verdict.bridge === 'closing' ? 'Le pont avait commencé à se refermer avant que le bateau soit passé.' : 'Le pont était fermé quand le bateau est arrivé.', tip: 'La frise, en haut, montre ce que fait le pont à chaque instant, et quand passe le bateau.', blink: false };
-  }
-  if (verdict.kind === 'gap') {
-    const who = capital(VEHICLE_THE[verdict.vehicle]);
-    const title = 'Le pont n’était pas fermé';
-    const text = FAIL_TEXT[reason];
-    if (verdict.bridge === 'unlocked') {
-      return { title, text, why: `Le pont était redescendu, mais son verrou n’a pas repris : ${VEHICLE_THE[verdict.vehicle]} a roulé sur un tablier qui ne tenait que par son vérin.`, tip: 'Un verrou se referme quand ses deux côtés se retrouvent à moins de 15 cm l’un de l’autre. Si le pont plie ou pend trop, raidis-le.', blink: false };
-    }
-    if (verdict.cause === 'stall') {
-      return { title, text, why: `Le vérin a calé en route : ${VEHICLE_THE[verdict.vehicle]} a trouvé le pont à moitié ouvert.`, tip: 'Donne-lui plus de bras de levier, ou moins à soulever.', blink: false };
-    }
-    return {
-      title,
-      text,
-      why: verdict.bridge === 'closing' ? `${who} a atteint le pont avant qu’il ait fini de se refermer.` : `${who} a trouvé le pont ouvert.`,
-      tip: 'Les véhicules n’attendent pas. Sur la frise, en haut, le trait de chaque véhicule doit tomber là où le pont est fermé : une course plus courte se referme plus vite.',
-      blink: false,
-    };
-  }
-  const piece = MATERIAL_NOUN[verdict.mat];
-  const title = verdict.opening ? 'Le pont a cédé en s’ouvrant' : 'Le pont a cédé en se refermant';
-  const text = `${capital(piece)} a lâché pendant la manœuvre, sans aucun véhicule sur le pont.`;
-  if (verdict.cause === 'jam') {
-    return {
-      title,
-      text,
-      why: 'Le vérin a voulu aller plus loin que la forme du pont ne le permet. Quand le vérin, l’axe et son attache sont presque alignés, il ne fait plus tourner le pont : il l’écartèle.',
-      tip: 'Raccourcis sa course, ou déplace son attache. ' + look,
-      blink: true,
-    };
-  }
-  if (verdict.cause === 'fold') {
-    return {
-      title,
-      text,
-      why: 'Le tablier a plié là où le pont tourne. D’un tronçon à l’autre, un tablier est fait pour rester droit : de quelques degrés de trop, il casse.',
-      tip: offers('hinge') ? 'Touche le joint autour duquel le pont tourne, et pose-y une charnière.' : 'Ne prolonge pas le tablier qui se lève par un tablier fixe : arrête-le sur un ancrage.',
-      blink: true,
-    };
-  }
-  return {
-    title,
-    text,
-    why: 'Levé, le pont ne repose plus sur son verrou : il ne tient que par son axe et par son vérin, comme un porte-à-faux. Tout son poids passe alors par là.',
-    tip: 'Renforce-le entre l’axe et l’attache du vérin, et attache le vérin à un joint solide de son treillis.',
-    blink: true,
-  };
 }

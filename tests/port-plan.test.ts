@@ -1,0 +1,311 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { LevelDef } from '../src/data/level-types';
+import { LEVELS } from '../src/data/levels';
+import { Port, opennessAt, type PortVerdict } from '../src/game/port';
+import { travelTime } from '../src/sim/fittings';
+import type { Design, DesignMember } from '../src/sim/types';
+import { World } from '../src/sim/world';
+import { portFailure } from '../src/ui/port-text';
+
+// Bridges opened and closed, several times over in a test: seconds of computing on a busy machine.
+vi.setConfig({ testTimeout: 120000 });
+
+const level = LEVELS.find((l) => l.id === 'le-pont-levis')!;
+const clone = (): Design => JSON.parse(JSON.stringify(level.solution)) as Design;
+const piston = (d: Design): DesignMember => d.members.find((m) => m.mat === 'piston')!;
+
+/** The plan of a bridge, with everything behind it worked out. */
+function planned(design: Design, on: LevelDef = level): Port {
+  const port = new Port(on);
+  port.setDesign(design);
+  for (let i = 0; i < 2000 && (port.busy || port.plan.value.vehicles.some((v) => v.arrive < 0)); i++) port.think(50, 0);
+  return port;
+}
+
+/** A test run to its end, and what the plan says of it. */
+function tested(design: Design): { world: World; port: Port; verdict: PortVerdict | null } {
+  const port = new Port(level);
+  port.setDesign(design);
+  const world = new World(level, design);
+  while (world.status === 'running' && world.time < 90) world.step();
+  return { world, port, verdict: port.verdict(world, design.members) };
+}
+
+describe('the plan of a manoeuvre', () => {
+  const port = planned(level.solution);
+  const plan = port.plan.value;
+
+  it('puts the orders, the boat and the vehicles on one scale of time', () => {
+    expect(plan.movers.length).toBe(1);
+    const mover = plan.movers[0];
+    expect(mover.orders).toEqual([
+      { t: 5.9, open: true },
+      { t: 15.4, open: false },
+    ]);
+    expect(mover.driven).toBe(true);
+    expect(mover.stroke).toBe(2);
+    expect(mover.opens).toBeCloseTo(travelTime(2, true), 6);
+    expect(mover.closes).toBeCloseTo(travelTime(2, false), 6);
+    expect(mover.jam).toBeNull();
+    expect(plan.boats).toHaveLength(1);
+    expect(plan.boats[0].enter).toBeCloseTo(12.2, 6);
+    expect(plan.boats[0].leave).toBeCloseTo(12.2 + 11 / 3.5, 6);
+    expect(plan.vehicles.map((v) => v.type)).toEqual(['car', 'van']);
+    expect(plan.vehicles[0].depart).toBeCloseTo(1.4, 6);
+    expect(plan.vehicles[1].depart).toBeCloseTo(14.2, 6);
+    // The whole of it fits on the plan, with a second and a half to spare.
+    for (const v of plan.vehicles) expect(plan.end).toBeGreaterThan(v.arrive + 1.4);
+  });
+
+  it('shows the bridge closed, then opening, open, closing, and closed again', () => {
+    const { spans, opens, closes } = plan.movers[0];
+    expect(opennessAt(spans, 3)).toBe(0);
+    expect(opennessAt(spans, 5.9 + opens / 2)).toBeCloseTo(0.5, 2);
+    expect(opennessAt(spans, 5.9 + opens + 0.01)).toBeCloseTo(1, 6);
+    expect(opennessAt(spans, 15)).toBeCloseTo(1, 6);
+    expect(opennessAt(spans, 15.4 + closes / 2)).toBeCloseTo(0.5, 2);
+    expect(opennessAt(spans, 15.4 + closes + 0.01)).toBeCloseTo(0, 6);
+    expect(opennessAt(spans, 30)).toBeCloseTo(0, 6);
+  });
+
+  it('finds nothing to object to in the reference bridge', () => {
+    expect(plan.boats[0].clash).toBe(false);
+    for (const v of plan.vehicles) for (const w of v.on) expect(w.clash).toBe(false);
+    // The boat goes through the stretch that moves, wide open by then; closed, that stretch is in its way.
+    expect(plan.boats[0].mover).toBe(0);
+    expect(port.stateFor(port.passages[0])).toBe('open');
+    expect(port.closedGaps[0].gap).toBeLessThan(0);
+    expect(port.openGaps![0].gap).toBeGreaterThan(0.9);
+  });
+
+  it('says when each vehicle is on the moving bridge, as the test then has it', () => {
+    const world = new World(level, level.solution);
+    const zone = level.movers![0];
+    const real: { t0: number; t1: number }[] = world.vehicles.map(() => ({ t0: -1, t1: -1 }));
+    while (world.status === 'running' && world.time < 60) {
+      world.step();
+      world.vehicles.forEach((v, i) => {
+        const on = v.x + v.spec.length / 2 > zone.x1 && v.x - v.spec.length / 2 < zone.x2;
+        if (on && real[i].t0 < 0) real[i].t0 = world.time;
+        if (!on && real[i].t0 >= 0 && real[i].t1 < 0) real[i].t1 = world.time;
+      });
+    }
+    expect(world.status).toBe('success');
+    plan.vehicles.forEach((v, i) => {
+      expect(v.on).toHaveLength(1);
+      expect(Math.abs(v.on[0].t0 - real[i].t0), `vehicle ${i} comes on`).toBeLessThan(0.15);
+      expect(Math.abs(v.on[0].t1 - real[i].t1), `vehicle ${i} goes off`).toBeLessThan(0.15);
+    });
+  });
+
+  it('says when the bridge is open and closed, as the test then has it', () => {
+    const world = new World(level, level.solution);
+    const pistons = world.hydraulics!;
+    let out = -1;
+    let home = -1;
+    while (world.status === 'running' && world.time < 60) {
+      world.step();
+      if (out < 0 && pistons.movers[0].out) out = world.time;
+      if (out >= 0 && home < 0 && world.time > 16 && pistons.movers[0].home) home = world.time;
+    }
+    const mover = plan.movers[0];
+    expect(Math.abs(out - (5.9 + mover.opens))).toBeLessThan(0.1);
+    expect(Math.abs(home - (15.4 + mover.closes))).toBeLessThan(0.1);
+    // The lock has caught by the time the plan calls the bridge closed: never later.
+    const closed = pistons.log.find((o) => !o.open)!;
+    expect(closed.done).toBeGreaterThan(15.4);
+    expect(closed.done).toBeLessThanOrEqual(15.4 + mover.closes + 0.05);
+  });
+});
+
+describe('what the plan objects to', () => {
+  it('a stroke too long to be back in time for the van', () => {
+    const d = clone();
+    piston(d).stroke = 2.3;
+    const plan = planned(d).plan.value;
+    expect(plan.movers[0].closes).toBeGreaterThan(travelTime(2, false) + 0.4);
+    expect(plan.vehicles[1].on[0].clash).toBe(true);
+    expect(plan.vehicles[0].on[0].clash).toBe(false);
+    expect(plan.boats[0].clash).toBe(false);
+  });
+
+  it('a bridge that is held at both ends', () => {
+    const d = clone();
+    delete d.locks;
+    const port = planned(d);
+    expect(port.jam?.kind).toBe('held');
+    expect(port.plan.value.movers[0].jam).not.toBeNull();
+    expect(port.plan.value.boats[0].clash).toBe(true);
+  });
+
+  it('a bridge with nothing to move it: it says so, and shows no opening', () => {
+    const d = clone();
+    d.members = d.members.filter((m) => m.mat !== 'piston');
+    const plan = planned(d).plan.value;
+    expect(plan.movers[0].driven).toBe(false);
+    expect(plan.movers[0].spans).toHaveLength(0);
+    expect(plan.movers[0].orders).toHaveLength(2);
+  });
+
+  it('a stroke the linkage cannot make: the piston comes to its dead point', () => {
+    const d = clone();
+    piston(d).stroke = 3.3;
+    const port = planned(d);
+    expect(port.jam?.kind).toBe('dead');
+    // With its base 4 m under the axis and its end 4 m along the leaf, the piston can reach 8 m at most: 2.34 m of stroke out of 3.3.
+    expect(port.jam!.u).toBeGreaterThan(0.6);
+    expect(port.jam!.u).toBeLessThan(0.8);
+  });
+
+  it('a bridge that opens, but not enough: the outline of the boat is still cut, and the plan of the open bridge shows where', () => {
+    const d = clone();
+    piston(d).stroke = 1;
+    const port = planned(d);
+    expect(port.jam).toBeNull();
+    expect(port.plan.value.boats[0].clash).toBe(false);
+    expect(port.openGaps![0].gap).toBeLessThan(0);
+    port.setLook('open');
+    for (let i = 0; i < 2000 && port.busy; i++) port.think(50, 1 / 60);
+    const shown = port.gapFor(port.passages[0])!;
+    expect(shown.gap).toBeLessThan(0);
+    // Somewhere along the mast, above the water.
+    expect(Math.abs(shown.x - 50)).toBeLessThan(2.5);
+    expect(shown.y).toBeGreaterThan(-4);
+  });
+});
+
+describe('the bridge shown open', () => {
+  it('is the bridge with every piston at the end of its stroke, and goes back as it was drawn', () => {
+    const port = planned(level.solution);
+    expect(port.showing).toBeNull();
+    port.setLook('open');
+    for (let i = 0; i < 4000 && port.busy; i++) port.think(50, 1 / 60);
+    const open = port.showing!;
+    expect(open).not.toBeNull();
+    const tip = open.nodeAt(54, 0, 1);
+    // The leaf turns by 56° about (40, 0): its tip, 14 m out, ends up 11.6 m above the quay.
+    expect(open.y[tip]).toBeGreaterThan(11.2);
+    expect(open.y[tip]).toBeLessThan(12);
+    expect(open.x[tip]).toBeGreaterThan(47.2);
+    expect(open.x[tip]).toBeLessThan(48.4);
+    expect(open.breaks).toHaveLength(0);
+    port.setLook('closed');
+    for (let i = 0; i < 4000 && port.busy; i++) port.think(50, 1 / 60);
+    expect(port.showing).toBeNull();
+  });
+
+  it('follows the stroke as the player changes it, without starting again', () => {
+    const port = planned(level.solution);
+    port.setLook('open');
+    for (let i = 0; i < 4000 && port.busy; i++) port.think(50, 1 / 60);
+    const open = port.showing!;
+    const tip = open.nodeAt(54, 0, 1);
+    const before = open.y[tip];
+    const d = clone();
+    piston(d).stroke = 1.5;
+    port.setDesign(d);
+    expect(port.showing).toBe(open);
+    for (let i = 0; i < 4000 && port.busy; i++) port.think(50, 1 / 60);
+    expect(port.showing).toBe(open);
+    expect(open.y[tip]).toBeLessThan(before - 1.5);
+    expect(open.hydraulics!.pistons[0].u).toBeCloseTo(1, 6);
+    expect(open.mL0[open.hydraulics!.pistons[0].member]).toBeCloseTo(Math.hypot(4, 4) + 1.5, 4);
+    expect(port.plan.value.movers[0].stroke).toBe(1.5);
+  });
+});
+
+describe('what the result sheet is told of a manoeuvre gone wrong', () => {
+  const cases: { name: string; change: (d: Design) => void; fails: string; verdict: Partial<Record<string, unknown>> | null }[] = [
+    { name: 'the reference bridge', change: () => {}, fails: '', verdict: null },
+    {
+      name: 'no lock: the bridge is held at both ends',
+      change: (d) => delete d.locks,
+      fails: 'boat',
+      verdict: { kind: 'crash', boat: 'yacht', bridge: 'opening', cause: 'held' },
+    },
+    {
+      name: 'no piston: the leaf drops when its lock lets go',
+      change: (d) => (d.members = d.members.filter((m) => m.mat !== 'piston')),
+      fails: 'boat',
+      verdict: { kind: 'crash', bridge: 'closed', cause: 'dropped' },
+    },
+    {
+      name: 'neither piston nor lock: the bridge stays shut',
+      change: (d) => {
+        d.members = d.members.filter((m) => m.mat !== 'piston');
+        delete d.locks;
+      },
+      fails: 'boat',
+      verdict: { kind: 'crash', bridge: 'closed', cause: 'idle', into: 'road' },
+    },
+    {
+      name: 'a stroke of 1 m: open, and still in the way',
+      change: (d) => (piston(d).stroke = 1),
+      fails: 'boat',
+      verdict: { kind: 'crash', bridge: 'open', cause: null, progress: 1 },
+    },
+    {
+      name: 'a stroke of 3.3 m: the piston reaches its dead point and tears the leaf',
+      change: (d) => (piston(d).stroke = 3.3),
+      fails: 'stuck',
+      verdict: { kind: 'manoeuvre', cause: 'dead', during: 'opening' },
+    },
+    {
+      name: 'a stroke of 2.3 m: open at the very edge of the dead point, the leaf gives way where it stands',
+      change: (d) => (piston(d).stroke = 2.3),
+      fails: 'water',
+      verdict: { kind: 'manoeuvre', cause: 'dead', during: 'open' },
+    },
+    {
+      name: 'a piston that shortens: it pulls the leaf down onto the quay it rests on',
+      change: (d) => (piston(d).stroke = -1),
+      fails: 'boat',
+      verdict: { kind: 'manoeuvre', cause: 'block', during: 'opening' },
+    },
+    {
+      name: 'a leaf without its top chord: it gives way under the car, as any bridge would',
+      change: (d) => (d.members = d.members.filter((m) => !(m.mat === 'wood' && m.y1 === 2 && m.y2 === 2 && m.x1 >= 40))),
+      fails: 'water',
+      verdict: null,
+    },
+  ];
+
+  for (const c of cases) {
+    it(c.name, () => {
+      const d = clone();
+      c.change(d);
+      const { world, verdict } = tested(d);
+      expect(world.failReason ?? '').toBe(c.fails);
+      if (c.verdict === null) {
+        expect(verdict).toBeNull();
+        return;
+      }
+      expect(verdict).toMatchObject(c.verdict);
+      // And the sheet has a title, a sentence, a reason and something to try, all of them written out.
+      const said = portFailure(verdict!, level, world.failReason ?? 'fall');
+      for (const text of [said.title, said.text, said.why, said.tip]) {
+        expect(text.length).toBeGreaterThan(8);
+        expect(text).not.toMatch(/undefined|NaN|\[object/);
+        // Typographic apostrophes, and no space lost before a full stop.
+        expect(text).not.toContain("'");
+        expect(text).not.toMatch(/ \./);
+      }
+      expect(said.text.endsWith('.')).toBe(true);
+    });
+  }
+
+  it('a van that finds the bridge still coming down is told so', () => {
+    // The same site with the van sent off four seconds early.
+    const early: LevelDef = { ...level, vehicles: level.vehicles.map((v) => (v.type === 'van' ? { ...v, delay: (v.delay ?? 0) - 4 } : v)) };
+    const port = new Port(early);
+    port.setDesign(early.solution);
+    const world = new World(early, early.solution);
+    while (world.status === 'running' && world.time < 90) world.step();
+    expect(world.status).toBe('failed');
+    const verdict = port.verdict(world, early.solution.members);
+    expect(verdict).toMatchObject({ kind: 'gap', vehicle: 'van', bridge: 'closing' });
+    const plan = planned(early.solution, early).plan.value;
+    expect(plan.vehicles[1].on[0].clash).toBe(true);
+    expect(portFailure(verdict!, early, world.failReason!).title).toBe('Le pont n’était pas fermé');
+  });
+});

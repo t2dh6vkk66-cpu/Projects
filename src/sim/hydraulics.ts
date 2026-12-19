@@ -566,16 +566,15 @@ export class Hydraulics {
     }
   }
 
-  /** Was a moving bridge on its way, between an order and its carrying out, at an instant of the test? -1 if none was, else which. */
-  movingAt(t: number): number {
+  /** What a moving bridge was doing at an instant of the test, from the orders it had been given by then and when it carried them out. */
+  stateAt(mover: number, t: number): 'closed' | 'opening' | 'open' | 'closing' {
     for (let i = this.log.length - 1; i >= 0; i--) {
       const order = this.log[i];
-      if (order.t > t) continue;
-      // Only the last order a bridge had been given by then counts.
-      if (this.log.some((o, k) => k > i && o.mover === order.mover && o.t <= t)) continue;
-      if (order.done < 0 || order.done > t) return order.mover;
+      if (order.mover !== mover || order.t > t) continue;
+      const done = order.done >= 0 && order.done <= t;
+      return order.open ? (done ? 'open' : 'opening') : done ? 'closed' : 'closing';
     }
-    return -1;
+    return 'closed';
   }
 
   /** The forces of the step that are neither a member's nor a vehicle's: the locks, and what the water takes off a counterweight. */

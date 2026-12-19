@@ -53,7 +53,7 @@ function lePontLevis(): LevelDef {
     concept: 'Un vérin, un verrou',
     lesson: 'levier',
     brief:
-      'Le port s’éveille. La route descend de la falaise, enjambe une crique, longe le quai… et s’arrête devant la passe : quatorze mètres d’eau par où les bateaux entrent dans le bassin. Un voilier est attendu, et son mât monte huit mètres plus haut que la route. Ton pont devra se lever pour lui, puis se refermer pour la camionnette. Deux pièces nouvelles : le vérin, une barre qui s’allonge quand le pont s’ouvre, et le verrou, qui laisse le tablier se détacher du quai.',
+      'Le port s’éveille. La route descend de la falaise, enjambe une crique, longe le quai… et s’arrête devant la passe : quatorze mètres d’eau par où les bateaux entrent dans le bassin. Un voilier est attendu, et son mât dépasse la route de plus de huit mètres. Ton pont devra se lever pour lui, puis se refermer pour la camionnette. Deux pièces nouvelles : le vérin, une barre qui s’allonge quand le pont s’ouvre, et le verrou, qui laisse le tablier se détacher du quai.',
     terrain: [
       outline([-200, 5], [0, 5], [0, 1.5], [0.6, -5], [0, -12], [6.6, -12], [7.2, -4], [7.4, -1], [8.6, -1], [8.8, -4], [9.4, -12], [16, -12], [15.4, -6], [16, -2.5], [16, 1], [26, 0], [26, -80], [-200, -80]),
       quay(26, 40, 0),
@@ -86,12 +86,12 @@ function lePontLevis(): LevelDef {
     water: { level: -4.5, waveAmp: 0.06, waveLength: 9, wavePeriod: 3.4 },
     materials: ['road', 'wood', 'steel', 'piston'],
     fittings: ['lock'],
-    budget: 26000,
-    expertBudget: 22000,
+    budget: 29000,
+    expertBudget: 20000,
     hints: [
       'Commence par la crique : un tablier d’un ancrage à l’autre, et dessous le treillis que tu connais. Puis la passe. Un tablier qui se lève est une volée : il tourne autour du joint qui le tient au quai de gauche. Pour qu’il reste d’une pièce en tournant, il lui faut son treillis à lui.',
-      'Le vérin se trace comme une barre, de l’anneau du mur de quai jusqu’à un joint de la volée. Touche-le pour régler sa course : plus il s’allonge, plus la volée se lève. Pose un verrou sur l’ancrage du quai de droite, sinon la volée y reste attachée. Puis touche « Ouvert » sous la frise : tu verras ta volée levée, et la silhouette du voilier là où il passera.',
-      'Crique : le treillis de bois habituel sous le tablier, avec de l’acier près des appuis et des jambes d’acier depuis les parois et le rocher. Passe : tablier d’un quai à l’autre, un triangle de bois au-dessus de chaque tronçon, pointes à 2 m de haut reliées par une membrure. Vérin depuis l’anneau du quai de gauche jusqu’au joint du tablier situé à 4 m du quai, course de 2 m. Verrou sur l’ancrage du quai de droite.',
+      'Le vérin se trace comme une barre, de l’anneau du mur de quai jusqu’à un joint de la volée. Touche-le pour régler sa course : plus il s’allonge, plus la volée se lève. Touche ensuite le joint qui repose sur le quai de droite, puis « Verrou » : sans lui, la volée y reste attachée. Enfin, touche « Ouvert », en haut à droite : tu verras ta volée levée, et la silhouette du voilier là où il passera.',
+      'Crique : le treillis de bois habituel sous le tablier, avec de l’acier près des appuis et des jambes d’acier depuis les parois et le rocher. Passe : tablier d’un quai à l’autre, un triangle de bois au-dessus de chaque tronçon, pointes à 2 m de haut reliées par une membrure. Vérin depuis l’anneau du quai de gauche jusqu’au joint du tablier situé à 4 m du quai, réglé pour s’allonger de 2 m. Verrou sur le joint du quai de droite.',
     ],
     solution: b.build(),
     ...sky.clear(),
