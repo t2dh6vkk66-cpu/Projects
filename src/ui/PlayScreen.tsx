@@ -556,7 +556,7 @@ function Toast({ game }: { game: Game }) {
   );
 }
 
-export function VehicleBadge({ type, oncoming = false }: { type: VehicleId; oncoming?: boolean }) {
+export function VehicleBadge({ type, oncoming = false, cars = 1 }: { type: VehicleId; oncoming?: boolean; cars?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const spec = VEHICLE_SPECS[type];
   useEffect(() => {
@@ -575,7 +575,7 @@ export function VehicleBadge({ type, oncoming = false }: { type: VehicleId; onco
     <div class="vehicle-badge">
       <canvas ref={ref} />
       <b>{VEHICLE_NAMES[type]}</b>
-      <span>{tonnes(vehicleMass(spec))}</span>
+      <span>{cars > 1 ? `${cars} voitures · ${tonnes(cars * vehicleMass(spec))}` : tonnes(vehicleMass(spec))}</span>
     </div>
   );
 }
@@ -602,7 +602,7 @@ function BriefPanel({ level, number, onClose }: { level: LevelDef; number: numbe
           <div class="brief-grid">
             <div class="brief-vehicles">
               {kinds.map((v) => (
-                <VehicleBadge key={v.type + (v.dir ?? 1)} type={v.type} oncoming={v.dir === -1} />
+                <VehicleBadge key={v.type + (v.dir ?? 1)} type={v.type} oncoming={v.dir === -1} cars={v.cars} />
               ))}
             </div>
             <dl class="brief-facts">

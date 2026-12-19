@@ -22,11 +22,21 @@ function gcd(a: number, b: number): number {
   return a;
 }
 
+/** Joints that are not on the grid are placed to the millimetre, so that the same joint always has the same name. */
+const mm = (v: number): number => Math.round(v * 1000) / 1000;
+
 /**
- * Splits the straight line between two grid points into members no longer
- * than the material allows, with every joint on a grid point. The line is
- * also cut wherever it crosses an existing joint, so that it connects to it.
- * Returns null when the direction has no grid points close enough together.
+ * Splits the straight line between two joints into members no longer than the material allows.
+ *
+ * Between two grid points, every joint is on a grid point where the direction has grid points
+ * close enough together, and the line is also cut wherever it crosses an existing joint, so that
+ * it connects to it.
+ *
+ * A deck goes further: it runs straight from joint to joint whatever its slope. Where the grid
+ * has no step for its direction, it is cut into equal pieces, whose joints are then off the grid:
+ * a bridge may climb from one bank to a higher one in a single line.
+ *
+ * Returns null when the line cannot be built.
  */
 export function splitLine(
   mat: MaterialId,
@@ -38,20 +48,44 @@ export function splitLine(
 ): DesignMember[] | null {
   const dx = x2 - x1;
   const dy = y2 - y1;
-  const g = gcd(dx, dy);
-  if (g === 0) return null;
-  const sx = dx / g;
-  const sy = dy / g;
-  const unit = Math.hypot(sx, sy);
-  const per = Math.floor(MATERIALS[mat].maxLength / unit);
-  if (per < 1) return null;
-  const out: DesignMember[] = [];
-  let start = 0;
-  for (let i = 1; i <= g; i++) {
-    if (i === g || i - start === per || hasNode?.(x1 + sx * i, y1 + sy * i)) {
-      out.push({ x1: x1 + sx * start, y1: y1 + sy * start, x2: x1 + sx * i, y2: y1 + sy * i, mat });
-      start = i;
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return null;
+  const max = MATERIALS[mat].maxLength;
+  if (Number.isInteger(x1) && Number.isInteger(y1) && Number.isInteger(x2) && Number.isInteger(y2)) {
+    const g = gcd(dx, dy);
+    const sx = dx / g;
+    const sy = dy / g;
+    const per = Math.floor(max / Math.hypot(sx, sy));
+    if (per >= 1) {
+      const out: DesignMember[] = [];
+      let start = 0;
+      for (let i = 1; i <= g; i++) {
+        if (i === g || i - start === per || hasNode?.(x1 + sx * i, y1 + sy * i)) {
+          out.push({ x1: x1 + sx * start, y1: y1 + sy * start, x2: x1 + sx * i, y2: y1 + sy * i, mat });
+          start = i;
+        }
+      }
+      return out;
     }
+  }
+  // One end is off the grid, or the grid has no step short enough in this direction.
+  if (length <= max) return [{ x1, y1, x2, y2, mat }];
+  if (!MATERIALS[mat].deck) return null;
+  let pieces = Math.ceil(length / max - 1e-9);
+  // Two metres of ground per piece, as on the flat, wherever the slope leaves them short enough.
+  const flat = Math.abs(dx) / 2;
+  if (Number.isInteger(flat) && flat >= pieces && length / flat <= max) pieces = flat;
+  const out: DesignMember[] = [];
+  for (let i = 0; i < pieces; i++) {
+    const a = i / pieces;
+    const b = (i + 1) / pieces;
+    out.push({
+      x1: i === 0 ? x1 : mm(x1 + dx * a),
+      y1: i === 0 ? y1 : mm(y1 + dy * a),
+      x2: i === pieces - 1 ? x2 : mm(x1 + dx * b),
+      y2: i === pieces - 1 ? y2 : mm(y1 + dy * b),
+      mat,
+    });
   }
   return out;
 }

@@ -2,7 +2,7 @@ import { FLOAT_DROP, FLOAT_MASS, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, MATERIAL_
 import { Terrain } from './terrain';
 import type { BreakMode, Design, DesignMember, FailReason, LevelSim, SimEvent, WaterDef, WindDef } from './types';
 import { nodeKey } from './types';
-import { VEHICLE_SPECS, Vehicle, vehicleMass } from './vehicles';
+import { COUPLER_GAP, VEHICLE_SPECS, Vehicle, vehicleMass } from './vehicles';
 
 /** Physics steps per simulated second. */
 export const PHYSICS_HZ = 2400;
@@ -169,6 +169,7 @@ export class World {
   peakUtil = 0;
   /** How many times one vehicle has pushed against another. */
   bumps = 0;
+  private hasTrains = false;
 
   readonly wind = new Float64Array(2);
   quakeAccel = 0;
@@ -377,16 +378,29 @@ export class World {
     }
 
     let spawnGround = Infinity;
-    level.vehicles.forEach((s, i) => {
+    level.vehicles.forEach((s, train) => {
       const spec = VEHICLE_SPECS[s.type];
-      const ground = s.y === undefined ? this.terrain.groundY(s.x) : this.terrain.groundNear(s.x, s.y);
-      // Each vehicle falls from its own road: the lower of where it sets off and where it is bound for.
-      const road = Math.min(ground, this.terrain.groundNear(s.goalX, ground));
-      spawnGround = Math.min(spawnGround, road);
-      const v = new Vehicle(spec, i, s.x, ground, s.dir ?? 1, s.goalX, SETTLE_TIME + (s.delay ?? 0), s.speed ?? spec.speed, this.dt);
-      v.failY = level.failY ?? (isFinite(road) ? road - 4.5 : level.bounds.minY - 5);
-      v.downY = level.failY ?? (isFinite(road) ? road - 1.5 : v.failY);
-      this.vehicles.push(v);
+      const dir = s.dir ?? 1;
+      const cars = Math.max(1, s.cars ?? 1);
+      let ahead: Vehicle | null = null;
+      // A train is so many cars, each one a vehicle in its own right, coupled to the one ahead.
+      for (let k = 0; k < cars; k++) {
+        const x = s.x - dir * k * (spec.length + COUPLER_GAP);
+        const ground = s.y === undefined ? this.terrain.groundY(x) : this.terrain.groundNear(x, s.y);
+        // Each vehicle falls from its own road: the lower of where it sets off and where it is bound for.
+        const road = Math.min(ground, this.terrain.groundNear(s.goalX, ground));
+        spawnGround = Math.min(spawnGround, road);
+        const v = new Vehicle(spec, this.vehicles.length, x, ground, dir, s.goalX, SETTLE_TIME + (s.delay ?? 0), s.speed ?? spec.speed, this.dt);
+        v.failY = level.failY ?? (isFinite(road) ? road - 4.5 : level.bounds.minY - 5);
+        v.downY = level.failY ?? (isFinite(road) ? road - 1.5 : v.failY);
+        if (cars > 1) {
+          v.train = train;
+          v.ahead = ahead;
+          ahead = v;
+          this.hasTrains = true;
+        }
+        this.vehicles.push(v);
+      }
     });
     this.failY = level.failY ?? (isFinite(spawnGround) ? spawnGround - 4.5 : level.bounds.minY - 5);
     this.downY = level.failY ?? (isFinite(spawnGround) ? spawnGround - 1.5 : this.failY);
@@ -399,11 +413,13 @@ export class World {
       let line = Infinity;
       for (const v of convoy) line = Math.min(line, v.goalX * dir);
       let at = line + 6;
-      for (const v of convoy) {
+      convoy.forEach((v, k) => {
         at += v.spec.length / 2;
         v.parkX = Math.max(at, v.goalX * dir + 2) * dir;
-        at = v.parkX * dir + v.spec.length / 2 + 3.5;
-      }
+        // The cars of a train stop as they run: coupled.
+        const coupled = convoy[k + 1]?.ahead === v || (v.ahead !== null && v.ahead === convoy[k + 1]);
+        at = v.parkX * dir + v.spec.length / 2 + (coupled ? COUPLER_GAP : 3.5);
+      });
     }
   }
 
@@ -483,6 +499,7 @@ export class World {
     if (this.hasWind) this.windForces();
     if (this.water) this.waterForces(this.water, g, t);
     for (const v of this.vehicles) this.vehicleForces(v, g, ax);
+    if (this.hasTrains) this.couplings();
     if (this.vehicles.length > 1) this.vehicleContacts();
 
     // Integrate (semi-implicit Euler: velocities first, then positions).
@@ -1018,6 +1035,50 @@ export class World {
   }
 
   /**
+   * The cars of a train hold one another by their couplers: a short, stiff, well damped bar between
+   * the rear of one body and the front of the next, pinned at both ends. It pulls and it pushes,
+   * and lets the cars follow the line of the track one after the other.
+   */
+  private couplings(): void {
+    for (const b of this.vehicles) {
+      const a = b.ahead;
+      if (!a) continue;
+      const half = a.spec.length / 2;
+      const height = a.spec.bodyBottom + 0.35;
+      // Rear end of the car ahead, front end of this one, from their centres of mass.
+      const ax = -a.dir * half;
+      const bx = b.dir * half;
+      const cosA = Math.cos(a.angle);
+      const sinA = Math.sin(a.angle);
+      const cosB = Math.cos(b.angle);
+      const sinB = Math.sin(b.angle);
+      const rax = cosA * ax - sinA * height;
+      const ray = sinA * ax + cosA * height;
+      const rbx = cosB * bx - sinB * height;
+      const rby = sinB * bx + cosB * height;
+      const dx = a.x + rax - (b.x + rbx);
+      const dy = a.y + ray - (b.y + rby);
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1e-9;
+      const ux = dx / dist;
+      const uy = dy / dist;
+      const rvx = a.vx - a.w * ray - (b.vx - b.w * rby);
+      const rvy = a.vy + a.w * rax - (b.vy + b.w * rbx);
+      // Stiff enough to stretch by a centimetre under a third of a car's weight.
+      const k = (a.spec.mass * 9.81) / 0.03;
+      const c = 2 * 0.6 * Math.sqrt((k * a.spec.mass) / 2);
+      const f = k * (dist - COUPLER_GAP) + c * (rvx * ux + rvy * uy);
+      const fx = f * ux;
+      const fy = f * uy;
+      b.fx += fx;
+      b.fy += fy;
+      b.tq += rbx * fy - rby * fx;
+      a.fx -= fx;
+      a.fy -= fy;
+      a.tq -= rax * fy - ray * fx;
+    }
+  }
+
+  /**
    * Vehicles are solid to one another. On the road they keep their distance, so this only
    * matters once something has gone wrong and they end up in a heap.
    *
@@ -1387,10 +1448,16 @@ export class World {
       let limit = Infinity;
       for (const o of this.vehicles) {
         if (o === v || o.dir !== v.dir || o.state === 'failed') continue;
+        // The cars of one train are held apart by their couplers, not by their drivers.
+        if (v.train >= 0 && o.train === v.train) continue;
+        // What runs on another floor of the bridge is not in the way.
+        if (Math.abs(o.y - v.y) > 3) continue;
         const gap = (o.x - v.x) * v.dir - (o.spec.length + v.spec.length) / 2;
         if (gap < -1 || gap > 14) continue;
         limit = Math.min(limit, Math.max(0, o.vx * v.dir + (gap - 2.5) * 1.5));
       }
+      // A train has one driver: every car keeps to the speed of the one ahead of it.
+      if (v.ahead) limit = Math.min(limit, v.ahead.speedLimit);
       // And once one of them has come to grief, the others brake: nobody follows it into the gap.
       v.speedLimit = this.status === 'failed' ? 0 : limit;
       if (v.state === 'arrived') {

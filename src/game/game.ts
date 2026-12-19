@@ -1333,10 +1333,15 @@ export class Game {
     let lastX = -Infinity;
     let lift = 0;
     for (const v of [...this.preview.vehicles].sort((a, b) => a.x - b.x)) {
-      const sx = cam.sx(v.x);
-      if (sx < 30 || sx > cam.width - 30) continue;
-      const tonnes = vehicleMass(v.spec) / 1000;
-      const label = `${VEHICLE_NAMES[v.spec.id]} · ${tonnes < 1 ? Math.round(tonnes * 1000) + ' kg' : tonnes.toFixed(1).replace('.', ',') + ' t'}`;
+      // A train has one label, on its leading car, for the whole of it.
+      if (v.ahead) continue;
+      const cars = v.train < 0 ? 1 : this.preview.vehicles.filter((o) => o.train === v.train).length;
+      const tonnes = (cars * vehicleMass(v.spec)) / 1000;
+      // The label of a train stays in sight as long as its nose is.
+      const sx = cars > 1 ? Math.max(70 * this.ui, Math.min(cam.width - 70 * this.ui, cam.sx(v.x))) : cam.sx(v.x);
+      if (cars > 1 ? cam.sx(v.x + (v.dir * v.spec.length) / 2) < 8 || cam.sx(v.x - (v.dir * v.spec.length) / 2) > cam.width - 8 : sx < 30 || sx > cam.width - 30) continue;
+      const weight = tonnes < 1 ? Math.round(tonnes * 1000) + ' kg' : tonnes.toFixed(1).replace('.', ',') + ' t';
+      const label = cars > 1 ? `${VEHICLE_NAMES[v.spec.id]} · ${cars} voitures · ${weight}` : `${VEHICLE_NAMES[v.spec.id]} · ${weight}`;
       // Labels of vehicles parked close together are stacked rather than overlapped.
       lift = sx - lastX < 130 * this.ui ? lift + 24 * this.ui : 0;
       lastX = sx;
@@ -1538,6 +1543,7 @@ export const VEHICLE_NAMES = {
   van: 'Camionnette',
   truck: 'Camion',
   bus: 'Autobus',
+  metro: 'Métro',
 } as const;
 
 const ISSUE_TEXT: Record<PlanIssue, string> = {

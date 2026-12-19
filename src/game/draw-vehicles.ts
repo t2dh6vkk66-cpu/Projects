@@ -137,6 +137,36 @@ const BODIES: Record<VehicleId, (ctx: Ctx, oncoming: boolean) => void> = {
     box(ctx, 3.72, -0.1, 3.88, 0.12, 0.03, '#ffe9a3', null);
     box(ctx, 1.96, 1.62, 2.2, 1.9, 0.04, '#2b303b', null);
   },
+  metro(ctx) {
+    // Bogies: a dark frame around each pair of wheels, which are drawn after the body.
+    for (const x of [-3.8, 3.8]) box(ctx, x - 1.25, -1.34, x + 1.25, -0.86, 0.08, '#2b303b', null);
+    // Underframe equipment between the bogies.
+    box(ctx, -1.9, -1.22, 1.9, -0.9, 0.06, '#3a4150', null);
+    box(ctx, -5.8, -0.92, 5.8, 1.78, 0.28, METRO.body, METRO.edge, 0.07);
+    ctx.fillStyle = METRO.skirt;
+    ctx.fillRect(-5.76, -0.88, 11.52, 0.78);
+    // Roof, with the line of its ventilators.
+    box(ctx, -5.5, 1.78, 5.5, 1.95, 0.08, METRO.roof, null);
+    for (let x = -4.4; x < 4.6; x += 2.2) box(ctx, x - 0.45, 1.9, x + 0.45, 2.02, 0.04, '#7f8b89', null);
+    // Three double doors and the windows between them.
+    const doors = [-3.6, 0, 3.6];
+    for (const x of doors) {
+      box(ctx, x - 0.62, -0.78, x + 0.62, 1.52, 0.06, METRO.door, METRO.edge, 0.04);
+      box(ctx, x - 0.5, 0.42, x - 0.06, 1.36, 0.05, GLASS, GLASS_EDGE, 0.03);
+      box(ctx, x + 0.06, 0.42, x + 0.5, 1.36, 0.05, GLASS, GLASS_EDGE, 0.03);
+    }
+    for (const [x1, x2] of [
+      [-5.3, -4.4],
+      [-2.8, -0.8],
+      [0.8, 2.8],
+      [4.4, 5.3],
+    ]) box(ctx, x1, 0.42, x2, 1.36, 0.08, GLASS, GLASS_EDGE, 0.03);
+    // A line under the windows, and the lights at both ends: the train runs either way.
+    ctx.fillStyle = METRO.edge;
+    ctx.fillRect(-5.76, -0.14, 11.52, 0.07);
+    box(ctx, 5.66, -0.5, 5.8, -0.26, 0.03, '#ffe9a3', null);
+    box(ctx, -5.8, -0.5, -5.66, -0.26, 0.03, '#ff8a80', null);
+  },
   bus(ctx) {
     box(ctx, -5.38, -0.78, 5.38, 1.9, 0.34, '#f7b733', '#a8740f', 0.08);
     ctx.fillStyle = '#fff4d6';
@@ -150,6 +180,9 @@ const BODIES: Record<VehicleId, (ctx: Ctx, oncoming: boolean) => void> = {
     box(ctx, -5.38, -0.3, -5.26, 0.0, 0.03, '#ff8a80', null);
   },
 };
+
+/** Livery of the metro: a pale body over a green skirt, as on the old Paris stock. */
+const METRO = { body: '#e9efe9', skirt: '#2f8f6b', edge: '#1f5f49', roof: '#9aa7a4', door: '#d4ddd6' };
 
 function drawWheel(ctx: Ctx, x: number, y: number, r: number, spin: number): void {
   ctx.fillStyle = '#1b1e25';
@@ -178,9 +211,37 @@ function drawWheel(ctx: Ctx, x: number, y: number, r: number, spin: number): voi
 /** What it takes to place a vehicle on a picture: a scale and the two maps from the site to the screen. */
 type View = Pick<Camera, 'scale' | 'sx' | 'sy'>;
 
+/** The bellows between two coupled cars: drawn from one body to the other, wherever each of them is. */
+function drawGangway(ctx: Ctx, cam: View, v: Vehicle, ahead: Vehicle): void {
+  const end = (car: Vehicle, side: number, y: number): [number, number] => {
+    const x = side * (car.spec.length / 2 - 0.12);
+    const c = Math.cos(car.angle);
+    const s = Math.sin(car.angle);
+    return [cam.sx(car.x + c * x - s * y), cam.sy(car.y + s * x + c * y)];
+  };
+  const low = v.spec.bodyBottom + 0.15;
+  const high = v.spec.bodyTop - 0.35;
+  const corners = [end(ahead, -ahead.dir, high), end(v, v.dir, high), end(v, v.dir, low), end(ahead, -ahead.dir, low)];
+  ctx.beginPath();
+  corners.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.fillStyle = '#3a4150';
+  ctx.fill();
+  // The folds of the bellows.
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.lineWidth = Math.max(1, cam.scale * 0.04);
+  ctx.beginPath();
+  for (const t of [0.3, 0.5, 0.7]) {
+    ctx.moveTo(corners[0][0] + (corners[1][0] - corners[0][0]) * t, corners[0][1] + (corners[1][1] - corners[0][1]) * t);
+    ctx.lineTo(corners[3][0] + (corners[2][0] - corners[3][0]) * t, corners[3][1] + (corners[2][1] - corners[3][1]) * t);
+  }
+  ctx.stroke();
+}
+
 export function drawVehicle(ctx: Ctx, cam: View, v: Vehicle): void {
   const s = cam.scale;
   const spec = v.spec;
+  if (v.ahead) drawGangway(ctx, cam, v, v.ahead);
   // Rear wheels of the far side, then the body, then the near wheels.
   ctx.save();
   ctx.translate(cam.sx(v.x), cam.sy(v.y));

@@ -94,7 +94,26 @@ export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
     frontalArea: 8.5,
     width: 2.5,
   },
+  // One car of a metro train, on two bogies of two axles: lighter on each axle than the bus,
+  // but a train is several of them end to end, and loads a whole bridge at once.
+  metro: {
+    id: 'metro',
+    mass: 13400,
+    length: 11.6,
+    bodyBottom: -0.9,
+    bodyTop: 1.95,
+    axles: [-4.5, -3.1, 3.1, 4.5],
+    axleY: -1.08,
+    wheelRadius: 0.42,
+    wheelMass: 150,
+    speed: 5.5,
+    frontalArea: 8.5,
+    width: 2.5,
+  },
 };
+
+/** Gap between the ends of two coupled cars, m. */
+export const COUPLER_GAP = 0.7;
 
 /** Total mass including wheels, kg. */
 export function vehicleMass(spec: VehicleSpec): number {
@@ -168,6 +187,9 @@ export class Vehicle {
   speedLimit = Infinity;
   /** Where the vehicle pulls over once it has arrived. */
   parkX = 0;
+  /** The train this car belongs to, or -1; and the car it is coupled to, ahead of it. */
+  train = -1;
+  ahead: Vehicle | null = null;
   /** Below this height the vehicle has fallen; below `downY` it has if it no longer gets anywhere. */
   failY = -Infinity;
   downY = -Infinity;

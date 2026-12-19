@@ -227,6 +227,11 @@ export class EditorModel {
     for (const m of this.members) {
       const dx = m.x2 - m.x1;
       const dy = m.y2 - m.y1;
+      // A piece with a joint off the grid (a sloping deck) crosses no grid point that matters: it stays whole.
+      if (!Number.isInteger(m.x1) || !Number.isInteger(m.y1) || !Number.isInteger(m.x2) || !Number.isInteger(m.y2)) {
+        out.push(m);
+        continue;
+      }
       const g = gcd(dx, dy);
       let start = 0;
       for (let i = 1; i <= g; i++) {

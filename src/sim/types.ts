@@ -19,7 +19,7 @@ export interface Design {
   floats: Vec2[];
 }
 
-export type VehicleId = 'scooter' | 'car' | 'van' | 'truck' | 'bus';
+export type VehicleId = 'scooter' | 'car' | 'van' | 'truck' | 'bus' | 'metro';
 
 export interface VehicleSpawn {
   type: VehicleId;
@@ -38,6 +38,8 @@ export interface VehicleSpawn {
   goalX: number;
   /** Cruise speed override, m/s. */
   speed?: number;
+  /** A train: this many cars coupled one behind the other, the first one at `x`. */
+  cars?: number;
 }
 
 export interface WaterDef {
