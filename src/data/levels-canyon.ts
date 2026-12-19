@@ -39,37 +39,84 @@ function poidsLourd(): LevelDef {
   };
 }
 
+/** Length of the old bridge, and where its three stone piers stand, m. */
+const OLD_SPAN = 52;
+const OLD_PIERS = [11, 27, 41];
+
+/** A stone pier two metres wide, its top `top` and its foot far below: upright faces, a wider base. */
+function pier(x: number, top: number): { x: number; y: number }[] {
+  return points([x - 1.7, -16], [x - 1, top - 5.2], [x - 1, top], [x + 1, top], [x + 1, top - 5.2], [x + 1.7, -16]);
+}
+
 function leVieuxPont(): LevelDef {
-  const anchors = points([0, 0], [12, 0], [0, -3], [12, -3]);
-  // The bridge that is there already: a deck on wooden V's, their points joined by a wooden chord.
-  const old = new Blueprint(anchors).road(0, 0, 12, 0);
-  for (let x = 0; x < 12; x += 2) old.wood([x, 0], [x + 1, -2], [x + 2, 0]);
-  old.wood([1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2]);
+  const L = OLD_SPAN;
+  const anchors = points(
+    // The banks, and the tops of the three piers, where the old truss sits.
+    [0, 0],
+    [L, 0],
+    ...OLD_PIERS.map((x): [number, number] => [x, -2]),
+    // What the old builders left unused: a ring in each wall, a corbel on each face of the piers, a rock in the bed.
+    [0, -3],
+    [L, -3],
+    ...OLD_PIERS.flatMap((x): [number, number][] => [
+      [x - 1, -5],
+      [x + 1, -5],
+    ]),
+    [19, -6],
+  );
+  // The bridge that is there already: four spans of deck on wooden V's, their points joined by a wooden chord that rests on the piers.
+  const old = new Blueprint(anchors).road(0, 0, L, 0);
+  for (let x = 0; x < L; x += 2) old.wood([x, 0], [x + 1, -2], [x + 2, 0]);
+  for (let x = 1; x < L - 1; x += 2) old.wood([x, -2], [x + 2, -2]);
+  // What saves it: nine bars of steel, each from an anchor left unused to a joint of the low chord.
+  const added = new Blueprint(anchors).steel([0, -3], [3, -2]).steel([19, -6], [19, -2]).steel([L, -3], [L - 3, -2]);
+  for (const x of OLD_PIERS) added.steel([x - 1, -5], [x - 4, -2]).steel([x + 1, -5], [x + 4, -2]);
   return {
     id: 'le-vieux-pont',
+    rev: 2,
     world: 2,
     name: 'Le vieux pont',
     concept: 'Lire les charges',
     brief:
-      'Ce pont de bois a vu passer des charrettes pendant cent ans. Il est classé : défense d’en retirer la moindre pièce. Mais c’est le camion de 9,6 tonnes qui doit le franchir. Teste-le tel quel, regarde quelles pièces virent au rouge, puis ajoute juste ce qu’il faut.',
-    terrain: [ground([0, 0], [0, -4], [1, -14], [11, -14], [12, -4], [12, 0])],
+      'Cinquante-deux mètres de bois sur trois piles de pierre, au fond du ravin : ce pont a vu passer des charrettes pendant cent ans. Il est classé : défense d’en retirer la moindre pièce, et de rien bâtir au-dessus de sa route. Mais c’est un camion de 9,6 tonnes qui attend devant lui, deux fois trop lourd. Teste le pont tel quel, regarde quelles pièces virent au rouge, puis ajoute juste ce qu’il faut.',
+    // The piers first: the bed of the ravine is drawn over their feet.
+    terrain: [
+      ...OLD_PIERS.map((x) => pier(x, -2)),
+      ground([-30, 6], [-10, 0], [0, 0], [0, -4], [1.4, -9], [7, -12.4], [17.2, -13], [18.1, -6], [19.9, -6], [20.8, -13], [34, -13.6], [46, -12.2], [50.6, -9], [L, -4], [L, 0], [L + 6, 0], [L + 26, 6]),
+    ],
+    groundStyles: ['masonry', 'masonry', 'masonry', 'earth'],
+    course: [
+      [-100, 6],
+      [-30, 6],
+      [-10, 0],
+      [0, 0],
+      [L, 0],
+      [L + 6, 0],
+      [L + 26, 6],
+      [L + 100, 6],
+    ],
     anchors,
-    vehicles: [truck(-7, 19)],
-    bounds,
-    view: viewBox(-9, 21, -5, 4),
-    axis: 6,
+    vehicles: [truck(-7, L + 32)],
+    bounds: { minX: -90, maxX: L + 90, minY: -40, maxY: 50 },
+    view: viewBox(-32, L + 36, -13, 10),
     preset: old.build().members,
     materials: ['wood', 'steel'],
-    budget: 2400,
-    expertBudget: 1100,
+    limits: { steel: { pieces: 10 } },
+    noBuild: [{ x1: -2, y1: 0.4, x2: L + 2, y2: 10, label: 'Site classé' }],
+    budget: 12000,
+    expertBudget: 8000,
     hints: [
-      'Teste le pont sans rien y ajouter. La première pièce à céder est au milieu, tout en bas : elle est tirée comme la corde d’un arc. Plus un treillis est long entre ses appuis, plus sa membrure basse est tendue.',
-      'Cette pièce, tu ne peux pas la remplacer. Mais tu peux la soulager en donnant au treillis de nouveaux appuis : les parois portent deux ancrages qui ne servent à rien. Une jambe de force partie de chacun d’eux coupe la portée en deux… pourvu qu’elle ne flambe pas.',
-      'Deux jambes de force en acier : de chaque ancrage de paroi vers le deuxième joint de la membrure basse, à 3 m de la rive et 2 m sous la route.',
+      'Teste le pont sans rien y ajouter. La première pièce à céder est une diagonale, juste avant la première pile : c’est par elle que le poids du camion descend dans la pierre. Comprimée à 64 kN, une barre de bois de cette longueur flambe.',
+      'Cette diagonale, tu ne peux ni la retirer ni la doubler. Mais tu peux offrir au poids un autre chemin : une jambe de force en acier, d’un ancrage resté libre jusqu’à la membrure basse, prend sa part de la charge. Puis teste à nouveau : le camion ira plus loin, et une autre pièce te dira où elle souffre.',
+      'Neuf barres d’acier, toutes vers la membrure basse, à 2 m sous la route. De l’anneau de chaque paroi, une jambe vers le joint situé à 3 m de la rive. De chaque corbeau des piles, une jambe vers le joint situé à 3 m de là, en s’éloignant de la pile. Du rocher, un poteau droit jusqu’au joint qui le surplombe.',
     ],
-    solution: new Blueprint(anchors).steel([0, -3], [3, -2]).steel([12, -3], [9, -2]).build(),
+    solution: added.build(),
+    failTips: {
+      buckling:
+        'Une barre comprimée a flambé. Si elle est d’origine, tu ne peux ni la retirer ni la doubler : offre au poids un autre chemin, par une jambe de force en acier posée près d’elle, d’un ancrage resté libre jusqu’à la membrure basse. Si c’est l’une des tiennes, elle est trop longue et trop fine pour pousser : fais-la en acier.',
+    },
     lesson: 'diagnostic',
-    ...sky.clear(),
+    ...sky.cloudy(),
     theme: 'canyon',
   };
 }
@@ -137,46 +184,87 @@ function leMat(): LevelDef {
   };
 }
 
-function lePontSuspendu(): LevelDef {
-  const anchors = points([0, 0], [24, 0], [-1, 5], [25, 5]);
-  const cable: [number, number][] = [
-    [2, 3],
-    [4, 3],
-    [6, 2],
-    [8, 1],
-    [10, 1],
-    [12, 1],
+/**
+ * A needle of rock standing behind the road at the rim of the canyon, nearly 17 m high: the tower
+ * nature left for a great hanging bridge. `x` is where the rim ends and the gap begins; the anchor
+ * the needle carries is on its shoulder, 12 m above the road and right over the rim. `stout` fattens
+ * its back, so that two needles never have the same outline.
+ */
+function needle(x: number, side: 1 | -1, base: number, stout = 0): { x: number; y: number }[] {
+  const shape: [number, number][] = [
+    [-9.6, -3],
+    [-9.1, 2.8],
+    [-7.7, 5.9],
+    [-7.1, 9.1],
+    [-5.5, 9.9],
+    [-4.9, 12.4],
+    [-3.7, 13.3],
+    [-3.1, 15.5],
+    [-2, 16.7],
+    [-0.9, 16.2],
+    [-0.3, 14.3],
+    [0.5, 13],
+    [0.95, 11.4],
+    [1.1, 8.2],
+    [0.8, 4.8],
+    [1.15, 1.8],
+    [0.9, -3],
   ];
-  const b = new Blueprint(anchors).road(0, 0, 24, 0).cable([-1, 5], ...cable);
-  for (const [x, y] of cable) b.cable([x, y], [x, 0]);
-  for (let x = 0; x < 12; x += 2) b.wood([x, 0], [x + 1, -1], [x + 2, 0]);
-  b.wood([1, -1], [3, -1], [5, -1], [7, -1], [9, -1], [11, -1], [13, -1]);
-  b.mirror(12);
+  return shape.map(([dx, y]) => ({ x: x + side * (dx < -1 ? dx * (1 + stout * (1 - Math.max(0, y) / 17)) : dx), y: base + y }));
+}
+
+/** Length of the great span, from one needle to the other, m. */
+const GREAT_SPAN = 100;
+
+function lePontSuspendu(): LevelDef {
+  const L = GREAT_SPAN;
+  const anchors = points([0, 0], [L, 0], [0, 12], [L, 12]);
+  const b = new Blueprint(anchors).road(0, 0, L, 0);
+  // The main cable hangs from the top of each needle to its lowest point, 2 m above the middle of the deck.
+  b.add('maincable', 0, 12, L / 2, 2).add('maincable', L, 12, L / 2, 2);
+  // A hanger every 4 m, from the joint of the cable that stands over the joint of the deck.
+  for (let x = 4; x < L; x += 4) {
+    const over = b.members.find((m) => m.mat === 'maincable' && m.x1 === x)!;
+    b.cable([x, over.y1], [x, 0]);
+  }
+  // The stiffening girder: a wooden V under each piece of deck, their points joined by a chord.
+  for (let x = 0; x < L; x += 2) b.wood([x, 0], [x + 1, -2], [x + 2, 0]);
+  for (let x = 1; x < L - 1; x += 2) b.wood([x, -2], [x + 2, -2]);
   return {
     id: 'le-pont-suspendu',
+    rev: 2,
     world: 2,
     name: 'Le pont suspendu',
     concept: 'Le câble porteur',
     brief:
-      'Vingt-quatre mètres, et rien au milieu : ni piton, ni îlot. Tends un grand câble d’une falaise à l’autre et suspends-y le tablier. Attention : un câble est souple, il change de forme sous chaque roue.',
-    terrain: [ground([0, 0], [0.5, -8], [0, -34], [24, -34], [23.5, -8], [24, 0])],
-    backdrop: [mesa('left', 0), mesa('right', 24)],
+      'Cent mètres d’une aiguille de roche à l’autre, et rien entre les deux : ni piton, ni îlot, un vide de cinquante mètres. Des haubans tirés jusqu’au milieu seraient presque à plat, et il en faudrait des centaines de mètres. Voici le câble porteur, quatre câbles réunis en un : il ne se tend pas, il pend, et c’est en pendant qu’il porte. Accroche-le aux aiguilles, suspends-y le tablier… puis regarde ce que lui font les roues du convoi qui monte de la vallée.',
+    terrain: [ground([-24, -6], [-4, 0], [0, 0], [0, -5], [0.6, -12], [0, -50], [L, -50], [L - 0.6, -12], [L, -5], [L, 0])],
+    backdrop: [needle(0, 1, 0), needle(L, -1, 0, 0.35)],
+    course: [
+      [-100, -6],
+      [-24, -6],
+      [-4, 0],
+      [0, 0],
+      [L, 0],
+      [L + 80, 0],
+    ],
     anchors,
-    vehicles: [car(-5, 36), van(-13, 29)],
-    bounds,
-    view: viewBox(-7, 31, -4, 7),
-    axis: 12,
-    materials: ['road', 'wood', 'cable'],
-    budget: 18500,
-    expertBudget: 16000,
+    vehicles: [van(-27, L + 25), car(-36, L + 18, 1.5), van(-45, L + 11, 3), car(-54, L + 4, 4.5)],
+    bounds: { minX: -90, maxX: L + 90, minY: -64, maxY: 50 },
+    view: viewBox(-34, L + 12, -9, 18),
+    axis: L / 2,
+    materials: ['road', 'wood', 'cable', 'maincable'],
+    limits: { maincable: { metres: 110 } },
+    budget: 142000,
+    expertBudget: 116000,
     hints: [
-      'Tire un câble porteur d’un ancrage haut à l’autre, par tronçons de 2 m, en le laissant pendre jusqu’à 1 m du tablier au milieu. Relie chacun de ses joints au tablier par un câble vertical : ce sont les suspentes.',
-      'Teste : sous la voiture, le câble se creuse d’un côté et se relève de l’autre, et le tablier se tord jusqu’à casser. Il lui manque une poutre de rigidité : un petit treillis, qui répartit le poids de chaque roue sur plusieurs suspentes.',
-      'Le câble porteur passe à 3, 3, 2, 1, 1 et 1 m au-dessus du tablier, tous les 2 m en allant de chaque falaise vers le milieu, avec une suspente verticale sous chaque joint. Sous le tablier, un treillis en bois de 1 m de haut : un V sous chaque tronçon, pointes reliées par une membrure.',
+      'Choisis le câble porteur et tire du sommet d’une aiguille jusqu’au-dessus du milieu du tablier : il pend tout seul, et arrive à plat là où tu le lâches. Avec le Miroir, l’autre moitié se trace en même temps. Puis relie ses joints au tablier par des câbles verticaux : ce sont les suspentes.',
+      'Teste : sous le convoi, le câble se creuse d’un côté et se relève de l’autre, et le tablier, tenu seulement tous les 4 m, plie et casse sous la première camionnette. Il lui manque une poutre de rigidité : un treillis tout le long du tablier, qui tient chaque joint et répartit le poids de chaque roue sur plusieurs suspentes.',
+      'Le câble porteur : du sommet de chaque aiguille jusqu’à 2 m au-dessus du milieu du tablier. Une suspente verticale sous chacun de ses joints, tous les 4 m. Sous le tablier, un treillis de bois de 2 m de haut : un V sous chaque tronçon, les pointes reliées par une membrure.',
     ],
     solution: b.build(),
     failTips: {
-      bending: 'Le câble porteur change de forme sous chaque roue, et le tablier se tord avec lui. Une poutre de rigidité, c’est-à-dire un petit treillis tout le long du tablier, répartirait ce poids sur plusieurs suspentes.',
+      bending: 'Le tablier a plié entre deux suspentes : le câble qui le porte change de forme sous chaque roue, et rien ne tenait ce joint. Une poutre de rigidité, c’est-à-dire un treillis tout le long du tablier, tiendrait chaque joint et répartirait le poids sur plusieurs suspentes.',
     },
     lesson: 'suspendu',
     ...sky.clear(),
