@@ -110,8 +110,8 @@ function lePontDePierre(): LevelDef {
 
 function lesCinqVoutes(): LevelDef {
   // The road climbs 6 m to the edge of a valley 104 m wide and 31 m deep, with a torrent at the
-  // bottom. The rock shows in four places only: four piers, 12 and 19 m tall, and five arches
-  // of 24 and 16 m in turn, springing 10 m under the road.
+  // bottom, and 3 m more on the far side. The rock shows in four places only: four piers, 12 and
+  // 19 m tall, and five arches of 24 and 16 m in turn, springing 10 m under the road.
   const S = -10;
   const piers: [number, number][] = [
     [24, -22],
@@ -158,20 +158,23 @@ function lesCinqVoutes(): LevelDef {
         [96, -80],
         [8, -80],
       ),
-      outline([104, 0], [260, 0], [260, -80], [96, -80], [96, -19], [101, -15], [104, S - 1]),
+      outline([104, 0], [106, 0], [118, 3], [260, 3], [260, -80], [96, -80], [96, -19], [101, -15], [104, S - 1]),
     ],
+    // Up to the valley, across it, and up again on the far side.
     course: [
       [-150, -6],
       [-60, -6],
       [-20, 0],
       [0, 0],
       [104, 0],
-      [260, 0],
+      [106, 0],
+      [118, 3],
+      [260, 3],
     ],
     anchors,
-    vehicles: [rider(-6, 124), cart(-14, 116)],
+    vehicles: [rider(-6, 132), cart(-14, 124)],
     bounds: { ...bounds, maxX: 220 },
-    view: viewBox(-22, 122, -33, 12),
+    view: viewBox(-22, 126, -33, 12),
     water: { level: -30.6, waveAmp: 0.03, waveLength: 5, wavePeriod: 2.2 },
     axis: 52,
     materials: ['road', 'stone', 'ashlar'],
@@ -220,20 +223,23 @@ function laCulee(): LevelDef {
     terrain: [
       outline([-150, 8], [-56, 8], [-24, 0], [0, 0], [0, S - 1], [1.2, -12], [4, FLOOR], [4, -80], [-150, -80]),
       outline([4, FLOOR], [74, FLOOR], [78.6, -13.6], [80, -13], [80, -80], [4, -80]),
-      outline([82, 0], [240, 0], [240, -80], [80, -80], [80, -13], [80.8, -12.2], [81.3, -5], [82, 0]),
+      outline([82, 0], [86, 0], [98, 3], [240, 3], [240, -80], [80, -80], [80, -13], [80.8, -12.2], [81.3, -5]),
     ],
+    // Down to the valley, across it, and up the far side.
     course: [
       [-150, 8],
       [-56, 8],
       [-24, 0],
       [0, 0],
       [82, 0],
-      [240, 0],
+      [86, 0],
+      [98, 3],
+      [240, 3],
     ],
     anchors,
-    vehicles: [cart(-7, 102), wagon(-16.5, 93)],
+    vehicles: [cart(-7, 113), wagon(-16.5, 104)],
     bounds: { ...bounds, maxX: 200 },
-    view: viewBox(-26, 100, -19, 12),
+    view: viewBox(-26, 106, -19, 12),
     materials: ['road', 'stone', 'ashlar'],
     budget: 41000,
     expertBudget: 36900,
