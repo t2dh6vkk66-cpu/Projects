@@ -6,31 +6,76 @@ import { sky } from './weather';
 
 // ───────────────────────────── 2. Le canyon ─────────────────────────────
 
+/** The girder of the mine: its length, and the needles it rests on, m. */
+const GIRDER_SPAN = 80;
+const GIRDER_NEEDLES = [16, 32, 48, 64];
+
+/**
+ * The girder of the mine: a level deck from rim to rim over the needles, and a truss above it, a
+ * V upside down over each piece of deck, their points 2 m above the road joined by a chord.
+ * `steelWeb` says which V's are of steel, by the abscissa of their point; `steelChord` which pieces
+ * of the chord, by the abscissa of their middle. The rest is wood.
+ */
+export function mineGirder(anchors: { x: number; y: number }[], steelWeb: (x: number) => boolean, steelChord: (x: number) => boolean): Blueprint {
+  const L = GIRDER_SPAN;
+  const b = new Blueprint(anchors).road(0, 0, L, 0);
+  for (let x = 1; x < L; x += 2) b.path(steelWeb(x) ? 'steel' : 'wood', [x - 1, 0], [x, 2], [x + 1, 0]);
+  for (let x = 2; x < L - 1; x += 2) b.add(steelChord(x) ? 'steel' : 'wood', x - 1, 2, x + 1, 2);
+  return b;
+}
+
+/** How far a point of the girder is from the nearest needle, m. */
+const fromNeedle = (x: number): number => Math.min(...GIRDER_NEEDLES.map((n) => Math.abs(x - n)));
+
 function poidsLourd(): LevelDef {
-  const anchors = points([0, 0], [12, 0], [0, -3], [12, -3]);
-  const b = new Blueprint(anchors).road(0, 0, 12, 0).steel([0, 0], [1, -2], [2, 0]).steel([10, 0], [11, -2], [12, 0]);
-  for (let x = 2; x < 10; x += 2) b.wood([x, 0], [x + 1, -2], [x + 2, 0]);
-  b.steel([1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2]);
+  const L = GIRDER_SPAN;
+  const anchors = points([0, 0], [L, 0], ...GIRDER_NEEDLES.map((x): [number, number] => [x, 0]));
+  // Steel where the girder works hardest: the three V's on each side of every needle and the two of each rim,
+  // and the chord between the needles. Wood in the V's of the middle of each span, and in the chord over the needles.
+  const b = mineGirder(
+    anchors,
+    (x) => fromNeedle(x) <= 5 || x <= 3 || x >= L - 3,
+    (x) => fromNeedle(x) > 2,
+  );
+  /** A needle of rock that rises from the floor of the canyon to the road. */
+  const rock = (x: number): [number, number][] => [
+    [x - 2.4, -46],
+    [x - 0.9, -15],
+    [x - 0.4, 0],
+    [x + 0.4, 0],
+    [x + 0.9, -15],
+    [x + 2.4, -46],
+  ];
   return {
     id: 'poids-lourd',
+    rev: 2,
     world: 2,
     name: 'Poids lourd',
     concept: 'Choisir ses matériaux',
     brief:
-      'Un camion de 9,6 tonnes. Le bois seul n’y résistera pas : voici l’acier, cinq fois plus solide… et trois fois plus cher. Le budget ne permet pas d’en mettre partout : réserve-le aux barres qui forcent le plus.',
-    terrain: [ground([0, 0], [0, -4], [1, -14], [11, -14], [12, -4], [12, 0])],
+      'Quatre-vingts mètres d’un bord à l’autre du canyon, et quatre aiguilles de roche où se poser : la mine veut une poutre d’un seul tenant, un treillis au-dessus de la route, comme sur un pont de chemin de fer. Son camion de 9,6 tonnes casserait du bois seul. Voici l’acier : cinq fois plus solide, mais trois fois plus lourd et trois fois plus cher, et la mine n’en livre que 190 mètres. Trouve où il est indispensable, et où le bois suffit. Après le pont, la route grimpe de dix mètres jusqu’au carreau de la mine.',
+    terrain: [ground([0, 0], [0, -5], [0.6, -12], [0, -46], ...GIRDER_NEEDLES.flatMap(rock), [L, -46], [L - 0.6, -12], [L, -5], [L, 0], [L + 6, 0], [L + 40, 10])],
+    course: [
+      [-100, 0],
+      [0, 0],
+      [L, 0],
+      [L + 6, 0],
+      [L + 40, 10],
+      [L + 120, 10],
+    ],
     anchors,
-    vehicles: [truck(-7, 19)],
-    bounds,
-    view: viewBox(-9, 21, -5, 4),
-    axis: 6,
+    vehicles: [truck(-7, L + 46)],
+    bounds: { minX: -90, maxX: L + 130, minY: -60, maxY: 50 },
+    view: viewBox(-12, L + 50, -8, 14),
+    axis: L / 2,
     materials: ['road', 'wood', 'steel'],
-    budget: 11500,
-    expertBudget: 8600,
+    limits: { steel: { metres: 190 } },
+    budget: 87000,
+    expertBudget: 72000,
     hints: [
-      'Commence par un treillis tout en bois et teste-le : les barres qui cassent, ou qui virent à l’orange et au rouge, sont celles qu’il faut passer en acier.',
-      'Dans un treillis posé sur deux appuis, la membrure du bas est la plus tendue, et les diagonales proches des rives sont les plus chargées.',
-      'Des V sous chaque tronçon, pointes à 2 m sous la route. En acier : la membrure du bas et les deux V des extrémités. En bois : les autres V.',
+      'Trace le tablier d’un bord à l’autre, puis le treillis au-dessus : un V renversé sur chaque tronçon, pointe à 2 m de haut, et une membrure qui relie les pointes. Fais-le d’abord tout en bois et teste : la pièce qui cède la première te montre où commencer.',
+      'Deux sortes de pièces forcent. Près de chaque appui, rive ou aiguille, ce sont les diagonales : tout le poids du camion descend par elles. Au milieu de chaque travée, c’est la membrure du haut, comprimée. Passe-les en acier, sans dépasser 190 m : ailleurs, le bois suffit.',
+      'En acier : les trois V de part et d’autre de chaque aiguille, les deux V de chaque rive, et la membrure du haut, sauf ses trois tronçons au-dessus de chaque aiguille. En bois : tout le reste, c’est-à-dire les V du milieu de chaque travée, et la membrure au-dessus des aiguilles, où elle est tirée.',
     ],
     solution: b.build(),
     lesson: 'materiaux',

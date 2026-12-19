@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../src/data/levels';
+import { mineGirder } from '../src/data/levels-canyon';
 import type { LevelDef } from '../src/data/level-types';
 import { allowances } from '../src/data/limits';
 import { EditorModel } from '../src/game/editor';
@@ -8,7 +9,7 @@ import { MATERIALS } from '../src/sim/materials';
 import { runDesign } from '../src/sim/run';
 import type { Design, DesignMember } from '../src/sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
-import { World } from '../src/sim/world';
+import { F_DEBRIS, World } from '../src/sim/world';
 
 // Bridges of a hundred metres, simulated from end to end several times in a test: seconds of computing, more on a busy machine.
 vi.setConfig({ testTimeout: 120000 });
@@ -16,6 +17,197 @@ vi.setConfig({ testTimeout: 120000 });
 const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
 const is = (m: DesignMember, x1: number, y1: number, x2: number, y2: number) => (m.x1 === x1 && m.y1 === y1 && m.x2 === x2 && m.y2 === y2) || (m.x1 === x2 && m.y1 === y2 && m.x2 === x1 && m.y2 === y1);
 const nothing: Design = { members: [], floats: [] };
+const lengthOf = (d: { members: readonly DesignMember[] }, mat: DesignMember['mat']): number => d.members.filter((m) => m.mat === mat).reduce((s, m) => s + memberLength(m), 0);
+
+describe('the girder of the mine', () => {
+  const site = level('poids-lourd');
+  const L = 80;
+  const needles = [16, 32, 48, 64];
+  const fromNeedle = (x: number) => Math.min(...needles.map((n) => Math.abs(x - n)));
+  /** The steel of the reference: three V's on each side of a needle, two at each rim; the chord but for three pieces over each needle. */
+  const webOfReference = (x: number) => fromNeedle(x) <= 5 || x <= 3 || x >= L - 3;
+  const chordOfReference = (x: number) => fromNeedle(x) > 2;
+  const allWood = mineGirder(site.anchors, () => false, () => false).build();
+  const allSteel = mineGirder(site.anchors, () => true, () => true).build();
+  const isWeb = (m: DesignMember) => m.mat !== 'road' && Math.abs(m.x1 - m.x2) === 1;
+  const isChord = (m: DesignMember) => m.mat !== 'road' && m.y1 === 2 && m.y2 === 2;
+
+  it('is eighty metres of level deck on four needles, a truss above the road, and a climb of ten metres to the mine', () => {
+    const pieces = (d: Design) => d.members.map((m) => `${m.mat} ${m.x1},${m.y1} ${m.x2},${m.y2}`).sort();
+    expect(pieces(mineGirder(site.anchors, webOfReference, chordOfReference).build())).toEqual(pieces(site.solution));
+    expect(site.anchors.map((a) => [a.x, a.y])).toEqual([[0, 0], [L, 0], ...needles.map((x) => [x, 0])]);
+    expect(site.solution.members.filter((m) => m.mat === 'road').length).toBe(40);
+    // Nothing of the bridge is below the road: the lorry drives inside its girder.
+    expect(site.solution.members.every((m) => m.y1 >= 0 && m.y2 >= 0)).toBe(true);
+    expect(site.solution.members.filter(isWeb).length).toBe(80);
+    expect(site.solution.members.filter(isChord).length).toBe(39);
+    const world = new World(site, site.solution);
+    expect(world.vehicles.map((v) => v.spec.id)).toEqual(['truck']);
+    const lorry = world.vehicles[0];
+    const start = lorry.y;
+    while (world.status === 'running' && world.time < 80) world.advance(0.1);
+    expect(world.status).toBe('success');
+    expect(world.breaks.length).toBe(0);
+    // After the bridge, the lorry climbs to the mine.
+    expect(lorry.y - start).toBeGreaterThan(9.7);
+    expect(lorry.y - start).toBeLessThan(10.3);
+  });
+
+  it('is offered steel as the notebook describes it: five times as strong as wood, three times as heavy, three times the price', () => {
+    const { wood, steel } = MATERIALS;
+    expect(steel.tensionMax / wood.tensionMax).toBe(5);
+    expect(steel.crushMax / wood.crushMax).toBe(5);
+    expect(steel.density / wood.density).toBe(3);
+    expect(steel.cost / wood.cost).toBe(3);
+  });
+
+  it('breaks under the lorry when it is all of wood, and carries it with room to spare when it is all of steel', () => {
+    const wooden = runDesign(site, allWood, 80);
+    expect(wooden.status).toBe('failed');
+    // The first piece to go is a piece of the chord in the middle of the first span, crushed at all a piece of wood can take.
+    const first = allWood.members[wooden.breaks[0].source];
+    expect(isChord(first)).toBe(true);
+    expect(wooden.breaks[0].mode).toBe('compression');
+    expect(wooden.breaks[0].capacity).toBe(MATERIALS.wood.crushMax);
+    expect((first.x1 + first.x2) / 2).toBeGreaterThan(4);
+    expect((first.x1 + first.x2) / 2).toBeLessThan(12);
+    const steely = runDesign(site, allSteel, 80);
+    expect(steely.status).toBe('success');
+    expect(steely.peakUtil).toBeLessThan(0.6);
+  });
+
+  it('cannot be all of steel: the mine delivers 190 m, the girder would take 257 m, and the budget would not pay for it either', () => {
+    expect(site.limits).toEqual({ steel: { metres: 190 } });
+    expect(lengthOf(allSteel, 'steel')).toBeGreaterThan(250);
+    expect(designCost(allSteel)).toBeGreaterThan(site.budget);
+    expect(lengthOf(site.solution, 'steel')).toBeGreaterThan(170);
+    expect(lengthOf(site.solution, 'steel')).toBeLessThan(190);
+    // Laid piece by piece in the editor, the steel runs out before the girder is finished.
+    const editor = new EditorModel(site);
+    let refused: ReturnType<EditorModel['plan']> | null = null;
+    for (const m of allSteel.members) {
+      const plan = editor.plan(m.mat, m.x1, m.y1, m.x2, m.y2);
+      if (!plan.ok) {
+        refused = plan;
+        break;
+      }
+      editor.commit([plan]);
+    }
+    expect(refused).toMatchObject({ ok: false, issue: 'limit' });
+    expect(refused!.refusal!.short).toBe('Pas assez d’acier');
+    const [ration] = allowances(site.limits, editor);
+    expect(ration.left).toBeLessThan(2.3);
+    // Wood is not rationed, and takes the place of a steel piece when it is drawn over it: the steel comes back.
+    const back = editor.members.find((m) => m.mat === 'steel')!;
+    const swap = editor.plan('wood', back.x1, back.y1, back.x2, back.y2);
+    expect(swap.ok).toBe(true);
+    editor.commit([swap]);
+    expect(allowances(site.limits, editor)[0].left).toBeGreaterThan(ration.left + 2);
+  });
+
+  it('asks for steel in two places, as its second hint says: the diagonals next to every support, the chord in the middle of every span', () => {
+    // What each piece of the all-steel girder has to carry at most, against what a piece of wood of its length could.
+    const run = runDesign(site, allSteel, 80);
+    const tooMuchForWood = allSteel.members.filter((m, i) => m.mat === 'steel' && run.peaks[i] * MATERIALS.steel.tensionMax > (isWeb(m) ? 64e3 : 80e3));
+    const webs = tooMuchForWood.filter(isWeb);
+    const chords = tooMuchForWood.filter(isChord);
+    expect(webs.length + chords.length).toBe(tooMuchForWood.length);
+    // Diagonals: every one of them within five metres of a needle or of a rim…
+    for (const m of webs) {
+      const x = (m.x1 + m.x2) / 2;
+      expect(Math.min(fromNeedle(x), x, L - x), `diagonal at ${x}`).toBeLessThan(5);
+    }
+    // … and on both sides of every needle, and at both rims.
+    for (const n of needles) {
+      expect(webs.some((m) => m.x1 + m.x2 === 2 * n - 1)).toBe(true);
+      expect(webs.some((m) => m.x1 + m.x2 === 2 * n + 1)).toBe(true);
+    }
+    expect(webs.some((m) => m.x1 + m.x2 === 1)).toBe(true);
+    expect(webs.some((m) => m.x1 + m.x2 === 2 * L - 1)).toBe(true);
+    // Chord: none of them within four metres of a needle; some in every one of the five spans.
+    for (const m of chords) expect(fromNeedle((m.x1 + m.x2) / 2), `chord at ${(m.x1 + m.x2) / 2}`).toBeGreaterThanOrEqual(4);
+    for (const [a, b] of [[0, 16], [16, 32], [32, 48], [48, 64], [64, 80]]) expect(chords.some((m) => m.x1 > a && m.x2 < b)).toBe(true);
+    // Either family left in wood, and the lorry does not pass.
+    const chordOnly = mineGirder(site.anchors, () => false, chordOfReference).build();
+    const websOnly = mineGirder(site.anchors, webOfReference, () => false).build();
+    const a = runDesign(site, chordOnly, 80);
+    expect(a.status).toBe('failed');
+    expect(isWeb(chordOnly.members[a.breaks[0].source])).toBe(true);
+    expect(a.breaks[0].mode).toBe('buckling');
+    const b = runDesign(site, websOnly, 80);
+    expect(b.status).toBe('failed');
+    expect(isChord(websOnly.members[b.breaks[0].source])).toBe(true);
+    // The same weight of steel put where the wood of the reference is, and wood where its steel is: it fails.
+    const inverse = mineGirder(site.anchors, (x) => !webOfReference(x), (x) => !chordOfReference(x)).build();
+    expect(runDesign(site, inverse, 80).status).toBe('failed');
+  });
+
+  it('is carried by its reference with wood as its most loaded piece: the wood is where wood is enough', () => {
+    const run = runDesign(site, site.solution, 80);
+    expect(run.status).toBe('success');
+    expect(run.peakUtil).toBeGreaterThan(0.6);
+    expect(run.peakUtil).toBeLessThan(0.85);
+    expect(site.solution.members[run.peaks.indexOf(run.peakUtil)].mat).toBe('wood');
+    const steelPeak = Math.max(...site.solution.members.map((m, i) => (m.mat === 'steel' ? run.peaks[i] : 0)));
+    expect(steelPeak).toBeLessThan(0.5);
+    // Where the chord passes over a needle it is pulled, not pushed, and by less than wood can take.
+    for (const n of needles) {
+      const over = site.solution.members.findIndex((m) => isChord(m) && m.x1 + m.x2 === 2 * n);
+      expect(site.solution.members[over].mat).toBe('wood');
+      expect(run.peaks[over]).toBeLessThan(0.8);
+    }
+    const world = new World(site, site.solution);
+    const pulled = new Map<number, number>();
+    while (world.status === 'running' && world.time < 80) {
+      world.advance(0.05);
+      for (let m = 0; m < world.nMembers; m++) {
+        const d = site.solution.members[world.mSource[m]];
+        if (!isChord(d) || fromNeedle((d.x1 + d.x2) / 2) !== 0) continue;
+        const n = (d.x1 + d.x2) / 2;
+        if (Math.abs(world.mForce[m]) > Math.abs(pulled.get(n) ?? 0)) pulled.set(n, world.mForce[m]);
+      }
+    }
+    // (Tension is counted positive.)
+    for (const n of needles) expect(pulled.get(n)!, `chord over the needle at ${n}`).toBeGreaterThan(20e3);
+  });
+
+  it('can be found by following the colours: wood first, then steel for what gives way and what turns orange, and the ration is not reached', () => {
+    // A player who tests, turns to steel the piece that gave way and those that had reached the orange by then,
+    // does the same on the other half of the bridge (the mirror), and tests again.
+    let design = allWood;
+    let tests = 0;
+    for (;;) {
+      const world = new World(site, design);
+      while (world.status === 'running' && world.breaks.length === 0 && world.time < 80) world.step();
+      tests++;
+      const peaks = new Array<number>(design.members.length).fill(0);
+      for (let m = 0; m < world.nMembers; m++) if (!(world.mFlags[m] & F_DEBRIS)) peaks[world.mSource[m]] = Math.max(peaks[world.mSource[m]], world.mPeak[m]);
+      const turn = new Set<number>();
+      if (world.breaks.length) turn.add(world.breaks[0].source);
+      design.members.forEach((m, i) => {
+        if (m.mat === 'wood' && peaks[i] >= 0.7) turn.add(i);
+      });
+      for (const i of [...turn]) {
+        const m = design.members[i];
+        const twin = design.members.findIndex((q) => is(q, L - m.x1, m.y1, L - m.x2, m.y2));
+        if (twin >= 0) turn.add(twin);
+      }
+      const wooden = [...turn].filter((i) => design.members[i].mat === 'wood');
+      if (world.status === 'success' && wooden.length === 0) break;
+      // It is always wood that gives way, never the steel already laid.
+      expect(wooden.length, `test ${tests}`).toBeGreaterThan(0);
+      expect(tests).toBeLessThan(20);
+      design = { members: design.members.map((m, i) => (turn.has(i) ? { ...m, mat: 'steel' as const } : m)), floats: [] };
+    }
+    const steel = lengthOf(design, 'steel');
+    expect(steel).toBeLessThan(190);
+    expect(steel).toBeGreaterThan(120);
+    expect(designCost(design)).toBeLessThanOrEqual(site.budget);
+    const run = runDesign(site, design, 80);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+  });
+});
 
 describe('the main cable', () => {
   const cable = MATERIALS.cable;
