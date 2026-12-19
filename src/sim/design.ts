@@ -29,6 +29,8 @@ const mm = (v: number): number => Math.round(v * 1000) / 1000;
 const HANG_STEP = 4;
 /** Along the rib of an arch, a joint stands above every second metre: over every joint of a deck. */
 const VAULT_STEP = 2;
+/** A joint of a vaulting rib that would fall this close to an existing joint is that joint, m. */
+const TOUCH = 0.3;
 
 /**
  * Half a parabola between two joints at different heights, level at one of them: at the lower one
@@ -39,7 +41,16 @@ const VAULT_STEP = 2;
  * multiple of `step`, and its joints lie on the curve to the millimetre, off the grid. Flatter than
  * one in one from end to end, it is never steeper than two in one anywhere.
  */
-function curveLine(mat: MaterialId, x1: number, y1: number, x2: number, y2: number, step: number, levelAt: 'low' | 'high'): DesignMember[] {
+function curveLine(
+  mat: MaterialId,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  step: number,
+  levelAt: 'low' | 'high',
+  hasNode?: (x: number, y: number) => boolean,
+): DesignMember[] {
   const firstIsLevel = levelAt === 'low' ? y1 < y2 : y1 > y2;
   const levelX = firstIsLevel ? x1 : x2;
   const levelY = firstIsLevel ? y1 : y2;
@@ -51,7 +62,15 @@ function curveLine(mat: MaterialId, x1: number, y1: number, x2: number, y2: numb
     if ((x - x1) * dir > 0.5) xs.push(x);
   }
   xs.push(x2);
-  const ys = xs.map((x, i) => (i === 0 ? y1 : i === xs.length - 1 ? y2 : mm(levelY + rise * ((x - levelX) / run) ** 2)));
+  const ys = xs.map((x, i) => {
+    if (i === 0) return y1;
+    if (i === xs.length - 1) return y2;
+    const y = mm(levelY + rise * ((x - levelX) / run) ** 2);
+    // Where the curve passes a hand's breadth from a joint that is already there, it goes through it:
+    // a rib that comes up under a deck touches it before its end, and runs along it.
+    const near = Math.round(y) + 0;
+    return hasNode && Math.abs(y - near) <= TOUCH && hasNode(x, near) ? near : y;
+  });
   const out: DesignMember[] = [];
   for (let i = 0; i + 1 < xs.length; i++) out.push({ x1: xs[i], y1: ys[i], x2: xs[i + 1], y2: ys[i + 1], mat });
   return out;
@@ -94,7 +113,7 @@ export function splitLine(
   const max = MATERIALS[mat].maxLength;
   if (dy !== 0 && Math.abs(dx) >= Math.abs(dy)) {
     if (MATERIALS[mat].hangs) return curveLine(mat, x1, y1, x2, y2, HANG_STEP, 'low');
-    if (MATERIALS[mat].vaults) return curveLine(mat, x1, y1, x2, y2, VAULT_STEP, 'high');
+    if (MATERIALS[mat].vaults) return curveLine(mat, x1, y1, x2, y2, VAULT_STEP, 'high', hasNode);
   }
   if (Number.isInteger(x1) && Number.isInteger(y1) && Number.isInteger(x2) && Number.isInteger(y2)) {
     const g = gcd(dx, dy);

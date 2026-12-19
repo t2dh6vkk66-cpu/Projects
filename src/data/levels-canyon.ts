@@ -1,5 +1,5 @@
 import { Blueprint } from '../sim/design';
-import { bounds, bus, car, truck, van } from './level-kit';
+import { bus, car, scooter, truck, van } from './level-kit';
 import { ground, mesa, points, viewBox, type LevelDef } from './level-types';
 import { deckOnTruss, trussPoint } from './trusses';
 import { sky } from './weather';
@@ -554,36 +554,122 @@ function lArche(): LevelDef {
   };
 }
 
+/** The bridge of the two needles: its length, where the left needle stands, how far under the road it stops, m. */
+const FORTH_SPAN = 68;
+const FORTH_PIER = 14;
+const FORTH_FOOT = -10;
+
+/** How the bridge of the two needles is built: the reference, or the reference with something changed. */
+export interface CantileverPlan {
+  /** How far each inner arm reaches from its needle, m. What is left between the two is the span in the middle. */
+  reach?: number;
+  /** Height of the towers above the road, m; 0 for none (and then neither ties nor stays). */
+  tower?: number;
+  /** The ties from the top of each tower to the tip of its inner arm and to the bank. */
+  ties?: boolean;
+  /** The struts from the foot of each column, and the posts that stand on them. */
+  struts?: boolean;
+  /** A girder along the road from tip to tip of the two inner arms. */
+  span?: boolean;
+  /** A girder along the whole road, instead of posts and stays. */
+  beam?: boolean;
+}
+
+/**
+ * Two cantilevers. On each needle a column and a tower. From the foot of the column two struts
+ * that vault up to the road: one to the bank, one to the tip of the arm that reaches into the void;
+ * a post stands on each of their joints that is within four metres of the road without touching it.
+ * From the top of the tower a tie to the tip of the arm and one to the bank, and short stays to the
+ * joints next to the tower. A girder bridges what is left between the two arms.
+ */
+export function cantileverBridge(anchors: { x: number; y: number }[], plan: CantileverPlan = {}): Blueprint {
+  const L = FORTH_SPAN;
+  const reach = plan.reach ?? 14;
+  const tower = plan.tower ?? 8;
+  const b = new Blueprint(anchors).road(0, 0, L, 0);
+  for (const side of [0, 1]) {
+    const X = (x: number) => (side ? L - x : x);
+    const p = FORTH_PIER;
+    b.add('girder', X(p), FORTH_FOOT, X(p), 0);
+    if (tower > 0) b.add('girder', X(p), 0, X(p), tower);
+    for (const [to, dir] of [
+      [0, -1],
+      [p + reach, 1],
+    ]) {
+      if (plan.struts !== false) {
+        const from = b.members.length;
+        // From the road down to the foot: the same curve as from the foot up, its pieces in the order
+        // in which they can be laid one by one.
+        b.add('girder', X(to), 0, X(p), FORTH_FOOT);
+        for (const m of b.members.slice(from)) if (m.y1 < 0 && m.y1 >= -4) b.steel([m.x1, m.y1], [m.x1, 0]);
+      }
+      if (tower > 0 && plan.ties !== false) b.cable([X(p), tower], [X(to), 0]);
+      if (tower > 0 && !plan.beam) for (let y = 4; y <= tower; y += 4) b.cable([X(p), y], [X(p + (dir * y) / 2), 0]);
+    }
+  }
+  if (plan.beam) b.add('girder', 0, 0, L, 0);
+  else if (plan.span !== false) b.add('girder', FORTH_PIER + reach, 0, L - FORTH_PIER - reach, 0);
+  return b;
+}
+
 function lePorteAFaux(): LevelDef {
-  const anchors = points([0, 0], [0, -3], [-1, 5]);
+  const L = FORTH_SPAN;
+  const P = FORTH_PIER;
+  const anchors = points([0, 0], [L, 0], [P, FORTH_FOOT], [L - P, FORTH_FOOT]);
+  /** A needle of rock that stops ten metres under the road. */
+  const rock = (x: number): [number, number][] => [
+    [x - 5, -52],
+    [x - 1.8, -24],
+    [x - 0.9, FORTH_FOOT],
+    [x + 0.9, FORTH_FOOT],
+    [x + 1.8, -24],
+    [x + 5, -52],
+  ];
   return {
     id: 'le-porte-a-faux',
+    rev: 2,
     world: 2,
     name: 'Le porte-à-faux',
     concept: 'Moment et bras de levier',
     brief:
-      'La rive droite est en roche friable : impossible d’y sceller quoi que ce soit. Tout le pont doit tenir depuis la gauche, comme un plongeoir. Son extrémité s’arrêtera juste avant l’autre rive.',
-    terrain: [ground([0, 0], [0, -4], [0.6, -9], [0, -34], [10.3, -34], [10.8, -7], [10.3, 0])],
-    backdrop: [mesa('left', 0)],
-    anchors,
-    vehicles: [car(-5, 23), van(-13, 16)],
-    bounds,
-    view: viewBox(-7, 17, -4, 7),
-    materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 8800,
-    expertBudget: 7800,
-    hints: [
-      'Un tablier tenu d’un seul côté pivote autour de son ancrage. Il faut le retenir par le haut avec des haubans, ou le soutenir par le bas avec des jambes de force.',
-      'Plus le véhicule est loin de la falaise, plus il fait levier. Le hauban du bout est le plus important : accroche-le le plus haut possible.',
-      'Depuis l’ancrage haut, un hauban vers les joints du tablier à 4, 6, 8 et 10 m. Pour le premier joint, une jambe de force en bois depuis l’ancrage bas.',
+      'Soixante-huit mètres au sommet du col, et deux aiguilles de roche qui s’arrêtent dix mètres sous la route. Aucune poutre ne franchit d’un seul jet les quarante mètres qui les séparent. Alors, de chaque aiguille, lance deux bras, l’un vers la rive, l’autre vers le vide : deux porte-à-faux qui se tendent la main, et une courte poutre entre eux. Un bras tient par deux pièces, l’une qui tire en haut, l’autre qui pousse en bas : plus elles sont écartées, moins elles forcent. Mais le câble de la mine passe au-dessus du col : rien ne doit monter à plus de 9 m. Un scooter ouvre la route à un camion de 9,6 tonnes.',
+    terrain: [
+      ground([-50, -6], [-20, 0], [0, 0], [0, -5], [0.6, -13], [0, -52], ...rock(P), ...rock(L - P), [L, -52], [L - 0.6, -13], [L, -5], [L, 0], [L + 4, 0], [L + 34, -6]),
     ],
-    solution: new Blueprint(anchors).road(0, 0, 10, 0).cable([-1, 5], [4, 0]).cable([-1, 5], [6, 0]).cable([-1, 5], [8, 0]).cable([-1, 5], [10, 0]).wood([0, -3], [2, 0]).build(),
+    course: [
+      [-130, -6],
+      [-50, -6],
+      [-20, 0],
+      [0, 0],
+      [L, 0],
+      [L + 4, 0],
+      [L + 34, -6],
+      [L + 150, -6],
+    ],
+    anchors,
+    vehicles: [scooter(-48, L + 44), truck(-58, L + 36)],
+    bounds: { minX: -90, maxX: L + 130, minY: -60, maxY: 50 },
+    view: viewBox(-20, L + 20, -14, 14),
+    axis: L / 2,
+    materials: ['road', 'steel', 'cable', 'girder'],
+    noBuild: [{ x1: -30, y1: 9, x2: L + 30, y2: 14, label: 'Câble de la mine' }],
+    budget: 163000,
+    expertBudget: 120000,
+    hints: [
+      'Dresse d’abord une poutre sur chaque aiguille, jusqu’à la route : une colonne. Une poutre couchée d’une colonne à l’autre casse sous le camion : quarante mètres, c’est trop. Il faut avancer les appuis. Du pied de chaque colonne, lance une poutre vers le joint du tablier situé 14 m plus loin : elle se cintre, touche la route et la suit. C’est une jambe de force, le bas d’un bras.',
+      'Des poteaux d’acier posés sur la jambe de force portent le tablier, là où elle passe à moins de 4 m de la route. Plus près de la colonne, il faut le tenir par le haut : prolonge la colonne de 8 m au-dessus de la route, et tends des câbles de cette tour aux joints voisins. Puis un câble de son sommet au bout du bras : la jambe de force pousse en bas, le câble tire en haut, à 18 m l’un de l’autre. C’est ce couple qui tient le bras.',
+      'Sur chaque aiguille : une poutre verticale de 18 m, du rocher jusqu’à 8 m au-dessus de la route. De son pied, deux jambes de force : l’une vers la rive, l’autre vers le joint du tablier situé 14 m plus loin ; sur chacune, trois poteaux d’acier, là où elle passe entre 0,5 et 4 m sous la route. Du sommet de la tour : un câble vers la rive, un vers le bout du bras, et un vers le joint situé à 4 m de chaque côté. De son milieu : un câble vers le joint situé à 2 m de chaque côté. Enfin une poutre le long de la route, d’un bras à l’autre.',
+    ],
+    solution: cantileverBridge(anchors).build(),
+    failTips: {
+      bending:
+        'Si c’est une poutre couchée qui a plié : elle va trop loin d’un appui à l’autre ; rapproche ses appuis en allongeant les bras. Si c’est une jambe de force : elle pousse seule ; donne-lui un tirant, du sommet d’une tour jusqu’au bout du bras. Si c’est le tablier : l’un de ses joints n’est tenu ni par un poteau ni par un câble.',
+    },
     lesson: 'porte-a-faux',
     ...sky.clear(),
     theme: 'canyon',
   };
 }
-
 
 function laTraverseeDuCanyon(): LevelDef {
   const anchors = points(

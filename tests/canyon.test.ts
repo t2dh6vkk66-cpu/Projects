@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../src/data/levels';
-import { archBridge, archY, corniche, CORNICHE_RINGS, mastBridge, mineGirder } from '../src/data/levels-canyon';
+import { archBridge, archY, cantileverBridge, corniche, CORNICHE_RINGS, mastBridge, mineGirder } from '../src/data/levels-canyon';
 import type { LevelDef } from '../src/data/level-types';
 import { allowances } from '../src/data/limits';
 import { EditorModel } from '../src/game/editor';
@@ -816,6 +816,24 @@ describe('the girder', () => {
     expect(splitLine('steel', 0, 0, 3, 8)).toBeNull();
   });
 
+  it('touches a joint it would pass a hand away from: a rib that comes up under a deck meets it before its end, and runs along it', () => {
+    const deck = (x: number, y: number) => y === 0 && x % 2 === 0;
+    // From ten metres under the road to the road, fourteen metres away: its last joint but one would be 20 cm under a joint of the deck.
+    const free = splitLine('girder', 0, -10, 14, 0)!;
+    expect(free[5].y2).toBeCloseTo(-0.204, 3);
+    const strut = splitLine('girder', 0, -10, 14, 0, deck)!;
+    expect(strut.length).toBe(7);
+    expect(strut[5]).toMatchObject({ x2: 12, y2: 0 });
+    expect(strut[6]).toMatchObject({ x1: 12, y1: 0, x2: 14, y2: 0 });
+    // Every other joint is where the curve puts it: 82 cm under the road is a post's length, not a touch.
+    for (let i = 0; i < 5; i++) expect(strut[i].y2).toBe(free[i].y2);
+    expect(strut[4].y2).toBeCloseTo(-0.816, 3);
+    // The arch of the great arch springs from the road and never comes back near it.
+    expect(splitLine('girder', 0, 0, 28, 12, deck)).toEqual(splitLine('girder', 0, 0, 28, 12));
+    // A cable that hangs does not touch: it is drawn where it hangs.
+    expect(splitLine('maincable', 0, 12, 50, 0, deck)).toEqual(splitLine('maincable', 0, 12, 50, 0));
+  });
+
   it('drawn in one stroke or in several, is the same arch: pushed higher by its free end, it vaults anew from its foot', () => {
     const site = level('l-arche');
     const once = new EditorModel(site);
@@ -1041,6 +1059,248 @@ describe('the great arch', () => {
     arch.advance(6);
     expect(arch.breaks.length).toBe(0);
     expect(12 - arch.y[crown]).toBeLessThan(0.1);
+  });
+});
+
+describe('a bracket', () => {
+  // A girder hinged on the bank and held level by a cable from a ring above it; snow on the deck it carries,
+  // so that the weight is known: what the notebook says of the lever arm, measured.
+  const bracket = (reach: number, height: number) => {
+    const anchors = [
+      { x: 0, y: 0 },
+      { x: 0, y: height },
+    ];
+    const site = {
+      terrain: [
+        [
+          { x: -60, y: height + 4 },
+          { x: 0, y: height + 4 },
+          { x: 0, y: -40 },
+          { x: -60, y: -40 },
+        ],
+      ],
+      anchors,
+      vehicles: [],
+      bounds: { minX: -70, maxX: 80, minY: -50, maxY: 60 },
+      deckLoad: 400,
+    };
+    const design = new Blueprint(anchors).road(0, 0, reach, 0).add('girder', 0, 0, reach, 0).cable([0, height], [reach, 0]).build();
+    const world = new World(site, design);
+    world.advance(10);
+    let tie = 0;
+    let push = 0;
+    for (let m = 0; m < world.nMembers; m++) {
+      const d = design.members[world.mSource[m]];
+      if (d.mat === 'cable') tie = Math.max(tie, world.mForce[m]);
+      // The girder and the deck that lies on it push on the bank together.
+      if ((d.mat === 'girder' || d.mat === 'road') && Math.min(d.x1, d.x2) === 0) push -= world.mForce[m];
+    }
+    // The moment of every weight about the bank: the deck and its snow, the girder, the cable.
+    const perMetre = (MATERIALS.road.density + 400 + MATERIALS.girder.density) * 9.81;
+    const cable = MATERIALS.cable.density * Math.hypot(reach, height) * 9.81;
+    const moment = (perMetre * reach * reach) / 2 + (cable * reach) / 2;
+    return { tie, pullAtRing: (tie * reach) / Math.hypot(reach, height), push, moment, breaks: world.breaks.length, tip: -world.y[world.nodeAt(reach, 0)] };
+  };
+
+  it('is held by a couple: the ring above pulls, the bank below pushes, each by the moment of the weights divided by the distance between them', () => {
+    const b = bracket(8, 6);
+    expect(b.breaks).toBe(0);
+    expect(b.moment).toBeGreaterThan(150e3);
+    // Moment = force × lever arm, to within a few per cent (the tip has come down a little).
+    expect((b.pullAtRing * 6) / b.moment).toBeGreaterThan(0.95);
+    expect((b.pullAtRing * 6) / b.moment).toBeLessThan(1.05);
+    // What the ring pulls sideways, the bank pushes back, through the girder and the deck.
+    expect(b.push / b.pullAtRing).toBeGreaterThan(0.97);
+    expect(b.push / b.pullAtRing).toBeLessThan(1.03);
+  });
+
+  it('works half as hard when its two attachments are twice as far apart, and harder the further it reaches', () => {
+    const near = bracket(8, 4);
+    const far = bracket(8, 8);
+    expect(far.breaks + near.breaks).toBe(0);
+    expect(near.pullAtRing / far.pullAtRing).toBeGreaterThan(1.9);
+    expect(near.pullAtRing / far.pullAtRing).toBeLessThan(2.15);
+    // The same weight per metre reaching half as far again: the moment grows as the square of the reach.
+    const long = bracket(12, 8);
+    expect(long.moment / far.moment).toBeGreaterThan(2.2);
+    expect(long.pullAtRing / far.pullAtRing).toBeGreaterThan(2.1);
+    expect(long.pullAtRing / far.pullAtRing).toBeLessThan(2.4);
+  });
+
+  it('cannot do without one of the two: a girder held at one point turns about it', () => {
+    const anchors = [{ x: 0, y: 0 }];
+    const site = {
+      terrain: [
+        [
+          { x: -60, y: 0 },
+          { x: 0, y: 0 },
+          { x: 0, y: -40 },
+          { x: -60, y: -40 },
+        ],
+      ],
+      anchors,
+      vehicles: [],
+      bounds: { minX: -70, maxX: 80, minY: -50, maxY: 60 },
+    };
+    const design = new Blueprint(anchors).road(0, 0, 8, 0).add('girder', 0, 0, 8, 0).build();
+    const world = new World(site, design);
+    world.advance(3);
+    // Nothing breaks: the whole arm swings down about the bank, like a door about its hinge.
+    expect(world.y[world.nodeAt(8, 0)]).toBeLessThan(-3);
+  });
+});
+
+describe('the two cantilevers', () => {
+  const site = level('le-porte-a-faux');
+  const L = 68;
+  const P = 14;
+  const pieces = (d: Design) => d.members.map((m) => `${m.mat} ${m.x1},${m.y1} ${m.x2},${m.y2}`).sort();
+  const build = (plan: Parameters<typeof cantileverBridge>[1] = {}) => cantileverBridge(site.anchors, plan).build();
+  const lorry = (run: ReturnType<typeof runDesign>) => run.world.vehicles[1];
+
+  it('is sixty-eight metres at the top of a pass, on two needles that stop ten metres under the road', () => {
+    expect(site.anchors.map((a) => [a.x, a.y])).toEqual([
+      [0, 0],
+      [L, 0],
+      [P, -10],
+      [L - P, -10],
+    ]);
+    expect(site.materials).toEqual(['road', 'steel', 'cable', 'girder']);
+    expect(site.course!.map(([, y]) => y)).toEqual([-6, -6, 0, 0, 0, 0, -6, -6]);
+    const world = new World(site, site.solution);
+    expect(world.vehicles.map((v) => v.spec.id)).toEqual(['scooter', 'truck']);
+    const truck = world.vehicles[1];
+    const start = truck.y;
+    let top = -Infinity;
+    while (world.status === 'running' && world.time < 90) {
+      world.advance(0.1);
+      top = Math.max(top, truck.y);
+    }
+    expect(world.status).toBe('success');
+    expect(world.breaks.length).toBe(0);
+    // Up six metres to the bridge, and down six metres after it.
+    expect(top - start).toBeGreaterThan(5.6);
+    expect(top - start).toBeLessThan(6.6);
+    expect(top - truck.y).toBeGreaterThan(5.6);
+    expect(top - truck.y).toBeLessThan(6.6);
+  });
+
+  it('is built as its third hint says: a column and a tower on each needle, two struts from its foot, two ties from its top', () => {
+    const b = new Blueprint(site.anchors).road(0, 0, L, 0);
+    for (const p of [P, L - P]) {
+      // One girder of 18 m, from the rock to 8 m above the road.
+      b.add('girder', p, -10, p, 8);
+      for (const dir of [-1, 1]) {
+        const tip = p + dir * 14;
+        // A strut between the foot and the road, 14 m away: it vaults, touches the road 2 m before its end, and runs along it.
+        // (Drawn from the foot up or from the road down, it is the same curve.)
+        expect(pieces({ members: splitLine('girder', p, -10, tip, 0, (x, y) => y === 0 && x % 2 === 0)!, floats: [] }).length).toBe(7);
+        b.add('girder', tip, 0, p, -10);
+        for (const t of [4, 6, 8]) {
+          const x = tip - dir * t;
+          const y = Math.round(-10 * (t / 14) ** 2 * 1000) / 1000;
+          expect(-y).toBeGreaterThan(0.5);
+          expect(-y).toBeLessThan(4);
+          b.steel([x, y], [x, 0]);
+        }
+        b.cable([p, 8], [tip, 0]);
+        b.cable([p, 8], [p + dir * 4, 0]);
+        b.cable([p, 4], [p + dir * 2, 0]);
+      }
+    }
+    b.add('girder', P + 14, 0, L - P - 14, 0);
+    expect(pieces(b.build())).toEqual(pieces(site.solution));
+    expect(pieces(build())).toEqual(pieces(site.solution));
+    // Every joint of the deck is held: by a post, a cable, a strut, a column, or the girder of the middle.
+    for (let x = 2; x < L; x += 2) {
+      expect(site.solution.members.some((m) => m.mat !== 'road' && ((m.x1 === x && m.y1 === 0) || (m.x2 === x && m.y2 === 0))), `joint at ${x}`).toBe(true);
+    }
+    const run = runDesign(site, site.solution, 90);
+    expect(run.status).toBe('success');
+    expect(run.peakUtil).toBeGreaterThan(0.6);
+    expect(run.peakUtil).toBeLessThan(0.85);
+    expect(designCost(site.solution)).toBeLessThanOrEqual(site.budget);
+  });
+
+  it('cannot be a girder laid from one column to the other: forty metres are too far, it breaks by bending under the lorry', () => {
+    const plain = build({ struts: false, tower: 0, beam: true });
+    expect(plain.members.filter((m) => m.mat === 'steel' || m.mat === 'cable').length).toBe(0);
+    const run = runDesign(site, plain, 90);
+    expect(run.status).toBe('failed');
+    const first = plain.members[run.breaks[0].source];
+    expect(first.mat).toBe('girder');
+    expect(run.breaks[0].mode).toBe('bending');
+    // The lorry is between the two columns.
+    expect(lorry(run).x).toBeGreaterThan(P);
+    expect(lorry(run).x).toBeLessThan(L - P);
+  });
+
+  it('needs its struts: towers and ties alone do not hold its arms, and the span between them needs its girder', () => {
+    expect(runDesign(site, build({ struts: false }), 90).status).toBe('failed');
+    const open = runDesign(site, build({ span: false }), 90);
+    expect(open.status).toBe('failed');
+    // The deck gives way where the arms end.
+    const first = build({ span: false }).members[open.breaks[0].source];
+    expect(first.mat).toBe('road');
+    expect(Math.min(first.x1, first.x2)).toBeGreaterThanOrEqual(P + 14);
+    expect(Math.max(first.x1, first.x2)).toBeLessThanOrEqual(L - P - 14);
+  });
+
+  it('is relieved by its ties: the strut pushes less and the girders bend less, and the further apart the two, the less they work', () => {
+    const measured = (plan: Parameters<typeof cantileverBridge>[1]) => {
+      const d = build(plan);
+      const world = new World(site, d, { unbreakable: true });
+      let strut = 0;
+      let bend = 0;
+      while (world.status === 'running' && world.time < 90) {
+        world.advance(0.02);
+        for (let m = 0; m < world.nMembers; m++) {
+          const q = d.members[world.mSource[m]];
+          if (q.mat === 'girder' && q.y1 < 0 && q.x1 !== q.x2 && Math.min(q.x1, q.x2) >= P && Math.max(q.x1, q.x2) <= P + 14) strut = Math.max(strut, -world.mForce[m]);
+        }
+        for (let b = 0; b < world.nBends; b++) if (d.members[world.mSource[world.bm1[b]]].mat === 'girder') bend = Math.max(bend, Math.abs(world.bMoment[b]));
+      }
+      return { strut, bend };
+    };
+    const whole = measured({});
+    const untied = measured({ ties: false });
+    expect(untied.bend).toBeGreaterThan(whole.bend * 1.1);
+    expect(untied.strut).toBeGreaterThan(whole.strut);
+    // Without the ties the lorry still passes, but with nothing to spare.
+    const bare = runDesign(site, build({ ties: false }), 90);
+    expect(bare.status).toBe('success');
+    expect(bare.peakUtil).toBeGreaterThan(0.88);
+    // A tower half as high: the couple has 14 m between its two members instead of 18, and the strut pushes a quarter more.
+    const low = measured({ tower: 4 });
+    expect(low.strut / whole.strut).toBeGreaterThan(1.2);
+  });
+
+  it('may not rise above nine metres: the cable of the mine passes there', () => {
+    expect(site.noBuild).toEqual([{ x1: -30, y1: 9, x2: L + 30, y2: 14, label: 'Câble de la mine' }]);
+    const editor = new EditorModel(site);
+    expect(editor.plan('girder', P, -10, P, 8).ok).toBe(true);
+    expect(editor.plan('girder', P, -10, P, 12)).toMatchObject({ ok: false, issue: 'zone' });
+    editor.commit([editor.plan('girder', P, -10, P, 8)]);
+    expect(editor.plan('cable', P, 8, P + 14, 0).ok).toBe(true);
+    expect(editor.plan('girder', P, 8, P, 10)).toMatchObject({ ok: false, issue: 'zone' });
+  });
+
+  it('forgives the length of its arms from twelve to sixteen metres, and leaves the third star to a girder along the whole road', () => {
+    for (const reach of [12, 16]) {
+      const run = runDesign(site, build({ reach }), 90);
+      expect(run.status, `arms of ${reach} m`).toBe('success');
+      expect(run.breaks.length, `arms of ${reach} m`).toBe(0);
+    }
+    // Arms of ten metres leave twenty metres between them: too far for a girder.
+    expect(runDesign(site, build({ reach: 10 }), 90).status).toBe('failed');
+    // The third star: no strut, no post; one girder from bank to bank, held by the four ties of the towers.
+    const lean = build({ beam: true, struts: false });
+    expect(lean.members.filter((m) => m.mat === 'steel').length).toBe(0);
+    expect(designCost(lean)).toBeLessThanOrEqual(site.expertBudget);
+    expect(designCost(site.solution)).toBeGreaterThan(site.expertBudget);
+    const run = runDesign(site, lean, 90);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
   });
 });
 
