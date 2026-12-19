@@ -273,6 +273,13 @@ export class Game {
     const cam = this.camera;
     const full = cam.framing(view, this.insets);
     this.zoomFloor = full.scale * 0.9;
+    // A long course is as wide as the screen and a fraction of its height: what is left over goes
+    // to the sky rather than to the ground under the road, two thirds to one.
+    if (this.level.course) {
+      const free = cam.height - this.insets.top - this.insets.bottom;
+      const spare = free / full.scale - (view.maxY - view.minY);
+      if (spare > 0) full.cy += spare / 6;
+    }
     if (cam.height <= cam.width || full.scale >= 24) return full;
     // Held upright, the whole site would be tiny: frame the bridge and the
     // finish flag if they fit comfortably, the bridge alone on a phone.
@@ -372,6 +379,8 @@ export class Game {
   private closeUpScale(): number {
     const { level, camera: cam } = this;
     if (!level.course || level.sandbox || level.attacks?.length || 'boats' in level) return 0;
+    // Nor where vehicles come from both ends: no one convoy is the one to go with.
+    if (level.vehicles.some((v) => v.dir === -1)) return 0;
     const whole = this.zoomFloor / 0.9;
     if (!isFinite(whole) || cam.scale > whole * 1.05) return 0;
     // Thirty metres of road across the free width, and never closer than 22 px per metre.
