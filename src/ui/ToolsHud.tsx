@@ -65,7 +65,7 @@ export function SeriesTool({ game, level }: { game: Game; level: LevelDef }) {
  * leave one joint away from the deck for joints of the deck (the stays of a ring, of a mast).
  * The second of any says the player is about to repeat himself, and the tool could do it.
  */
-function byHand(game: Game): { upright: number; leaning: number; stays: number } {
+function byHand(game: Game): { upright: number; leaning: number; stays: number; pieces: number } {
   const editor = game.editor;
   const deck = new Set<string>();
   for (const m of [...(game.level.preset ?? []), ...editor.members]) {
@@ -90,7 +90,7 @@ function byHand(game: Game): { upright: number; leaning: number; stays: number }
     else if (from1 !== from2 && MATERIALS[m.mat].tensionOnly) leans.set(dx, (leans.get(dx) ?? 0) + 1);
     if (from1 !== from2) fans.set(far.x + ',' + far.y, (fans.get(far.x + ',' + far.y) ?? 0) + 1);
   }
-  return { upright: upright.size, leaning: Math.max(0, ...leans.values()), stays: Math.max(0, ...fans.values()) };
+  return { upright: upright.size, leaning: Math.max(0, ...leans.values()), stays: Math.max(0, ...fans.values()), pieces: editor.members.length };
 }
 
 /**
@@ -122,12 +122,15 @@ export function SeriesGuide({ game, level }: { game: Game; level: LevelDef }) {
 
   // A second piece laid by hand straight up from the deck, a second cable that leans like the first, a second stay from the same ring: it could have been one stroke.
   const cost = game.cost.value;
-  const before = useRef({ upright: 0, leaning: 0, stays: 0 });
+  const before = useRef({ upright: 0, leaning: 0, stays: 0, pieces: 0 });
   useEffect(() => {
     if (!aids.posts) return;
     const was = before.current;
     const laid = (before.current = byHand(game));
-    // One more than there was: laid by hand. A row of them is the tool's own doing, and needs no telling.
+    // One more than there was, from a stroke that laid one piece, or one and its image in the mirror: laid by hand.
+    // A row of them is the tool's own doing, and needs no telling.
+    const added = laid.pieces - was.pieces;
+    if (added < 1 || added > 2) return;
     if (was.leaning === 1 && laid.leaning === 2 && firstTime('serie-ties')) game.say(TIPS.ties);
     else if (aids.fan && was.stays === 1 && laid.stays === 2 && firstTime('serie-fan')) game.say(TIPS.fan);
     else if (was.upright === 1 && laid.upright === 2 && !game.aids.series.value && firstTime('serie-posts')) game.say(TIPS.posts);
