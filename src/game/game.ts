@@ -15,6 +15,7 @@ import { drawAnchors, drawDesign, drawFloat, drawMember, drawNode, drawWorld, pi
 import { drawBirds, drawWaterLife } from './ambient';
 import { Blockers, Outline, drawBeam, drawDropShadow, drawLitBars, drawReflections, sunDirection, vehicleLights, type Light, type Mirror } from './lighting';
 import { DECOR, type Scene } from './decor';
+import { releaseCanvas } from './release';
 import { drawHeadlights, drawFarVehicle, drawVehicle } from './draw-vehicles';
 import { drawFittings, drawWeights, drawWorldFittings, drawWorldWeights } from './draw-port';
 import type { Refusal } from '../data/limits';
@@ -272,6 +273,10 @@ export class Game {
   destroy(): void {
     cancelAnimationFrame(this.raf);
     this.resizeObserver.disconnect();
+    // The pixels of this site are handed back now, not when the collector comes round (see release.ts).
+    this.scenery.dispose();
+    DECOR[this.level.theme]?.release?.();
+    releaseCanvas(this.canvas);
     const c = this.canvas;
     c.removeEventListener('pointerdown', this.onDown);
     c.removeEventListener('pointermove', this.onMove);

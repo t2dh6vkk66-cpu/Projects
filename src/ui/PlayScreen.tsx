@@ -7,6 +7,7 @@ import { WORLDS } from '../data/levels';
 import { WEATHER_NAMES, weatherEffects, weatherFigure, weatherMatters, weatherSummary } from '../data/weather';
 import { drawVehicleIcon } from '../game/draw-vehicles';
 import { Game, VEHICLE_NAMES, type Outcome, type Pick } from '../game/game';
+import { releaseCanvas } from '../game/release';
 import { LOAD_GRADIENT, THEMES, loadColor, type LoadView } from '../game/themes';
 import { FLOAT_COST, MATERIALS, compressionCapacity, reachesAnywhere, type MaterialId } from '../sim/materials';
 import type { VehicleId } from '../sim/types';
@@ -616,6 +617,7 @@ export function VehicleBadge({ type, oncoming = false, cars = 1 }: { type: Vehic
     const scale = Math.min(84 / spec.length, 34 / (spec.bodyTop - spec.axleY + spec.wheelRadius + (type === 'scooter' ? 0.4 : 0)));
     const cy = 40 - (spec.wheelRadius - spec.axleY) * scale;
     drawVehicleIcon(ctx, type, 48, cy, scale, spec.axles, spec.axleY, spec.wheelRadius, oncoming);
+    return () => releaseCanvas(canvas);
   }, [type, oncoming]);
   return (
     <div class="vehicle-badge">

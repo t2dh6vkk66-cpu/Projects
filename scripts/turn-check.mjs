@@ -26,7 +26,7 @@ async function open(which) {
   }, safe[which]);
   const page = await context.newPage();
   await page.goto(url + '#/jouer/' + level);
-  await page.waitForFunction(() => window.__game);
+  await page.waitForFunction(() => !!window.__game);
   await page.click('.sheet.brief .btn.primary');
   await page.waitForTimeout(2500);
   return { context, page };

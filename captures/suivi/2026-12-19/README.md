@@ -274,7 +274,19 @@ Un monde fermé porte un cadenas à la place de son numéro, et dit ce qu’il m
 
 Cent mètres de pont sur un iPhone tenu en hauteur, c’est moins de quatre points par mètre. Le jeu le dit à chaque ouverture d’un long chantier dans ce sens, et les ancrages des deux bouts ne touchent plus les bords de l’écran.
 
+## 68 et 69 : une progression qui se transporte
+
+![Les Réglages sur iPad : la progression exportée sous la forme d’un code](68-reglages-exporter-la-progression.jpg)
+
+Le jeu peut tourner à plusieurs endroits — une adresse d’essai, une autre, l’application — et chacun garde sa progression de son côté. Dans les Réglages, « Exporter » la donne sous la forme d’un code à copier : étoiles, meilleurs coûts, et les ponts laissés sur les chantiers.
+
+![Sur un écran d’iPhone : le code importé](69-iphone-reglages-progression-importee.jpg)
+
+« Importer », ailleurs, l’ajoute à ce qui s’y trouve : rien de gagné n’est perdu, et le même code une seconde fois n’apporte rien de plus.
+
 ## Les films du jour
+
+[Le pont suspendu de 100 m](../../videos/le-pont-suspendu-de-100-m.mp4) (73 s) : le câble porteur posé d’un trait, un premier test qui échoue faute de poutre de rigidité, puis le pont complet.
 
 [La ville, de jour et de nuit, puis le col](../../videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) (99 s) : « Le canal », « Le métro aérien », « Deux étages » et « Le col », chacun testé avec son pont de référence.
 

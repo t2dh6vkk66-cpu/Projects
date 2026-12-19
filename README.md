@@ -44,6 +44,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 - **3 indices progressifs par niveau**, le dernier pouvant afficher le plan d’un pont qui marche.
 - **Une progression ouverte** : réussir la moitié des niveaux d’un monde ouvre le suivant, et dans un monde on peut passer un niveau qui résiste : de deux niveaux qui se suivent, réussir l’un ou l’autre ouvre celui d’après. La liste des niveaux dit ce qu’il manque pour ouvrir un monde fermé.
 - **Un carnet de l’ingénieur** : 45 leçons illustrées, débloquées au fil des niveaux.
+- **Une progression qui se transporte** : dans les Réglages, « Exporter » donne la progression — étoiles, meilleurs coûts, ponts laissés sur les chantiers — sous la forme d’un code à copier ; « Importer », là où le jeu tourne ailleurs (un autre appareil, une autre adresse, l’application), l’ajoute à ce qui s’y trouve déjà. Rien de gagné n’est jamais perdu : les étoiles s’additionnent, le meilleur coût est le plus bas, et un pont déjà posé sur un chantier y reste.
 - **Une lumière calculée** à partir de la scène, dans le plan de l’image :
   - de jour, l’ombre du pont et des véhicules sur la paroi du ravin ou sur la falaise, derrière eux ;
   - sur l’eau, leur reflet, qui ondule et s’efface avec la profondeur, le scintillement du soleil et les traînées des réverbères ;
@@ -100,6 +101,7 @@ Le reste est vérifié dans des navigateurs, par des outils qui se relancent à 
 
 - les 47 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
 - la progression est jouée comme par un nouveau joueur, sans rien débloquer à la main, dans Chromium et dans WebKit : ce que la liste des niveaux ouvre et ferme à mesure que des niveaux sont réussis, un niveau laissé de côté, la moitié d’un monde qui ouvre le suivant, le bouton « Continuer » et le bouton « Niveau suivant » devant un monde encore fermé ;
+- une progression est exportée d’une tablette puis importée sur un téléphone qui n’a rien, à travers les Réglages, dans Chromium et dans WebKit : le téléphone compte ensuite les mêmes étoiles, retrouve les ponts sur leurs chantiers et ouvre les mêmes niveaux ; ce qui n’est pas un code est refusé, et le même code une seconde fois n’apporte rien ;
 - chaque écran, chaque panneau et chaque niveau (1 992 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ; au retour d’un test, le chantier doit aussi se retrouver au point près là où il était ;
 - la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, écran de lancement levé une seule fois et sur un écran déjà dessiné, démarrage même si le système ne répond pas.
 
@@ -206,7 +208,7 @@ npm run ios:sync       # build, puis copie dans le projet iOS (Node 24 ou plus r
 npm run ios:testflight # sur un Mac : compile, fait signer par Apple et envoie à TestFlight (voir plus haut)
 ```
 
-Cinq vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
+Six vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
 
 ```bash
 npm run check:play     # joue les 47 niveaux à travers l'interface
@@ -214,9 +216,10 @@ npm run check:layout   # parcourt tous les écrans à six tailles (ajouter -- --
 npm run check:native   # fait tourner le jeu comme dans l'application iOS, face à une doublure du système
 npm run check:turn     # tourne l'écran d'un téléphone six fois de suite : le chantier doit chaque fois retrouver son cadrage
 npm run check:progress # joue comme un nouveau joueur : ce qui s'ouvre et se ferme à mesure que des niveaux sont réussis
+npm run check:transfer # exporte une progression d'une tablette et l'importe sur un téléphone qui n'a rien
 ```
 
-Une sixième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
+Une septième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
 
 ```bash
 npm run check:ios      # compile l'application, l'installe dans les simulateurs d'un iPad et d'un iPhone, et y joue le premier niveau

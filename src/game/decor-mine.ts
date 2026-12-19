@@ -3,7 +3,7 @@ import type { Vec2 } from '../sim/types';
 import { courseHeight } from '../sim/world';
 import type { Camera } from './camera';
 import type { Scene, ThemeDecor } from './decor';
-import { drawInside, insideLamps } from './decor-mine-inside';
+import { drawInside, insideLamps, releaseInside } from './decor-mine-inside';
 import type { Light } from './lighting';
 import { mixHex } from './scenery';
 
@@ -234,6 +234,8 @@ function glowPicture(): HTMLCanvasElement | null {
 }
 
 export const mineDecor: ThemeDecor = {
+  release: releaseInside,
+
   behind(ctx, cam, scene) {
     const mine = plan(scene);
     drawInside(ctx, cam, scene);
