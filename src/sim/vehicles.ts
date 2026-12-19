@@ -106,7 +106,7 @@ export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
   // but a train is several of them end to end, and loads a whole bridge at once.
   metro: {
     id: 'metro',
-    mass: 13400,
+    mass: 14200,
     length: 11.6,
     bodyBottom: -0.9,
     bodyTop: 1.95,
@@ -189,6 +189,8 @@ export class Vehicle {
   progress = -Infinity;
   progressTime = 0;
   flippedTime = 0;
+  /** How long it has been both below its road and pitched over, s: gone over an edge, whatever still holds it. */
+  tippedTime = 0;
   wetTime = 0;
   /** When its body last hit something hard, s. */
   knockTime = -1;

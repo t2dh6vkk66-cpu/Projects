@@ -1026,6 +1026,63 @@ export class Scenery {
   }
 
   /**
+   * Restricts drawing to what stands just behind the bridge and can take its shadow: the far wall
+   * of a ravine, the cliffs of the backdrop. False when the site has neither. The ground seen in
+   * section is drawn afterwards, over whatever spills.
+   */
+  clipToFarWall(ctx: Ctx, cam: Camera): boolean {
+    const { level } = this;
+    const wall = !level.water && !level.openGap;
+    if (!wall && !level.backdrop?.length) return false;
+    ctx.beginPath();
+    if (wall) {
+      const top = cam.sy(this.rim - 0.15);
+      if (top < cam.height) ctx.rect(0, top, cam.width, cam.height - top);
+    }
+    for (const poly of level.backdrop ?? []) {
+      for (let i = 0; i < poly.length; i++) {
+        if (i === 0) ctx.moveTo(cam.sx(poly[i].x), cam.sy(poly[i].y));
+        else ctx.lineTo(cam.sx(poly[i].x), cam.sy(poly[i].y));
+      }
+      ctx.closePath();
+    }
+    ctx.clip();
+    return true;
+  }
+
+  /** Restricts drawing to the water: under its surface, waves included, and outside the ground. False without water in sight. */
+  clipToWater(ctx: Ctx, cam: Camera, time: number, simTime: number): boolean {
+    const water = this.level.water;
+    if (!water) return false;
+    const w = cam.width;
+    const h = cam.height;
+    if (cam.sy(water.level + (water.waveAmp ?? 0) + 0.1) > h) return false;
+    ctx.beginPath();
+    ctx.rect(-10, -10, w + 20, h + 20);
+    for (const poly of this.level.terrain) {
+      for (let i = 0; i < poly.length; i++) {
+        if (i === 0) ctx.moveTo(cam.sx(poly[i].x), cam.sy(poly[i].y));
+        else ctx.lineTo(cam.sx(poly[i].x), cam.sy(poly[i].y));
+      }
+      ctx.closePath();
+    }
+    ctx.clip('evenodd');
+    const step = Math.max(6, Math.min(16, cam.scale * 0.5));
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (let x = 0; x <= w + step; x += step) ctx.lineTo(x, this.surfaceY(cam, x, time, simTime));
+    ctx.lineTo(w + step, h);
+    ctx.closePath();
+    ctx.clip();
+    return true;
+  }
+
+  /** Where the sun (or the moon) stands on the screen, and how much of it the weather lets through. */
+  sunOnScreen(cam: Camera): { x: number; y: number; strength: number } {
+    return { x: this.theme.sunX * cam.width - cam.cx * cam.scale * 0.02, y: this.theme.sunY * cam.height + cam.cy * cam.scale * 0.02, strength: this.look.sun };
+  }
+
+  /**
    * Restricts drawing to the open air: not inside the ground, not under water.
    * Used for rain and snow, which must not fall through either.
    */

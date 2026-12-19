@@ -1,6 +1,8 @@
 import type { LevelDef, ThemeId } from '../data/level-types';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
+import { cityDecor } from './decor-city';
+import type { Light } from './lighting';
 import type { Scenery } from './scenery';
 
 type Ctx = CanvasRenderingContext2D;
@@ -36,7 +38,12 @@ export interface ThemeDecor {
   behind?(ctx: Ctx, cam: Camera, scene: Scene): void;
   front?(ctx: Ctx, cam: Camera, scene: Scene): void;
   lights?(ctx: Ctx, cam: Camera, scene: Scene): void;
+  /** The lamps of the place, when they are lit: they fall on the bars of the bridge and shine in the water. */
+  lamps?(scene: Scene): readonly Light[];
 }
 
 /** The decor of each theme that has one. A theme's decor lives in its own file, `decor-<theme>.ts`. */
-export const DECOR: Partial<Record<ThemeId, ThemeDecor>> = {};
+export const DECOR: Partial<Record<ThemeId, ThemeDecor>> = {
+  city: cityDecor,
+  citynight: cityDecor,
+};

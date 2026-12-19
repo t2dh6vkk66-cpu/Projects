@@ -48,9 +48,10 @@ describe('levels', () => {
 
   it('park each vehicle clear of the one ahead', () => {
     for (const level of LEVELS) {
-      // Each direction of travel has its own lane, and its own queue.
-      for (const dir of [1, -1]) {
-        const convoy = level.vehicles.filter((v) => (v.dir ?? 1) === dir).sort((a, b) => (b.x - a.x) * dir);
+      // Each direction of travel has its own lane, and its own queue; so has each floor of a bridge.
+      const floors = [...new Set(level.vehicles.map((v) => v.y))];
+      for (const [dir, floor] of floors.flatMap((f) => [1, -1].map((d) => [d, f] as const))) {
+        const convoy = level.vehicles.filter((v) => (v.dir ?? 1) === dir && v.y === floor).sort((a, b) => (b.x - a.x) * dir);
         for (let i = 1; i < convoy.length; i++) {
           const room = (VEHICLE_SPECS[convoy[i - 1].type].length + VEHICLE_SPECS[convoy[i].type].length) / 2 + 1.5;
           expect((convoy[i - 1].goalX - convoy[i].goalX) * dir, level.id).toBeGreaterThanOrEqual(room);

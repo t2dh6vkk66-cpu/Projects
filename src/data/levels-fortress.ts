@@ -1,17 +1,14 @@
 import { Blueprint } from '../sim/design';
 import { aim, boulderMass } from '../sim/projectiles';
-import type { Attack, Vec2, VehicleSpawn } from '../sim/types';
+import type { Attack, Vec2 } from '../sim/types';
+import { bounds, spawn } from './level-kit';
 import { SLING, points, viewBox, type Catapult, type LevelDef, type WorldDef } from './level-types';
 import { sky } from './weather';
 
 export const FORTRESS: WorldDef = { id: 6, name: 'La forteresse', subtitle: 'Tenir sous les boulets', theme: 'meadow' };
 
 const G = 9.81;
-const bounds = { minX: -80, maxX: 120, minY: -40, maxY: 40 };
 
-const spawn =
-  (type: VehicleSpawn['type']) =>
-  (x: number, goalX: number, delay = 0, speed?: number): VehicleSpawn => ({ type, x, goalX, delay, speed });
 const rider = spawn('rider');
 const cart = spawn('cart');
 const wagon = spawn('wagon');
