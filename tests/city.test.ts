@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/data/levels';
 import type { LevelDef } from '../src/data/level-types';
-import { Blueprint } from '../src/sim/design';
+import { viaductBridge, type ViaductPlan } from '../src/data/levels-city';
+import { Blueprint, designCost, memberLength } from '../src/sim/design';
 import { runDesign } from '../src/sim/run';
 import type { Design, DesignMember } from '../src/sim/types';
 import { vehicleMass } from '../src/sim/vehicles';
@@ -71,45 +72,202 @@ describe('the canal: a bridge that climbs', () => {
 });
 
 describe('the viaduct: tall piers', () => {
-  const viaduct = level('le-viaduc');
-  /** A truss two metres deep: the tall pier then needs six metres of steel, more than one bar. */
-  const shallow = (braced: boolean): Design => {
-    const b = new Blueprint(viaduct.anchors).road(0, 0, 40, 0);
-    for (let x = 0; x < 40; x += 2) b.steel([x, 0], [x + 1, -2], [x + 2, 0]);
-    for (let x = 1; x < 39; x += 2) b.steel([x, -2], [x + 2, -2]);
-    b.steel([11, -8], [11, -3], [11, -2]).steel([21, -4], [21, -2]).steel([31, -6], [31, -2]);
-    if (braced) b.steel([11, -3], [9, -2]).steel([11, -3], [13, -2]);
-    return b.build();
+  const site = level('le-viaduc');
+  const L = 120;
+  const build = (plan: ViaductPlan = {}) => viaductBridge(site.anchors, plan).build();
+  /** The pieces of a bridge, whichever end each was drawn from. */
+  const pieces = (d: Design) =>
+    d.members
+      .map((m) => {
+        const ends = [`${m.x1},${m.y1}`, `${m.x2},${m.y2}`].sort();
+        return `${m.mat} ${ends[0]} ${ends[1]}`;
+      })
+      .sort();
+  const metres = (d: Design, mat: string) => d.members.filter((m) => m.mat === mat).reduce((sum, m) => sum + memberLength(m), 0);
+  const upright = (m: DesignMember) => m.mat === 'steel' && m.x1 === m.x2;
+  /** The first piece to give way, and when. */
+  const first = (d: Design) => {
+    const run = runDesign(site, d, 90);
+    const b = run.breaks[0];
+    return { run, piece: b ? d.members[b.source] : null, mode: b?.mode, t: b?.t ?? Infinity };
   };
+  /** When the bus, which waits eight metres from the bank, drives onto the bridge. */
+  const BUS_ON_BRIDGE = 3.3;
 
-  it('stands on three piers of three heights, the tallest a single bar of the longest steel there is', () => {
-    const columns = viaduct.solution.members.filter((m) => m.x1 === m.x2 && m.y1 < -3);
-    expect(columns.map((m) => Math.abs(m.y2 - m.y1)).sort()).toEqual([1, 3, 5]);
-    const run = runDesign(viaduct, viaduct.solution, 80);
+  it('is a hundred and twenty metres above a valley, on three plinths of stone that stop sixteen and twenty-four metres under the road', () => {
+    expect(site.rev).toBe(2);
+    expect(site.anchors.map((a) => [a.x, a.y])).toEqual([
+      [0, 0],
+      [L, 0],
+      [0, -10],
+      [L, -10],
+      ...[
+        [30, -16],
+        [60, -24],
+        [90, -16],
+      ].flatMap(([x, y]) => [
+        [x - 2, y],
+        [x, y],
+        [x + 2, y],
+      ]),
+    ]);
+    expect(site.axis).toBe(L / 2);
+    expect(site.materials).toEqual(['road', 'steel', 'cable', 'girder']);
+    // The valley is thirty metres deep under the middle of the bridge.
+    const floor = Math.min(...site.terrain[2].filter((p) => p.y > -40).map((p) => p.y));
+    expect(floor).toBe(-30);
+    const world = new World(site, site.solution);
+    expect(world.vehicles.map((v) => v.spec.id)).toEqual(['bus', 'truck']);
+  });
+
+  it('is built as its hints say: two legs of 4 m bars on each plinth, a rung at every joint, two ties crossed in every panel, a girder and its struts', () => {
+    const b = new Blueprint(site.anchors).road(0, 0, L, 0);
+    b.add('girder', 0, 0, L, 0);
+    for (const [at, foot] of [
+      [30, -16],
+      [60, -24],
+      [90, -16],
+    ]) {
+      for (const x of [at - 2, at + 2]) for (let y = foot; y < 0; y += 4) b.steel([x, y], [x, y + 4]);
+      for (let y = foot + 4; y < 0; y += 4) b.steel([at - 2, y], [at + 2, y]);
+      for (let y = foot; y < 0; y += 4) b.cable([at - 2, y], [at + 2, y + 4]).cable([at + 2, y], [at - 2, y + 4]);
+      // A strut from each leg, eight metres under the road, to the joint of the deck six metres further.
+      b.add('girder', at - 2, -8, at - 8, 0).add('girder', at + 2, -8, at + 8, 0);
+    }
+    b.add('girder', 0, -10, 8, 0).add('girder', L, -10, L - 8, 0);
+    expect(pieces(b.build())).toEqual(pieces(site.solution));
+    expect(pieces(build())).toEqual(pieces(site.solution));
+    // The legs: sixteen metres of steel on the side plinths, twenty-four in the middle, in bars of four.
+    const legs = site.solution.members.filter(upright);
+    expect(legs.length).toBe(2 * (4 + 6 + 4));
+    legs.forEach((m) => expect(Math.abs(m.y2 - m.y1)).toBe(4));
+    // The girder is never more than fourteen metres from a support to the next.
+    const held = [0, 8, 22, 28, 32, 38, 52, 58, 62, 68, 82, 88, 92, 98, 112, L];
+    for (const x of held) expect(site.solution.members.some((m) => m.mat !== 'road' && (m.y1 !== 0 || m.y2 !== 0) && ((m.x1 === x && m.y1 === 0) || (m.x2 === x && m.y2 === 0))) || x === 0 || x === L, `support at ${x}`).toBe(true);
+    held.slice(1).forEach((x, i) => expect(x - held[i]).toBeLessThanOrEqual(14));
+    const run = runDesign(site, site.solution, 90);
     expect(run.status).toBe('success');
-    // The tallest works hardest for what it is: a bar of five metres has a third of the strength of a short one.
-    const tall = viaduct.solution.members.findIndex((m) => is(m, 11, -8, 11, -3));
-    expect(run.peaks[tall]).toBe(Math.max(...run.peaks));
-    expect(run.peaks[tall]).toBeGreaterThan(0.6);
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeGreaterThan(0.6);
+    expect(run.peakUtil).toBeLessThan(0.8);
+    expect(designCost(site.solution)).toBeLessThanOrEqual(site.budget);
   });
 
-  it('folds at the knee when its tall pier is two bars end to end, and stands when triangles hold that joint', () => {
-    const folded = runDesign(viaduct, shallow(false), 80);
-    expect(folded.status).toBe('failed');
-    const held = runDesign(viaduct, shallow(true), 80);
-    expect(held.status).toBe('success');
-    expect(held.breaks.length).toBe(0);
+  it('counts the girder: enough for the road and its struts, not for the piers', () => {
+    const ration = (site.limits!.girder as { metres: number }).metres;
+    expect(ration).toBe(210);
+    const used = metres(site.solution, 'girder');
+    expect(used).toBeGreaterThan(200);
+    expect(used).toBeLessThanOrEqual(ration);
+    // Three columns of girder would take fifty-six metres more.
+    expect(used + 16 + 24 + 16).toBeGreaterThan(ration + 40);
   });
 
-  it('leaves the street clear: nothing of the reference bridge is in its gauge', () => {
-    const [zone] = viaduct.noBuild!;
-    for (const m of viaduct.solution.members) {
-      for (const t of [0.1, 0.3, 0.5, 0.7, 0.9]) {
-        const x = m.x1 + (m.x2 - m.x1) * t;
-        const y = m.y1 + (m.y2 - m.y1) * t;
-        expect(x > zone.x1 && x < zone.x2 && y > zone.y1 && y < zone.y2).toBe(false);
+  it('folds like a chain when a pier is a single file of bars: before the bus is even on the bridge', () => {
+    const d = build({ legs: 1 });
+    expect(d.members.filter(upright).length).toBe(4 + 6 + 4);
+    const { run, t } = first(d);
+    expect(run.status).toBe('failed');
+    expect(t).toBeLessThan(BUS_ON_BRIDGE);
+  });
+
+  it('lies down when a pier is a ladder: two legs and their rungs, without ties', () => {
+    const { run, t } = first(build({ ties: false }));
+    expect(run.status).toBe('failed');
+    expect(t).toBeLessThan(BUS_ON_BRIDGE);
+  });
+
+  it('needs the rungs as much as the ties: cables alone pull the two legs together', () => {
+    const { run, t } = first(build({ rungs: false }));
+    expect(run.status).toBe('failed');
+    expect(t).toBeLessThan(BUS_ON_BRIDGE);
+  });
+
+  it('stands at rest on legs drawn in one stroke, which are bars of 5 m, and buckles as the bus comes to the first pier', () => {
+    const d = build({ panel: 5 });
+    const legs = d.members.filter(upright);
+    expect(Math.max(...legs.map((m) => Math.abs(m.y2 - m.y1)))).toBe(5);
+    const { run, piece, mode, t } = first(d);
+    expect(run.status).toBe('failed');
+    expect(t).toBeGreaterThan(BUS_ON_BRIDGE + 2);
+    expect(mode).toBe('buckling');
+    expect(upright(piece!)).toBe(true);
+    expect(Math.abs(piece!.y2 - piece!.y1)).toBe(5);
+    // It is a leg of the first pier.
+    expect(piece!.x1).toBeLessThan(L / 2 - 20);
+  });
+
+  it('puts the bus on one leg: the strut brings it there, and the bar under the strut carries nine tenths of it more than at rest', () => {
+    const d = site.solution;
+    const world = new World({ ...site, vehicles: [site.vehicles[0]] }, d, { unbreakable: true });
+    const bar = (x: number, low: number): number => {
+      for (let m = 0; m < world.nMembers; m++) {
+        const q = d.members[world.mSource[m]];
+        if (upright(q) && q.x1 === x && Math.min(q.y1, q.y2) === low) return m;
+      }
+      throw new Error('no such bar');
+    };
+    const under = bar(28, -12);
+    const top = bar(28, -4);
+    const foot = bar(28, -16);
+    world.advance(1.5);
+    const rest = { under: -world.mForce[under], top: -world.mForce[top], foot: -world.mForce[foot] };
+    const most = { under: 0, top: 0, foot: 0 };
+    while (world.status === 'running' && world.time < 60) {
+      world.advance(0.02);
+      most.under = Math.max(most.under, -world.mForce[under]);
+      most.top = Math.max(most.top, -world.mForce[top]);
+      most.foot = Math.max(most.foot, -world.mForce[foot]);
+    }
+    expect(world.status).toBe('success');
+    const weight = vehicleMass(world.vehicles[0].spec) * GRAVITY;
+    expect(weight).toBeGreaterThan(125e3);
+    expect(most.under - rest.under).toBeGreaterThan(0.85 * weight);
+    expect(most.under - rest.under).toBeLessThan(1.05 * weight);
+    // Above the strut the leg carries much less; and under it, the ties have passed some on to the other leg by the foot.
+    expect(most.top - rest.top).toBeLessThan(0.65 * weight);
+    expect(most.foot).toBeLessThan(most.under * 0.9);
+    // More than a bar of five metres can take, less than one of four.
+    expect(most.under).toBeGreaterThan(144e3);
+    expect(most.under).toBeLessThan(225e3 * 0.8);
+  });
+
+  it('cannot leave the girder alone between two piers: twenty-six metres are too far, it breaks by bending', () => {
+    const d = build({ knees: false });
+    const { run, piece, mode, t } = first(d);
+    expect(run.status).toBe('failed');
+    expect(piece!.mat).toBe('girder');
+    expect(mode).toBe('bending');
+    // The bus is well on the bridge by then: the girder carried itself.
+    expect(t).toBeGreaterThan(BUS_ON_BRIDGE + 4);
+    const bank = first(build({ walls: false }));
+    expect(bank.run.status).toBe('failed');
+    expect(bank.piece!.mat).toBe('girder');
+    expect(Math.max(bank.piece!.x1, bank.piece!.x2)).toBeLessThanOrEqual(20);
+  });
+
+  it('keeps clear of the tramway and of the listed spire', () => {
+    expect(site.noBuild!.map((z) => z.label)).toEqual(['Gabarit du tramway', 'Clocher classé']);
+    for (const zone of site.noBuild!) {
+      for (const m of site.solution.members) {
+        for (const t of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+          const x = m.x1 + (m.x2 - m.x1) * t;
+          const y = m.y1 + (m.y2 - m.y1) * t;
+          expect(x > zone.x1 && x < zone.x2 && y > zone.y1 && y < zone.y2).toBe(false);
+        }
       }
     }
+  });
+
+  it('has a cheaper bridge on file: struts that leave the legs four metres under the road and vault, no ties in the top panels', () => {
+    const thrifty = build({ ties: 'below', knees: { reach: 8, under: 4 }, walls: 6 });
+    expect(designCost(thrifty)).toBeLessThanOrEqual(site.expertBudget);
+    expect(designCost(site.solution)).toBeGreaterThan(site.expertBudget);
+    const run = runDesign(site, thrifty, 90);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    // The girder works harder on its shallower struts.
+    expect(run.peakUtil).toBeGreaterThan(runDesign(site, site.solution, 90).peakUtil + 0.05);
   });
 });
 
