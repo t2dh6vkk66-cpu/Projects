@@ -11,8 +11,9 @@ import type { Design } from '../src/sim/types';
 import { vehicleMass } from '../src/sim/vehicles';
 import { GRAVITY, World, courseHeight } from '../src/sim/world';
 
-// Courses of a hundred metres, simulated from end to end several times in a test: seconds of computing, more on a busy machine.
-vi.setConfig({ testTimeout: 60000 });
+// Courses of a hundred metres, simulated from end to end several times in a test, and more of them with each world
+// that is rebuilt: twenty seconds of computing, minutes on a busy machine.
+vi.setConfig({ testTimeout: 240000 });
 
 const ridge = LEVELS.find((l) => l.id === 'la-route-des-cretes')!;
 /** Levels whose road climbs and comes down over several gaps. */
