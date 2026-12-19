@@ -30,9 +30,31 @@ export interface Tools {
   mirror: boolean;
 }
 
+/** What the finger does for a gesture: what it holds, how the tools stand, and where it goes. */
+export interface Finger {
+  /** A material, the float, the tool that moves joints, or the eraser. */
+  pick: MaterialId | 'float' | 'move' | 'erase';
+  /** The Série tool: on for a series, off for a stroke it would read as one, either for any other. */
+  series: 'on' | 'off' | 'any';
+  mirror: boolean;
+  /** Where the finger comes down and the points it goes through, m. A touch goes nowhere. */
+  from: [number, number];
+  path: [number, number][];
+}
+
+/** A gesture that was made: what it was, how the finger made it, and how many pieces and floats the bridge has after it. */
+export interface Step {
+  label: string;
+  finger: Finger;
+  pieces: number;
+  floats: number;
+}
+
 export interface Count {
   /** What each gesture was, in order. */
   gestures: string[];
+  /** The same, with what the finger did for each. */
+  steps: Step[];
   /** The bridge built is the reference bridge, piece for piece and float for float. */
   exact: boolean;
   /** What is left to do, or to undo, when it is not. */
@@ -49,6 +71,7 @@ const at = (x: number, y: number): string => `${x},${y}`;
 /** A gesture to try: what to call it, and how to make it. `make` returns false if the site refuses it. */
 interface Gesture {
   label: string;
+  finger: Finger;
   make: () => boolean;
   /** How much closer to the reference it is thought to bring the bridge, before it is tried. */
   hope: number;
@@ -223,14 +246,26 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
   const gestures: Gesture[] = [];
   /** What the gestures offered so far would lay: the same pieces are not tried twice. */
   const offered = new Set<string>();
-  const offer = (label: string, hope: number, make: () => boolean, parts?: DesignMember[], partial = false): void => {
+  const offer = (label: string, finger: Finger, hope: number, make: () => boolean, parts?: DesignMember[], partial = false): void => {
     if (hope <= 0) return;
     if (parts) {
       const same = parts.map((p) => slotOf(p) + p.mat).sort().join('|');
       if (offered.has(same)) return;
       offered.add(same);
     }
-    gestures.push({ label, hope, make, partial });
+    gestures.push({ label, finger, hope, make, partial });
+  };
+  const xy = (p: Vec2): [number, number] => [p.x, p.y];
+  /**
+   * How the Série tool must stand for an ordinary stroke: off if the tool would read the stroke
+   * as a series and lay something else, either way otherwise. Without the tool, it is never on.
+   */
+  const toolFor = (mat: MaterialId, a: Vec2, b: Vec2, parts: DesignMember[], mirrored: boolean): 'off' | 'any' => {
+    if (!tools.series) return 'off';
+    const read = planSeries(editor, mat, a, b, seriesMemory(), EVERY_SERIES, undefined, mirrored ? axis : undefined);
+    if (!read) return 'any';
+    const same = (list: DesignMember[]): string => list.map((p) => slotOf(p) + p.mat).sort().join('|');
+    return read.ok && same(read.parts) === same(parts) ? 'any' : 'off';
   };
   const commit = (plans: (Plan | null)[]): boolean => {
     const ok = plans.filter((p): p is Plan => !!p && p.ok);
@@ -244,18 +279,22 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
    * mirror is on. A player who builds from a plan draws the pieces of the plan: a stroke that
    * would lay anything else (a chord drawn before the joints that cut it exist) is not made.
    */
-  const plain = (mat: MaterialId, a: Vec2, b: Vec2, partial = false): void => {
+  const plain = (mat: MaterialId, a: Vec2, b: Vec2, partial = false, curved = false): void => {
     if (!editor.hasNode(a.x, a.y)) return;
     const plan = editor.plan(mat, a.x, a.y, b.x, b.y);
     if (!plan.ok || !planned(plan.parts)) return;
+    // Asked for what a material bends only: what comes out straight is a straight run, and is laid as one.
+    const off = (x: number, y: number): number => Math.abs((x - a.x) * (b.y - a.y) - (y - a.y) * (b.x - a.x)) / Math.hypot(b.x - a.x, b.y - a.y);
+    if (curved && plan.parts.every((p) => off(p.x1, p.y1) < 1e-6 && off(p.x2, p.y2) < 1e-6)) return;
     const label = `${mat} ${at(a.x, a.y)} → ${at(b.x, b.y)}`;
-    offer(label, worth(plan.parts), () => commit([editor.plan(mat, a.x, a.y, b.x, b.y)]), plan.parts, partial);
+    offer(label, { pick: mat, series: toolFor(mat, a, b, plan.parts, false), mirror: false, from: xy(a), path: [xy(b)] }, worth(plan.parts), () => commit([editor.plan(mat, a.x, a.y, b.x, b.y)]), plan.parts, partial);
     if (axis === undefined) return;
     const image = editor.plan(mat, 2 * axis - a.x, a.y, 2 * axis - b.x, b.y);
     if (!image.ok || !planned(image.parts)) return;
     const both = [...plan.parts, ...image.parts.filter((q) => !plan.parts.some((p) => slotOf(p) === slotOf(q)))];
     offer(
       label + ' (and its image)',
+      { pick: mat, series: toolFor(mat, a, b, plan.parts, true), mirror: true, from: xy(a), path: [xy(b)] },
       worth(both),
       () => {
         const one = editor.plan(mat, a.x, a.y, b.x, b.y);
@@ -266,8 +305,13 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
     );
   };
 
-  /** A stroke of the Série tool: the finger comes down on a joint and goes through the points given. */
-  const series = (what: string, mat: MaterialId, from: Vec2, path: Vec2[]): void => {
+  /**
+   * A stroke of the Série tool: the finger comes down on a joint and goes through the points given.
+   * `approach` is a point the finger of a player goes through first, which says nothing more to the
+   * tool: down beside the deck before it runs along it.
+   */
+  const series = (what: string, mat: MaterialId, from: Vec2, path: Vec2[], approach?: Vec2): void => {
+    const way = [...(approach ? [approach] : []), ...path].map(xy);
     const run = (mirrored: boolean): { plan: SeriesPlan | null; mirror: Plan | null } => {
       const memory = seriesMemory();
       let plan: SeriesPlan | null = null;
@@ -277,13 +321,14 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
     const first = run(false);
     if (!first.plan?.ok) return;
     const label = `Série, ${what} of ${mat} from ${at(from.x, from.y)} to ${at(path[path.length - 1].x, path[path.length - 1].y)}: ${first.plan.parts.length} pieces`;
-    offer(label, worth(first.plan.parts), () => commit([run(false).plan]), first.plan.parts);
+    offer(label, { pick: mat, series: 'on', mirror: false, from: xy(from), path: way }, worth(first.plan.parts), () => commit([run(false).plan]), first.plan.parts);
     if (axis === undefined) return;
     const both = run(true);
     if (!both.mirror) return;
     const all = [...both.plan!.parts, ...both.mirror.parts];
     offer(
       label + ` (and its image: ${both.mirror.parts.length})`,
+      { pick: mat, series: 'on', mirror: true, from: xy(from), path: way },
       worth(all),
       () => {
         const again = run(true);
@@ -325,19 +370,19 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
       for (const a of chain.turns) {
         for (const b of chain.joints) {
           if (a.x === b.x && a.y === b.y) continue;
-          plain(chain.mat, a, b);
-          plain(chain.mat, b, a);
+          plain(chain.mat, a, b, false, true);
+          plain(chain.mat, b, a, false, true);
         }
       }
     }
     // Floats, one touch each; with the tool came the mirror for touches.
     for (const f of level.solution.floats) {
       if (editor.hasFloat(f.x, f.y) || !canFloat(editor, f)) continue;
-      offer(`float at ${at(f.x, f.y)}`, 1, () => editor.toggleFloat(f.x, f.y));
+      offer(`float at ${at(f.x, f.y)}`, { pick: 'float', series: 'any', mirror: false, from: xy(f), path: [] }, 1, () => editor.toggleFloat(f.x, f.y));
       if (!tools.series || axis === undefined) continue;
       const image = { x: 2 * axis - f.x, y: f.y };
       if (image.x !== f.x && goalFloats.has(key(image.x, image.y)) && canFloat(editor, image) && !editor.hasFloat(image.x, image.y)) {
-        offer(`float at ${at(f.x, f.y)} (and its image)`, 2, () => editor.setFloats([f, image]));
+        offer(`float at ${at(f.x, f.y)} (and its image)`, { pick: 'float', series: 'any', mirror: true, from: xy(f), path: [] }, 2, () => editor.setFloats([f, image]));
       }
     }
     if (!tools.series) return;
@@ -379,7 +424,9 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
                 [chain[from], chain[until + 1]],
                 [chain[until + 1], chain[from]],
               ]) {
-                series('a truss', mat, start, [{ x: end.x, y: height(end.x) + side * depth }]);
+                // The finger goes down beside the first joint, then along the deck at that depth.
+                const near = start.x + 0.8 * Math.sign(end.x - start.x);
+                series('a truss', mat, start, [{ x: end.x, y: height(end.x) + side * depth }], { x: near, y: height(near) + side * depth });
               }
             }
           };
@@ -417,6 +464,27 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
             }
           }
           i = j;
+        }
+      }
+
+      // Fans: from a joint that is not on this deck, the stretches of joints the reference ties it to. They come before
+      // the posts and the ties: a piece that could be either is laid with the fan it belongs to, as a player would lay it.
+      for (const [from, targets] of to) {
+        if (onChain.has(from)) continue;
+        const [fx, fy] = from.split(',').map(Number);
+        if (!editor.hasNode(fx, fy)) continue;
+        for (const mat of materials) {
+          const tied = chain.map((j) => targets.get(key(j.x, j.y)) === mat);
+          for (let i = 0; i < tied.length; i++) {
+            if (!tied[i]) continue;
+            let j = i;
+            while (j + 1 < tied.length && tied[j + 1]) j++;
+            if (j > i) {
+              series('a fan', mat, { x: fx, y: fy }, [chain[i], chain[j]]);
+              series('a fan', mat, { x: fx, y: fy }, [chain[j], chain[i]]);
+            }
+            i = j;
+          }
         }
       }
 
@@ -466,26 +534,6 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
         }
       }
 
-      // Fans: from a joint that is not on this deck, the stretches of joints the reference ties it to.
-      for (const [from, targets] of to) {
-        if (onChain.has(from)) continue;
-        const [fx, fy] = from.split(',').map(Number);
-        if (!editor.hasNode(fx, fy)) continue;
-        for (const mat of materials) {
-          const tied = chain.map((j) => targets.get(key(j.x, j.y)) === mat);
-          for (let i = 0; i < tied.length; i++) {
-            if (!tied[i]) continue;
-            let j = i;
-            while (j + 1 < tied.length && tied[j + 1]) j++;
-            if (j > i) {
-              series('a fan', mat, { x: fx, y: fy }, [chain[i], chain[j]]);
-              series('a fan', mat, { x: fx, y: fy }, [chain[j], chain[i]]);
-            }
-            i = j;
-          }
-        }
-      }
-
       // Rows of floats, from a joint that shows the spacing.
       for (const start of chain) {
         if (!canFloat(editor, start)) continue;
@@ -495,7 +543,12 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
             if (row.length < 2 || !row.every((j) => goalFloats.has(key(j.x, j.y)))) continue;
             const images = axis === undefined ? [] : row.map((j) => ({ x: 2 * axis - j.x, y: j.y })).filter((q) => !row.some((j) => j.x === q.x && j.y === q.y) && canFloat(editor, q) && !editor.hasFloat(q.x, q.y));
             if (!images.every((j) => goalFloats.has(key(j.x, j.y)))) continue;
-            offer(`Série, a row of ${row.length + images.length} floats from ${at(start.x, start.y)} to ${at(chain[reach].x, chain[reach].y)}`, row.length + images.length, () => editor.setFloats([...row, ...images]));
+            offer(
+              `Série, a row of ${row.length + images.length} floats from ${at(start.x, start.y)} to ${at(chain[reach].x, chain[reach].y)}`,
+              { pick: 'float', series: 'on', mirror: images.length > 0, from: xy(start), path: [xy(chain[reach])] },
+              row.length + images.length,
+              () => editor.setFloats([...row, ...images]),
+            );
             break;
           }
         }
@@ -510,13 +563,14 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
           const [x, y] = [n.x + dx, n.y + dy];
           if ((dx === 0 && dy === 0) || !goalNodes.has(key(x, y)) || editor.hasNode(x, y) || editor.canMove(n.x, n.y, x, y)) continue;
           const moved = editor.membersAt(n.x, n.y).map((m) => (m.x1 === n.x && m.y1 === n.y ? { ...m, x1: x, y1: y } : { ...m, x2: x, y2: y }));
-          offer(`joint ${at(n.x, n.y)} moved to ${at(x, y)}`, moved.length + worth(moved), () => editor.moveNode(n.x, n.y, x, y));
+          offer(`joint ${at(n.x, n.y)} moved to ${at(x, y)}`, { pick: 'move', series: 'any', mirror: false, from: xy(n), path: [[x, y]] }, moved.length + worth(moved), () => editor.moveNode(n.x, n.y, x, y));
         }
       }
     }
   };
 
-  const done: string[] = [];
+  const done: Step[] = [];
+  const made = (label: string, finger: Finger): void => void done.push({ label, finger, pieces: editor.members.length, floats: editor.floats.length });
   for (let step = 0; step < 2000 && distance() > 0; step++) {
     propose();
     // The most promising are tried for good, and the best of them is kept.
@@ -543,13 +597,13 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
       const m = editor.members[extra];
       editor.beginStroke();
       editor.eraseMember(extra);
-      done.push(`erased ${m.mat} ${at(m.x1, m.y1)} – ${at(m.x2, m.y2)}`);
+      made(`erased ${m.mat} ${at(m.x1, m.y1)} – ${at(m.x2, m.y2)}`, { pick: 'erase', series: 'any', mirror: false, from: [(m.x1 + m.x2) / 2, (m.y1 + m.y2) / 2], path: [] });
       continue;
     }
     best.gesture.make();
-    done.push(best.gesture.label);
+    made(best.gesture.label, best.gesture.finger);
   }
-  return { gestures: done, exact: distance() === 0, left: distance() };
+  return { gestures: done.map((d) => d.label), steps: done, exact: distance() === 0, left: distance() };
 }
 
 /** The long levels the tools were made for. */
@@ -566,7 +620,17 @@ export function fewest(level: LevelDef, series: boolean, mirror: boolean): Count
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const verbose = args.includes('-v');
-  const ids = args.filter((a) => !a.startsWith('-'));
+  const with_ = args.indexOf('--tools');
+  const how = with_ >= 0 ? args[with_ + 1] : '';
+  const ids = args.filter((a, i) => !a.startsWith('-') && (with_ < 0 || i !== with_ + 1));
+  if (args.includes('--json')) {
+    // One level, built one way, for a finger to follow: by hand, with the mirror, or with Série and the mirror.
+    const level = LEVELS.find((l) => l.id === ids[0]);
+    if (!level) throw new Error(`no level called ${ids[0]}`);
+    const count = countStrokes(level, { series: how === 'serie', mirror: how !== 'hand' && level.axis !== undefined });
+    console.log(JSON.stringify({ id: level.id, tools: how, exact: count.exact, left: count.left, steps: count.steps }));
+    process.exit(0);
+  }
   const rows: string[] = [];
   for (const id of ids.length ? ids : LONG_LEVELS) {
     const level = LEVELS.find((l) => l.id === id);
