@@ -258,6 +258,16 @@ L’autocar de 12,9 tonnes arrive au bas de la route suspendue.
 
 Le camion et le fourgon sortent de l’arche : 46 % au plus fort.
 
+## 51 et 52 : une progression qui n’est plus une file
+
+![La liste des niveaux : quatre niveaux de la vallée réussis, le canyon ouvert](51-niveaux-progression-ouverte.jpg)
+
+Jusqu’ici, chaque niveau ouvrait le suivant, et un seul pont qui résistait fermait tout le reste du jeu. Désormais, réussir la moitié d’un monde ouvre le suivant, et de deux niveaux qui se suivent, réussir l’un ou l’autre ouvre celui d’après. Ici, quatre niveaux de la vallée sont faits, dans le désordre : le canyon est ouvert, et après « Poids lourd » les deux niveaux suivants le sont aussi.
+
+![Sur un écran d’iPhone, un monde fermé dit ce qu’il manque](52-iphone-monde-ferme-ce-qu-il-manque.jpg)
+
+Un monde fermé porte un cadenas à la place de son numéro, et dit ce qu’il manque pour l’ouvrir.
+
 ## Les films du jour
 
 [La ville, de jour et de nuit, puis le col](../../videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) (99 s) : « Le canal », « Le métro aérien », « Deux étages » et « Le col », chacun testé avec son pont de référence.

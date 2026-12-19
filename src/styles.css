@@ -1781,6 +1781,16 @@ dd.with-icon {
   font-weight: 600;
 }
 
+.world p.world-gate {
+  margin-top: 0.2rem;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.world.closed .world-number {
+  background: #8f99aa;
+}
+
 .world-stars {
   margin-left: auto;
   display: inline-flex;
