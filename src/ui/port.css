@@ -422,7 +422,8 @@
 @media (max-height: 480px) {
   .probe.joint,
   .probe:has(.stroke) {
-    max-width: calc(100vw - 13rem);
+    /* From the left margin of the screen (notch included) to the switch on the right, with a gap. */
+    max-width: calc(100vw - var(--sal) - var(--sar) - 11.6rem);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -452,11 +453,25 @@
     margin-left: 0;
   }
 
+  /* The strip of a piston takes all that room: what is left over goes to its slider. */
+  .probe:has(.stroke) {
+    width: calc(100vw - var(--sal) - var(--sar) - 11.6rem);
+  }
+
+  /* (A range input has a width of its own that a flex line would otherwise be broken for.) */
   .probe:has(.stroke) .stroke-slider {
-    flex: 1 1 15rem;
+    flex: 1 1 11rem;
+    min-width: 0;
   }
 
   .probe.joint .joint-fittings {
     flex-wrap: nowrap;
+  }
+}
+
+/* The smallest phones: the price of the piston is left out too, and the strip still holds on one line. */
+@media (max-height: 480px) and (max-width: 720px) {
+  .probe:has(.stroke) .probe-head span:not(.swatch) {
+    display: none;
   }
 }

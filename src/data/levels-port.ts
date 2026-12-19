@@ -484,7 +484,7 @@ function laGrandePasse(): LevelDef {
     materials: ['road', 'wood', 'steel', 'piston'],
     fittings: ['weight', 'lock'],
     budget: 90000,
-    expertBudget: 76000,
+    expertBudget: 52000,
     hints: [
       'Trois ouvrages, trois leçons. Sur le canal, rien ne bouge : la péniche passe sous le tablier, pourvu que rien ne pende au milieu ; mets le treillis au-dessus, et appuie-toi sur les anneaux des murs. Sur le grand chenal, vingt mètres : trop pour une volée, alors deux, qui se rejoignent. Sur la passe, un seul anneau… mais l’île a sa fosse : une bascule et son contrepoids.',
       'Regarde la frise : chaque pont y a sa ligne. Il doit être ouvert en grand avant l’arrivée de son bateau, et refermé avant celle du camion. Une course plus courte va plus vite : ne lève pas plus haut qu’il ne faut, mais vérifie avec « Ouvert » que les voiles du trois-mâts passent. Dans la passe, deux bateaux se croisent : le chalutier rentre du côté de l’île, le voilier sort le long du quai.',
