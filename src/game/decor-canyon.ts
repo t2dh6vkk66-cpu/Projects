@@ -111,7 +111,8 @@ function drawMesas(ctx: Ctx, cam: Camera, scene: Scene, canyon: CanyonPlan): voi
   const horizon = cam.sy(-1.5);
   for (let row = 1; row >= 0; row--) {
     // Metres of the strip to pixels: the farther row is smaller and slides more slowly.
-    const unit = Math.max(2.2, Math.min(7, cam.scale * (row === 0 ? 0.55 : 0.36)));
+    // (On a level card, a few hundred pixels wide, they keep the size they have on the site seen whole.)
+    const unit = Math.max(cam.width / 520, Math.min(7, cam.scale * (row === 0 ? 0.55 : 0.36)));
     const parallax = row === 0 ? 0.3 : 0.2;
     const base = h * 0.62 + (horizon - h * 0.55) * (row === 0 ? 0.6 : 0.5);
     const shift = cam.cx * cam.scale * parallax;
