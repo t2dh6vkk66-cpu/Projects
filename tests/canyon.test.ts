@@ -9,7 +9,7 @@ import { MATERIALS } from '../src/sim/materials';
 import { runDesign } from '../src/sim/run';
 import type { Design, DesignMember } from '../src/sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
-import { F_DEBRIS, World } from '../src/sim/world';
+import { F_DEBRIS, World, courseHeight } from '../src/sim/world';
 
 // Bridges of a hundred metres, simulated from end to end several times in a test: seconds of computing, more on a busy machine.
 vi.setConfig({ testTimeout: 120000 });
@@ -927,7 +927,11 @@ describe('the great arch', () => {
       [L, 0],
     ]);
     expect(site.materials).toEqual(['road', 'cable', 'girder']);
-    expect(site.course!.map(([, y]) => y)).toEqual([-6, -6, 0, 0, 0, 0, 8, 8]);
+    // The foot of the climb beyond the arch is rounded over 8 m, from 4 m after the rim: 31 cm of rock where the corner was.
+    const y = (x: number) => courseHeight(site.course!, x);
+    expect([-120, -46, -22, 0, L, L + 4, L + 34, L + 140].map(y)).toEqual([-6, -6, 0, 0, 0, 0, 8, 8]);
+    expect(y(L + 8)).toBeCloseTo(0.308, 3);
+    expect(y(L + 12)).toBeCloseTo((8 * 4) / 26, 3);
     const world = new World(site, site.solution);
     expect(world.vehicles.map((v) => v.spec.id)).toEqual(['truck', 'van']);
     const lorry = world.vehicles[0];
@@ -1845,7 +1849,11 @@ describe('the old bridge', () => {
     expect(site.anchors.filter((a) => a.y === -2).map((a) => a.x)).toEqual(piers);
     expect(site.groundStyles).toEqual(['masonry', 'masonry', 'masonry', 'earth']);
     // The road comes down six metres to the bridge, and climbs six metres out again.
-    expect(site.course!.map(([, y]) => y)).toEqual([6, 6, 0, 0, 0, 0, 6, 6]);
+    // The feet of the two slopes are rounded over 8 m each: 30 cm of rock where the corners were, 10 m before the
+    // bridge and 6 m after it.
+    const y = (x: number) => courseHeight(site.course!, x);
+    expect([-100, -30, -6, 0, 52, 54, 78, 152].map(y)).toEqual([6, 6, 0, 0, 0, 0, 6, 6]);
+    expect([-14, -10, 58, 62].map(y)).toEqual([1.2, 0.3, 0.3, 1.2]);
     const world = new World(site, site.solution);
     const v = world.vehicles[0];
     const start = v.y;
