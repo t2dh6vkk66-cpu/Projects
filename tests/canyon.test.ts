@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../src/data/levels';
-import { archBridge, archY, cantileverBridge, corniche, CORNICHE_RINGS, mastBridge, mineGirder } from '../src/data/levels-canyon';
+import { archBridge, archY, cantileverBridge, corniche, CORNICHE_RINGS, crossingBridges, mastBridge, mineGirder } from '../src/data/levels-canyon';
 import type { LevelDef } from '../src/data/level-types';
 import { allowances } from '../src/data/limits';
 import { EditorModel } from '../src/game/editor';
@@ -1301,6 +1301,181 @@ describe('the two cantilevers', () => {
     const run = runDesign(site, lean, 90);
     expect(run.status).toBe('success');
     expect(run.breaks.length).toBe(0);
+  });
+});
+
+describe('the crossing', () => {
+  const site = level('la-traversee-du-canyon');
+  // Whichever end a piece was drawn from.
+  const pieces = (d: Design) => d.members.map((m) => (m.x1 < m.x2 || (m.x1 === m.x2 && m.y1 < m.y2) ? `${m.mat} ${m.x1},${m.y1} ${m.x2},${m.y2}` : `${m.mat} ${m.x2},${m.y2} ${m.x1},${m.y1}`)).sort();
+  const build = (plan: Parameters<typeof crossingBridges>[1] = {}) => crossingBridges(site.anchors, plan).build();
+  const lorry = (run: ReturnType<typeof runDesign>) => run.world.vehicles[0];
+
+  it('is three gaps on a road that goes down twelve metres into the canyon and comes out again', () => {
+    expect(site.anchors.map((a) => [a.x, a.y])).toEqual([
+      // Nothing around the first gap.
+      [0, 0],
+      [28, 0],
+      // Two needles over the second, at the bottom.
+      [52, -6],
+      [100, -6],
+      [52, 6],
+      [100, 6],
+      // A needle under the third.
+      [124, 0],
+      [164, 0],
+      [144, -4],
+    ]);
+    expect(site.backdrop!.length).toBe(2);
+    expect(site.materials).toEqual(['road', 'steel', 'cable', 'maincable', 'girder']);
+    const deck = site.solution.members.filter((m) => m.mat === 'road');
+    expect(deck.length).toBe(14 + 24 + 20);
+    const world = new World(site, site.solution);
+    expect(world.vehicles.map((v) => v.spec.id)).toEqual(['truck', 'van']);
+    const truck = world.vehicles[0];
+    const start = truck.y;
+    let lowest = Infinity;
+    while (world.status === 'running' && world.time < 90) {
+      world.advance(0.1);
+      lowest = Math.min(lowest, truck.y);
+    }
+    expect(world.status).toBe('success');
+    expect(world.breaks.length).toBe(0);
+    expect(start - lowest).toBeGreaterThan(11.6);
+    expect(start - lowest).toBeLessThan(12.5);
+    expect(Math.abs(truck.y - start)).toBeLessThan(0.4);
+  });
+
+  it('is built as its third hint says: a cable under the first girder, stays over the second, struts under the third', () => {
+    const b = new Blueprint(site.anchors);
+    for (const [x1, x2, y] of [
+      [0, 28, 0],
+      [52, 100, -6],
+      [124, 164, 0],
+    ]) {
+      b.road(x1, y, x2, y).add('girder', x1, y, x2, y);
+    }
+    // The main cable from each bank to four metres under the middle of the girder, and a post on each of its joints.
+    b.add('maincable', 0, 0, 14, -4).add('maincable', 28, 0, 14, -4);
+    for (const x of [4, 8, 12, 14, 16, 20, 24]) b.steel([x, Math.round(-4 * (1 - ((x - 14) / 14) ** 2) * 1000) / 1000], [x, 0]);
+    // From each needle, a stay to the girder 8, 16 and 24 m from the bank.
+    for (const d of [8, 16, 24]) b.cable([52, 6], [52 + d, -6]).cable([100, 6], [100 - d, -6]);
+    // From the needle, two girders up to the road, 8 m to either side.
+    b.add('girder', 144, -4, 136, 0).add('girder', 144, -4, 152, 0);
+    expect(pieces(b.build())).toEqual(pieces(site.solution));
+    expect(pieces(build())).toEqual(pieces(site.solution));
+    const run = runDesign(site, site.solution, 90);
+    expect(run.status).toBe('success');
+    expect(run.peakUtil).toBeGreaterThan(0.6);
+    expect(run.peakUtil).toBeLessThan(0.85);
+    expect(designCost(site.solution)).toBeLessThanOrEqual(site.budget);
+  });
+
+  it('cannot be three girders and nothing else: the two long ones break under their own weight, the short one under the lorry', () => {
+    const plain = build({ under: 0, stays: false, struts: 0 });
+    expect(plain.members.every((m) => m.mat === 'road' || m.mat === 'girder')).toBe(true);
+    const world = new World(site, plain);
+    world.advance(4);
+    // Before the lorry has reached the first bridge.
+    expect(world.vehicles[0].x).toBeLessThan(0);
+    const broken = world.breaks.map((k) => plain.members[k.source]);
+    expect(world.breaks[0].mode).toBe('bending');
+    expect(broken[0].mat).toBe('girder');
+    expect(world.breaks[0].t).toBeLessThan(2);
+    expect(broken.some((m) => m.mat === 'girder' && m.x1 >= 52 && m.x2 <= 100)).toBe(true);
+    expect(broken.some((m) => m.mat === 'girder' && m.x1 >= 124 && m.x2 <= 164)).toBe(true);
+    expect(broken.some((m) => m.x2 <= 28)).toBe(false);
+    // The girder of 28 m holds until the lorry is on it.
+    const first = runDesign(site, build({ under: 0 }), 90);
+    expect(first.status).toBe('failed');
+    const piece = build({ under: 0 }).members[first.breaks[0].source];
+    expect(piece.mat).toBe('girder');
+    expect(piece.x2).toBeLessThanOrEqual(28);
+    expect(lorry(first).x).toBeGreaterThan(2);
+    expect(lorry(first).x).toBeLessThan(28);
+  });
+
+  it('holds its first girder up from below: the cable pulls, the posts push; a plain cable snaps there, and the deck cannot do without the girder', () => {
+    const world = new World(site, site.solution);
+    let cable = 0;
+    let post = 0;
+    while (world.status === 'running' && world.vehicles[1].x < 30) {
+      world.advance(0.05);
+      for (let m = 0; m < world.nMembers; m++) {
+        const d = site.solution.members[world.mSource[m]];
+        if (d.mat === 'maincable') cable = Math.max(cable, world.mForce[m]);
+        if (d.mat === 'steel') post = Math.min(post, world.mForce[m]);
+      }
+    }
+    // The cable is pulled by more than a plain cable could take; every post is pushed, never pulled.
+    expect(cable).toBeGreaterThan(MATERIALS.cable.tensionMax);
+    expect(cable).toBeLessThan(MATERIALS.maincable.tensionMax * 0.5);
+    expect(post).toBeLessThan(-20e3);
+    const thin = build({ underWith: 'cable' });
+    const run = runDesign(site, thin, 90);
+    expect(run.status).toBe('failed');
+    expect(thin.members[run.breaks[0].source].mat).toBe('cable');
+    expect(run.breaks[0].mode).toBe('tension');
+    expect(lorry(run).x).toBeLessThan(28);
+    // Cable, posts and stays but no girder: the deck bends between two posts.
+    const bare = runDesign(site, build({ girders: false }), 90);
+    expect(bare.status).toBe('failed');
+    expect(bare.breaks[0].mode).toBe('bending');
+    // From two to five metres under the girder, the cable does its work.
+    for (const under of [2, 3, 5]) expect(runDesign(site, build({ under }), 90).status, `${under} m under`).toBe('success');
+  });
+
+  it('holds its second girder up from above, and its third on two struts: a single column leaves twenty metres on either side', () => {
+    expect(runDesign(site, build({ stays: false }), 90).status).toBe('failed');
+    const column = build({ struts: 'column' });
+    const run = runDesign(site, column, 90);
+    expect(run.status).toBe('failed');
+    const first = column.members[run.breaks[0].source];
+    expect(first.mat).toBe('girder');
+    expect(run.breaks[0].mode).toBe('bending');
+    // The lorry is between the bank and the column.
+    expect(lorry(run).x).toBeGreaterThan(124);
+    expect(lorry(run).x).toBeLessThan(144);
+    for (const struts of [4, 6, 10]) {
+      const spread = runDesign(site, build({ struts }), 90);
+      expect(spread.status, `struts to ${struts} m`).toBe('success');
+      expect(spread.breaks.length, `struts to ${struts} m`).toBe(0);
+    }
+  });
+
+  it('is given 140 m of girder and 32 m of main cable: each has its place', () => {
+    expect(site.limits).toEqual({ girder: { metres: 140 }, maincable: { metres: 32 } });
+    expect(lengthOf(site.solution, 'girder')).toBeGreaterThan(130);
+    expect(lengthOf(site.solution, 'girder')).toBeLessThan(140);
+    expect(lengthOf(site.solution, 'maincable')).toBeGreaterThan(28);
+    expect(lengthOf(site.solution, 'maincable')).toBeLessThan(32);
+    const editor = new EditorModel(site);
+    for (const m of site.solution.members) {
+      const plan = editor.plan(m.mat, m.x1, m.y1, m.x2, m.y2);
+      expect(plan.ok).toBe(true);
+      editor.commit([plan]);
+    }
+    const left = allowances(site.limits, editor);
+    expect(left.map((a) => a.pick)).toEqual(['girder', 'maincable']);
+    // The main cable that is left would not go under another girder, nor hang between the needles.
+    const second = editor.plan('maincable', 52, -6, 76, -10);
+    expect(second).toMatchObject({ ok: false, issue: 'limit' });
+    expect(second.refusal?.short).toBe('Pas assez de câble porteur');
+    expect(editor.plan('maincable', 52, 6, 76, -4)).toMatchObject({ ok: false, issue: 'limit' });
+    // Nor is there girder left for an arch.
+    expect(editor.plan('girder', 52, -6, 76, 4)).toMatchObject({ ok: false, issue: 'limit' });
+  });
+
+  it('leaves the third star to a cable closer under the girder with fewer posts, and struts less spread', () => {
+    const lean = build({ under: 2, struts: 4 });
+    const trimmed: Design = { members: lean.members.filter((m) => !(m.mat === 'steel' && [4, 12, 16, 24].includes(m.x1))), floats: [] };
+    expect(trimmed.members.filter((m) => m.mat === 'steel').length).toBe(3);
+    expect(designCost(trimmed)).toBeLessThanOrEqual(site.expertBudget);
+    expect(designCost(site.solution)).toBeGreaterThan(site.expertBudget);
+    const run = runDesign(site, trimmed, 90);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeLessThan(0.9);
   });
 });
 

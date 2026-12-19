@@ -1,7 +1,6 @@
 import { Blueprint } from '../sim/design';
 import { bus, car, scooter, truck, van } from './level-kit';
-import { ground, mesa, points, viewBox, type LevelDef } from './level-types';
-import { deckOnTruss, trussPoint } from './trusses';
+import { ground, points, viewBox, type LevelDef } from './level-types';
 import { sky } from './weather';
 
 // ───────────────────────────── 2. Le canyon ─────────────────────────────
@@ -671,147 +670,169 @@ function lePorteAFaux(): LevelDef {
   };
 }
 
-function laTraverseeDuCanyon(): LevelDef {
-  const anchors = points(
-    // Down from the plateau, over a rock.
-    [0, 0],
-    [16, -4],
-    [0, -3],
-    [16, -7],
-    [8, -5],
-    // The bottom of the canyon, on two needles.
-    [24, -6],
-    [48, -6],
-    [24, -9],
-    [48, -9],
-    [32, -9],
-    [40, -9],
-    // Up again, over a rock.
-    [60, -4],
-    [76, 0],
-    [60, -7],
-    [76, -3],
-    [68, -5],
-    // The last gap, under two cliffs.
-    [84, 2],
-    [100, 2],
-    [83, 7],
-    [101, 7],
-    [84, -1],
-    [100, -1],
-  );
+/**
+ * The crossing: three gaps on the way down into the canyon and out of it. `x1..x2` and the height of
+ * the road say where each is.
+ */
+const CROSSING = {
+  /** The first gap, with nothing around it. */
+  bare: { x1: 0, x2: 28, y: 0 },
+  /** The second, at the bottom, between two needles that rise twelve metres above the road. */
+  towers: { x1: 52, x2: 100, y: -6 },
+  /** The third, with a needle under its middle that stops four metres under the road. */
+  needle: { x1: 124, x2: 164, y: 0, foot: -4 },
+} as const;
+
+/** How the three bridges of the crossing are built: the reference, or the reference with something changed. */
+export interface CrossingPlan {
+  /** The girders along the three decks. */
+  girders?: boolean;
+  /** Under the first girder: a main cable that hangs so many metres under the road ('cable' for a plain one pulled from post to post); 0 for nothing. */
+  under?: number;
+  underWith?: 'maincable' | 'cable';
+  /** Over the second: the stays from the two needles. */
+  stays?: boolean;
+  /** Under the third: the two struts from the needle, so many metres to either side; 'column' for a single column; 0 for nothing. */
+  struts?: number | 'column';
+}
+
+/** Three girders, each relieved by what its site offers: a cable under it, stays over it, struts under it. */
+export function crossingBridges(anchors: { x: number; y: number }[], plan: CrossingPlan = {}): Blueprint {
+  const { bare, towers, needle } = CROSSING;
   const b = new Blueprint(anchors);
-  // Steel in the V's that stand next to a support, wood in the others.
-  const bySupports = (k: number, n: number): 'steel' | 'wood' => (k === 0 || k === n - 1 || k % 4 === 3 || k % 4 === 0 ? 'steel' : 'wood');
-  deckOnTruss(b, 0, 0, 16, -4, { web: bySupports, chord: 'wood' });
-  const down = (k: number) => trussPoint(0, 0, 16, -4, k);
-  b.steel([0, -3], down(0)).steel([8, -5], down(3)).steel([8, -5], down(4)).steel(down(7), [16, -7]);
-  deckOnTruss(b, 24, -6, 48, -6, { web: bySupports, chord: 'wood' });
-  const floor = (k: number) => trussPoint(24, -6, 48, -6, k);
-  b.steel([24, -9], floor(0)).steel([32, -9], floor(3)).steel([32, -9], floor(4)).steel([40, -9], floor(7)).steel([40, -9], floor(8)).steel(floor(11), [48, -9]);
-  deckOnTruss(b, 60, -4, 76, 0, { web: bySupports, chord: 'wood' });
-  const up = (k: number) => trussPoint(60, -4, 76, 0, k);
-  b.steel([60, -7], up(0)).steel([68, -5], up(3)).steel([68, -5], up(4)).steel(up(7), [76, -3]);
-  b.road(84, 2, 100, 2);
-  for (const x of [86, 88, 90, 92]) b.cable([83, 7], [x, 2]);
-  for (const x of [92, 94, 96, 98]) b.cable([101, 7], [x, 2]);
-  const raised = (poly: { x: number; y: number }[]) => poly.map((p) => ({ x: p.x, y: p.y + 2 }));
+  for (const gap of [bare, towers, needle]) {
+    b.road(gap.x1, gap.y, gap.x2, gap.y);
+    if (plan.girders !== false) b.add('girder', gap.x1, gap.y, gap.x2, gap.y);
+  }
+  // The first: a cable under the girder, from bank to bank, and a post on each of its joints.
+  const depth = plan.under ?? 4;
+  if (depth > 0) {
+    const mid = (bare.x1 + bare.x2) / 2;
+    if ((plan.underWith ?? 'maincable') === 'maincable') {
+      const from = b.members.length;
+      b.add('maincable', bare.x1, bare.y, mid, bare.y - depth).add('maincable', bare.x2, bare.y, mid, bare.y - depth);
+      for (const m of b.members.slice(from)) if (m.x2 !== mid || !b.members.some((q) => q.mat === 'steel' && q.x1 === mid)) b.steel([m.x2, m.y2], [m.x2, bare.y]);
+    } else {
+      // A plain cable cannot hang: it is pulled straight from the foot of one post to the next.
+      const feet: [number, number][] = [[bare.x1, bare.y]];
+      for (let x = bare.x1 + 4; x < bare.x2; x += 4) feet.push([x, bare.y - Math.round(depth * (1 - ((x - mid) / (mid - bare.x1)) ** 2))]);
+      feet.push([bare.x2, bare.y]);
+      for (let i = 0; i + 1 < feet.length; i++) b.cable(feet[i], feet[i + 1]);
+      for (const [x, y] of feet.slice(1, -1)) b.steel([x, y], [x, bare.y]);
+    }
+  }
+  // The second: stays from the two needles to the girder, every eight metres.
+  if (plan.stays !== false) {
+    const mid = (towers.x1 + towers.x2) / 2;
+    for (let d = 8; d <= mid - towers.x1; d += 8) {
+      b.cable([towers.x1, towers.y + 12], [towers.x1 + d, towers.y]);
+      b.cable([towers.x2, towers.y + 12], [towers.x2 - d, towers.y]);
+    }
+  }
+  // The third: two struts from the needle up to the girder.
+  const mid = (needle.x1 + needle.x2) / 2;
+  const struts = plan.struts ?? 8;
+  if (struts === 'column') b.add('girder', mid, needle.foot, mid, needle.y);
+  else if (struts > 0) for (const s of [-1, 1]) b.add('girder', mid + s * struts, needle.y, mid, needle.foot);
+  return b;
+}
+
+function laTraverseeDuCanyon(): LevelDef {
+  const { bare, towers, needle: third } = CROSSING;
+  const mid = (third.x1 + third.x2) / 2;
+  const anchors = points(
+    [bare.x1, bare.y],
+    [bare.x2, bare.y],
+    [towers.x1, towers.y],
+    [towers.x2, towers.y],
+    [towers.x1, towers.y + 12],
+    [towers.x2, towers.y + 12],
+    [third.x1, third.y],
+    [third.x2, third.y],
+    [mid, third.foot],
+  );
+  /** The walls of a gap, down to the bottom of the canyon. */
+  const gap = (x1: number, x2: number, y: number): [number, number][] => [
+    [x1, y],
+    [x1, y - 5],
+    [x1 + 0.6, y - 13],
+    [x1, -64],
+    [x2, -64],
+    [x2 - 0.6, y - 13],
+    [x2, y - 5],
+    [x2, y],
+  ];
+  const wall = gap(third.x1, third.x2, third.y);
   return {
     id: 'la-traversee-du-canyon',
+    rev: 2,
     world: 2,
     name: 'La traversée du canyon',
     concept: 'Descendre dans le canyon, et en ressortir',
     brief:
-      'Cent mètres de piste. Elle quitte le plateau, descend de six mètres dans le canyon par une rampe, en franchit le fond sur deux aiguilles de roche, puis remonte de huit mètres par une autre rampe et une dernière travée, sous deux falaises. Quatre brèches, un camion de 9,6 tonnes et une camionnette. L’acier est cher : garde-le pour les pièces qui touchent un appui.',
+      'La piste plonge de douze mètres au fond du canyon, puis en ressort : deux cents mètres, et trois brèches. Une poutre d’acier franchit chacune, mais aucune ne tient seule sous le camion de 9,6 tonnes : il faut la soulager, et chaque site offre autre chose. Autour de la première, rien : ni plus haut, ni plus bas. Au-dessus de la deuxième, deux aiguilles de roche. Sous la troisième, une aiguille qui s’arrête à quatre mètres de la route. Le chantier a reçu 140 mètres de poutre et 32 mètres de câble porteur : à chaque pièce sa place.',
     terrain: [
       ground(
-        [0, 0],
-        [0, -5],
-        [0.6, -12],
-        [0, -40],
-        [6, -40],
-        [7.4, -14],
-        [7.6, -5],
-        [8.4, -5],
-        [8.6, -14],
-        [10, -40],
-        [16, -40],
-        [15.4, -14],
-        [16, -9],
-        [16, -4],
-        [24, -6],
-        [24, -11],
-        [23.4, -16],
-        [24, -40],
-        [30, -40],
-        [31.4, -18],
-        [31.6, -9],
-        [32.4, -9],
-        [32.6, -18],
-        [34, -40],
-        [38, -40],
-        [39.4, -18],
-        [39.6, -9],
-        [40.4, -9],
-        [40.6, -18],
-        [42, -40],
-        [48, -40],
-        [48.6, -16],
-        [48, -11],
-        [48, -6],
-        [52, -6],
-        [60, -4],
-        [60, -9],
-        [59.4, -15],
-        [60, -40],
-        [66, -40],
-        [67.4, -15],
-        [67.6, -5],
-        [68.4, -5],
-        [68.6, -15],
-        [70, -40],
-        [76, -40],
-        [76.6, -13],
-        [76, -5],
-        [76, 0],
-        [84, 2],
-        [84, -3],
-        [83.4, -12],
-        [84, -40],
-        [100, -40],
-        [100.6, -12],
-        [100, -3],
-        [100, 2],
+        [-30, 6],
+        [-6, 0],
+        ...gap(bare.x1, bare.x2, bare.y),
+        [bare.x2 + 2, 0],
+        [towers.x1 - 2, towers.y],
+        ...gap(towers.x1, towers.x2, towers.y),
+        [towers.x2 + 2, towers.y],
+        [third.x1 - 2, 0],
+        ...wall.slice(0, 4),
+        [mid - 5, -64],
+        [mid - 1.6, -20],
+        [mid - 0.8, third.foot],
+        [mid + 0.8, third.foot],
+        [mid + 1.6, -20],
+        [mid + 5, -64],
+        ...wall.slice(4),
+        [third.x2 + 4, 0],
+        [third.x2 + 28, 6],
       ),
     ],
-    backdrop: [raised(mesa('left', 84)), raised(mesa('right', 100))],
+    backdrop: [needle(towers.x1, 1, towers.y), needle(towers.x2, -1, towers.y, 0.3)],
     course: [
-      [-60, 0],
-      [0, 0],
-      [16, -4],
-      [24, -6],
-      [48, -6],
-      [52, -6],
-      [60, -4],
-      [76, 0],
-      [84, 2],
-      [100, 2],
-      [170, 2],
+      [-120, 6],
+      [-30, 6],
+      [-6, 0],
+      [bare.x1, 0],
+      [bare.x2, 0],
+      [bare.x2 + 2, 0],
+      [towers.x1 - 2, towers.y],
+      [towers.x1, towers.y],
+      [towers.x2, towers.y],
+      [towers.x2 + 2, towers.y],
+      [third.x1 - 2, 0],
+      [third.x1, 0],
+      [third.x2, 0],
+      [third.x2 + 4, 0],
+      [third.x2 + 28, 6],
+      [third.x2 + 140, 6],
     ],
     anchors,
-    vehicles: [truck(-7, 119), van(-17, 110)],
-    bounds: { minX: -80, maxX: 190, minY: -60, maxY: 50 },
-    view: viewBox(-10, 110, -12, 12),
-    axis: 92,
-    materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 66500,
-    expertBudget: 47000,
+    vehicles: [truck(-36, third.x2 + 36), van(-47, third.x2 + 27)],
+    bounds: { minX: -110, maxX: third.x2 + 130, minY: -70, maxY: 50 },
+    view: viewBox(-8, third.x2 + 6, -16, 12),
+    axis: (towers.x1 + towers.x2) / 2,
+    materials: ['road', 'steel', 'cable', 'maincable', 'girder'],
+    limits: { girder: { metres: 140 }, maincable: { metres: 32 } },
+    budget: 203000,
+    expertBudget: 175000,
     hints: [
-      'Trace les quatre tabliers d’ancrage en ancrage, même en pente, et teste : le camion s’arrête à la première brèche qui cède. Traite-les une par une.',
-      'Les trois premières brèches ont des rochers : un treillis sous le tablier, posé sur les parois et sur chaque rocher par des jambes d’acier. La dernière n’en a pas, mais deux falaises la dominent : un câble de chaque falaise vers chaque joint du tablier à sa portée.',
-      'Sous les trois premiers tabliers : des V dont les pointes restent 2 m environ sous la route, une membrure de bois de pointe en pointe, une jambe d’acier de chaque ancrage (parois, rochers) vers les pointes voisines. En acier, les V qui touchent un appui ; en bois, les autres. En haut : quatre câbles par falaise, un par joint, jusqu’au milieu.',
+      'Trace les trois tabliers, et couche une poutre le long de chacun. Teste : les deux plus longues cassent sous leur propre poids, avant même que le camion ne démarre ; la plus courte casse dès qu’il s’y engage. Sous lui, une poutre ne franchit guère plus d’une douzaine de mètres. Il lui faut des appuis en chemin, et c’est à toi de les fabriquer avec ce que le site propose.',
+      'La première brèche n’offre rien : alors tends un câble sous la poutre, d’une rive à l’autre, et dresse des poteaux d’acier entre les deux. Le câble tire, les poteaux poussent la poutre vers le haut. La deuxième a deux aiguilles : des haubans. La troisième a une aiguille en dessous : une colonne seule laisse vingt mètres de chaque côté, c’est trop ; deux jambes de force écartées font mieux.',
+      'Première brèche : le câble porteur, de chaque rive jusqu’à 4 m sous le milieu de la poutre, et un poteau d’acier sur chacun de ses joints. Deuxième : de chaque aiguille, un hauban vers la poutre à 8, 16 et 24 m de la rive. Troisième : de l’aiguille, deux poutres qui montent vers la route, à 8 m de part et d’autre.',
     ],
-    solution: b.build(),
+    solution: crossingBridges(anchors).build(),
+    failTips: {
+      bending:
+        'Si c’est une poutre qui a plié : elle va trop loin sans appui. Regarde ce que cette brèche offre. Rien ? Un câble porteur sous la poutre, et des poteaux entre les deux. Des aiguilles au-dessus ? Des haubans. Une aiguille en dessous ? Deux jambes de force, bien écartées. Si c’est le tablier : il lui manque sa poutre.',
+      tension:
+        'Un câble a cassé. Sous une poutre, il tire très fort : c’est l’affaire du câble porteur, quatre fois plus résistant. Au-dessus, un hauban trop couché tire trop : rapproche les haubans les uns des autres, ou accroche-les plus haut.',
+    },
     lesson: 'materiaux',
     ...sky.clear(),
     theme: 'canyon',
