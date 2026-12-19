@@ -15,6 +15,17 @@ type Ctx = CanvasRenderingContext2D;
  */
 
 const GAP = 'rgba(24, 18, 14, 0.9)';
+/** A stone does not stretch: one whose two joints are further apart than this share of its length has been pulled apart. */
+const PARTED = 1.03;
+/** A joint that has turned further than this, rad, no longer gapes: the work has come apart there. Its wedge fades from the first angle to the second. */
+const APART_FROM = 0.35;
+const APART = 0.6;
+/** How near its edge the thrust must be in a joint, from 0 in the middle to 1 at the edge, for the joint to be drawn open. */
+const AT_REST = 0.5;
+/** How wide the wedge of an open joint is drawn at most, for half its base, as a share of half the depth of the stone. */
+const WEDGE_SHARE = 0.5;
+/** For the picture being drawn: 1 for each stone that has been pulled apart. */
+let parted = new Uint8Array(0);
 
 /** Is this material laid as blocks? */
 export const isStone = (mat: DesignMember['mat']): boolean => MATERIALS[mat].pressOnly === true;
@@ -242,8 +253,14 @@ export function stoneOnlyNodes(world: World): Uint8Array {
 /** The stones of a bridge under test: their load or their effort, the joints that have opened, the line of thrust. */
 export function drawStoneWorld(ctx: Ctx, cam: Camera, world: World, view: LoadView, loads: Float64Array, selected: number, gain: readonly [number, number, number] | null, beat = 1): void {
   const joints = world.masonry;
-  const { x, y, ma, mb, mMat, mFlags, mBroken } = world;
+  const { x, y, ma, mb, mMat, mFlags, mBroken, mL0 } = world;
   const s = cam.scale;
+  // In the engine a stone that is pulled holds nothing, and its two joints go their own ways. It is then no longer
+  // one block between them: it has come apart, and what is left of it goes with each joint.
+  if (parted.length < world.nMembers) parted = new Uint8Array(world.nMembers + 64);
+  for (let m = 0; m < world.nMembers; m++) {
+    parted[m] = !mBroken[m] && mFlags[m] & F_PRESS_ONLY && Math.hypot(x[mb[m]] - x[ma[m]], y[mb[m]] - y[ma[m]]) > mL0[m] * PARTED ? 1 : 0;
+  }
   let any = false;
   for (const standing of [true, false]) {
     for (let m = 0; m < world.nMembers; m++) {
@@ -251,21 +268,40 @@ export function drawStoneWorld(ctx: Ctx, cam: Camera, world: World, view: LoadVi
       any = true;
       const a = ma[m];
       const b = mb[m];
-      const debris = (mFlags[m] & F_DEBRIS) !== 0;
+      // Out of the work: a piece of a stone that broke, or a stone that has come apart.
+      const loose = (mFlags[m] & F_DEBRIS) !== 0 || parted[m] === 1;
       // What stands upright first, what has fallen last.
-      if ((!debris && upright(x[b] - x[a], y[b] - y[a])) !== standing) continue;
+      if ((!loose && upright(x[b] - x[a], y[b] - y[a])) !== standing) continue;
       const mat = MATERIAL_LIST[mMat[m]];
       const style = MATERIAL_STYLE[mat.id];
       const half = (mat.depth ?? 0.5) / 2;
       const l = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
       const ux = (x[b] - x[a]) / l;
       const uy = (y[b] - y[a]) / l;
+      const plain = view === 'off' || loose;
+      const fill = plain ? tint(loose && view !== 'off' ? '#9a958c' : style.fill, world.mSource[m]) : view === 'load' ? loadColor(loads[m], gain) : stressColor(loads[m], -1, gain);
+      // As for any piece about to give way: a stone whose joint is at the point of opening glows.
+      const alert = !plain && loads[m] >= LOAD_CRITICAL ? (0.45 + 0.55 * beat) * Math.min(1, (loads[m] - LOAD_CRITICAL) / (1 - LOAD_CRITICAL) + 0.4) : undefined;
+      const look: Look = { fill, edge: plain ? style.edge : 'rgba(30, 30, 40, 0.55)', accent: plain ? style.accent : undefined, highlight: selected === m, alert };
+      const nx = -uy * half * s;
+      const ny = -ux * half * s;
+      if (parted[m]) {
+        // Half a block on each joint, square at both ends.
+        const h = mL0[m] / 2;
+        block(ctx, cam.sx(x[a]), cam.sy(y[a]), cam.sx(x[a] + ux * h), cam.sy(y[a] + uy * h), nx, ny, nx, ny);
+        paint(ctx, s, look);
+        block(ctx, cam.sx(x[b] - ux * h), cam.sy(y[b] - uy * h), cam.sx(x[b]), cam.sy(y[b]), nx, ny, nx, ny);
+        paint(ctx, s, look);
+        continue;
+      }
       let c1: [number, number] = [-uy * half, ux * half];
       let c2 = c1;
-      if (joints && !debris && 2 * m + 1 < joints.jointAt.length) {
+      if (joints && !loose && 2 * m + 1 < joints.jointAt.length) {
         for (let side = 0; side < 2; side++) {
           const j = joints.jointAt[2 * m + side];
           if (j < 0 || joints.i[j] < 0) continue;
+          // A neighbour that has come apart is cut square, and so is this end.
+          if (parted[joints.m1[j] === m ? joints.m2[j] : joints.m1[j]]) continue;
           // The far end of the neighbour, and the way along it away from the joint.
           const node = joints.j[j];
           const far = joints.m1[j] === m ? joints.k[j] : joints.i[j];
@@ -277,11 +313,7 @@ export function drawStoneWorld(ctx: Ctx, cam: Camera, world: World, view: LoadVi
         }
       }
       block(ctx, cam.sx(x[a]), cam.sy(y[a]), cam.sx(x[b]), cam.sy(y[b]), c1[0] * s, -c1[1] * s, c2[0] * s, -c2[1] * s);
-      const plain = view === 'off' || debris;
-      const fill = plain ? tint(debris && view !== 'off' ? '#9a958c' : style.fill, world.mSource[m]) : view === 'load' ? loadColor(loads[m], gain) : stressColor(loads[m], -1, gain);
-      // As for any piece about to give way: a stone whose joint is at the point of opening glows.
-      const alert = !plain && loads[m] >= LOAD_CRITICAL ? (0.45 + 0.55 * beat) * Math.min(1, (loads[m] - LOAD_CRITICAL) / (1 - LOAD_CRITICAL) + 0.4) : undefined;
-      paint(ctx, s, { fill, edge: plain ? style.edge : 'rgba(30, 30, 40, 0.55)', accent: plain ? style.accent : undefined, highlight: selected === m, alert });
+      paint(ctx, s, look);
     }
   }
   if (!any || !joints) return;
@@ -290,7 +322,12 @@ export function drawStoneWorld(ctx: Ctx, cam: Camera, world: World, view: LoadVi
   ctx.fillStyle = GAP;
   for (let j = 0; j < joints.n; j++) {
     const open = Math.abs(joints.open[j]);
-    if (open < GAPE_ANGLE) continue;
+    // A joint gapes while the two stones still lean on each other; once they have come apart there is no joint to show.
+    if (open < GAPE_ANGLE || open >= APART || parted[joints.m2[j]] || (joints.m1[j] >= 0 && parted[joints.m1[j]])) continue;
+    // And it gapes because the thrust has gone to its edge: stones that lie where they fell push nothing through theirs.
+    const pushed = Math.abs(joints.lean[j]);
+    if (pushed <= AT_REST) continue;
+    ctx.globalAlpha = Math.min(1, (pushed - AT_REST) / (1 - AT_REST) / 0.6) * (open > APART_FROM ? (APART - open) / (APART - APART_FROM) : 1);
     const node = joints.j[j];
     const k = joints.k[j];
     const i = joints.i[j];
@@ -307,8 +344,9 @@ export function drawStoneWorld(ctx: Ctx, cam: Camera, world: World, view: LoadVi
     const hy = y[node] + side * tx * half;
     const px = x[node] - side * -ty * half;
     const py = y[node] - side * tx * half;
-    // Wider than it is, so that it can be seen: a finger's width at the edge of a stone would be a hairline on the screen.
-    const wide = Math.min(half, Math.max(0.09, open * 2 * half * 6));
+    // Wider than it is while it is narrow, so that it can be seen: a finger's width at the edge of a stone would be a
+    // hairline on the screen. Never more than half the depth of the stone, unless the gap itself is.
+    const wide = Math.max(Math.min(half * WEDGE_SHARE, Math.max(0.09, open * 2 * half * 6)), open * half);
     ctx.beginPath();
     ctx.moveTo(cam.sx(px), cam.sy(py));
     ctx.lineTo(cam.sx(hx - tx * wide), cam.sy(hy - ty * wide));
@@ -316,6 +354,7 @@ export function drawStoneWorld(ctx: Ctx, cam: Camera, world: World, view: LoadVi
     ctx.closePath();
     ctx.fill();
   }
+  ctx.globalAlpha = 1;
 
   if (view !== 'kind') return;
   // The line of thrust: through each stone from where it passes one joint to where it passes the next.
@@ -343,7 +382,7 @@ export function drawStoneWorld(ctx: Ctx, cam: Camera, world: World, view: LoadVi
     ctx.lineWidth = width;
     ctx.beginPath();
     for (let m = 0; m < world.nMembers; m++) {
-      if (mBroken[m] || !(mFlags[m] & F_PRESS_ONLY) || mFlags[m] & F_DEBRIS) continue;
+      if (mBroken[m] || !(mFlags[m] & F_PRESS_ONLY) || mFlags[m] & F_DEBRIS || parted[m]) continue;
       const [x1, y1] = at(m, 0);
       const [x2, y2] = at(m, 1);
       ctx.moveTo(cam.sx(x1), cam.sy(y1));

@@ -18,6 +18,11 @@ const rider = spawn('rider');
 const cart = spawn('cart');
 const wagon = spawn('wagon');
 
+/**
+ * The ground of a site, point by point. One outline for the whole site, from bank to bank and closed
+ * far below: where two outlines share an edge under the ground, a loose stone that lands on their
+ * meeting point is put on that edge, and slides down it into the rock.
+ */
 const outline = (...pts: [number, number][]): Vec2[] => pts.map(([x, y]) => ({ x, y }));
 const mm = (v: number): number => Math.round(v * 1000) / 1000;
 
@@ -76,9 +81,26 @@ function lePontDePierre(): LevelDef {
     brief:
       'Une rivière de 84 m entre deux falaises, et deux rochers au milieu du courant : de quoi poser trois voûtes. La pierre porte un poids énorme, mais elle ne sait que pousser : tirée, elle ne tient rien. Un seul trait de pierre, du rocher vers le haut, et une demi-voûte se dessine. Une charrette, puis un chariot de plus de quatre tonnes doivent passer.',
     terrain: [
-      outline([-150, 4], [-20, 4], [-4, 0], [0, 0], [0, S - 0.6], [0.9, S - 2.4], [1.3, S - 5.5], [2, BED], [2, -80], [-150, -80]),
-      outline([2, BED], ...rock(28, S, BED), ...rock(56, S, BED), [82, BED], [82, -80], [2, -80]),
-      outline([84, 0], [240, 0], [240, -80], [82, -80], [82, BED], [82.6, S - 5.2], [83.2, S - 2.2], [84, S - 0.6]),
+      outline(
+        [-150, 4],
+        [-20, 4],
+        [-4, 0],
+        [0, 0],
+        [0, S - 0.6],
+        [0.9, S - 2.4],
+        [1.3, S - 5.5],
+        [2, BED],
+        ...rock(28, S, BED),
+        ...rock(56, S, BED),
+        [82, BED],
+        [82.6, S - 5.2],
+        [83.2, S - 2.2],
+        [84, S - 0.6],
+        [84, 0],
+        [240, 0],
+        [240, -80],
+        [-150, -80],
+      ),
     ],
     course: [
       [-150, 4],
@@ -142,8 +164,13 @@ function lesCinqVoutes(): LevelDef {
     brief:
       'La route doit franchir une vallée de 104 m, à trente mètres au-dessus du torrent. Le rocher n’affleure qu’en quatre endroits : quatre piliers, et cinq voûtes qui n’auront pas toutes la même largeur. Sur un pilier, deux voûtes s’appuient l’une contre l’autre : si l’une pousse plus fort que l’autre, le pilier bascule. Un cavalier et une charrette doivent passer.',
     terrain: [
-      outline([-150, -6], [-60, -6], [-20, 0], [0, 0], [0, S - 1], [3, -15], [8, -19], [8, -80], [-150, -80]),
       outline(
+        [-150, -6],
+        [-60, -6],
+        [-20, 0],
+        [0, 0],
+        [0, S - 1],
+        [3, -15],
         [8, -19],
         [16, -21],
         [24, -22],
@@ -158,10 +185,15 @@ function lesCinqVoutes(): LevelDef {
         [80, -22],
         [88, -21],
         [96, -19],
-        [96, -80],
-        [8, -80],
+        [101, -15],
+        [104, S - 1],
+        [104, 0],
+        [106, 0],
+        [118, 3],
+        [260, 3],
+        [260, -80],
+        [-150, -80],
       ),
-      outline([104, 0], [106, 0], [118, 3], [260, 3], [260, -80], [96, -80], [96, -19], [101, -15], [104, S - 1]),
     ],
     // Up to the valley, across it, and up again on the far side.
     course: [
@@ -224,9 +256,26 @@ function laCulee(): LevelDef {
     brief:
       'Une vallée sèche de 82 m, trois rochers pour trois piliers : trois belles voûtes de 24 m. Mais la falaise d’en face est en pierre friable : rien ne peut s’y appuyer, sauf tout en bas, sur un banc de roche dure. Le dernier pilier aura donc une voûte d’un côté, et rien de l’autre. Une charrette et un chariot doivent passer.',
     terrain: [
-      outline([-150, 8], [-56, 8], [-24, 0], [0, 0], [0, S - 1], [1.2, -12], [4, FLOOR], [4, -80], [-150, -80]),
-      outline([4, FLOOR], [74, FLOOR], [78.6, -13.6], [80, -13], [80, -80], [4, -80]),
-      outline([82, 0], [86, 0], [98, 3], [240, 3], [240, -80], [80, -80], [80, -13], [80.8, -12.2], [81.3, -5]),
+      outline(
+        [-150, 8],
+        [-56, 8],
+        [-24, 0],
+        [0, 0],
+        [0, S - 1],
+        [1.2, -12],
+        [4, FLOOR],
+        [74, FLOOR],
+        [78.6, -13.6],
+        [80, -13],
+        [80.8, -12.2],
+        [81.3, -5],
+        [82, 0],
+        [86, 0],
+        [98, 3],
+        [240, 3],
+        [240, -80],
+        [-150, -80],
+      ),
     ],
     // Down to the valley, across it, and up the far side.
     course: [
@@ -301,9 +350,31 @@ function lePontAuxSeptArches(): LevelDef {
     brief:
       'Le dernier ouvrage des bâtisseurs : 124 m de rivière, six rochers dans le courant, tantôt à 24 m, tantôt à 16 m l’un de l’autre. Les deux falaises sont en pierre friable : on ne s’y appuie qu’au pied, sur un banc de roche dure. Il faudra des voûtes assez épaisses, des poussées qui s’équilibrent sur chaque pilier, et une culée à chaque bout. Un cavalier, une charrette et un chariot doivent passer.',
     terrain: [
-      outline([-150, 6], [-64, 6], [-40, 0], [0, 0], [0.7, -5], [1.2, -12.2], [2, LEDGE], [5, -13.4], [6.6, -17], [7.5, -22], [7.5, -80], [-150, -80]),
-      outline([7.5, -22], ...piers.flatMap((x) => rock(x, FLOOR, -22)), [116.5, -22], [116.5, -80], [7.5, -80]),
-      outline([124, 0], [128, 0], [140, 3], [260, 3], [260, -80], [116.5, -80], [116.5, -22], [117.4, -17], [119, -13.4], [122, LEDGE], [122.8, -12.2], [123.3, -5]),
+      outline(
+        [-150, 6],
+        [-64, 6],
+        [-40, 0],
+        [0, 0],
+        [0.7, -5],
+        [1.2, -12.2],
+        [2, LEDGE],
+        [5, -13.4],
+        [6.6, -17],
+        [7.5, -22],
+        ...piers.flatMap((x) => rock(x, FLOOR, -22)),
+        [116.5, -22],
+        [117.4, -17],
+        [119, -13.4],
+        [122, LEDGE],
+        [122.8, -12.2],
+        [123.3, -5],
+        [124, 0],
+        [128, 0],
+        [140, 3],
+        [260, 3],
+        [260, -80],
+        [-150, -80],
+      ),
     ],
     course: [
       [-150, 6],
