@@ -78,7 +78,7 @@ function leVieuxPont(): LevelDef {
     name: 'Le vieux pont',
     concept: 'Lire les charges',
     brief:
-      'Cinquante-deux mètres de bois sur trois piles de pierre, au fond du ravin : ce pont a vu passer des charrettes pendant cent ans. Il est classé : défense d’en retirer la moindre pièce, et de rien bâtir au-dessus de sa route. Mais c’est un camion de 9,6 tonnes qui attend devant lui, deux fois trop lourd. Teste le pont tel quel, regarde quelles pièces virent au rouge, puis ajoute juste ce qu’il faut.',
+      'Cinquante-deux mètres de bois sur trois piles de pierre, au fond du ravin : ce pont a vu passer des charrettes pendant cent ans. Il est classé : défense d’en retirer la moindre pièce, et de rien bâtir au-dessus de sa route. Mais c’est un camion de 9,6 tonnes qui descend vers lui, deux fois trop lourd. Teste le pont tel quel, regarde quelles pièces virent au rouge, puis ajoute juste ce qu’il faut.',
     // The piers first: the bed of the ravine is drawn over their feet.
     terrain: [
       ...OLD_PIERS.map((x) => pier(x, -2)),
@@ -96,9 +96,9 @@ function leVieuxPont(): LevelDef {
       [L + 100, 6],
     ],
     anchors,
-    vehicles: [truck(-7, L + 32)],
+    vehicles: [truck(-36, L + 32)],
     bounds: { minX: -90, maxX: L + 90, minY: -40, maxY: 50 },
-    view: viewBox(-32, L + 36, -13, 10),
+    view: viewBox(-41, L + 36, -13, 10),
     preset: old.build().members,
     materials: ['wood', 'steel'],
     limits: { steel: { pieces: 10 } },

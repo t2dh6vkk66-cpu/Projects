@@ -343,7 +343,7 @@ describe('the old bridge', () => {
   /** Does this old diagonal come down on the top of a pier? */
   const leansOnPier = (m: DesignMember) => m.mat === 'wood' && Math.min(m.y1, m.y2) === -2 && Math.max(m.y1, m.y2) === 0 && piers.includes(m.y1 === -2 ? m.x1 : m.x2);
 
-  it('is fifty-two metres of wood on three stone piers, at the bottom of a ravine the road climbs out of', () => {
+  it('is fifty-two metres of wood on three stone piers, at the bottom of a ravine the road comes down into and climbs out of', () => {
     const deck = old.filter((m) => m.mat === 'road');
     expect(deck.length).toBe(26);
     expect(old.filter((m) => m.mat === 'wood').length).toBe(52 + 25);
@@ -356,12 +356,17 @@ describe('the old bridge', () => {
     const world = new World(site, site.solution);
     const v = world.vehicles[0];
     const start = v.y;
-    while (world.status === 'running' && world.time < 80) world.advance(0.1);
+    let lowest = Infinity;
+    while (world.status === 'running' && world.time < 80) {
+      world.advance(0.1);
+      lowest = Math.min(lowest, v.y);
+    }
     expect(world.status).toBe('success');
     expect(world.breaks.length).toBe(0);
-    // The lorry waits before the bridge, at the bottom, and ends six metres higher.
-    expect(v.y - start).toBeGreaterThan(5.7);
-    expect(v.y - start).toBeLessThan(6.3);
+    // The lorry sets off from the top, drives down to the bridge, and ends as high as it started.
+    expect(start - lowest).toBeGreaterThan(5.7);
+    expect(start - lowest).toBeLessThan(6.3);
+    expect(Math.abs(v.y - start)).toBeLessThan(0.3);
   });
 
   it('carries what it was built for, and shows where it works hardest: the diagonals that lean on the piers', () => {
@@ -387,9 +392,10 @@ describe('the old bridge', () => {
     expect(first.mode).toBe('buckling');
     expect(is(old[first.source], 10, 0, 11, -2)).toBe(true);
     expect(Math.round(first.capacity / 1000)).toBe(64);
-    // The lorry has not reached the pier yet, and the test is over within seconds.
+    // The lorry has come down the slope and has not reached the pier yet.
+    expect(run.world.vehicles[0].x).toBeGreaterThan(0);
     expect(run.world.vehicles[0].x).toBeLessThan(11);
-    expect(run.time).toBeLessThan(8);
+    expect(run.time).toBeLessThan(20);
   });
 
   it('takes the lorry further with each bar of steel, and across with the bars of its reference', () => {
