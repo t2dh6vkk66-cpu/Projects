@@ -106,151 +106,162 @@ export function SeriesGuide({ game, level }: { game: Game; level: LevelDef }) {
 
   if (!game.aids.guide.value) return null;
   return (
-    <Sheet class="small aid" onClose={() => (game.aids.guide.value = false)}>
+    <Sheet class="aid" onClose={() => (game.aids.guide.value = false)}>
       {(close) => <SeriesCard aids={aids} onClose={close} />}
     </Sheet>
   );
 }
 
 const DECK = '#3b4252';
+const CABLE = '#2b303b';
+const TOUCH = '#2f6fed';
 
-function Deck({ x1, x2, y = 14 }: { x1: number; x2: number; y?: number }) {
-  return <line x1={x1} y1={y} x2={x2} y2={y} stroke={DECK} stroke-width="5" stroke-linecap="round" />;
+function Deck({ x1, x2, y }: { x1: number; x2: number; y: number }) {
+  return <line x1={x1} y1={y} x2={x2} y2={y} stroke={DECK} stroke-width="6" stroke-linecap="round" />;
 }
 
 function Dot({ x, y, anchor = false }: { x: number; y: number; anchor?: boolean }) {
-  return <circle cx={x} cy={y} r={anchor ? 3.6 : 2.8} fill={anchor ? '#ff6b4a' : '#fff'} stroke={INK} stroke-width="1.6" />;
+  return <circle cx={x} cy={y} r={anchor ? 4.2 : 3.2} fill={anchor ? '#ff6b4a' : '#fff'} stroke={INK} stroke-width="1.8" />;
 }
 
-/** The finger, and the way it went. */
+/** The way the finger went, and the finger at the end of it. */
 function Finger({ path, x, y }: { path: string; x: number; y: number }) {
   return (
     <>
-      <path d={path} fill="none" stroke="#2f6fed" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round" />
-      <circle cx={x} cy={y} r="7.5" fill="rgba(47, 111, 237, 0.22)" stroke="#2f6fed" stroke-width="1.6" />
+      <path d={path} fill="none" stroke={TOUCH} stroke-width="2.4" stroke-dasharray="0.1 5.4" stroke-linecap="round" />
+      <circle cx={x} cy={y} r="9" fill="rgba(47, 111, 237, 0.2)" stroke={TOUCH} stroke-width="1.8" />
+      <circle cx={x} cy={y} r="2.4" fill={TOUCH} />
     </>
   );
 }
 
-const joints = [8, 28, 48, 68, 88];
+/** Where the joints of the deck stand in the pictures. */
+const JOINTS = [12, 36, 60, 84, 108];
 
+/** One small picture for each thing the tool repeats: the deck, what the stroke lays, and the finger. */
 const PICTURES: Record<'truss' | 'posts' | 'fan' | 'floats', () => JSX.Element> = {
   truss: () => (
-    <svg viewBox="0 0 96 48" aria-hidden="true">
+    <svg viewBox="0 0 120 64" aria-hidden="true">
       {[0, 1, 2].map((i) => (
-        <path key={i} d={`M${8 + i * 20} 14l10 20 10-20`} fill="none" stroke={WOOD} stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" />
+        <path key={i} d={`M${12 + i * 24} 16l12 26 12-26`} fill="none" stroke={WOOD} stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
       ))}
-      <path d="M18 34h40" stroke={WOOD} stroke-width="3.2" stroke-linecap="round" />
-      <Deck x1={8} x2={88} />
-      {joints.map((x) => (
-        <Dot key={x} x={x} y={14} anchor={x === 8 || x === 88} />
+      <path d="M24 42h48" stroke={WOOD} stroke-width="4" stroke-linecap="round" />
+      <Deck x1={12} x2={108} y={16} />
+      {JOINTS.map((x) => (
+        <Dot key={x} x={x} y={16} anchor={x === 12 || x === 108} />
       ))}
-      {[18, 38, 58].map((x) => (
-        <Dot key={x} x={x} y={34} />
+      {[24, 48, 72].map((x) => (
+        <Dot key={x} x={x} y={42} />
       ))}
-      <Finger path="M8 14Q12 38 62 37" x={64} y={37} />
+      <Finger path="M12 16Q15 44 76 45" x={79} y={45} />
     </svg>
   ),
   posts: () => (
-    <svg viewBox="0 0 96 48" aria-hidden="true">
-      <path d="M8 6Q48 30 88 6" fill="none" stroke={INK} stroke-width="2.2" stroke-linecap="round" />
-      {[28, 48, 68].map((x) => (
-        <line key={x} x1={x} y1={x === 48 ? 18 : 14.5} x2={x} y2={40} stroke={INK} stroke-width="1.6" />
+    <svg viewBox="0 0 120 64" aria-hidden="true">
+      <path d="M12 8Q60 40 108 8" fill="none" stroke={CABLE} stroke-width="3" stroke-linecap="round" />
+      {[36, 60, 84].map((x) => (
+        <line key={x} x1={x} y1={x === 60 ? 24 : 20} x2={x} y2={50} stroke={CABLE} stroke-width="2" opacity={x === 84 ? 0.3 : 1} />
       ))}
-      <Deck x1={8} x2={88} y={40} />
-      {joints.map((x) => (
-        <Dot key={x} x={x} y={40} anchor={x === 8 || x === 88} />
+      <Deck x1={12} x2={108} y={50} />
+      {JOINTS.map((x) => (
+        <Dot key={x} x={x} y={50} anchor={x === 12 || x === 108} />
       ))}
-      {[28, 48, 68].map((x) => (
-        <Dot key={x} x={x} y={x === 48 ? 18 : 14.5} />
+      {[36, 60, 84].map((x) => (
+        <Dot key={x} x={x} y={x === 60 ? 24 : 20} />
       ))}
-      <Finger path="M8 40H70" x={72} y={40} />
+      <Finger path="M12 50H62" x={66} y={50} />
     </svg>
   ),
   fan: () => (
-    <svg viewBox="0 0 96 48" aria-hidden="true">
-      <line x1={48} y1={40} x2={48} y2={6} stroke={STEEL} stroke-width="4" stroke-linecap="round" />
-      {[8, 28, 68, 88].map((x) => (
-        <line key={x} x1={48} y1={6} x2={x} y2={40} stroke={INK} stroke-width="1.6" opacity={x > 48 ? 0.3 : 1} />
+    <svg viewBox="0 0 120 64" aria-hidden="true">
+      <line x1={60} y1={50} x2={60} y2={8} stroke={STEEL} stroke-width="5" stroke-linecap="round" />
+      {[12, 36, 84, 108].map((x) => (
+        <line key={x} x1={60} y1={8} x2={x} y2={50} stroke={CABLE} stroke-width="2" opacity={x > 60 ? 0.3 : 1} />
       ))}
-      <Deck x1={8} x2={88} y={40} />
-      {joints.map((x) => (
-        <Dot key={x} x={x} y={40} anchor={x === 8 || x === 88} />
+      <Deck x1={12} x2={108} y={50} />
+      {JOINTS.map((x) => (
+        <Dot key={x} x={x} y={50} anchor={x === 12 || x === 108} />
       ))}
-      <Dot x={48} y={6} />
-      <Finger path="M48 6L30 38L10 40" x={8} y={40} />
+      <Dot x={60} y={8} />
+      <Finger path="M60 8L38 48L16 50" x={12} y={50} />
     </svg>
   ),
   floats: () => (
-    <svg viewBox="0 0 96 48" aria-hidden="true">
-      <path d="M0 33q6-4 12 0t12 0 12 0 12 0 12 0 12 0 12 0 12 0v15H0z" fill="rgba(47, 111, 237, 0.2)" />
-      {[28, 68].map((x) => (
-        <circle key={x} cx={x} cy={29} r="8" fill="#f4a24a" stroke="#1f2937" stroke-width="1.6" />
+    <svg viewBox="0 0 120 64" aria-hidden="true">
+      <path d="M0 44q7.5-5 15 0t15 0 15 0 15 0 15 0 15 0 15 0 15 0v20H0z" fill="rgba(47, 111, 237, 0.2)" />
+      {[24, 48, 72, 96].map((x) => (
+        <circle key={x} cx={x} cy={37} r="10" fill="#f4a24a" stroke="#1f2937" stroke-width="1.8" opacity={x > 48 ? 0.55 : 1} />
       ))}
-      <Deck x1={8} x2={88} y={16} />
-      {joints.map((x) => (
-        <Dot key={x} x={x} y={16} anchor={x === 8 || x === 88} />
+      <Deck x1={0} x2={120} y={22} />
+      {[0, 24, 48, 72, 96, 120].map((x) => (
+        <Dot key={x} x={x} y={22} />
       ))}
-      <Finger path="M28 16H70" x={72} y={16} />
+      <Finger path="M48 22H94" x={98} y={22} />
     </svg>
   ),
 };
 
-function SeriesCard({ aids, onClose }: { aids: Aids; onClose: () => void }) {
+/** What the tool repeats on this site, each with its gesture in a sentence. */
+function rowsFor(aids: Aids): { picture: keyof typeof PICTURES; title: string; text: string }[] {
   const rows: { picture: keyof typeof PICTURES; title: string; text: string }[] = [];
   if (aids.truss) {
     rows.push({
       picture: 'truss',
-      title: 'Un treillis',
-      text: 'Pars d’un joint du tablier et glisse dessous, ou dessus : un V par tronçon, et la membrure de pointe en pointe. Plus ton doigt s’écarte du tablier, plus le treillis est haut.',
+      title: 'Treillis',
+      text: 'Pars d’un joint du tablier et glisse dessous, ou dessus. Plus ton doigt s’écarte du tablier, plus le treillis est haut.',
     });
   }
   if (aids.posts) {
     rows.push({
       picture: 'posts',
-      title: 'Des suspentes, des poteaux',
-      text: 'Pars d’un joint du tablier et glisse sur le tablier lui-même : chaque joint est relié à celui qui se trouve juste au-dessus ou au-dessous de lui.',
+      title: 'Suspentes, poteaux',
+      text: 'Pars d’un joint du tablier et glisse le long : chaque joint est relié à celui qui est juste au-dessus ou au-dessous.',
     });
   }
   if (aids.fan) {
     rows.push({
       picture: 'fan',
-      title: 'Des haubans',
-      text: 'Pars d’un ancrage ou d’un mât, rejoins le tablier et glisse le long : une pièce vers chaque joint que ton doigt balaie.',
+      title: 'Haubans',
+      text: 'Pars d’un ancrage ou du sommet d’un mât, rejoins le tablier et glisse le long : une pièce vers chaque joint.',
     });
   }
   if (aids.floats) {
     rows.push({
       picture: 'floats',
-      title: 'Une rangée de flotteurs',
-      text: 'Pose deux flotteurs à la main, puis glisse à partir du second le long du tablier : la rangée continue au même écart.',
+      title: 'Flotteurs',
+      text: 'Pose deux flotteurs, puis glisse à partir du second le long du tablier : la rangée garde leur écart.',
     });
   }
+  return rows;
+}
+
+function SeriesCard({ aids, onClose }: { aids: Aids; onClose: () => void }) {
+  const rows = rowsFor(aids);
   return (
     <>
-      <div class="eyebrow">Nouvel outil</div>
       <h2>
         <span class="aid-icon">
           <IconSeries />
         </span>
-        Série
+        <span class="aid-title">
+          <span class="eyebrow">Nouvel outil</span>
+          Série
+        </span>
       </h2>
-      <p>Tu sais poser un treillis barre par barre : inutile de recommencer à chaque pont. Avec Série, un trait le long du tablier se répète de joint en joint.</p>
-      <ul class="aid-rows">
+      <p>Tu sais poser un treillis barre par barre : inutile de recommencer à chaque pont. Avec Série, un trait le long du tablier se répète de joint en joint, dans le matériau de la palette.</p>
+      <ul class={'aid-rows of-' + rows.length}>
         {rows.map((row) => {
           const Picture = PICTURES[row.picture];
           return (
             <li key={row.picture}>
               <Picture />
-              <span>
-                <b>{row.title}</b>
-                {row.text}
-              </span>
+              <b>{row.title}</b>
+              <span>{row.text}</span>
             </li>
           );
         })}
       </ul>
-      <p class="muted">Le matériau est celui de la palette, et Annuler reprend tout le trait. À toi ensuite de renforcer, pièce par pièce, là où ça force.</p>
+      <p class="muted">Annuler reprend tout le trait. À toi ensuite de renforcer, pièce par pièce, là où ça force.</p>
       <button class="btn primary wide" onClick={onClose}>
         Compris
       </button>

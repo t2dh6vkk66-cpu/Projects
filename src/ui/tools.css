@@ -16,41 +16,129 @@
 .aid-icon {
   display: grid;
   place-items: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  border-radius: 0.75rem;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 0.8rem;
   background: var(--blue);
   color: #fff;
   flex: none;
 }
 
+.aid-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.aid-title .eyebrow {
+  font-size: 0.68rem;
+}
+
+/* One card for each thing the tool repeats: its picture, its name, its gesture. */
 .aid-rows {
   list-style: none;
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 0.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.aid-rows.of-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .aid-rows li {
   display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.5rem 0.65rem;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.7rem 0.65rem;
   border-radius: 0.9rem;
   background: var(--well);
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   line-height: 1.3;
 }
 
 .aid-rows svg {
-  flex: none;
-  width: 6rem;
-  height: 3rem;
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 6.4rem;
+  margin-bottom: 0.15rem;
 }
 
 .aid-rows b {
-  display: block;
+  font-size: 0.95rem;
+}
+
+.sheet.aid {
+  width: min(37.5rem, 100%);
+}
+
+/* A phone held sideways has the width for every card side by side, and no height to spare. */
+@media (max-height: 480px) {
+  .sheet.aid {
+    width: min(52rem, 100%);
+  }
+
+  .aid-rows.of-3,
+  .aid-rows.of-4 {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
+  .aid-rows li {
+    font-size: 0.8rem;
+    line-height: 1.25;
+    padding: 0.4rem 0.55rem 0.45rem;
+  }
+
+  .aid-rows svg {
+    max-height: 3.7rem;
+  }
+
+  .aid-rows b {
+    font-size: 0.86rem;
+  }
+
+  .sheet.aid > p {
+    font-size: 0.9rem;
+    line-height: 1.3;
+  }
+
+  /* The last line says what the first strokes will show by themselves: on so little height it goes. */
+  .sheet.aid > .muted {
+    display: none;
+  }
+}
+
+/* A phone held upright: one card under the other, its picture beside its words. */
+@media (max-width: 40rem) {
+  .aid-rows,
+  .aid-rows.of-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aid-rows li {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    column-gap: 0.7rem;
+    align-items: center;
+  }
+
+  .aid-rows svg {
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+
+  .aid-rows b {
+    align-self: end;
+  }
+
+  .aid-rows span {
+    align-self: start;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

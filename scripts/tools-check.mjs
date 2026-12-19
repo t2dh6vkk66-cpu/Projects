@@ -394,7 +394,7 @@ const scenarios = {
     await t.page.waitForSelector('.sheet.aid');
     await t.page.waitForTimeout(450);
     await t.shot(`${shots}/arrival-2-sheet.png`);
-    same('the sheet shows what the site offers: a truss, and hangers and posts; no fan before the lesson on cables', await t.page.locator('.aid-rows li b').allInnerTexts(), ['Un treillis', 'Des suspentes, des poteaux']);
+    same('the sheet shows what the site offers: a truss, and hangers and posts; no fan before the lesson on cables', await t.page.locator('.aid-rows li b').allInnerTexts(), ['Treillis', 'Suspentes, poteaux']);
     await t.press('.sheet.aid .btn.primary');
     await t.page.waitForSelector('.scrim', { state: 'detached' });
     same('the tool is on, and no longer asks', [await t.game((g) => g.aids.series.value), await t.page.locator('.tool-series.untried').count()], [true, 0]);
@@ -437,7 +437,7 @@ const scenarios = {
     await t.page.waitForSelector('.sheet.aid');
     await t.page.waitForTimeout(300);
     await t.shot(`${shots}/learned-2-sheet-with-the-fan.png`);
-    same('the sheet now shows the fan as well', await t.page.locator('.aid-rows li b').allInnerTexts(), ['Un treillis', 'Des suspentes, des poteaux', 'Des haubans']);
+    same('the sheet now shows the fan as well', await t.page.locator('.aid-rows li b').allInnerTexts(), ['Treillis', 'Suspentes, poteaux', 'Haubans']);
     await t.press('.sheet.aid .btn.primary');
     await t.page.waitForSelector('.scrim', { state: 'detached' });
     await mirror(t, true);
