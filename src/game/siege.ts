@@ -293,13 +293,25 @@ export class Siege {
     for (const shot of this.shots) {
       for (const g of shot.ghosts ?? shot.was ?? []) this.outline(ctx, cam, g, g.index === shot.victim);
     }
+    // Labels that would lie on top of one another, when boulders land close together or the
+    // view is far out, are stacked: each goes above the ones already placed near it.
+    const placed: { x: number; y: number; half: number }[] = [];
     this.shots.forEach((shot, i) => {
       this.dots(ctx, cam, shot.arc, 0, clock, 1);
       this.mark(ctx, cam, shot, clock);
       const { landing } = shot;
       const what = shot.victim >= 0 ? ' · touche le convoi' : '';
       const label = `${this.shots.length > 1 ? `Tir ${i + 1}` : 'Tir'} · ${decimal(shot.release + landing.flight)} s${what}`;
-      pill(label, cam.sx(landing.x), cam.sy(landing.y + shot.attack.radius) - 17 * ui, shot.victim >= 0 ? 'rgba(220, 50, 40, 0.95)' : 'rgba(22, 28, 40, 0.85)', '#fff', 12);
+      const x = cam.sx(landing.x);
+      const half = (label.length * 3.6 + 10) * ui;
+      let y = cam.sy(landing.y + shot.attack.radius) - 17 * ui;
+      for (let pass = 0; pass < placed.length; pass++) {
+        const under = placed.find((o) => Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < 24 * ui);
+        if (!under) break;
+        y = under.y - 25 * ui;
+      }
+      placed.push({ x, y, half });
+      pill(label, x, y, shot.victim >= 0 ? 'rgba(220, 50, 40, 0.95)' : 'rgba(22, 28, 40, 0.85)', '#fff', 12);
     });
   }
 
