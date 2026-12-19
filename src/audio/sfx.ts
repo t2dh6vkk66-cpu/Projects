@@ -198,7 +198,7 @@ class Sfx {
    * A boulder lands; `power` goes from 0, a knock, to 1, a blow at full speed. On timber it cracks,
    * on steel it rings, on a cable it twangs, on earth it thumps, on a cart it crunches.
    */
-  boulder(power: number, on: 'road' | 'wood' | 'steel' | 'cable' | 'ground' | 'vehicle' | 'boulder'): void {
+  boulder(power: number, on: 'road' | 'wood' | 'steel' | 'cable' | 'stone' | 'ashlar' | 'ground' | 'vehicle' | 'boulder'): void {
     const v = Math.min(1, 0.25 + 0.75 * power);
     this.tone(62, 0.34, 'sine', 0.55 * v, 30);
     this.burst(0.16, 200, 0.7, 0.5 * v, 'lowpass');

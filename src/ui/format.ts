@@ -37,6 +37,8 @@ export const MATERIAL_NAMES: Record<MaterialId, string> = {
   wood: 'Bois',
   steel: 'Acier',
   cable: 'Câble',
+  stone: 'Pierre',
+  ashlar: 'Gros blocs',
 };
 
 /** "une barre de bois", "un câble"… for sentences about a member. */
@@ -45,6 +47,8 @@ export const MATERIAL_NOUN: Record<MaterialId, string> = {
   wood: 'une barre de bois',
   steel: 'une barre d’acier',
   cable: 'un câble',
+  stone: 'une pierre',
+  ashlar: 'un gros bloc',
 };
 
 export const MATERIAL_BLURB: Record<MaterialId, string> = {
@@ -52,6 +56,8 @@ export const MATERIAL_BLURB: Record<MaterialId, string> = {
   wood: 'Léger et bon marché. Parfait pour les barres courtes : au-delà de 2 m, il flambe vite en compression.',
   steel: 'Cinq fois plus résistant que le bois, mais trois fois plus lourd et plus cher. Garde toute sa force jusqu’à 3 m.',
   cable: 'Très résistant pour son poids, et il peut être long. Mais il ne sait que tirer : poussé, il se détend.',
+  stone: 'Elle supporte un poids énorme, pèse très lourd et coûte peu, en blocs courts. Mais elle ne sait que pousser : tirée, elle ne tient rien, le joint s’ouvre.',
+  ashlar: 'De la pierre en blocs deux fois plus épais. Un joint entre deux gros blocs résiste bien mieux avant de s’ouvrir ; mais l’ouvrage pèse le double, et pousse d’autant plus fort sur ses appuis.',
 };
 
 export const FAIL_TITLES: Record<FailReason, string> = {

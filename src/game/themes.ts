@@ -345,6 +345,8 @@ export const MATERIAL_STYLE = {
   wood: { fill: '#c58a52', edge: '#7c4f2a', accent: '#e3b07a', width: 0.2 },
   steel: { fill: '#8a9bb0', edge: '#46566a', accent: '#c7d3e0', width: 0.17 },
   cable: { fill: '#2b303b', edge: '#14171d', accent: '#59606e', width: 0.07 },
+  stone: { fill: '#d8c9a8', edge: '#8c7c5e', accent: '#f0e6cc', width: 0.8 },
+  ashlar: { fill: '#cbb892', edge: '#7d6c4e', accent: '#e9dcbc', width: 1.6 },
 } as const;
 
 /** What the colours of the bridge say during a test: how loaded each piece is, how it is loaded, or nothing. */

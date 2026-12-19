@@ -1,4 +1,5 @@
 import { FLOAT_DROP, FLOAT_MASS, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, MATERIAL_LIST, bucklingGoverns, compressionCapacity } from './materials';
+import { Masonry } from './masonry';
 import { Projectiles } from './projectiles';
 import { Terrain } from './terrain';
 import type { BreakMode, Design, DesignMember, FailReason, LevelSim, SimEvent, WaterDef, WindDef } from './types';
@@ -35,6 +36,8 @@ export const F_DECK = 1;
 export const F_TENSION_ONLY = 2;
 export const F_DEBRIS = 4;
 export const F_LOCKED = 8;
+/** Carries compression only (stone): pulled, it holds nothing until it is pressed again. */
+export const F_PRESS_ONLY = 16;
 
 export type WorldStatus = 'running' | 'success' | 'failed';
 
@@ -188,6 +191,8 @@ export class World {
   bumps = 0;
   /** The boulders thrown at the bridge, where the level has any. */
   readonly projectiles: Projectiles | null;
+  /** The joints between stones, where the bridge has any: what they hold, and which stand open. */
+  readonly masonry: Masonry | null;
   /** When a boulder last pressed hard on the bridge or on a vehicle, s. */
   blowTime = -Infinity;
   private hasTrains = false;
@@ -304,11 +309,11 @@ export class World {
       this.mUx[m] = (d.x2 - d.x1) / len;
       this.mUy[m] = (d.y2 - d.y1) / len;
       this.mK[m] = mat.EA / len;
-      this.mInvCapT[m] = 1 / mat.tensionMax;
+      this.mInvCapT[m] = mat.tensionMax > 0 ? 1 / mat.tensionMax : 0;
       const capC = compressionCapacity(mat, len);
       this.mInvCapC[m] = capC > 0 ? 1 / capC : 0;
       this.mMat[m] = mat.index;
-      this.mFlags[m] = (mat.deck ? F_DECK : 0) | (mat.tensionOnly ? F_TENSION_ONLY : 0) | (source < presetCount ? F_LOCKED : 0);
+      this.mFlags[m] = (mat.deck ? F_DECK : 0) | (mat.tensionOnly ? F_TENSION_ONLY : 0) | (mat.pressOnly ? F_PRESS_ONLY : 0) | (source < presetCount ? F_LOCKED : 0);
       this.mSource[m] = source;
       this.mRho[m] = mat.density + (mat.deck ? snow : 0);
       const half = (this.mRho[m] * len) / 2;
@@ -451,6 +456,7 @@ export class World {
     }
 
     this.projectiles = level.attacks?.length ? new Projectiles(this, level.attacks) : null;
+    this.masonry = Masonry.of(this);
   }
 
   private setDamping(m: number): void {
@@ -528,6 +534,7 @@ export class World {
     if (shots) shots.reach(g);
     this.memberForces();
     if (this.nBends > 0) this.bendingForces();
+    if (this.masonry) this.masonry.forces();
     if (this.hasWind) this.windForces();
     if (this.water) this.waterForces(this.water, g, t);
     for (const v of this.vehicles) this.vehicleForces(v, g, ax);
@@ -606,6 +613,15 @@ export class World {
           f = elastic + mC[m] * rate;
           if (held !== null && held[m] !== 0) f -= shots!.give(m, elastic, rate);
           if (f < 0) f = 0;
+        }
+      } else if (flags & F_PRESS_ONLY) {
+        // Stone: the mirror image of a cable. Pulled apart, two blocks hold nothing between them.
+        if (ext >= 0) {
+          elastic = 0;
+          f = 0;
+        } else {
+          f = elastic + mC[m] * ((vx[b] - vx[a]) * ux + (vy[b] - vy[a]) * uy);
+          if (f > 0) f = 0;
         }
       } else {
         f = elastic + mC[m] * ((vx[b] - vx[a]) * ux + (vy[b] - vy[a]) * uy);
@@ -1455,9 +1471,10 @@ export class World {
     this.events.push({ type: 'break', t: this.time, member: m, mat: mat.id, mode, x: midX, y: midY, force });
     this.breaks.push({ source: this.mSource[m], mode, force, capacity, t: this.time, blow: this.time - this.blowTime < BLOW_WINDOW });
     this.projectiles?.released(m);
+    this.masonry?.released(m);
 
     const quarter = (this.mRho[m] * len0) / 4;
-    const flags = (this.mFlags[m] & (F_DECK | F_TENSION_ONLY)) | F_DEBRIS;
+    const flags = (this.mFlags[m] & (F_DECK | F_TENSION_ONLY | F_PRESS_ONLY)) | F_DEBRIS;
     const ends = [a, b];
     for (let side = 0; side < 2; side++) {
       const end = ends[side];
