@@ -132,7 +132,8 @@ describe('every long course', () => {
           const [x1, y1] = course[i - 1];
           const [x2, y2] = course[i];
           if (flown(level, (x1 + x2) / 2)) continue;
-          expect(Math.abs(y2 - y1) / (x2 - x1), `${level.id} from ${x1} to ${x2}`).toBeLessThanOrEqual(1 / 3 + 1e-9);
+          // Heights are given to the millimetre: a line at exactly one in three, cut every metre, shows 0.334 on one metre in three.
+          expect(Math.abs(y2 - y1) / (x2 - x1), `${level.id} from ${x1} to ${x2}`).toBeLessThanOrEqual(1 / 3 + 0.0011 / (x2 - x1));
         }
       }
     }

@@ -1,53 +1,100 @@
 import { Blueprint } from '../sim/design';
 import { bounds, bus, car, truck, van } from './level-kit';
 import { ground, points, viewBox, type LevelDef } from './level-types';
+import { groundUnder, roadLine, type Corner } from './road-line';
 import { sky } from './weather';
 
 // ───────────────────────────── Défis d’ingénieur ─────────────────────────────
 
-/**
- * The landing hill of the jump, from its top to the road below: heights every metre from x = 15.
- * It runs just under the flight of a car thrown by a two-piece ramp, 0.9 m below it at the top and
- * meeting it nine metres further, so that the wheels come down almost along the slope. Then it
- * straightens and flattens out gently: a car arriving at 60 km/h must not be squashed into a hollow.
- */
-const LANDING = [
-  4.39, 4.41, 4.37, 4.18, 3.93, 3.63, 3.26, 2.84, 2.37, 1.84, 1.31, 0.77, 0.24, -0.3, -0.82, -1.3, -1.76, -2.17, -2.56, -2.91, -3.23, -3.51, -3.77, -3.98, -4.17,
-  -4.32, -4.43, -4.52, -4.57, -4.59,
-];
+/** A third of a metre, to the millimetre: where a deck that climbs 1 m in 3 or in 6 puts its joints. */
+const mm = (v: number): number => Math.round(v * 1000) / 1000;
 
 function leSaut(): LevelDef {
-  const anchors = points([0, 1], [0, -2]);
-  const b = new Blueprint(anchors).road(0, 1, 4, 3).wood([0, -2], [2, 0], [0, 1]).wood([2, 0], [2, 2]).wood([2, 0], [4, 3]);
-  // The road rises towards the edge in a smooth curve: one metre over the last six.
-  const runUp: [number, number][] = [-6, -5, -4, -3, -2, -1].map((x) => [x, Math.round(((x + 6) / 6) ** 2 * 100) / 100]);
-  const hill: [number, number][] = LANDING.map((y, i) => [15 + i, y]);
+  // A car at 58 km/h and 150 m of road that it must not leave. The road curves up to the edge of a canyon
+  // that nothing may span: a ramp to build, 6 m at 1 in 3, throws the car 13 m onto a knoll. Down at 1 in 3
+  // into a hollow of 20 m that turns by sixths (a radius of 30 m: the car weighs twice its weight there),
+  // up at 1 in 3 to a crest where the rock itself is the ramp: the second gap is flown over, and needs nothing.
+  const corners: Corner[] = [
+    [-80, 0],
+    [-6, 0, 8],
+    [0, 2],
+    [6, 4],
+    [16, mm(4 - 1 / 6)],
+    [19, mm(4 - 1 / 6 - 0.5)],
+    [38, -3],
+    [44, -4],
+    [52, -4],
+    [58, -3],
+    [70, 1],
+    [72, 1],
+    [80, 1],
+    [82, 1],
+    [85, 0.5],
+    [100, -4.5, 16],
+    [220, -4.5],
+  ];
+  const line = roadLine(corners);
+  const anchors = points([0, 2], [0, -1], [38, -3], [58, -3], [38, -6], [58, -6], [44, -7], [52, -7], [72, 1], [80, 1], [72, -2], [80, -2]);
+  const b = new Blueprint(anchors);
+  // The ramp: three pieces of deck on a truss from the cliff.
+  b.road(0, 2, 6, 4);
+  b.wood([0, -1], [2, 1], [0, 2]).wood([2, 1], [4, 2]).add('wood', 2, 1, 2, mm(2 + 2 / 3)).add('wood', 4, 2, 4, mm(2 + 4 / 3)).add('wood', 2, 1, 4, mm(2 + 4 / 3)).wood([4, 2], [6, 4]);
+  // The hollow: a deck that turns by sixths, on two needles and the walls.
+  b.road(38, -3, 44, -4).road(44, -4, 52, -4).road(52, -4, 58, -3);
+  // Wood, but for the strut that leans the way the car goes, on each needle: those two take the most.
+  b.wood([44, -7], [44, -4]).steel([44, -7], [46, -4]).add('wood', 44, -7, 42, mm(-4 + 1 / 3));
+  b.wood([52, -7], [52, -4]).wood([52, -7], [50, -4]).add('steel', 52, -7, 54, mm(-4 + 1 / 3));
+  b.add('wood', 38, -6, 40, mm(-3 - 1 / 3)).add('wood', 58, -6, 56, mm(-3 - 1 / 3));
   return {
     id: 'le-saut',
+    rev: 2,
     world: 7,
     name: 'Le saut',
     concept: 'Vitesse et trajectoire',
     brief:
-      'Une ligne à haute tension traverse le canyon : interdiction d’y construire. Reste une solution de cascadeur. La voiture arrive lancée à près de 60 km/h : donne-lui un tremplin, la pesanteur fera le reste. En face, la route redescend le long d’une butte : de quoi se recevoir en douceur.',
-    terrain: [ground(...runUp, [0, 1], [0, -4], [0.5, -9], [0, -34], [15, -34], [14.5, -9], [15, -3], ...hill)],
+      'Une ligne à haute tension traverse le canyon : interdiction d’y construire. Reste une solution de cascadeur. La voiture arrive lancée à 58 km/h : donne-lui un tremplin au bord du vide, la butte d’en face la recevra. Plus loin, la route plonge dans un creux qu’il faut franchir, puis remonte vers une crête et un second vide. À cette vitesse, une voiture ne pèse plus son poids : bien plus au fond d’un creux, bien moins au sommet d’une bosse.',
+    terrain: [
+      ground(
+        ...groundUnder(line, [
+          { from: 0, to: 16, bed: [[0, -2], [1, -14], [15, -14], [16, -2]] },
+          { from: 38, to: 58, bed: [[38, -7], [39, -12], ...spike(44, -7, -12), ...spike(52, -7, -12), [57, -12], [58, -7]] },
+          { from: 72, to: 80, bed: [[72, -3], [73, -9], [79, -9], [80, -3]] },
+        ]),
+      ),
+    ],
+    course: line,
+    flights: [
+      [6, 16],
+      [72, 80],
+    ],
     anchors,
-    vehicles: [car(-34, 50, 0, 16)],
-    bounds,
-    view: viewBox(-8, 54, -6, 9),
-    noBuild: [{ x1: 5, y1: -6, x2: 15, y2: 9, label: 'Ligne à haute tension' }],
+    vehicles: [car(-34, 116, 0, 16)],
+    bounds: { minX: -100, maxX: 220, minY: -50, maxY: 60 },
+    view: viewBox(-38, 122, -13, 12),
+    noBuild: [{ x1: 7, y1: -13, x2: 16, y2: 12, label: 'Ligne à haute tension' }],
     materials: ['road', 'wood', 'steel'],
-    budget: 3000,
-    expertBudget: 1200,
+    budget: 12600,
+    expertBudget: 8700,
     hints: [
-      'Une fois en l’air, la voiture suit une parabole : elle garde sa vitesse horizontale pendant que la pesanteur la ramène vers le sol. Plus elle décolle vite et haut, plus elle va loin.',
-      'Le tablier peut monter : chaque tronçon avance de 2 m et s’élève de 1 m. Seul, il basculerait sous la voiture : tiens chacun de ses joints par des barres qui forment des triangles avec la falaise. Et fais solide : au pied du tremplin, la route change de pente d’un coup, et les roues appuient un instant près de quatre fois plus fort que le poids de la voiture.',
-      'Deux tronçons de tablier qui montent depuis le bord de la falaise. Dessous, en bois : de l’ancrage bas vers un joint situé 2 m plus loin et 1 m sous le bord, puis de ce joint vers le bord et vers les deux joints du tremplin.',
+      'Une fois en l’air, la voiture suit une parabole : elle garde sa vitesse vers l’avant pendant que la pesanteur la ramène vers le sol. Donne-lui un tremplin qui prolonge la route : elle arrive au bord en montant de 1 m tous les 3 m, fais monter le tablier de même, sur 6 m. Seul, il basculerait : tiens-le par des triangles de bois depuis l’ancrage de la falaise.',
+      'Au fond du creux, la route oblige la voiture à remonter : elle la pousse vers le haut bien plus fort que son poids. À 58 km/h, dans ce creux de 30 m de rayon, elle pèse 2,4 fois son poids ; à 25 km/h, elle n’en pèserait que 1,5. Donne donc à ton pont un tablier qui tourne peu à peu, comme la route, et de quoi porter une voiture deux fois plus lourde qu’elle n’est. Et à la crête, regarde ses roues : touchent-elles encore quelque chose ?',
+      'Le tremplin : un trait de tablier depuis le bord, 6 m plus loin et 2 m plus haut. Dessous, en bois : de l’ancrage de la falaise, une barre vers un joint situé 2 m plus loin et 2 m plus haut ; de ce joint, une barre vers le bord, un poteau vers le premier joint du tablier, une barre vers le deuxième, et une autre vers un second joint, 2 m plus loin et 1 m plus haut ; de celui-ci, un poteau vers le deuxième joint du tablier et une barre vers le bout du tremplin. Le creux : trois traits de tablier, 6 m qui descendent de 1 m, 8 m à plat, 6 m qui remontent de 1 m. Sur chaque aiguille : un poteau de bois, et une barre vers chacun des deux joints voisins du tablier, en bois vers l’arrière, en acier vers l’avant. Une béquille de bois depuis chaque paroi, vers le premier joint du tablier. Au-dessus du second vide : rien. La voiture le survole.',
     ],
     solution: b.build(),
     lesson: 'vitesse',
     ...sky.clear(),
     theme: 'dusk',
   };
+}
+
+/** A needle of rock standing in a gap: its flat top, a metre wide, around `x` at height `top`, down to the bed at `floor`. */
+function spike(x: number, top: number, floor: number): [number, number][] {
+  return [
+    [x - 1.4, floor],
+    [x - 0.5, top],
+    [x + 0.5, top],
+    [x + 1.4, floor],
+  ];
 }
 
 function laSecousse(): LevelDef {
