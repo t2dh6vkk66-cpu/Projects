@@ -96,13 +96,14 @@ Une différence reste visible dans le simulateur : l’écran de lancement que d
 Le reste est vérifié dans des navigateurs, par des outils qui se relancent à volonté (voir [Développement](#développement)) :
 
 - les 38 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
-- chaque écran, chaque panneau et chaque niveau (1 974 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ; au retour d’un test, le chantier doit aussi se retrouver au point près là où il était ;
+- la progression est jouée comme par un nouveau joueur, sans rien débloquer à la main, dans Chromium et dans WebKit : ce que la liste des niveaux ouvre et ferme à mesure que des niveaux sont réussis, un niveau laissé de côté, la moitié d’un monde qui ouvre le suivant, le bouton « Continuer » et le bouton « Niveau suivant » devant un monde encore fermé ;
+- chaque écran, chaque panneau et chaque niveau (1 992 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ; au retour d’un test, le chantier doit aussi se retrouver au point près là où il était ;
 - la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, écran de lancement levé une seule fois et sur un écran déjà dessiné, démarrage même si le système ne répond pas.
 
 Ce qui n’a pas été vérifié :
 
 - **le jeu n’a encore tourné sur aucun vrai iPad ni iPhone.** Un simulateur ne dit rien de la fluidité, du son ni des vibrations, et le doigt y est simulé ;
-- **le chapitre « La forteresse » n’a été vu que dans des navigateurs**, de même que la vue qui garde tout le convoi à l’écran : ils sont arrivés après la dernière série de vérifications dans les simulateurs iOS. Le chapitre « La ville », « Le col », les longs parcours, les ombres, les reflets et les phares y ont été vus, eux, sur l’iPad et sur l’iPhone : tout y est dessiné comme dans les navigateurs, sans erreur. Dans ces simulateurs, « Deux étages » tourne un tiers plus lentement que les autres niveaux, et c’est la lumière calculée qui y coûte ; ce que cela donne sur un vrai appareil n’est pas connu ;
+- **le canyon reconstruit, ses deux nouveaux matériaux, les matériaux rationnés et la progression ouverte n’ont été vus que dans des navigateurs** : ils sont arrivés après la dernière série de vérifications dans les simulateurs iOS. La ville, « Le col », les longs parcours, la forteresse, les ombres, les reflets, les phares et la vue qui garde tout le convoi à l’écran y ont été vus, eux, sur l’iPad et sur l’iPhone : tout y est dessiné comme dans les navigateurs, sans erreur. La vue qui se rapproche du convoi pendant le test d’un long parcours n’y a été vue que sur l’iPad. Dans ces simulateurs, les niveaux de nuit tournent plus lentement que les autres, et c’est la lumière calculée qui y coûte : sur l’iPad, « Le siège » dessine une quarantaine d’images par seconde quand les niveaux de jour en dessinent soixante, et « Deux étages » tournait un tiers plus lentement que les autres lors de la série précédente. Ce que cela donne sur un vrai appareil n’est pas connu ;
 - la signature et l’envoi à TestFlight n’ont jamais été exécutés : il y faut un compte de développeur Apple. Tout ce qui les précède l’a été, jusqu’à l’archive de distribution ;
 - l’installation sur l’écran d’accueil depuis Safari, et le jeu sans connexion qui va avec : la page a ce qu’il faut pour cela (manifeste, icône, service worker), mais cela n’a été essayé ni sur un vrai iPad, ni derrière la connexion à Cursor que demande une version d’essai privée ;
 - les couleurs de l’écran de lancement sur un vrai appareil (voir plus haut), et l’ouverture sur un appareil à bouton principal, dont l’écran n’a pas de marges : l’écran de lancement y reste un quart de seconde de plus.
@@ -202,16 +203,17 @@ npm run ios:sync       # build, puis copie dans le projet iOS (Node 24 ou plus r
 npm run ios:testflight # sur un Mac : compile, fait signer par Apple et envoie à TestFlight (voir plus haut)
 ```
 
-Quatre vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
+Cinq vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
 
 ```bash
 npm run check:play     # joue les 38 niveaux à travers l'interface
 npm run check:layout   # parcourt tous les écrans à six tailles (ajouter -- --engine webkit pour le moteur de Safari)
 npm run check:native   # fait tourner le jeu comme dans l'application iOS, face à une doublure du système
 npm run check:turn     # tourne l'écran d'un téléphone six fois de suite : le chantier doit chaque fois retrouver son cadrage
+npm run check:progress # joue comme un nouveau joueur : ce qui s'ouvre et se ferme à mesure que des niveaux sont réussis
 ```
 
-Une cinquième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
+Une sixième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
 
 ```bash
 npm run check:ios      # compile l'application, l'installe dans les simulateurs d'un iPad et d'un iPhone, et y joue le premier niveau

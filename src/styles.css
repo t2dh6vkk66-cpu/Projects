@@ -1354,6 +1354,12 @@ dd.with-icon {
   width: min(30rem, 100%);
   gap: 0.6rem;
   background: rgba(255, 255, 255, 0.97);
+  /*
+   * A layer of its own. The scene goes on moving behind this sheet; in the iOS simulators, clipping
+   * the sheet to its round corners over that moving picture cost four frames in ten (60 a second
+   * down to 34 on an iPad), whether the sheet scrolled or not, and nothing once it was its own layer.
+   */
+  will-change: transform;
 }
 
 .result.good {
