@@ -28,8 +28,8 @@ const WRAP_DAMPING = 0.3;
 /** Stone on timber, on earth, on stone. */
 const FRICTION = 0.6;
 /** A rough block does not roll like a wheel: it stops on any slope gentler than this. On earth it sinks in, and rolls worse still. */
-const ROLLING = 0.1;
-const ROLLING_GROUND = 0.2;
+const ROLLING = 0.15;
+const ROLLING_GROUND = 0.25;
 /** Granite, kg/m³: what a boulder displaces once it is under water. */
 export const ROCK_DENSITY = 2600;
 const WATER_DRAG = 0.5;
@@ -42,8 +42,12 @@ const BLOW_WEIGHTS = 5;
 /** Half the thickness of a piece seen from the side, by material, m: a boulder rests on a bar, not in it. The deck is met on its running surface. */
 export const HALF_WIDTH = [0, 0.1, 0.085, 0.035];
 
-const SPEED_AT_REST = 0.4;
-const TIME_AT_REST = 0.4;
+/**
+ * A boulder that lies or rolls on the road more slowly than this is no longer in anyone's way:
+ * a road has a width, and a driver goes round it. Slower than the blow that would put a vehicle
+ * out of action, so that nothing that could still do so is ever let through.
+ */
+const SPENT_SPEED = 3;
 
 /** What a boulder can strike. */
 export type StrikeTarget = 'bridge' | 'ground' | 'vehicle' | 'boulder';
@@ -112,7 +116,6 @@ export class Projectile {
   wraps = 0;
   /** Index of the vehicle it was pressing on at the last step, or -1. */
   onVehicle = -1;
-  private still = 0;
 
   /**
    * For each member, the side of it the boulder came from (±1), or 0 while they do not touch: a
@@ -136,13 +139,14 @@ export class Projectile {
   }
 
   /**
-   * Notes whether it has come to rest. A boulder at rest on the ground or on the bridge lies by the
-   * side of the road and threatens no one; one that lies on a vehicle stays on it.
+   * Notes whether it is spent: slow, and lying or rolling on the ground or on the bridge, or under
+   * water. A spent boulder is by the side of the road and threatens no one. One that lies on a
+   * vehicle stays on it, and one in the air is never spent: it will come down on something.
    */
-  settle(dt: number, weight: number): void {
-    const slow = this.vx * this.vx + this.vy * this.vy < SPEED_AT_REST * SPEED_AT_REST && Math.abs(this.w) * this.radius < SPEED_AT_REST;
-    this.still = slow && this.load > 0.5 * weight ? this.still + dt : 0;
-    if ((this.still > TIME_AT_REST && this.onVehicle < 0) || this.submerged > 0.5) this.live = false;
+  settle(): void {
+    if (!this.live) return;
+    const slow = this.vx * this.vx + this.vy * this.vy < SPENT_SPEED * SPENT_SPEED;
+    if ((slow && (this.onBridge || this.onGround) && this.onVehicle < 0) || this.submerged > 0.5) this.live = false;
   }
 }
 
@@ -276,9 +280,8 @@ export class Projectiles {
         const l2 = dx * dx + dy * dy;
         if (l2 < 1e-12) continue;
         const u = ((px - x1) * dx + (py - y1) * dy) / l2;
-        // A joint inside the boulder is pushed out first; the cable bends around it once both are clear.
+        // Beyond its ends there is only a joint to meet, and that is a matter of pressing, not of bending.
         if (u <= 0 || u >= 1) continue;
-        if ((px - x1) * (px - x1) + (py - y1) * (py - y1) <= R * R || (px - x2) * (px - x2) + (py - y2) * (py - y2) <= R * R) continue;
         const len = Math.sqrt(l2);
         const h = (dx * (py - y1) - dy * (px - x1)) / len;
         if (h >= R || h <= -R) continue;
@@ -542,14 +545,14 @@ export class Projectiles {
           // A cable only pulls; what a boulder can press on is the joints it is tied to.
           if (flags & F_DEBRIS) continue;
           const d1 = (px - x1) * (px - x1) + (py - y1) * (py - y1);
-          if (d1 < R * R && d1 > 1e-12) {
+          if (d1 < r * r && d1 > 1e-12) {
             const d = Math.sqrt(d1);
-            this.add(R - d, (px - x1) / d, (py - y1) / d, m, 0);
+            this.add(r - d, (px - x1) / d, (py - y1) / d, m, 0);
           }
           const d2 = (px - x2) * (px - x2) + (py - y2) * (py - y2);
-          if (d2 < R * R && d2 > 1e-12) {
+          if (d2 < r * r && d2 > 1e-12) {
             const d = Math.sqrt(d2);
-            this.add(R - d, (px - x2) / d, (py - y2) / d, m, 1);
+            this.add(r - d, (px - x2) / d, (py - y2) / d, m, 1);
           }
           continue;
         }
@@ -574,17 +577,18 @@ export class Projectiles {
           }
           this.add(pen, (-s * dy) / len, (s * dx) / len, m, u);
         } else {
-          // Past the end of the piece: its joint is all there is to touch.
+          // Past the end of the piece: its joint is all there is to touch, and a joint is a point,
+          // whatever the thickness of the pieces that meet there (the deck lies over them).
           const ex = u < 0 ? x1 : x2;
           const ey = u < 0 ? y1 : y2;
           const d2 = (px - ex) * (px - ex) + (py - ey) * (py - ey);
-          if (d2 >= R * R) {
+          if (d2 >= r * r) {
             p.side[m] = 0;
             continue;
           }
           if (d2 < 1e-12) continue;
           const d = Math.sqrt(d2);
-          this.add(R - d, (px - ex) / d, (py - ey) / d, m, u < 0 ? 0 : 1);
+          this.add(r - d, (px - ex) / d, (py - ey) / d, m, u < 0 ? 0 : 1);
         }
       }
 
@@ -700,7 +704,7 @@ export class Projectiles {
           // That is a couple on its two joints, without which the two together would gain spin.
           const along = (x[b] - x[a]) * ny - (y[b] - y[a]) * nx;
           if (along > 0.05 || along < -0.05) {
-            const couple = (brake + (HALF_WIDTH[mMat[m]] - pen) * ft) / along;
+            const couple = (brake + ((u > 0 && u < 1 ? HALF_WIDTH[mMat[m]] : 0) - pen) * ft) / along;
             fx[a] -= couple * nx;
             fy[a] -= couple * ny;
             fx[b] += couple * nx;
@@ -770,7 +774,7 @@ export class Projectiles {
       }
 
       p.load = load;
-      p.settle(dt, p.mass * w.gravity);
+      p.settle();
       if (py < w.level.bounds.minY - 30) p.gone = true;
     }
   }

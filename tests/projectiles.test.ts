@@ -514,8 +514,8 @@ describe('a boulder on the ground', () => {
   });
 
   it('rolls down a slope like a ball: 5/7 of what a sliding block would gain, less what its roughness takes', () => {
-    // A slope of 30 %: steeper than the 20 % a rough block stops on.
-    const slope = 0.3;
+    // A slope of 40 %: steeper than the 25 % a rough block stops on.
+    const slope = 0.4;
     const ramp: Vec2[] = [
       { x: -50, y: 15 },
       { x: 50, y: 15 - 100 * slope },
@@ -531,7 +531,7 @@ describe('a boulder on the ground', () => {
     const v1 = Math.hypot(p.vx, p.vy);
     world.advance(1);
     const v2 = Math.hypot(p.vx, p.vy);
-    const expected = (5 / 7) * g * (Math.sin(angle) - 0.2 * Math.cos(angle));
+    const expected = (5 / 7) * g * (Math.sin(angle) - 0.25 * Math.cos(angle));
     expect((v2 - v1) / expected).toBeCloseTo(1, 1);
     // It rolls without slipping.
     expect(Math.abs(p.w) * r).toBeCloseTo(v2, 1);

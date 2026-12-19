@@ -45,10 +45,12 @@ export function firstHit(attack: Attack, gravity: number, terrain: Terrain, memb
       const dx = m.x2 - m.x1;
       const dy = m.y2 - m.y1;
       let u = ((at.x - m.x1) * dx + (at.y - m.y1) * dy) / (dx * dx + dy * dy);
+      // Past its ends a piece is met at its joint, which is a point: its thickness is that of its flanks.
+      const end = u <= 0 || u >= 1;
       u = u < 0 ? 0 : u > 1 ? 1 : u;
       const qx = m.x1 + u * dx;
       const qy = m.y1 + u * dy;
-      const gap = Math.hypot(at.x - qx, at.y - qy) - reach;
+      const gap = Math.hypot(at.x - qx, at.y - qy) - (end ? r : reach);
       if (gap < best) {
         best = gap;
         touch.on = 'bridge';
