@@ -160,6 +160,8 @@ export class Game {
   private zoomFloor = Infinity;
   /** While set, the camera tracks a vehicle that starts off-screen, until it reaches its usual framing. */
   private follow: { home: number; lead: number } | null = null;
+  /** A sheet (brief, hints, result) is shown over the picture. */
+  private covered = false;
   /** Set once the camera has left its framing to go with the last vehicle: where to come back to. */
   private chase: { home: number; homeY: number; homeScale: number } | null = null;
   /** The player has moved the view during this test: the camera no longer moves by itself. */
@@ -340,8 +342,10 @@ export class Game {
     });
     const first = this.world.vehicles[lead];
     if (first && this.camera.sx(first.x) < 40 && first.dir === 1) {
+      // The convoy waits out of the picture: the view goes and fetches it (in a glide, and in height
+      // too: see `stepSim`), comes back with it, and is put back where it was when the test stops.
       this.follow = { home: this.camera.cx, lead };
-      this.camera.cx = Math.min(this.camera.cx, first.x + (0.3 * this.camera.width) / this.camera.scale);
+      this.chase = { home: this.camera.cx, homeY: this.camera.cy, homeScale: this.camera.scale };
     }
   }
 
@@ -796,7 +800,10 @@ export class Game {
     const elapsed = (now - this.last) / 1000;
     const dt = Math.min(0.05, Math.max(0, elapsed));
     this.last = now;
-    if (governor.frame(elapsed)) this.resize();
+    // Is a sheet up over the picture? Looked up in the page itself, so that every sheet counts,
+    // whoever shows it; a few times a second is enough.
+    if (this.tick % 8 === 0) this.covered = !!this.canvas.ownerDocument?.querySelector('.sheet');
+    if (governor.frame(elapsed, this.covered)) this.resize();
     this.clock += dt;
     this.tick++;
     this.sync();
@@ -831,12 +838,23 @@ export class Game {
       world.events.length = 0;
     }
     if (this.follow) {
+      // Fetching the convoy: the view glides to its leader, goes with it, and lets go once back
+      // where the player was looking. A fifth of the way each frame: there in a third of a second.
+      const cam = this.camera;
       const v = world.vehicles[this.follow.lead];
-      const target = v.x + (0.3 * this.camera.width) / this.camera.scale;
-      if (target >= this.follow.home) {
-        this.camera.cx = this.follow.home;
+      const target = Math.min(this.follow.home, v.x + (0.3 * cam.width) / cam.scale);
+      cam.cx += (target - cam.cx) * 0.2;
+      // In height, the leader is kept in the middle of the free part of the screen.
+      const height = cam.height - this.insets.top - this.insets.bottom;
+      const at = cam.sy(v.y);
+      const high = this.insets.top + 0.3 * height;
+      const low = this.insets.top + 0.7 * height;
+      const off = at < high ? at - high : at > low ? at - low : 0;
+      if (off !== 0) cam.cy -= (off / cam.scale) * 0.2;
+      if (target === this.follow.home && Math.abs(cam.cx - target) * cam.scale < 0.5) {
+        cam.cx = target;
         this.follow = null;
-      } else if (target > this.camera.cx) this.camera.cx = target;
+      }
     } else if (!this.handsOn && world.status === 'running') this.chaseLast(world);
     this.detectSplashes(world);
 
@@ -916,8 +934,12 @@ export class Game {
     // Far enough for the nose; never so far that the tail is lost.
     const forNose = nose - (rightLine - cam.width / 2) / cam.scale;
     const forTail = tail - (leftLine - cam.width / 2) / cam.scale;
-    // Where the right-hand end of the site, flag included, reaches the edge of the screen.
-    const end = Math.max(this.level.view.maxX, finishX(this.level) + 1.9) - (cam.width / 2 - this.insets.right) / cam.scale;
+    // Where the right-hand end of the site, flag included, reaches the edge of the screen. Seen from
+    // closer than the whole site, the view goes on to where the leader pulls over: it has not
+    // arrived until it is wholly past its goal.
+    let siteEnd = Math.max(this.level.view.maxX, finishX(this.level) + 1.9);
+    if (cam.scale > whole * 1.05) siteEnd = Math.max(siteEnd, lead.goalX + lead.spec.length / 2 + 1);
+    const end = siteEnd - (cam.width / 2 - this.insets.right) / cam.scale;
     const cx = Math.min(forNose, forTail, end);
     if (cx > cam.cx + 1e-6) {
       begin();
@@ -1468,7 +1490,8 @@ export class Game {
 
   private drawVehicleTags(ctx: CanvasRenderingContext2D): void {
     const cam = this.camera;
-    if (cam.scale < 12) return;
+    // A long course opens at 7 px per metre on a phone: its vehicles keep their labels.
+    if (cam.scale < 5) return;
     let lastX = -Infinity;
     let lift = 0;
     for (const v of [...this.preview.vehicles].sort((a, b) => a.x - b.x)) {

@@ -23,9 +23,21 @@ export class Governor {
 
   constructor(private active = true) {}
 
-  /** Takes the time since the previous frame (s); true when `scale` has just changed. */
-  frame(elapsed: number): boolean {
+  /**
+   * Takes the time since the previous frame (s); true when `scale` has just changed.
+   *
+   * `covered`: a sheet is up over the picture. A sheet that scrolls over a moving canvas costs
+   * frames by itself (a quarter to a half of them in the iOS simulators): those frames say nothing
+   * of what the scene costs, so they are not counted, and a step under trial when a sheet comes up
+   * is judged afresh once the sheet is gone.
+   */
+  frame(elapsed: number, covered = false): boolean {
     if (!this.active || elapsed <= 0) return false;
+    if (covered) {
+      this.slowFor = 0;
+      if (this.trial > 0) this.trial = PATIENCE;
+      return false;
+    }
     // One long gap is the app coming back from the background: it must not count for much.
     const dt = Math.min(elapsed, 0.25);
     this.average += (dt * 1000 - this.average) * 0.06;
