@@ -44,6 +44,12 @@ const ROCKING = 0.2;
 /** A joint counts as open once it has turned this far beyond what the thrust holds, rad: a gap the eye can see. */
 export const OPEN_ANGLE = 0.012;
 /**
+ * And it has gaped once it has turned this far, rad: a hairline, a sixth of a degree. The thrust
+ * has been to the edge of the stone and the joint has parted there. The work may well stand; it
+ * is no longer intact.
+ */
+export const GAPE_ANGLE = 0.003;
+/**
  * And as a hinge once it has turned this far, rad. A joint may gape a little and close again as
  * a cart goes by; one that has folded by several degrees belongs to a work that is coming down.
  */
@@ -101,6 +107,8 @@ export class Masonry {
    */
   readonly jointAt: Int32Array;
   private readonly alpha: number;
+  /** Whether a joint of the work, props apart, has gaped at any time. */
+  gaped = false;
   /** The first joint to open, props apart, and when. -1 while none has. */
   first = -1;
   firstTime = 0;
@@ -377,6 +385,7 @@ export class Masonry {
         const load = lean < 0 ? -lean : lean;
         if (load > w.mPeak[this.m2[b]]) w.mPeak[this.m2[b]] = load;
         if (m1 >= 0 && load > w.mPeak[m1]) w.mPeak[m1] = load;
+        if (wide > GAPE_ANGLE) this.gaped = true;
         if (wide > OPEN_ANGLE) {
           if (this.since[b] === 0) this.since[b] = w.time > 0 ? w.time : 1e-9;
           if (this.first < 0) {

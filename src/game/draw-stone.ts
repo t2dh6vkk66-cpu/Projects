@@ -1,4 +1,4 @@
-import { OPEN_ANGLE } from '../sim/masonry';
+import { GAPE_ANGLE } from '../sim/masonry';
 import { MATERIALS, MATERIAL_LIST } from '../sim/materials';
 import type { DesignMember } from '../sim/types';
 import { F_DEBRIS, F_PRESS_ONLY, type World } from '../sim/world';
@@ -290,7 +290,7 @@ export function drawStoneWorld(ctx: Ctx, cam: Camera, world: World, view: LoadVi
   ctx.fillStyle = GAP;
   for (let j = 0; j < joints.n; j++) {
     const open = Math.abs(joints.open[j]);
-    if (open < OPEN_ANGLE * 0.5) continue;
+    if (open < GAPE_ANGLE) continue;
     const node = joints.j[j];
     const k = joints.k[j];
     const i = joints.i[j];

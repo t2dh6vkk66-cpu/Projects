@@ -4,6 +4,7 @@ import type { Camera } from './camera';
 import { canyonDecor } from './decor-canyon';
 import { castleDecor } from './decor-castle';
 import { cityDecor } from './decor-city';
+import { quarryDecor } from './decor-quarry';
 import type { Light } from './lighting';
 import type { Scenery } from './scenery';
 
@@ -53,4 +54,5 @@ export const DECOR: Partial<Record<ThemeId, ThemeDecor>> = {
   citynight: cityDecor,
   castle: castleDecor,
   castledusk: castleDecor,
+  quarry: quarryDecor,
 };

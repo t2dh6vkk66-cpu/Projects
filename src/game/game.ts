@@ -44,6 +44,8 @@ export interface Outcome {
   firstBreak: { mode: BreakMode; mat: MaterialId; length: number; force: number; capacity: number; old: boolean; blow: boolean } | null;
   /** The joint of stone that folded like a hinge before anything broke: what the fall began with. */
   opened: OpenedJoint | null;
+  /** A joint of the masonry opened on the way, props apart: the work held, but it is not intact. */
+  gaped: boolean;
 }
 
 /** What the HUD shows about a member the player tapped. */
@@ -1130,6 +1132,8 @@ export class Game {
       if (!(world.mFlags[m] & F_DEBRIS) && world.mPeak[m] > peak) peak = world.mPeak[m];
     }
     const crossed = success && !overBudget;
+    // Masonry that has opened a joint under the convoy has held, and has suffered.
+    const gaped = !!world.masonry && world.masonry.gaped;
     const first = world.breaks[0];
     let firstBreak: Outcome['firstBreak'] = null;
     const all: DesignMember[] = [...(this.level.preset ?? []), ...this.editor.members];
@@ -1152,9 +1156,10 @@ export class Game {
       broken: world.breaks.length,
       peak,
       time: world.endTime,
-      stars: { crossed, intact: crossed && world.breaks.length === 0, thrifty: crossed && !sandbox && cost <= this.level.expertBudget },
+      stars: { crossed, intact: crossed && world.breaks.length === 0 && !gaped, thrifty: crossed && !sandbox && cost <= this.level.expertBudget },
       firstBreak,
       opened,
+      gaped,
     };
   }
 

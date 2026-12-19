@@ -101,6 +101,7 @@ describe('le pont de pierre', () => {
     expect(r.world.status).toBe('success');
     expect(r.world.breaks.length).toBe(0);
     expect(r.widest).toBeLessThan(OPEN_ANGLE);
+    expect(r.world.masonry!.gaped).toBe(false);
     expect(r.lean).toBeGreaterThan(0.5);
     expect(r.lean).toBeLessThan(0.78);
     // That is what the gauge shows; the stones themselves are five times further from being crushed.
@@ -331,6 +332,7 @@ describe('les cinq voûtes', () => {
     expect(r.world.status).toBe('success');
     expect(r.world.breaks.length).toBe(0);
     expect(r.widest).toBeLessThan(OPEN_ANGLE);
+    expect(r.world.masonry!.gaped).toBe(false);
     expect(r.lean).toBeGreaterThan(0.5);
     expect(r.lean).toBeLessThan(0.9);
   });
@@ -463,6 +465,7 @@ describe('la culée', () => {
     expect(r.world.status).toBe('success');
     expect(r.world.breaks.length).toBe(0);
     expect(r.widest).toBeLessThan(OPEN_ANGLE);
+    expect(r.world.masonry!.gaped).toBe(false);
     expect(r.lean).toBeGreaterThan(0.5);
     expect(r.lean).toBeLessThan(0.9);
   });
@@ -505,6 +508,158 @@ describe('la culée', () => {
     const world = new World({ ...level, vehicles: [] }, open, { hz: 4800 });
     world.advance(SETTLE_TIME + 1.5);
     expect(openedJoint(world, open.members)!.x).toBe(72);
+  });
+});
+
+describe('le pont aux sept arches', () => {
+  const level = levelById('le-pont-aux-sept-arches')!;
+  const S = -8;
+  const FLOOR = -16;
+  const LEDGE = -13;
+  const piers = [10, 34, 50, 74, 90, 114];
+  const spans: [number, number][] = [
+    [10, 34],
+    [34, 50],
+    [50, 74],
+    [74, 90],
+    [90, 114],
+  ];
+
+  /** The bridge as the player would draw it: the stone of the rings, the crown of the arches of 16 m, and whether half an arch leans on each end pier. */
+  function bridge(ring: MaterialId = 'ashlar', small = -4, half = true): Design {
+    const b = new Blueprint(level.anchors).road(0, 0, 124, 0);
+    for (const x of piers) b.add('ashlar', x, FLOOR, x, S).add('stone', x, S, x, 0);
+    for (const [x1, x2] of spans) {
+      const crown = x2 - x1 === 24 ? -1 : small;
+      const cx = (x1 + x2) / 2;
+      b.add(ring, x1, S, cx, crown).add(ring, cx, crown, x2, S);
+      for (let x = x1 + 2; x < x2; x += 2) b.add('stone', x, ringAt(x, x1, x2, S, crown), x, 0);
+    }
+    for (const [foot, head] of [
+      [2, 10],
+      [122, 114],
+    ]) {
+      if (half) {
+        b.add(ring, foot, LEDGE, head, S);
+        const step = head > foot ? 2 : -2;
+        // Half of an arch of 16 m that would rise 5 m, its crown on the head of the pier.
+        for (let x = foot + step; x !== head; x += step) b.add('stone', x, ringAt(x, head - 8, head + 8, LEDGE, S), x, 0);
+      }
+      b.add('stone', foot, LEDGE, foot, 0);
+    }
+    return b.build();
+  }
+  const reference = once(() => cross(level, level.solution));
+
+  it('is what its brief says: 124 m of river, six rocks 24 and 16 m apart in turn, rock only at the foot of each cliff, a rider, a cart and a wagon', () => {
+    const xs = level.anchors.map((a) => a.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(124);
+    expect(level.anchors.filter((a) => a.y === FLOOR).map((a) => a.x)).toEqual(piers);
+    expect(piers.slice(1).map((x, i) => x - piers[i])).toEqual([24, 16, 24, 16, 24]);
+    // On each cliff: the edge of the road, and the rock 13 m down. Nothing at the height where the arches spring.
+    expect(level.anchors.filter((a) => a.x < 10).map((a) => [a.x, a.y])).toEqual([
+      [0, 0],
+      [2, LEDGE],
+    ]);
+    expect(level.anchors.filter((a) => a.x > 114).map((a) => [a.x, a.y])).toEqual([
+      [124, 0],
+      [122, LEDGE],
+    ]);
+    expect(level.vehicles.map((v) => v.type)).toEqual(['rider', 'cart', 'wagon']);
+    expect(level.water!.level).toBeLessThan(FLOOR);
+  });
+
+  it('is its reference bridge: the three ideas of the chapter at once', () => {
+    expect(level.solution).toEqual(bridge());
+    expect(designCost(level.solution) / level.budget).toBeGreaterThan(0.85);
+    expect(designCost(level.solution) / level.budget).toBeLessThan(0.91);
+    const r = reference();
+    expect(r.world.status).toBe('success');
+    expect(r.world.breaks.length).toBe(0);
+    // No joint of the work gapes on the way: it is intact.
+    expect(r.world.masonry!.gaped).toBe(false);
+    expect(r.widest).toBeLessThan(OPEN_ANGLE);
+    expect(r.lean).toBeGreaterThan(0.5);
+    expect(r.lean).toBeLessThan(0.9);
+  });
+
+  it('loses both end piers at once without the half arches', () => {
+    const open = bridge('ashlar', -4, false);
+    const world = new World({ ...level, vehicles: [] }, open);
+    const head = (x: number) => {
+      for (let i = 0; i < world.nNodes; i++) if (Math.abs(world.x[i] - x) < 0.01 && Math.abs(world.y[i] - S) < 0.01) return i;
+      throw new Error('no pier there');
+    };
+    const [first, last] = [head(10), head(114)];
+    world.advance(SETTLE_TIME + 1.5);
+    // Each goes over towards its cliff.
+    expect(world.x[first] - 10).toBeLessThan(-1);
+    expect(world.x[last] - 114).toBeGreaterThan(1);
+    const opened = openedJoint(world, open.members)!;
+    expect([10, 114]).toContain(opened.x);
+    expect(opened.place).toBe('foot');
+  });
+
+  it('holds with every crown at the same height, but not intact: joints open where the small arches are squeezed', () => {
+    const level_ = bridge('ashlar', -1);
+    const r = cross(level, level_);
+    expect(r.world.status).toBe('success');
+    expect(r.world.breaks.length).toBe(0);
+    // That is what costs the star of an intact work: the thrust has been to the edge of a joint, and the joint has gaped.
+    expect(r.world.masonry!.gaped).toBe(true);
+    expect(r.lean).toBeGreaterThan(0.99);
+  });
+
+  it('folds under the convoy when its rings are of plain stone', () => {
+    const thin = bridge('stone');
+    const r = cross(level, thin);
+    expect(r.world.status).toBe('failed');
+    expect(openedJoint(r.world, thin.members)).not.toBeNull();
+  });
+
+  it('is drawn in 41 strokes with the mirror', () => {
+    const editor = new EditorModel(level);
+    const axis = level.axis!;
+    let strokes = 0;
+    const stroke = (mat: MaterialId, x1: number, y1: number, x2: number, y2: number) => {
+      const plan = editor.plan(mat, x1, y1, x2, y2);
+      expect(plan.ok, `${mat} ${x1},${y1} → ${x2},${y2}: ${plan.issue}`).toBe(true);
+      const mirrored = editor.plan(mat, 2 * axis - x1, y1, 2 * axis - x2, y2);
+      editor.commit(mirrored.ok ? [plan, mirrored] : [plan]);
+      strokes++;
+    };
+    stroke('road', 0, 0, 124, 0);
+    for (const x of piers.slice(0, 3)) {
+      stroke('ashlar', x, FLOOR, x, S);
+      stroke('stone', x, S, x, 0);
+    }
+    stroke('stone', 2, LEDGE, 2, 0);
+    stroke('ashlar', 2, LEDGE, 10, S);
+    stroke('ashlar', 10, S, 22, -1);
+    stroke('ashlar', 34, S, 22, -1);
+    stroke('ashlar', 34, S, 42, -4);
+    stroke('ashlar', 50, S, 42, -4);
+    stroke('ashlar', 50, S, 62, -1);
+    for (const x of [4, 6, 8]) stroke('stone', x, ringAt(x, 2, 18, LEDGE, S), x, 0);
+    for (const [x1, x2] of spans.slice(0, 3)) {
+      const crown = x2 - x1 === 24 ? -1 : -4;
+      for (let x = x1 + 2; x < x2 && x <= axis; x += 2) stroke('stone', x, ringAt(x, x1, x2, S, crown), x, 0);
+    }
+    expect(strokes).toBe(41);
+    expect(editor.members.length).toBe(level.solution.members.length);
+    expect(editor.cost).toBe(designCost(level.solution));
+  });
+
+  it('tells the same story at twice the rate', () => {
+    const game = reference();
+    const fine = cross(level, level.solution, 4800);
+    expect(fine.world.status).toBe('success');
+    expect(Math.abs(fine.world.endTime - game.world.endTime)).toBeLessThan(0.1);
+    expect(Math.abs(fine.lean - game.lean)).toBeLessThan(0.03);
+    const open = bridge('ashlar', -4, false);
+    const world = new World({ ...level, vehicles: [] }, open, { hz: 4800 });
+    world.advance(SETTLE_TIME + 1.5);
+    expect([10, 114]).toContain(openedJoint(world, open.members)!.x);
   });
 });
 

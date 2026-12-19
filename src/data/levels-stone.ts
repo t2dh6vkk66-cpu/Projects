@@ -259,4 +259,82 @@ function laCulee(): LevelDef {
   };
 }
 
-export const STONE_LEVELS: LevelDef[] = [lePontDePierre(), lesCinqVoutes(), laCulee()];
+function lePontAuxSeptArches(): LevelDef {
+  // The last work of the chapter asks for everything at once. A river 124 m wide between two
+  // cliffs of crumbling stone, with hard rock only at their foot, and six rocks in the stream,
+  // 24 and 16 m apart in turn. Five arches that must push their piers as hard as each other,
+  // half an arch at each end to take the last thrust down to the rock, and rings deep enough for
+  // a wagon. The road comes down 6 m to the river and climbs 3 m beyond it.
+  const S = -8;
+  const FLOOR = -16;
+  const LEDGE = -13;
+  const piers = [10, 34, 50, 74, 90, 114];
+  const anchors = points([0, 0], [124, 0], [2, LEDGE], [122, LEDGE], ...piers.map((x) => [x, FLOOR] as [number, number]));
+  const b = new Blueprint(anchors).road(0, 0, 124, 0);
+  for (const x of piers) b.add('ashlar', x, FLOOR, x, S).add('stone', x, S, x, 0);
+  // Arches of 24 m that rise 7 m, arches of 16 m that rise 4 m.
+  for (const [x1, x2] of [
+    [10, 34],
+    [34, 50],
+    [50, 74],
+    [74, 90],
+    [90, 114],
+  ]) archUnderRoad(b, x1, x2, S, x2 - x1 === 24 ? -1 : -4, 0, 'ashlar');
+  // At each end, half an arch from the rock to the head of the last pier, three posts on it, and a column on the rock.
+  for (const [foot, head] of [
+    [2, 10],
+    [122, 114],
+  ]) {
+    b.add('ashlar', foot, LEDGE, head, S);
+    const step = head > foot ? 2 : -2;
+    for (let x = foot + step; x !== head; x += step) b.add('stone', x, mm(S - (S - LEDGE) * ((x - head) / 8) ** 2), x, 0);
+    b.add('stone', foot, LEDGE, foot, 0);
+  }
+  return {
+    id: 'le-pont-aux-sept-arches',
+    world: 10,
+    name: 'Le pont aux sept arches',
+    concept: 'Épaisseur, équilibre, culées',
+    brief:
+      'Le dernier ouvrage des bâtisseurs : 124 m de rivière, six rochers dans le courant, tantôt à 24 m, tantôt à 16 m l’un de l’autre. Les deux falaises sont en pierre friable : on ne s’y appuie qu’au pied, sur un banc de roche dure. Il faudra des voûtes assez épaisses, des poussées qui s’équilibrent sur chaque pilier, et une culée à chaque bout. Un cavalier, une charrette et un chariot doivent passer.',
+    terrain: [
+      outline([-150, 6], [-64, 6], [-40, 0], [0, 0], [0.7, -5], [1.2, -12.2], [2, LEDGE], [5, -13.4], [6.6, -17], [7.5, -22], [7.5, -80], [-150, -80]),
+      outline([7.5, -22], ...piers.flatMap((x) => rock(x, FLOOR, -22)), [116.5, -22], [116.5, -80], [7.5, -80]),
+      outline([124, 0], [128, 0], [140, 3], [260, 3], [260, -80], [116.5, -80], [116.5, -22], [117.4, -17], [119, -13.4], [122, LEDGE], [122.8, -12.2], [123.3, -5]),
+    ],
+    course: [
+      [-150, 6],
+      [-64, 6],
+      [-40, 0],
+      [0, 0],
+      [124, 0],
+      [128, 0],
+      [140, 3],
+      [260, 3],
+    ],
+    anchors,
+    vehicles: [rider(-6, 161), cart(-14, 155), wagon(-24, 146)],
+    bounds: { ...bounds, maxX: 240 },
+    view: viewBox(-30, 150, -23, 12),
+    water: { level: -16.6, waveAmp: 0.05, waveLength: 9, wavePeriod: 3.4 },
+    axis: 62,
+    materials: ['road', 'stone', 'ashlar'],
+    budget: 66500,
+    expertBudget: 59500,
+    hints: [
+      'Rien de nouveau, mais tout à la fois. Commence par ce qui ne se discute pas : six piliers en blocs jusqu’à 8 m sous la route, et une demi-voûte à chaque bout, du banc de roche à la tête du dernier pilier. Sans elles, les piliers des bouts partent à la renverse.',
+      'Les voûtes de 24 m et celles de 16 m doivent pousser autant sur le pilier qu’elles partagent : les petites sont donc plus plates. Et toutes en blocs : le chariot ouvrirait une voûte mince. Regarde la jauge pendant l’essai : si un joint s’ouvre, l’ouvrage a souffert, même s’il tient.',
+      'Voûtes de 24 m : sommet à 1 m sous la route, 7 m de haut. Voûtes de 16 m : sommet à 4 m sous la route, 4 m de haut. Demi-voûtes des bouts : un seul trait de blocs, du banc de roche à la tête du pilier voisin. Partout, un poteau de pierre simple tous les 2 m, une colonne au-dessus de chaque pilier et sur chaque banc de roche.',
+    ],
+    solution: b.build(),
+    failTips: {
+      opened:
+        'Trois choses à vérifier. Au bout de la rangée : une demi-voûte, du banc de roche à la tête du dernier pilier. Sur chaque pilier : deux voûtes qui poussent autant, les petites plus plates que les grandes. Et partout des voûtes en blocs, assez épaisses pour le chariot.',
+      bending: 'Chaque joint de la route demande un appui : un poteau de pierre tous les 2 m, posé sur une voûte, ou une colonne sur un pilier ou sur le rocher.',
+    },
+    theme: 'quarry',
+    ...sky.clear(),
+  };
+}
+
+export const STONE_LEVELS: LevelDef[] = [lePontDePierre(), lesCinqVoutes(), laCulee(), lePontAuxSeptArches()];

@@ -971,7 +971,7 @@ function ResultPanel({
             </li>
             <li class={outcome.broken === 0 ? 'ok' : 'ko'}>
               {outcome.broken === 0 ? <IconCheck size={18} /> : <IconClose size={18} />}
-              <span>{outcome.broken === 0 ? 'Rien n’a cassé' : outcome.broken === 1 ? 'Une pièce a cassé' : `${outcome.broken} pièces ont cassé`}</span>
+              <span>{outcome.broken === 0 ? (outcome.gaped ? 'Un joint de pierre s’est ouvert' : 'Rien n’a cassé') : outcome.broken === 1 ? 'Une pièce a cassé' : `${outcome.broken} pièces ont cassé`}</span>
             </li>
           </ul>
           {stats}
@@ -1015,7 +1015,7 @@ function ResultPanel({
             </li>
             <li class={outcome.stars.intact ? 'ok' : 'ko'}>
               {outcome.stars.intact ? <IconCheck size={18} /> : <IconClose size={18} />}
-              <span>{outcome.broken === 0 ? 'Rien n’a cassé' : outcome.broken === 1 ? 'Une pièce a cassé' : `${outcome.broken} pièces ont cassé`}</span>
+              <span>{outcome.broken === 0 ? (outcome.gaped ? 'Un joint de pierre s’est ouvert' : 'Rien n’a cassé') : outcome.broken === 1 ? 'Une pièce a cassé' : `${outcome.broken} pièces ont cassé`}</span>
               {gained?.intact && <em>Nouveau</em>}
             </li>
             <li class={outcome.stars.thrifty ? 'ok' : 'ko'}>
