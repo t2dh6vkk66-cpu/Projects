@@ -465,9 +465,9 @@ export function colRamps(b: Blueprint, web: (k: number) => 'wood' | 'steel' = (k
 /**
  * The upper road: its deck from ledge to ledge, a column of girder under it at each abscissa of
  * `columns`, standing on the joint of the lower road just below, and between two supports a truss
- * under the deck (wooden V's two metres deep, a chord of `chord`).
+ * under the deck: V's two metres deep of `web`, their points joined by a chord of `chord`.
  */
-export function colUpper(b: Blueprint, columns: number[], chord: 'wood' | 'steel' = 'steel'): void {
+export function colUpper(b: Blueprint, columns: number[], web: 'wood' | 'steel' = 'steel', chord: 'wood' | 'steel' = 'steel'): void {
   const { from, to, upper } = COL;
   b.road(from, upper, to, upper);
   for (const x of columns) b.add('girder', x, colLower(x), x, upper);
@@ -475,16 +475,25 @@ export function colUpper(b: Blueprint, columns: number[], chord: 'wood' | 'steel
   for (let i = 0; i + 1 < stops.length; i++) {
     const [x1, x2] = [stops[i], stops[i + 1]];
     if (x2 - x1 < 4) continue;
-    for (let x = x1; x < x2; x += 2) b.wood([x, upper], [x + 1, upper - 2], [x + 2, upper]);
+    for (let x = x1; x < x2; x += 2) b.add(web, x, upper, x + 1, upper - 2).add(web, x + 1, upper - 2, x + 2, upper);
     for (let x = x1 + 1; x + 2 < x2; x += 2) b.add(chord, x, upper - 2, x + 2, upper - 2);
   }
 }
 
+/** What the bridge of the pass is made of, beyond where its columns stand. */
+export interface ColOptions {
+  /** Material of the k-th V of a lower ramp, from a bank (0) to the rock (6). */
+  ramps?: (k: number) => 'wood' | 'steel';
+  /** The V's and the chord of the trusses under the upper road. */
+  web?: 'wood' | 'steel';
+  chord?: 'wood' | 'steel';
+}
+
 /** The whole bridge of the pass, with its columns where `columns` says. */
-export function colBridge(columns: number[], web?: (k: number) => 'wood' | 'steel', chord: 'wood' | 'steel' = 'steel'): Design {
+export function colBridge(columns: number[], o: ColOptions = {}): Design {
   const b = new Blueprint(points([0, 0], [16, 2], [18, 2], [34, 0], [0, -3], [34, -3], [15, -1], [19, -1], [14, -4], [20, -4], [COL.from, COL.upper], [COL.to, COL.upper]));
-  colRamps(b, web);
-  colUpper(b, columns, chord);
+  colRamps(b, o.ramps);
+  colUpper(b, columns, o.web, o.chord);
   return b.build();
 }
 
@@ -518,7 +527,7 @@ function leCol(): LevelDef {
       [180, 0],
     ],
     anchors,
-    vehicles: [truck(-7, 50), car(-17, 42.5), { ...van(49, -16), dir: -1, y: upper, course: COL_UPPER }],
+    vehicles: [truck(-7, 50), car(-17, 42.5), { ...truck(50, -18), dir: -1, y: upper, course: COL_UPPER }],
     finish: 36,
     finishBack: -10,
     bounds: { minX: -100, maxX: 140, minY: -50, maxY: 50 },
