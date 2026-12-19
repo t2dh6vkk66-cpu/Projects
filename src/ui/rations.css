@@ -1,0 +1,49 @@
+/* What is left of a rationed material: a tag astride the top of its button, over the edge of the bar. */
+.mat-left {
+  position: absolute;
+  bottom: calc(100% - 0.12rem);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.1rem 0.34rem;
+  border-radius: 0.6rem;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #40270a;
+  background: #ffd166;
+  box-shadow: 0 0.06rem 0.25rem rgba(10, 18, 34, 0.35), 0 0 0 0.09rem #fff;
+  pointer-events: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mat-left small {
+  font-size: 0.86em;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.mat-left.none {
+  color: #fff;
+  background: var(--red);
+}
+
+/* On a phone the buttons are narrow: the figure alone, which counts down as one builds. */
+@container (max-width: 49rem) {
+  .mat-left small {
+    display: none;
+  }
+}
+
+/* In the brief, a constraint reads like the budget above it, with a mark that says it binds. */
+.brief-facts .constraint dt::before {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.4rem;
+  border-radius: 0.14rem;
+  background: var(--accent);
+  transform: rotate(45deg) translateY(-0.06rem);
+}
