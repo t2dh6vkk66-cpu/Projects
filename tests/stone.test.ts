@@ -232,6 +232,152 @@ describe('le pont de pierre', () => {
   });
 });
 
+describe('les cinq voûtes', () => {
+  const level = levelById('les-cinq-voutes')!;
+  const S = -10;
+  const spans: [number, number][] = [
+    [0, 24],
+    [24, 40],
+    [40, 64],
+    [64, 80],
+    [80, 104],
+  ];
+  const feet = level.anchors.filter((a) => a.x > 0 && a.x < 104);
+
+  /** The viaduct as the player would draw it: the crown of the arches of 24 m and of those of 16 m, under the road. */
+  function viaduct(big: number, small: number): Design {
+    const b = new Blueprint(level.anchors).road(0, 0, 104, 0);
+    for (const foot of feet) b.add('ashlar', foot.x, foot.y, foot.x, S).add('stone', foot.x, S, foot.x, 0);
+    for (const [x1, x2] of spans) {
+      const crown = x2 - x1 === 24 ? big : small;
+      const cx = (x1 + x2) / 2;
+      b.add('ashlar', x1, S, cx, crown).add('ashlar', cx, crown, x2, S);
+      for (let x = x1 + 2; x < x2; x += 2) b.add('stone', x, ringAt(x, x1, x2, S, crown), x, 0);
+    }
+    return b.build();
+  }
+  const reference = once(() => cross(level, level.solution));
+
+  it('is what its brief says: 104 m of valley thirty metres above a torrent, rock in four places, a rider and a cart', () => {
+    const xs = level.anchors.map((a) => a.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(104);
+    expect(level.water!.level).toBeLessThan(-30);
+    expect(level.water!.level).toBeGreaterThan(-31);
+    // Four piers to build, 12 and 19 m tall, for arches of 24 and 16 m in turn.
+    expect(feet.map((a) => [a.x, a.y])).toEqual([
+      [24, -22],
+      [40, -29],
+      [64, -29],
+      [80, -22],
+    ]);
+    expect(level.vehicles.map((v) => v.type)).toEqual(['rider', 'cart']);
+    expect(level.materials).toEqual(['road', 'stone', 'ashlar']);
+    // The road climbs 6 m to the edge of the valley.
+    expect(level.course![3][1] - level.course![0][1]).toBe(6);
+  });
+
+  it('is its reference bridge: arches of 24 m that rise 9 m, arches of 16 m that rise 5 m only', () => {
+    expect(level.solution).toEqual(viaduct(-1, -5));
+    expect(designCost(level.solution) / level.budget).toBeGreaterThan(0.85);
+    expect(designCost(level.solution) / level.budget).toBeLessThan(0.91);
+  });
+
+  it('comes down before anything rolls on it when every arch rises as high: the great arches push the piers towards the small ones', () => {
+    const naive = viaduct(-1, -1);
+    const world = new World({ ...level, vehicles: [] }, naive);
+    const top = (x: number) => {
+      for (let i = 0; i < world.nNodes; i++) if (Math.abs(world.x[i] - x) < 0.01 && Math.abs(world.y[i] - S) < 0.01) return i;
+      throw new Error('no pier there');
+    };
+    const heads = [24, 40, 64, 80].map(top);
+    world.advance(SETTLE_TIME);
+    // Each pier leans towards the arch of 16 m it carries: those at 24 and 64 m to the right, those at 40 and 80 m to the left.
+    expect(world.x[heads[0]] - 24).toBeGreaterThan(0.02);
+    expect(world.x[heads[1]] - 40).toBeLessThan(-0.02);
+    expect(world.x[heads[2]] - 64).toBeGreaterThan(0.02);
+    expect(world.x[heads[3]] - 80).toBeLessThan(-0.02);
+    world.advance(8);
+    let lowest = 0;
+    for (let i = 0; i < heads.length; i++) lowest = Math.min(lowest, world.y[heads[i]] - S);
+    expect(lowest).toBeLessThan(-5);
+    // A joint is named, and the level says what to do about it.
+    const opened = openedJoint(world, naive.members)!;
+    expect(opened).not.toBeNull();
+    expect(level.failTips!.opened).toContain('donne moins de hauteur aux petites');
+  });
+
+  it('stands and carries its convoy once the thrusts balance: the line of thrust runs down the middle of each pier', () => {
+    const world = new World({ ...level, vehicles: [] }, level.solution);
+    world.advance(SETTLE_TIME + 8);
+    const joints = world.masonry!;
+    expect(joints.openNow).toBe(0);
+    // In the piers, at rest, the thrust passes within a sixth of the way from the middle to the edge.
+    let pier = 0;
+    for (let b = 0; b < joints.n; b++) {
+      if (joints.minor[b]) continue;
+      const upright = Math.abs(world.x[joints.k[b]] - world.x[joints.j[b]]) < 0.05 && (joints.i[b] < 0 || Math.abs(world.x[joints.i[b]] - world.x[joints.j[b]]) < 0.05);
+      if (upright && world.y[joints.j[b]] < S + 0.01) pier = Math.max(pier, Math.abs(joints.lean[b]));
+    }
+    expect(pier).toBeLessThan(0.17);
+    // Each rock is pushed straight down.
+    for (const foot of feet) {
+      const r = reaction(level, level.solution, foot.x, foot.y);
+      expect(Math.abs(r.rx)).toBeLessThan(0.03 * r.ry);
+    }
+    const r = reference();
+    expect(r.world.status).toBe('success');
+    expect(r.world.breaks.length).toBe(0);
+    expect(r.widest).toBeLessThan(OPEN_ANGLE);
+    expect(r.lean).toBeGreaterThan(0.5);
+    expect(r.lean).toBeLessThan(0.9);
+  });
+
+  it('is drawn in 34 strokes with the mirror', () => {
+    const editor = new EditorModel(level);
+    const axis = level.axis!;
+    let strokes = 0;
+    const stroke = (mat: MaterialId, x1: number, y1: number, x2: number, y2: number) => {
+      const plan = editor.plan(mat, x1, y1, x2, y2);
+      expect(plan.ok, `${mat} ${x1},${y1} → ${x2},${y2}: ${plan.issue}`).toBe(true);
+      const mirrored = editor.plan(mat, 2 * axis - x1, y1, 2 * axis - x2, y2);
+      editor.commit(mirrored.ok ? [plan, mirrored] : [plan]);
+      strokes++;
+    };
+    stroke('road', 0, 0, 104, 0);
+    for (const foot of feet.slice(0, 2)) {
+      stroke('ashlar', foot.x, foot.y, foot.x, S);
+      stroke('stone', foot.x, S, foot.x, 0);
+    }
+    stroke('ashlar', 0, S, 12, -1);
+    stroke('ashlar', 24, S, 12, -1);
+    stroke('ashlar', 24, S, 32, -5);
+    stroke('ashlar', 40, S, 32, -5);
+    stroke('ashlar', 40, S, 52, -1);
+    for (const [x1, x2] of spans.slice(0, 3)) {
+      const crown = x2 - x1 === 24 ? -1 : -5;
+      for (let x = x1 + 2; x < x2 && x <= axis; x += 2) stroke('stone', x, ringAt(x, x1, x2, S, crown), x, 0);
+    }
+    expect(strokes).toBe(34);
+    expect(editor.members.length).toBe(level.solution.members.length);
+    expect(editor.cost).toBe(designCost(level.solution));
+  });
+
+  it('tells the same story at twice the rate', () => {
+    const game = reference();
+    const fine = cross(level, level.solution, 4800);
+    expect(fine.world.status).toBe('success');
+    expect(Math.abs(fine.world.endTime - game.world.endTime)).toBeLessThan(0.1);
+    expect(Math.abs(fine.lean - game.lean)).toBeLessThan(0.03);
+    // And the first idea comes down at either rate.
+    const naive = viaduct(-1, -1);
+    for (const hz of [2400, 4800]) {
+      const world = new World({ ...level, vehicles: [] }, naive, { hz });
+      world.advance(SETTLE_TIME + 6);
+      expect(world.breaks.length, `${hz} Hz`).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe('the words for a work of stone that came down', () => {
   it('say where it opened, in the words of a builder', () => {
     expect(openedSentence('crown')).toContain('la voûte s’est ouverte comme une charnière, près de son sommet');

@@ -167,6 +167,27 @@ describe('stone', () => {
     expect(middling / tall).toBeGreaterThan(1.5);
   });
 
+  it('pushes four times as hard when it is twice as wide and rises as high', () => {
+    // A ring alone, of the same stone: twice the span is twice the weight, carried twice as far from the supports.
+    const thrust = (span: number) => {
+      const shape = parabola(0, span, 6, 6);
+      const members = ring('stone', along(0, span, shape), shape);
+      const r = stand(
+        air([
+          { x: 0, y: 0 },
+          { x: span, y: 0 },
+        ]),
+        members,
+      );
+      expect(r.sunk).toBeLessThan(0.1);
+      return r.thrust;
+    };
+    const ratio = thrust(32) / thrust(16);
+    // A little under four: the narrow ring is the steeper, and has more stone for each metre it spans.
+    expect(ratio).toBeGreaterThan(3.2);
+    expect(ratio).toBeLessThan(4.1);
+  });
+
   it('holds at a joint no more moment than the thrust times half the depth of the stone', () => {
     const shape = parabola(0, 24, -1, 3);
     const members = [...ring('stone', every(0, 24), shape), ...posts('stone', 0, 24, shape), ...deck(0, 24)];

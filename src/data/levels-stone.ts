@@ -11,6 +11,7 @@ import { sky } from './weather';
  */
 export const STONE: WorldDef = { id: 10, name: 'Les bâtisseurs', subtitle: 'La pierre ne sait que pousser', theme: 'quarry' };
 
+const rider = spawn('rider');
 const cart = spawn('cart');
 const wagon = spawn('wagon');
 
@@ -106,4 +107,88 @@ function lePontDePierre(): LevelDef {
   };
 }
 
-export const STONE_LEVELS: LevelDef[] = [lePontDePierre()];
+function lesCinqVoutes(): LevelDef {
+  // The road climbs 6 m to the edge of a valley 104 m wide and 31 m deep, with a torrent at the
+  // bottom. The rock shows in four places only: four piers, 12 and 19 m tall, and five arches
+  // of 24 and 16 m in turn, springing 10 m under the road.
+  const S = -10;
+  const piers: [number, number][] = [
+    [24, -22],
+    [40, -29],
+    [64, -29],
+    [80, -22],
+  ];
+  const anchors = points([0, 0], [104, 0], [0, S], [104, S], ...piers);
+  const b = new Blueprint(anchors).road(0, 0, 104, 0);
+  for (const [x, foot] of piers) b.add('ashlar', x, foot, x, S).add('stone', x, S, x, 0);
+  // The arches of 24 m rise 9 m; those of 16 m only 5 m, so as to push the piers as hard as their neighbours do.
+  for (const [x1, x2] of [
+    [0, 24],
+    [24, 40],
+    [40, 64],
+    [64, 80],
+    [80, 104],
+  ]) archUnderRoad(b, x1, x2, S, x2 - x1 === 24 ? -1 : -5, 0, 'ashlar');
+  return {
+    id: 'les-cinq-voutes',
+    world: 10,
+    name: 'Les cinq voûtes',
+    concept: 'L’équilibre des poussées',
+    brief:
+      'La route doit franchir une vallée de 104 m, à trente mètres au-dessus du torrent. Le rocher n’affleure qu’en quatre endroits : quatre piliers, et cinq voûtes qui n’auront pas toutes la même largeur. Sur un pilier, deux voûtes s’appuient l’une contre l’autre : si l’une pousse plus fort que l’autre, le pilier bascule. Un cavalier et une charrette doivent passer.',
+    terrain: [
+      outline([-150, -6], [-60, -6], [-20, 0], [0, 0], [0, S - 1], [3, -15], [8, -19], [8, -80], [-150, -80]),
+      outline(
+        [8, -19],
+        [16, -21],
+        [24, -22],
+        [30, -25],
+        [40, -29],
+        [46, -30.5],
+        [50, -31.5],
+        [54, -31.5],
+        [58, -30.5],
+        [64, -29],
+        [74, -25],
+        [80, -22],
+        [88, -21],
+        [96, -19],
+        [96, -80],
+        [8, -80],
+      ),
+      outline([104, 0], [260, 0], [260, -80], [96, -80], [96, -19], [101, -15], [104, S - 1]),
+    ],
+    course: [
+      [-150, -6],
+      [-60, -6],
+      [-20, 0],
+      [0, 0],
+      [104, 0],
+      [260, 0],
+    ],
+    anchors,
+    vehicles: [rider(-6, 124), cart(-14, 116)],
+    bounds: { ...bounds, maxX: 220 },
+    view: viewBox(-22, 122, -33, 12),
+    water: { level: -30.6, waveAmp: 0.03, waveLength: 5, wavePeriod: 2.2 },
+    axis: 52,
+    materials: ['road', 'stone', 'ashlar'],
+    budget: 59500,
+    expertBudget: 53200,
+    hints: [
+      'Monte d’abord les quatre piliers en blocs, du rocher jusqu’à 10 m sous la route : c’est la hauteur des appuis qui t’attendent sur les deux versants. Lance ensuite une voûte entre chaque paire d’appuis voisins, des poteaux de pierre jusqu’à la route, et teste : avant même que le cavalier s’élance, tout est joué.',
+      'Une voûte pousse ses appuis d’autant plus fort qu’elle est large, et d’autant moins qu’elle est haute : deux fois plus large, quatre fois plus de poussée ; deux fois plus haute, deux fois moins. Tes voûtes de 24 m poussent bien plus fort que celles de 16 m, et les piliers penchent vers les petites. Dans la vue « Efforts », le chemin de la poussée doit descendre au milieu de chaque pilier.',
+      'Les trois voûtes de 24 m : sommet à 1 m sous la route, soit 9 m de haut. Les deux voûtes de 16 m : sommet à 5 m sous la route, soit 5 m de haut seulement ; leurs poteaux n’en sont que plus longs. Voûtes et piliers en blocs ; en pierre simple, un poteau tous les 2 m et une colonne au-dessus de chaque pilier.',
+    ],
+    solution: b.build(),
+    failTips: {
+      opened:
+        'Sur un pilier, les deux voûtes doivent pousser autant l’une que l’autre. Les grandes poussent plus fort que les petites : donne moins de hauteur aux petites, plus plates, elles pousseront davantage. Dans la vue « Efforts », le chemin de la poussée doit descendre au milieu de chaque pilier.',
+      bending: 'Chaque joint de la route demande un appui : un poteau de pierre tous les 2 m, posé sur la voûte, ou une colonne au-dessus du pilier.',
+    },
+    theme: 'quarry',
+    ...sky.clear(),
+  };
+}
+
+export const STONE_LEVELS: LevelDef[] = [lePontDePierre(), lesCinqVoutes()];
