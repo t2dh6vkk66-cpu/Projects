@@ -8,7 +8,7 @@ export const SPEED_LESSONS: Lesson[] = [
     summary: 'Descendre, c’est prendre de la vitesse ; monter, c’est la rendre.',
     body: [
       'Un wagonnet arrêté en haut d’une pente ne bouge pas, mais il possède quelque chose : de la hauteur. Lâche-le, et cette hauteur se change en vitesse. Plus il descend, plus il va vite ; et s’il remonte, sa vitesse se change à nouveau en hauteur. Les physiciens appellent cela l’énergie : elle passe d’une forme à l’autre, sans se créer ni disparaître.',
-      'La vitesse gagnée ne dépend que de la hauteur descendue, pas de la forme de la pente ni du poids du wagonnet : v = √(2 × g × h). Pour 5 m de chute, 10 m/s, soit 36 km/h. Pour 20 m, le double seulement : 20 m/s, 71 km/h. Il faut descendre quatre fois plus pour aller deux fois plus vite.',
+      'La vitesse gagnée ne dépend que de la hauteur descendue, pas de la forme de la pente ni du poids du wagonnet : v = √(2 × g × h). Ici g vaut près de 10 : tout ce qui tombe gagne 10 m/s à chaque seconde. Pour 5 m de chute, 10 m/s, soit 36 km/h. Pour 20 m, le double seulement : 20 m/s, 71 km/h. Il faut descendre quatre fois plus pour aller deux fois plus vite.',
       'En vrai, il en manque toujours un peu. Dans le jeu, un wagonnet de minerai lâché de 20 m arrive en bas à 93 % de cette vitesse. Ses roues, en tournant, gardent une part de l’énergie ; leurs roulements en usent à chaque mètre de voie, comme une pente de 1 % qu’il faudrait monter sans cesse ; l’air le freine ; et chaque cassure de la voie l’écrase sur ses ressorts, qui en avalent encore. Voilà pourquoi il ne remonte jamais aussi haut qu’il est parti, et pourquoi une voie bien arrondie le mène plus loin.',
     ],
     takeaway: 'La hauteur se change en vitesse, et la vitesse en hauteur : v = √(2 × g × h). Ce qui se perd en route, dans les frottements et les chocs, ne revient pas.',
@@ -20,7 +20,7 @@ export const SPEED_LESSONS: Lesson[] = [
     title: 'Le vol d’un saut',
     summary: 'La vitesse et la direction au bout du tremplin décident de tout.',
     body: [
-      'Dès qu’il quitte le tremplin, le wagonnet n’est plus tenu par rien : il vole. Vers l’avant, il garde la vitesse qu’il avait ; vers le bas, la pesanteur lui ajoute près de 10 m/s à chaque seconde. Sa route est une parabole, la même courbe que celle d’un boulet de catapulte.',
+      'Dès qu’il quitte le tremplin, le wagonnet n’est plus tenu par rien : il vole. Vers l’avant, il garde la vitesse qu’il avait ; vers le bas, son poids l’entraîne : près de 10 m/s de plus à chaque seconde. Sa route est une parabole, la même courbe que celle d’un ballon qu’on lance.',
       'Tout est donc décidé à l’instant du départ : sa vitesse, et sa direction. Lancé à 13 m/s par un tremplin qui monte de 1 m tous les 4 m, il retombe 14 m plus loin s’il se reçoit 2 m plus bas. Plus le tremplin est raide, plus il monte haut et reste longtemps en l’air ; plus il est long, plus il part de loin. Mais plus il tombe de haut, plus il arrive raide : en une seconde de vol, il a pris 10 m/s vers le bas.',
       'Un détail que les cascadeurs connaissent bien : un véhicule ne part jamais tout à fait dans la direction du tremplin. Pendant que ses roues arrière sont encore dessus, l’avant est déjà dans le vide et commence à tomber. Il part donc un peu plus à plat, le nez vers le bas. Dans le jeu, un wagonnet quitte un tremplin qui monte à 25 % sur une trajectoire qui ne monte qu’à 15 %.',
     ],
