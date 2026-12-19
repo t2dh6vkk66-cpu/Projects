@@ -1,4 +1,5 @@
 import { FLOAT_DROP, FLOAT_MASS, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, MATERIAL_LIST, bucklingGoverns, compressionCapacity } from './materials';
+import { Projectiles } from './projectiles';
 import { Terrain } from './terrain';
 import type { BreakMode, Design, DesignMember, FailReason, LevelSim, SimEvent, WaterDef, WindDef } from './types';
 import { nodeKey } from './types';
@@ -27,6 +28,8 @@ const HULL_RADIUS = 0.05;
 const KNOCK_SPEED = 2.5;
 /** Heave damping of a float (wave radiation), N·s/m when half submerged. */
 const FLOAT_DAMPING = 8000;
+/** A piece that gives way within this long of a boulder's blow gave way to it, s. */
+const BLOW_WINDOW = 0.25;
 
 export const F_DECK = 1;
 export const F_TENSION_ONLY = 2;
@@ -58,6 +61,8 @@ export interface BreakInfo {
   force: number;
   capacity: number;
   t: number;
+  /** It gave way under the blow of a boulder, or within an instant of it. */
+  blow: boolean;
 }
 
 function smooth(u: number): number {
@@ -169,6 +174,10 @@ export class World {
   peakUtil = 0;
   /** How many times one vehicle has pushed against another. */
   bumps = 0;
+  /** The boulders thrown at the bridge, where the level has any. */
+  readonly projectiles: Projectiles | null;
+  /** When a boulder last pressed hard on the bridge or on a vehicle, s. */
+  blowTime = -Infinity;
   private hasTrains = false;
 
   readonly wind = new Float64Array(2);
@@ -421,6 +430,8 @@ export class World {
         at = v.parkX * dir + v.spec.length / 2 + (coupled ? COUPLER_GAP : 3.5);
       });
     }
+
+    this.projectiles = level.attacks?.length ? new Projectiles(this, level.attacks) : null;
   }
 
   private setDamping(m: number): void {
@@ -494,6 +505,8 @@ export class World {
       fy[i] = ey[i] * ramp - gm[i] * g;
     }
 
+    const shots = this.projectiles;
+    if (shots) shots.reach(g);
     this.memberForces();
     if (this.nBends > 0) this.bendingForces();
     if (this.hasWind) this.windForces();
@@ -501,6 +514,7 @@ export class World {
     for (const v of this.vehicles) this.vehicleForces(v, g, ax);
     if (this.hasTrains) this.couplings();
     if (this.vehicles.length > 1) this.vehicleContacts();
+    if (shots) shots.forces(g, ax);
 
     // Integrate (semi-implicit Euler: velocities first, then positions).
     const settle = t < SETTLE_TIME ? SETTLE_DAMPING * (1 - smooth((t - 0.5 * SETTLE_TIME) / (0.5 * SETTLE_TIME))) : 0;
@@ -527,6 +541,7 @@ export class World {
       y[i] += nvy * dt;
     }
     for (const v of this.vehicles) this.integrateVehicle(v, dt);
+    if (shots) shots.integrate(dt);
 
     if ((this.steps & 3) === 0) this.collideNodes();
     if (this.breakQueue.length || this.bendQueue.length) this.processBreaks();
@@ -541,8 +556,12 @@ export class World {
     const alpha = this.forceAlpha;
     const canBreak = !this.unbreakable;
     const count = this.nMembers;
+    // A cable bent around a boulder is longer than the line between its joints: its force is worked out there.
+    const shots = this.projectiles;
+    const bent = shots ? shots.wrapped : null;
     for (let m = 0; m < count; m++) {
       if (mBroken[m]) continue;
+      if (bent !== null && bent[m] !== 0 && shots!.pull(m)) continue;
       const a = ma[m];
       const b = mb[m];
       const dx = x[b] - x[a];
@@ -582,6 +601,19 @@ export class World {
       if (util > mPeak[m]) mPeak[m] = util;
       if (util > 1 && canBreak && !(flags & F_DEBRIS)) this.breakQueue.push(m);
     }
+  }
+
+  /**
+   * Smooths the force of a member and judges it, as `memberForces` does for every member: its
+   * load is that force over its strength in that direction, and past 1 it breaks.
+   */
+  judge(m: number, elastic: number): void {
+    const fs = this.mForce[m] + (elastic - this.mForce[m]) * this.forceAlpha;
+    this.mForce[m] = fs;
+    const util = fs >= 0 ? fs * this.mInvCapT[m] : -fs * this.mInvCapC[m];
+    this.mUtil[m] = util;
+    if (util > this.mPeak[m]) this.mPeak[m] = util;
+    if (util > 1 && !this.unbreakable && !(this.mFlags[m] & F_DEBRIS)) this.breakQueue.push(m);
   }
 
   /**
@@ -1350,7 +1382,7 @@ export class World {
     const mat = MATERIAL_LIST[this.mMat[m]];
     const moment = this.bMoment[b];
     this.events.push({ type: 'break', t: this.time, member: m, mat: mat.id, mode: 'bending', x: this.x[j], y: this.y[j], force: moment });
-    this.breaks.push({ source: this.mSource[m], mode: 'bending', force: moment, capacity: mat.bendMax, t: this.time });
+    this.breaks.push({ source: this.mSource[m], mode: 'bending', force: moment, capacity: mat.bendMax, t: this.time, blow: this.time - this.blowTime < BLOW_WINDOW });
     this.releaseBends(m, j);
 
     const half = (this.mRho[m] * this.mL0[m]) / 2;
@@ -1391,7 +1423,8 @@ export class World {
     const midX = 0.5 * (this.x[a] + this.x[b]);
     const midY = 0.5 * (this.y[a] + this.y[b]);
     this.events.push({ type: 'break', t: this.time, member: m, mat: mat.id, mode, x: midX, y: midY, force });
-    this.breaks.push({ source: this.mSource[m], mode, force, capacity, t: this.time });
+    this.breaks.push({ source: this.mSource[m], mode, force, capacity, t: this.time, blow: this.time - this.blowTime < BLOW_WINDOW });
+    this.projectiles?.released(m);
 
     const quarter = (this.mRho[m] * len0) / 4;
     const flags = (this.mFlags[m] & (F_DECK | F_TENSION_ONLY)) | F_DEBRIS;
@@ -1500,15 +1533,7 @@ export class World {
       if (!reason && (v.y < v.failY || (v.y < v.downY && stalled > 1.2))) reason = soaked ? 'water' : 'fall';
       if (!reason && v.flippedTime > 1.5) reason = 'flipped';
       if (!reason && stalled > 5) reason = 'stuck';
-      if (reason) {
-        v.state = 'failed';
-        this.events.push({ type: 'fail', t, vehicle: v.index, reason });
-        if (this.status === 'running') {
-          this.status = 'failed';
-          this.failReason = reason;
-          this.endTime = t;
-        }
-      }
+      if (reason) this.failVehicle(v, reason);
     }
     if (this.status === 'running' && this.vehicles.length > 0 && arrived === this.vehicles.length) {
       this.status = 'success';
@@ -1519,6 +1544,18 @@ export class World {
       if (!(this.mFlags[m] & F_DEBRIS) && this.mPeak[m] > peak) peak = this.mPeak[m];
     }
     this.peakUtil = peak;
+  }
+
+  /** A vehicle is out of the crossing; the first to be so decides the test. */
+  failVehicle(v: Vehicle, reason: FailReason): void {
+    if (v.state === 'failed') return;
+    v.state = 'failed';
+    this.events.push({ type: 'fail', t: this.time, vehicle: v.index, reason });
+    if (this.status === 'running') {
+      this.status = 'failed';
+      this.failReason = reason;
+      this.endTime = this.time;
+    }
   }
 
   /** Upright and carried by its wheels: neither in the air, nor on its side, nor resting on its belly. */

@@ -60,6 +60,7 @@ export const FAIL_TITLES: Record<FailReason, string> = {
   flipped: 'Sur le toit !',
   stuck: 'Véhicule bloqué',
   timeout: 'Trop lent…',
+  struck: 'Touché !',
 };
 
 export const FAIL_TEXT: Record<FailReason, string> = {
@@ -68,6 +69,7 @@ export const FAIL_TEXT: Record<FailReason, string> = {
   flipped: 'Un véhicule s’est retourné.',
   stuck: 'Un véhicule n’arrive plus à avancer.',
   timeout: 'Les véhicules n’ont pas atteint l’autre rive à temps.',
+  struck: 'Un boulet a frappé le convoi de plein fouet.',
 };
 
 /** A sentence explaining how the first member failed. */

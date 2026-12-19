@@ -21,6 +21,11 @@ export interface VehicleSpec {
   frontalArea: number;
   /** Width of the hull used for buoyancy, m. */
   width: number;
+  /**
+   * What a boulder can hit, where the body box says it badly: closed outlines in the body frame
+   * (x, y pairs, counter-clockwise, for a vehicle facing +x). By default, the body box.
+   */
+  shape?: number[][];
 }
 
 export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
