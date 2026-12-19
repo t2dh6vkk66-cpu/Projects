@@ -100,6 +100,51 @@ function straightRuns(members: DesignMember[]): { mat: MaterialId; joints: Vec2[
   return runs;
 }
 
+/**
+ * Chains of pieces of one material that run from joint to joint without branching, straight or
+ * not: a cable that hangs or a rib that vaults is laid by one stroke from one end to where it
+ * levels off. For each chain, the joints such a stroke may go between: its ends, and the joints
+ * where it stops going down or up.
+ */
+function curvedChains(members: DesignMember[]): { mat: MaterialId; turns: Vec2[] }[] {
+  const out: { mat: MaterialId; turns: Vec2[] }[] = [];
+  for (const mat of new Set(members.map((m) => m.mat))) {
+    const of = members.filter((m) => m.mat === mat);
+    const next = new Map<string, Vec2[]>();
+    const link = (a: Vec2, b: Vec2): void => {
+      const list = next.get(key(a.x, a.y));
+      if (list) list.push(b);
+      else next.set(key(a.x, a.y), [b]);
+    };
+    for (const m of of) {
+      link({ x: m.x1, y: m.y1 }, { x: m.x2, y: m.y2 });
+      link({ x: m.x2, y: m.y2 }, { x: m.x1, y: m.y1 });
+    }
+    const seen = new Set<string>();
+    for (const [start, neighbours] of next) {
+      if (neighbours.length === 2) continue;
+      for (const first of neighbours) {
+        const [sx, sy] = start.split(',').map(Number);
+        const path: Vec2[] = [{ x: sx, y: sy }, first];
+        while ((next.get(key(path[path.length - 1].x, path[path.length - 1].y)) ?? []).length === 2) {
+          const tip = path[path.length - 1];
+          const before = path[path.length - 2];
+          const onward = next.get(key(tip.x, tip.y))!.find((n) => n.x !== before.x || n.y !== before.y);
+          if (!onward) break;
+          path.push(onward);
+        }
+        const name = [key(path[0].x, path[0].y), key(path[path.length - 1].x, path[path.length - 1].y)].sort().join('>') + '|' + path.length;
+        if (path.length < 3 || seen.has(name)) continue;
+        seen.add(name);
+        const turns = path.filter((n, i) => i === 0 || i === path.length - 1 || (n.y - path[i - 1].y) * (path[i + 1].y - n.y) <= 0);
+        // A straight run has no turn: a single stroke lays it already.
+        if (turns.length > 2 || Math.abs((path[1].x - path[0].x) * (path[path.length - 1].y - path[0].y) - (path[1].y - path[0].y) * (path[path.length - 1].x - path[0].x)) > 1e-6) out.push({ mat, turns });
+      }
+    }
+  }
+  return out;
+}
+
 /** Builds the reference bridge of a level gesture by gesture, and counts them. */
 export function countStrokes(level: LevelDef, tools: Tools): Count {
   const editor = new EditorModel(level);
@@ -110,6 +155,7 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
   for (const m of level.solution.members) goalNodes.add(key(m.x1, m.y1)).add(key(m.x2, m.y2));
   const axis = tools.mirror ? level.axis : undefined;
   const runs = straightRuns(level.solution.members);
+  const chains = curvedChains(level.solution.members);
   /** Pieces of the reference that are not decks, by the joints they join: `to.get(a)?.get(b)` is the material from a to b. */
   const to = new Map<string, Map<string, MaterialId>>();
   for (const m of level.solution.members) {
@@ -243,6 +289,10 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
           start = -1;
         }
       }
+    }
+    // A cable that hangs, a rib that vaults: from one end of it to where it levels off, or to its other end.
+    for (const chain of chains) {
+      for (const a of chain.turns) for (const b of chain.turns) if (a !== b) plain(chain.mat, a, b);
     }
     // Floats, one touch each; with the tool came the mirror for touches.
     for (const f of level.solution.floats) {
