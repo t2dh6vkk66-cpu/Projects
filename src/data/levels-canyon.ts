@@ -473,40 +473,81 @@ function lePontSuspendu(): LevelDef {
   };
 }
 
+/** The great arch: how far it is from one rim to the other, m. */
+const ARCH_SPAN = 56;
+
+/** How the bridge of the arch is built: the reference, or the reference with something changed. */
+export interface ArchPlan {
+  /** Height of the crown of the arch above the road, m. */
+  rise?: number;
+  /**
+   * How far each hanger leans: every joint of the arch is tied to the joints of the deck so many
+   * metres to its left and to its right. 0 for hangers that come straight down.
+   */
+  lean?: number;
+}
+
+/** Height of the arch above the road at abscissa x, for a crown `rise` m high: the parabola a girder vaults along. */
+export const archY = (x: number, rise: number): number => Math.round(rise * (1 - ((x - ARCH_SPAN / 2) / (ARCH_SPAN / 2)) ** 2) * 1000) / 1000;
+
+/** A girder that vaults from rim to rim over the road, and the deck hung from it. */
+export function archBridge(anchors: { x: number; y: number }[], plan: ArchPlan = {}): Blueprint {
+  const L = ARCH_SPAN;
+  const rise = plan.rise ?? 12;
+  const lean = plan.lean ?? 6;
+  const b = new Blueprint(anchors).road(0, 0, L, 0);
+  b.add('girder', 0, 0, L / 2, rise).add('girder', L, 0, L / 2, rise);
+  for (let x = 2; x < L; x += 2) {
+    if (lean === 0) {
+      b.cable([x, archY(x, rise)], [x, 0]);
+      continue;
+    }
+    for (const to of [x - lean, x + lean]) if (to > 0 && to < L) b.cable([x, archY(x, rise)], [to, 0]);
+  }
+  return b;
+}
+
 function lArche(): LevelDef {
-  const anchors = points([0, 0], [16, 0], [0, -4], [16, -4]);
-  const b = new Blueprint(anchors)
-    .road(0, 0, 16, 0)
-    .steel([0, -4], [2, -2], [4, -1])
-    .wood([4, -1], [6, 0])
-    .wood([2, -2], [2, 0])
-    .wood([4, -1], [4, 0])
-    .wood([0, 0], [2, -2])
-    .wood([2, 0], [4, -1])
-    .mirror(8);
-  b.wood([6, 0], [8, -1], [10, 0]).wood([8, -1], [8, 0]);
+  const L = ARCH_SPAN;
+  const anchors = points([0, 0], [L, 0]);
   return {
     id: 'l-arche',
+    rev: 2,
     world: 2,
     name: 'L’arche',
     concept: 'L’arc',
     brief:
-      'Seize mètres, et des ancrages solides au pied des falaises. C’est le terrain rêvé pour un arc : une courbe qui s’appuie sur ses deux pieds et renvoie tout le poids vers la roche, en compression.',
-    terrain: [ground([0, 0], [0, -5], [1.5, -15], [14.5, -15], [16, -5], [16, 0])],
-    anchors,
-    vehicles: [van(-6, 29), car(-15, 22)],
-    bounds,
-    view: viewBox(-8, 24, -6, 4),
-    axis: 8,
-    materials: ['road', 'wood', 'steel'],
-    budget: 10500,
-    expertBudget: 8300,
-    hints: [
-      'Trace une courbe de barres qui monte des ancrages bas jusqu’au tablier. Les barres du pied de l’arc sont les plus comprimées : fais-les en acier.',
-      'Un arc de barres articulées se déforme quand la charge se déplace. Relie-le au tablier par des montants et des diagonales, pour former des triangles.',
-      'De chaque ancrage bas, deux barres d’acier qui montent (2 m plus loin et 2 m plus haut, puis 2 m plus loin et 1 m plus haut), puis une barre de bois jusqu’au tablier. Des montants et des diagonales en bois entre l’arc et le tablier, et un V sous le milieu.',
+      'Cinquante-six mètres d’un bord à l’autre, et rien au fond où s’appuyer. Mais la roche des deux rives est solide : c’est le terrain rêvé pour un arc, qui renvoie tout le poids vers ses deux pieds, en compression. Le chantier a reçu une poutre d’acier de 66 mètres, en tronçons : lancée d’un pied vers le ciel, elle se cintre toute seule. Ni bois ni barres cette fois : l’arc, du câble pour y suspendre le tablier, et c’est tout. Un camion de 9,6 tonnes et une camionnette montent vers le plateau.',
+    terrain: [ground([-46, -6], [-22, 0], [0, 0], [0, -5], [0.6, -13], [0, -52], [L, -52], [L - 0.6, -13], [L, -5], [L, 0], [L + 8, 0], [L + 34, 8])],
+    course: [
+      [-120, -6],
+      [-46, -6],
+      [-22, 0],
+      [0, 0],
+      [L, 0],
+      [L + 8, 0],
+      [L + 34, 8],
+      [L + 140, 8],
     ],
-    solution: b.build(),
+    anchors,
+    vehicles: [truck(-50, L + 46), van(-61, L + 37)],
+    bounds: { minX: -90, maxX: L + 130, minY: -60, maxY: 50 },
+    view: viewBox(-24, L + 24, -10, 18),
+    axis: L / 2,
+    materials: ['road', 'cable', 'girder'],
+    limits: { girder: { metres: 66 } },
+    budget: 157000,
+    expertBudget: 124000,
+    hints: [
+      'Trace le tablier d’un bord à l’autre. Puis choisis la poutre, et tire d’un pied de l’arc, au bord du vide, jusqu’au-dessus du milieu du tablier, 12 m plus haut : elle se cintre et arrive à plat à son sommet. Avec le Miroir, l’autre moitié se trace en même temps. Suspends ensuite chaque joint du tablier à l’arc par un câble, et teste.',
+      'Sous des suspentes verticales, l’arc plie et casse quand le camion s’engage : un arc garde sa forme sous un poids bien réparti, pas sous un poids qui se promène. Incline les suspentes, et fais-les se croiser : avec le tablier, elles forment des triangles, qui répartissent le poids du camion tout le long de l’arc.',
+      'Un arc de 12 m de haut. De chacun de ses joints, deux suspentes : l’une vers le joint du tablier situé 6 m plus à gauche, l’autre vers celui situé 6 m plus à droite. Près des rives, là où l’un des deux tomberait hors du pont, une seule.',
+    ],
+    solution: archBridge(anchors).build(),
+    failTips: {
+      bending:
+        'Si c’est l’arc qui a plié : il garde sa forme sous un poids bien réparti, pas sous un camion qui avance. Incline ses suspentes et fais-les se croiser, pour qu’elles forment des triangles avec le tablier ; et s’il est très plat, donne-lui de la hauteur. Si c’est le tablier : chacun de ses joints doit être tenu par une suspente.',
+    },
     lesson: 'arc',
     ...sky.clear(),
     theme: 'canyon',

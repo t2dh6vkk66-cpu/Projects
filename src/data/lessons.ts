@@ -151,9 +151,10 @@ export const LESSONS: Lesson[] = [
     body: [
       'Un arc transforme le poids qu’il porte en compression le long de sa courbe. Chaque morceau s’appuie sur le suivant, jusqu’aux appuis.',
       'En échange, l’arc pousse sur ses appuis vers l’extérieur : c’est la poussée. Il lui faut des culées solides, de la roche par exemple. Plus l’arc est plat, plus il pousse fort.',
-      'Comme le câble, un arc de barres articulées a une forme idéale pour une charge donnée. Quand un véhicule se déplace, il faut le trianguler avec le tablier pour qu’il garde sa forme.',
+      'Comme le câble, un arc a une forme idéale pour une charge donnée : la parabole, pour un poids réparti également. Mais là où un câble tendu retrouve toujours sa forme, un arc comprimé la perd : fait de barres articulées, il s’effondre avant qu’un véhicule n’y roule. Il lui faut une poutre, dont les tronçons restent dans le prolongement l’un de l’autre.',
+      'Et quand un véhicule avance, le poids n’est plus réparti : l’arc plie, le plus fort vers le quart de sa portée. Des suspentes inclinées, qui se croisent, forment des triangles avec le tablier : elles répartissent la charge le long de l’arc, qui plie alors deux fois moins.',
     ],
-    takeaway: 'L’arc est un câble à l’envers : la traction devient compression, et il pousse sur ses appuis.',
+    takeaway: 'L’arc est un câble à l’envers : la traction devient compression, et il pousse sur ses appuis. Mais comprimé, il ne garde pas sa forme tout seul : il doit être raide.',
     didYouKnow: 'Le pont du Gard, bâti par les Romains il y a deux mille ans, tient sans mortier : ses pierres ne travaillent qu’en compression.',
   },
   {

@@ -8,7 +8,7 @@ import { WEATHER_NAMES, weatherEffects, weatherFigure, weatherMatters, weatherSu
 import { drawVehicleIcon } from '../game/draw-vehicles';
 import { Game, VEHICLE_NAMES, type Outcome, type Pick } from '../game/game';
 import { LOAD_GRADIENT, THEMES, loadColor, type LoadView } from '../game/themes';
-import { FLOAT_COST, MATERIALS, compressionCapacity, type MaterialId } from '../sim/materials';
+import { FLOAT_COST, MATERIALS, compressionCapacity, reachesAnywhere, type MaterialId } from '../sim/materials';
 import type { VehicleId } from '../sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../sim/vehicles';
 import { countAttempt, firstTime, levelProgress, loadDesign, markLessonSeen, recordResult, revealHint, saveDesign, settings, updateSettings } from '../state/progress';
@@ -795,7 +795,7 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
     );
   }
   const mat = MATERIALS[pick as MaterialId];
-  const lengths = pick === 'road' ? [2] : mat.tensionOnly ? [] : pick === 'wood' ? [2, 3, 4] : [3, 4, 5];
+  const lengths = pick === 'road' ? [2] : mat.tensionOnly ? [] : pick === 'wood' ? [2, 3, 4] : pick === 'girder' ? [4] : [3, 4, 5];
   return (
     <Sheet class="small" onClose={onClose}>
       {(close) => (
@@ -814,8 +814,8 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
               <dd>{mat.density} kg par mètre</dd>
             </div>
             <div>
-              <dt>{mat.tensionOnly ? 'Longueur' : 'Longueur maximale'}</dt>
-              <dd>{mat.tensionOnly ? 'aussi loin qu’on le tire' : length(mat.maxLength)}</dd>
+              <dt>{reachesAnywhere(mat) ? 'Longueur' : 'Longueur maximale'}</dt>
+              <dd>{mat.vaults ? 'aussi loin qu’on la tire' : mat.tensionOnly ? 'aussi loin qu’on le tire' : length(mat.maxLength)}</dd>
             </div>
             <div>
               <dt>Résistance en traction</dt>

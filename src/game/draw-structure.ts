@@ -5,7 +5,7 @@ import type { Camera } from './camera';
 import { LOAD_CRITICAL, MATERIAL_STYLE, loadColor, stressColor, type LoadView } from './themes';
 
 /** The order the materials are drawn in, back to front: cables behind the bars, the deck over everything. */
-const DRAW_ORDER: MaterialId[] = ['cable', 'maincable', 'wood', 'steel', 'road'];
+const DRAW_ORDER: MaterialId[] = ['cable', 'maincable', 'wood', 'steel', 'girder', 'road'];
 const NODE_FILL = '#f5f7fb';
 const NODE_EDGE = '#232834';
 const ANCHOR = '#ff6b4a';
@@ -243,8 +243,8 @@ export function drawDesign(
     ctx.setLineDash([Math.max(4, s * 0.22), Math.max(4, s * 0.18)]);
     ctx.lineCap = 'round';
     for (const m of members) {
-      ctx.strokeStyle = MATERIALS[m.mat].tensionOnly ? 'rgba(20, 30, 50, 0.75)' : m.mat === 'road' ? 'rgba(255, 255, 255, 0.95)' : m.mat === 'steel' ? 'rgba(190, 215, 245, 0.95)' : 'rgba(255, 214, 160, 0.95)';
-      ctx.lineWidth = Math.max(2, s * (m.mat === 'road' || m.mat === 'maincable' ? 0.16 : 0.1));
+      ctx.strokeStyle = MATERIALS[m.mat].tensionOnly ? 'rgba(20, 30, 50, 0.75)' : m.mat === 'road' ? 'rgba(255, 255, 255, 0.95)' : m.mat === 'steel' ? 'rgba(190, 215, 245, 0.95)' : m.mat === 'girder' ? 'rgba(150, 226, 236, 0.95)' : 'rgba(255, 214, 160, 0.95)';
+      ctx.lineWidth = Math.max(2, s * (m.mat === 'road' || m.mat === 'maincable' || m.mat === 'girder' ? 0.16 : 0.1));
       line(ctx, cam.sx(m.x1), cam.sy(m.y1), cam.sx(m.x2), cam.sy(m.y2));
     }
     ctx.setLineDash([]);

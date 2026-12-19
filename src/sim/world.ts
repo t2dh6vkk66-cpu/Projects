@@ -336,17 +336,20 @@ export class World {
     for (let m = 0; m < this.nMembers; m++) this.setDamping(m);
     this.rebuildDeckList();
 
-    // Deck continuity: pair up deck members that carry on through a joint.
+    // Continuity: pair up the members that resist bending (the deck, a steel girder) and carry
+    // on through a joint in the same material.
     const pairs: number[] = [];
-    const deckAt: number[][] = Array.from({ length: this.nNodes }, () => []);
-    for (const m of this.deckList) {
-      deckAt[this.ma[m]].push(m);
-      deckAt[this.mb[m]].push(m);
+    const stiffAt: number[][] = Array.from({ length: this.nNodes }, () => []);
+    for (let m = 0; m < this.nMembers; m++) {
+      if (MATERIAL_LIST[this.mMat[m]].bendEI <= 0) continue;
+      stiffAt[this.ma[m]].push(m);
+      stiffAt[this.mb[m]].push(m);
     }
     for (let j = 0; j < this.nNodes; j++) {
-      const list = deckAt[j];
+      const list = stiffAt[j];
       for (let p = 0; p < list.length; p++) {
         for (let q = p + 1; q < list.length; q++) {
+          if (this.mMat[list[p]] !== this.mMat[list[q]]) continue;
           const i = this.ma[list[p]] === j ? this.mb[list[p]] : this.ma[list[p]];
           const k = this.ma[list[q]] === j ? this.mb[list[q]] : this.ma[list[q]];
           const ax = this.x[i] - this.x[j];

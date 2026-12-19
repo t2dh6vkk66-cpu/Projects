@@ -349,6 +349,8 @@ export const MATERIAL_STYLE = {
   cable: { fill: '#2b303b', edge: '#14171d', accent: '#59606e', width: 0.07 },
   // Four cables in one: twice the diameter.
   maincable: { fill: '#2b303b', edge: '#14171d', accent: '#59606e', width: 0.14 },
+  // A painted girder, twice as thick as a bar.
+  girder: { fill: '#2f7a86', edge: '#15424a', accent: '#8fd0d8', width: 0.34 },
 } as const;
 
 /** What the colours of the bridge say during a test: how loaded each piece is, how it is loaded, or nothing. */

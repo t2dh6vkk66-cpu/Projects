@@ -38,6 +38,7 @@ export const MATERIAL_NAMES: Record<MaterialId, string> = {
   steel: 'Acier',
   cable: 'Câble',
   maincable: 'Porteur',
+  girder: 'Poutre',
 };
 
 /** "une barre de bois", "un câble"… for sentences about a member. */
@@ -47,6 +48,7 @@ export const MATERIAL_NOUN: Record<MaterialId, string> = {
   steel: 'une barre d’acier',
   cable: 'un câble',
   maincable: 'un câble porteur',
+  girder: 'une poutre d’acier',
 };
 
 export const MATERIAL_BLURB: Record<MaterialId, string> = {
@@ -56,6 +58,8 @@ export const MATERIAL_BLURB: Record<MaterialId, string> = {
   cable: 'Très résistant pour son poids, et il peut être long. Mais il ne sait que tirer : poussé, il se détend.',
   maincable:
     'Le câble porteur : quatre câbles réunis en un seul. Quatre fois plus résistant qu’un câble, quatre fois plus lourd, quatre fois plus cher. Il ne se tend pas, il pend : tire-le d’un point haut vers un point plus bas, il y arrive à plat. Une grande travée en a besoin : sur cent mètres, un câble seul casse sous le poids du pont, avant même le premier véhicule.',
+  girder:
+    'La poutre d’acier : épaisse, elle résiste à la flexion. Des barres mises bout à bout se plient à chaque joint ; ses tronçons, eux, restent dans le prolongement l’un de l’autre. Couchée, c’est une poutre ; dressée, une colonne. Et lancée d’un point bas vers un point plus haut, elle se cintre et arrive à plat à son sommet : c’est un arc, un câble porteur à l’envers. Deux fois plus résistante qu’une barre d’acier, deux fois plus lourde, trois fois plus chère.',
 };
 
 export const FAIL_TITLES: Record<FailReason, string> = {
@@ -143,6 +147,11 @@ export function breakTip(mode: BreakMode, broken: MaterialId, level: { materials
     if (mode === 'tension') return `${own} Soulage-la : plus un treillis est court entre ses appuis, moins il tire sur sa membrure basse. Cherche où lui offrir un appui de plus.`;
     return `${own} Ton renfort lui en demande trop à cet endroit : appuie-toi ailleurs, ou ajoute une barre qui prenne une part de son effort.`;
   }
+  // A girder is the only piece besides the deck that breaks by bending, and it has its own remedies.
+  if (broken === 'girder' && mode === 'bending') {
+    return 'Une poutre plie là où la charge lui fait changer de forme. Ne la laisse pas porter seule : relie-la au tablier par des pièces qui forment des triangles avec lui, ou rapproche ses appuis.';
+  }
+  if (broken === 'girder') return 'Cette poutre est trop poussée ou trop tirée dans son axe. Si c’est un arc, il est trop plat : plus un arc est plat, plus il pousse fort. Donne-lui de la hauteur.';
   const helps: string[] = [];
   if (bars) helps.push('une barre');
   if (has('cable')) helps.push('un câble');

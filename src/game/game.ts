@@ -3,7 +3,7 @@ import { sfx } from '../audio/sfx';
 import { haptic, sceneDrawn } from '../native';
 import { finishBackX, finishX, openingView, type LevelDef } from '../data/level-types';
 import { memberCost } from '../sim/design';
-import { MATERIALS, MATERIAL_LIST, compressionCapacity, type MaterialId } from '../sim/materials';
+import { MATERIALS, MATERIAL_LIST, compressionCapacity, reachesAnywhere, type MaterialId } from '../sim/materials';
 import type { BreakMode, Design, DesignMember, FailReason, SimEvent, Vec2 } from '../sim/types';
 import { vehicleMass, type Vehicle } from '../sim/vehicles';
 import { F_DEBRIS, F_DECK, PHYSICS_HZ, World, waterSurface, windAt } from '../sim/world';
@@ -1420,8 +1420,8 @@ export class Game {
       }
     }
     ctx.fill();
-    // A cable goes as far as one pulls it: it has no circle of reach.
-    if (g?.kind === 'draw' && !MATERIALS[this.pick.value as MaterialId].tensionOnly) {
+    // A cable goes as far as one pulls it, and so does a girder: they have no circle of reach.
+    if (g?.kind === 'draw' && !reachesAnywhere(MATERIALS[this.pick.value as MaterialId])) {
       // Points the current material can reach from the starting joint.
       const max = MATERIALS[this.pick.value as MaterialId].maxLength;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';

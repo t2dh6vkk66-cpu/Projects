@@ -593,6 +593,12 @@ svg {
   margin: 0.355rem 0;
 }
 
+/* A painted girder: as thick as the deck. */
+.swatch-girder {
+  background: #2f7a86;
+  box-shadow: inset 0 0.16rem 0 rgba(255, 255, 255, 0.4), 0 0 0 0.09rem #15424a;
+}
+
 .swatch-float {
   width: 1.12rem;
   height: 1.12rem;

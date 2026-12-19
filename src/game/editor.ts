@@ -211,8 +211,10 @@ export class EditorModel {
     const base: Plan = { parts: [], ok: false, cost: 0, length: 0, x2, y2 };
     if (x1 === x2 && y1 === y2) return base;
     // A cable that hangs, taken by its free lower end and pulled lower still, hangs anew as a whole
-    // from the joint that holds it: drawn in one stroke or in several, it is the same curve.
-    const hung = MATERIALS[mat].hangs && y2 < y1 ? this.hangingTo(mat, x1, y1) : null;
+    // from the joint that holds it: drawn in one stroke or in several, it is the same curve. And a
+    // girder that vaults, taken by its free upper end and pushed higher still, vaults anew as a
+    // whole from the joint it stands on.
+    const hung = MATERIALS[mat].hangs && y2 < y1 ? this.curveTo(mat, x1, y1, 1) : MATERIALS[mat].vaults && y2 > y1 ? this.curveTo(mat, x1, y1, -1) : null;
     const parts = hung ? splitLine(mat, hung.x, hung.y, x2, y2, (x, y) => this.hasNode(x, y)) : splitLine(mat, x1, y1, x2, y2, (x, y) => this.hasNode(x, y));
     if (!parts) return { ...base, issue: 'length' };
     const drops = hung ? hung.pieces.filter((d) => !parts.some((p) => p.mat === d.mat && sameSlot(p, d))) : [];
@@ -240,12 +242,17 @@ export class EditorModel {
   }
 
   /**
-   * The cable of a hanging material that comes down to a free end at (x, y): its pieces, from that
-   * end up to the joint that holds it (an anchor, another structure, the place where it stops
-   * climbing). Null when no such cable ends freely there.
+   * The curve of a hanging or a vaulting material that ends freely at (x, y): its pieces, from that
+   * end to the joint that holds it (an anchor, another structure, the place where it stops climbing
+   * or coming down). `towards` is 1 for a cable that comes down to its free end (its pieces are
+   * followed upwards), -1 for a girder that climbs to it (followed downwards). Null when no such
+   * curve ends freely there, or when it is a straight line that would not curve if drawn anew
+   * (a column, a beam).
    */
-  private hangingTo(mat: MaterialId, x: number, y: number): { x: number; y: number; pieces: DesignMember[] } | null {
+  private curveTo(mat: MaterialId, x: number, y: number, towards: 1 | -1): { x: number; y: number; pieces: DesignMember[] } | null {
     if (this.isAnchor(x, y) || this.nodeUse.get(key(x, y)) !== 1) return null;
+    const endX = x;
+    const endY = y;
     const pieces: DesignMember[] = [];
     let from: DesignMember | null = null;
     for (;;) {
@@ -253,13 +260,14 @@ export class EditorModel {
       const onward = this.members.filter((m) => m !== from && m.mat === mat && ((m.x1 === x && m.y1 === y) || (m.x2 === x && m.y2 === y)));
       if (onward.length !== 1) break;
       const piece = onward[0];
-      const up = piece.x1 === x && piece.y1 === y ? { x: piece.x2, y: piece.y2 } : { x: piece.x1, y: piece.y1 };
-      if (up.y <= y) break;
+      const next = piece.x1 === x && piece.y1 === y ? { x: piece.x2, y: piece.y2 } : { x: piece.x1, y: piece.y1 };
+      if ((next.y - y) * towards <= 0) break;
       pieces.push(piece);
       from = piece;
-      ({ x, y } = up);
+      ({ x, y } = next);
     }
-    return pieces.length ? { x, y, pieces } : null;
+    if (!pieces.length || Math.abs(x - endX) < Math.abs(y - endY)) return null;
+    return { x, y, pieces };
   }
 
   /**

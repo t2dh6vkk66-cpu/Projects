@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../src/data/levels';
-import { corniche, CORNICHE_RINGS, mastBridge, mineGirder } from '../src/data/levels-canyon';
+import { archBridge, archY, corniche, CORNICHE_RINGS, mastBridge, mineGirder } from '../src/data/levels-canyon';
 import type { LevelDef } from '../src/data/level-types';
 import { allowances } from '../src/data/limits';
 import { EditorModel } from '../src/game/editor';
@@ -667,6 +667,380 @@ describe('the mast', () => {
     const lean = build({ bars: 4, every: 10 });
     expect(designCost(lean)).toBeLessThanOrEqual(site.expertBudget);
     expect(designCost(site.solution)).toBeGreaterThan(site.expertBudget);
+  });
+});
+
+describe('the girder', () => {
+  const girder = MATERIALS.girder;
+  const steel = MATERIALS.steel;
+  /** A gap with flat banks and nothing in it. */
+  const gap = (L: number, extra: Partial<LevelDef> = {}) => ({
+    terrain: [
+      [
+        { x: -60, y: 0 },
+        { x: 0, y: 0 },
+        { x: 0, y: -40 },
+        { x: -60, y: -40 },
+      ],
+      [
+        { x: L, y: 0 },
+        { x: L + 60, y: 0 },
+        { x: L + 60, y: -40 },
+        { x: L, y: -40 },
+      ],
+    ],
+    anchors: [
+      { x: 0, y: 0 },
+      { x: L, y: 0 },
+    ],
+    vehicles: [],
+    bounds: { minX: -70, maxX: L + 70, minY: -50, maxY: 40 },
+    ...extra,
+  });
+  /** The largest bending moment in the pieces of a material, N·m. */
+  const bending = (world: World, design: Design, mat: DesignMember['mat']) => {
+    let most = 0;
+    for (let b = 0; b < world.nBends; b++) if (design.members[world.mSource[world.bm1[b]]].mat === mat) most = Math.max(most, Math.abs(world.bMoment[b]));
+    return most;
+  };
+
+  it('is a steel beam: twice the strength and the weight of a bar, three times its price, and it resists bending', () => {
+    expect(girder.tensionMax).toBe(2 * steel.tensionMax);
+    expect(girder.crushMax).toBe(2 * steel.crushMax);
+    expect(girder.density).toBe(2 * steel.density);
+    expect(girder.cost).toBe(3 * steel.cost);
+    expect(girder.EA).toBe(2 * steel.EA);
+    expect(girder.bendMax).toBe(300e3);
+    expect(girder.bendEI).toBe(5e7);
+    // A bar, a cable: none at all. The deck: thirty times less.
+    expect(steel.bendMax).toBe(0);
+    expect(MATERIALS.wood.bendMax).toBe(0);
+    expect(MATERIALS.road.bendMax * 30).toBe(girder.bendMax);
+    // Its pieces are four metres at most, and none of them buckles before it is crushed.
+    expect(girder.maxLength).toBeCloseTo(4, 1);
+    expect(girder.tensionOnly).toBe(false);
+  });
+
+  it('is offered by no level but those of the canyon that name it', () => {
+    const offered = LEVELS.filter((l) => l.materials.includes('girder')).map((l) => l.id);
+    for (const id of offered) expect(level(id).world).toBe(2);
+    expect(offered).toContain('l-arche');
+  });
+
+  it('carries as a beam does: under a load spread along twelve metres, the moment w·L²/8 in its middle and the sag 5·w·L⁴/384·E·I', () => {
+    const L = 12;
+    const site = gap(L, { deckLoad: 840 });
+    const b = new Blueprint(site.anchors).road(0, 0, L, 0);
+    b.add('girder', 0, 0, L, 0);
+    const design = b.build();
+    // Laid along the deck, it is cut at every joint of the deck: six pieces, one beam.
+    expect(design.members.filter((m) => m.mat === 'girder').length).toBe(6);
+    const world = new World(site, design);
+    world.advance(10);
+    expect(world.breaks.length).toBe(0);
+    const w = (840 + MATERIALS.road.density + girder.density) * 9.81;
+    const moment = bending(world, design, 'girder');
+    expect(moment / ((w * L * L) / 8)).toBeGreaterThan(0.95);
+    expect(moment / ((w * L * L) / 8)).toBeLessThan(1.05);
+    const sag = -world.y[world.nodeAt(L / 2, 0)];
+    const theory = (5 * w * L ** 4) / (384 * girder.bendEI);
+    expect(theory).toBeGreaterThan(0.05);
+    expect(sag / theory).toBeGreaterThan(0.9);
+    expect(sag / theory).toBeLessThan(1.12);
+    // Four metres longer, and the same load breaks it by bending: w·L²/8 is then more than it can take.
+    expect((w * 16 * 16) / 8).toBeGreaterThan(girder.bendMax);
+    const longer = gap(16, { deckLoad: 840 });
+    const long = new Blueprint(longer.anchors).road(0, 0, 16, 0).add('girder', 0, 0, 16, 0).build();
+    const broken = new World(longer, long);
+    broken.advance(10);
+    expect(broken.breaks[0].mode).toBe('bending');
+    expect(long.members[broken.breaks[0].source].mat).toBe('girder');
+    expect(broken.breaks[0].capacity).toBe(girder.bendMax);
+  });
+
+  it('keeps its line where bars laid end to end fold: a van crosses twelve metres on a girder, not on steel bars', () => {
+    const site = gap(12, { vehicles: [{ type: 'van', x: -6, goalX: 20 }] });
+    const bars = new Blueprint(site.anchors).road(0, 0, 12, 0);
+    for (let x = 0; x < 12; x += 2) bars.steel([x, 0], [x + 2, 0]);
+    // Bars are hinged at their joints: only the deck holds them in line, and it gives way under the van.
+    const chain = runDesign(site, bars.build(), 30);
+    expect(chain.status).toBe('failed');
+    expect(chain.breaks[0].mode).toBe('bending');
+    const beam = runDesign(site, new Blueprint(site.anchors).road(0, 0, 12, 0).add('girder', 0, 0, 12, 0).build(), 30);
+    expect(beam.status).toBe('success');
+    expect(beam.breaks.length).toBe(0);
+    expect(beam.peakUtil).toBeLessThan(0.6);
+  });
+
+  it('vaults from a joint to a higher one: a parabola cut every two metres, level where it arrives', () => {
+    const parts = splitLine('girder', 0, 0, 28, 12)!;
+    expect(parts.length).toBe(14);
+    expect(parts.map((p) => p.x2)).toEqual([2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28]);
+    for (const p of parts) {
+      expect(p.mat).toBe('girder');
+      // Every joint on the curve 12·(1 − ((x − 28) / 28)²), to the millimetre: a hanging cable upside down.
+      expect(p.y2).toBeCloseTo(12 * (1 - ((p.x2 - 28) / 28) ** 2), 3);
+      expect(p.y2).toBe(archY(p.x2, 12));
+      expect(memberLength(p)).toBeLessThan(girder.maxLength);
+    }
+    // Steepest at its foot, level at its crown; the slope changes by the same amount at every joint.
+    const slopes = parts.map((p) => (p.y2 - p.y1) / (p.x2 - p.x1));
+    expect(slopes[0]).toBeGreaterThan(0.8);
+    expect(slopes[13]).toBeLessThan(0.04);
+    for (let i = 1; i < slopes.length; i++) expect(slopes[i] - slopes[i - 1]).toBeCloseTo((-2 * 12 * 2) / 28 ** 2, 3);
+    // Drawn from the crown down to the foot, it is the same curve.
+    const back = splitLine('girder', 28, 12, 0, 0)!;
+    expect(back.map((p) => [p.x2, p.y2, p.x1, p.y1]).reverse()).toEqual(parts.map((p) => [p.x1, p.y1, p.x2, p.y2]));
+    // The mirror image of the cable that hangs between the same joints.
+    const cable = splitLine('maincable', 0, 12, 28, 0)!;
+    for (const c of cable) expect(c.y2).toBeCloseTo(12 - archY(c.x2, 12), 3);
+  });
+
+  it('is a straight line when it is level or steep: a beam, a column, a strut', () => {
+    expect(splitLine('girder', 0, 0, 12, 0)!.map((p) => [p.x1, p.x2])).toEqual([
+      [0, 4],
+      [4, 8],
+      [8, 12],
+    ]);
+    const column = splitLine('girder', 6, -3, 6, 9)!;
+    expect(column.map((p) => [p.y1, p.y2])).toEqual([
+      [-3, 1],
+      [1, 5],
+      [5, 9],
+    ]);
+    // Steeper than one in one, in a direction where the grid has no step short enough: equal pieces.
+    const strut = splitLine('girder', 0, 0, 3, 8)!;
+    expect(strut.length).toBe(3);
+    for (const p of strut) expect(memberLength(p)).toBeCloseTo(Math.hypot(3, 8) / 3, 2);
+    // A steel bar in the same place cannot be built.
+    expect(splitLine('steel', 0, 0, 3, 8)).toBeNull();
+  });
+
+  it('drawn in one stroke or in several, is the same arch: pushed higher by its free end, it vaults anew from its foot', () => {
+    const site = level('l-arche');
+    const once = new EditorModel(site);
+    once.commit([once.plan('girder', 0, 0, 28, 12)]);
+    expect(once.members.length).toBe(14);
+    const twice = new EditorModel(site);
+    twice.commit([twice.plan('girder', 0, 0, 12, 6)]);
+    expect(twice.members.length).toBe(6);
+    const second = twice.plan('girder', 12, 6, 28, 12);
+    expect(second.ok).toBe(true);
+    expect(second.drops?.length).toBe(6);
+    expect(second.parts.length).toBe(14);
+    expect(second.cost).toBe(once.cost - twice.cost);
+    twice.commit([second]);
+    expect(twice.members).toEqual(once.members);
+    twice.undo();
+    expect(twice.members.length).toBe(6);
+    // From the crown down to the other foot: the other half, level at the same joint.
+    const down = once.plan('girder', 28, 12, 56, 0);
+    expect(down.ok).toBe(true);
+    expect(down.drops).toBeUndefined();
+    once.commit([down]);
+    expect(once.members.length).toBe(28);
+    // A column is not an arch: raised by its top, it simply grows.
+    const column = new EditorModel(site);
+    column.commit([column.plan('girder', 0, 0, 0, 4)]);
+    const taller = column.plan('girder', 0, 4, 0, 8);
+    expect(taller.ok).toBe(true);
+    expect(taller.drops).toBeUndefined();
+  });
+});
+
+describe('the great arch', () => {
+  const site = level('l-arche');
+  const L = 56;
+  const empty: LevelDef = { ...site, vehicles: [] };
+  const pieces = (d: Design) => d.members.map((m) => `${m.mat} ${m.x1},${m.y1} ${m.x2},${m.y2}`).sort();
+  const build = (plan: Parameters<typeof archBridge>[1] = {}) => archBridge(site.anchors, plan).build();
+  const ribOf = (d: Design) => d.members.filter((m) => m.mat === 'girder');
+  /** The crossing with nothing allowed to break: the largest bending moment the arch had to take, and where. */
+  const bendingOfArch = (d: Design, lv: LevelDef = site) => {
+    const world = new World(lv, d, { unbreakable: true });
+    let most = 0;
+    let at = 0;
+    while (world.status === 'running' && world.time < 60) {
+      world.advance(0.02);
+      for (let b = 0; b < world.nBends; b++) {
+        if (d.members[world.mSource[world.bm1[b]]].mat !== 'girder') continue;
+        const moment = Math.abs(world.bMoment[b]);
+        if (moment > most) {
+          most = moment;
+          at = world.x[world.bj[b]];
+        }
+      }
+    }
+    return { most, at };
+  };
+
+  it('is fifty-six metres from rim to rim, between a climb of six metres and another of eight, with no bar on site', () => {
+    expect(site.anchors.map((a) => [a.x, a.y])).toEqual([
+      [0, 0],
+      [L, 0],
+    ]);
+    expect(site.materials).toEqual(['road', 'cable', 'girder']);
+    expect(site.course!.map(([, y]) => y)).toEqual([-6, -6, 0, 0, 0, 0, 8, 8]);
+    const world = new World(site, site.solution);
+    expect(world.vehicles.map((v) => v.spec.id)).toEqual(['truck', 'van']);
+    const lorry = world.vehicles[0];
+    const start = lorry.y;
+    let onBridge = NaN;
+    while (world.status === 'running' && world.time < 80) {
+      world.advance(0.1);
+      if (Number.isNaN(onBridge) && lorry.x > L / 2) onBridge = lorry.y;
+    }
+    expect(world.status).toBe('success');
+    expect(world.breaks.length).toBe(0);
+    expect(onBridge - start).toBeGreaterThan(5.6);
+    expect(onBridge - start).toBeLessThan(6.4);
+    expect(lorry.y - onBridge).toBeGreaterThan(7.6);
+    expect(lorry.y - onBridge).toBeLessThan(8.4);
+  });
+
+  it('is built as its third hint says: an arch twelve metres high, two hangers from each of its joints, six metres to the left and to the right', () => {
+    const b = new Blueprint(site.anchors).road(0, 0, L, 0);
+    b.add('girder', 0, 0, 28, 12).add('girder', L, 0, 28, 12);
+    for (let x = 2; x < L; x += 2) {
+      if (x - 6 > 0) b.cable([x, archY(x, 12)], [x - 6, 0]);
+      if (x + 6 < L) b.cable([x, archY(x, 12)], [x + 6, 0]);
+    }
+    expect(pieces(b.build())).toEqual(pieces(site.solution));
+    expect(pieces(build())).toEqual(pieces(site.solution));
+    // Forty-eight hangers, each in one piece; every joint of the deck hangs from one at least.
+    const hangers = site.solution.members.filter((m) => m.mat === 'cable');
+    expect(hangers.length).toBe(48);
+    for (const h of hangers) expect(memberLength(h)).toBeLessThan(MATERIALS.cable.maxLength);
+    for (let x = 2; x < L; x += 2) expect(hangers.some((h) => h.x2 === x && h.y2 === 0)).toBe(true);
+    const run = runDesign(site, site.solution, 80);
+    expect(run.status).toBe('success');
+    expect(run.peakUtil).toBeGreaterThan(0.55);
+    expect(run.peakUtil).toBeLessThan(0.75);
+    expect(designCost(site.solution)).toBeLessThanOrEqual(site.budget);
+  });
+
+  it('carries by compression alone, and pushes on the rock of its banks: twice as hard when it is half as high', () => {
+    const atRest = (rise: number) => {
+      const d = build({ rise });
+      const world = new World(empty, d);
+      world.advance(8);
+      let crown = 0;
+      let foot = 0;
+      let footSlope = 0;
+      let pulled = 0;
+      for (let m = 0; m < world.nMembers; m++) {
+        const q = d.members[world.mSource[m]];
+        if (q.mat !== 'girder') continue;
+        pulled = Math.max(pulled, world.mForce[m]);
+        if (Math.max(q.x1, q.x2) === L / 2) crown = -world.mForce[m];
+        if (Math.min(q.x1, q.x2) === 0) {
+          foot = -world.mForce[m];
+          footSlope = Math.abs(q.y2 - q.y1) / Math.abs(q.x2 - q.x1);
+        }
+      }
+      return { crown, foot, push: foot / Math.hypot(1, footSlope), pulled };
+    };
+    const high = atRest(12);
+    const low = atRest(6);
+    // Not one piece of the arch is pulled.
+    expect(high.pulled).toBe(0);
+    expect(low.pulled).toBe(0);
+    expect(high.crown).toBeGreaterThan(50e3);
+    // What the foot pushes sideways on the bank is what the crown carries: the thrust runs the whole length of the arch.
+    expect(high.push / high.crown).toBeGreaterThan(0.9);
+    expect(high.push / high.crown).toBeLessThan(1.1);
+    // Half the height: nearly twice the thrust.
+    expect(low.crown / high.crown).toBeGreaterThan(1.7);
+    expect(low.crown / high.crown).toBeLessThan(2.1);
+  });
+
+  it('bends and breaks under the lorry when its hangers come straight down, near a quarter of its span', () => {
+    const straight = build({ lean: 0 });
+    expect(straight.members.filter((m) => m.mat === 'cable').length).toBe(27);
+    const run = runDesign(site, straight, 80);
+    expect(run.status).toBe('failed');
+    const first = straight.members[run.breaks[0].source];
+    expect(first.mat).toBe('girder');
+    expect(run.breaks[0].mode).toBe('bending');
+    expect(run.breaks[0].capacity).toBe(MATERIALS.girder.bendMax);
+    // The lorry is on the first third of the bridge; the arch gives way between 6 and 16 m from the bank.
+    expect(run.world.vehicles[0].x).toBeGreaterThan(4);
+    expect(run.world.vehicles[0].x).toBeLessThan(20);
+    expect(Math.min(first.x1, first.x2)).toBeGreaterThanOrEqual(6);
+    expect(Math.max(first.x1, first.x2)).toBeLessThanOrEqual(16);
+    // A van alone crosses it: the arch bends in proportion to what rolls under it.
+    const van = runDesign({ ...site, vehicles: [{ ...site.vehicles[0], type: 'van' }] }, straight, 80);
+    expect(van.status).toBe('success');
+    expect(van.breaks.length).toBe(0);
+  });
+
+  it('bends less than half as much when its hangers lean and cross: the triangles spread the load along the arch', () => {
+    const straight = bendingOfArch(build({ lean: 0 }));
+    const crossed = bendingOfArch(site.solution);
+    expect(straight.most).toBeGreaterThan(MATERIALS.girder.bendMax * 1.2);
+    expect(crossed.most).toBeLessThan(MATERIALS.girder.bendMax * 0.75);
+    expect(straight.most / crossed.most).toBeGreaterThan(2);
+    // Under hangers that come straight down, the worst place is near a quarter of the span.
+    expect(Math.min(straight.at, L - straight.at)).toBeGreaterThan(8);
+    expect(Math.min(straight.at, L - straight.at)).toBeLessThan(20);
+    // Hangers that lean a little are not enough; from four metres on, the lorry passes.
+    expect(runDesign(site, build({ lean: 2 }), 80).status).toBe('failed');
+    for (const lean of [4, 6, 8]) {
+      const run = runDesign(site, build({ lean }), 80);
+      expect(run.status, `leaning ${lean} m`).toBe('success');
+      expect(run.breaks.length, `leaning ${lean} m`).toBe(0);
+    }
+  });
+
+  it('forgives the height of the arch from eight to sixteen metres, and fails when it is nearly flat', () => {
+    for (const rise of [8, 10, 14, 16]) {
+      const run = runDesign(site, build({ rise }), 80);
+      expect(run.status, `${rise} m high`).toBe('success');
+      expect(run.breaks.length, `${rise} m high`).toBe(0);
+      expect(run.peakUtil, `${rise} m high`).toBeLessThan(0.85);
+    }
+    expect(runDesign(site, build({ rise: 4 }), 80).status).toBe('failed');
+    // The third star: an arch eight metres high. Lower hangers are shorter, and the arch itself is shorter.
+    const low = build({ rise: 8 });
+    expect(designCost(low)).toBeLessThanOrEqual(site.expertBudget);
+    expect(designCost(site.solution)).toBeGreaterThan(site.expertBudget);
+  });
+
+  it('is given one arch and no more: sixty-six metres of girder', () => {
+    expect(site.limits).toEqual({ girder: { metres: 66 } });
+    expect(lengthOf(site.solution, 'girder')).toBeGreaterThan(62);
+    expect(lengthOf(site.solution, 'girder')).toBeLessThan(62.5);
+    const editor = new EditorModel(site);
+    const half = editor.plan('girder', 0, 0, 28, 12);
+    const other = editor.plan('girder', L, 0, 28, 12, half.parts);
+    expect(other.ok).toBe(true);
+    editor.commit([half, other]);
+    expect(ribOf({ members: editor.members, floats: [] }).length).toBe(28);
+    expect(allowances(site.limits, editor)[0]).toMatchObject({ pick: 'girder', metres: true, max: 66 });
+    // What is left would not make a beam along the deck, nor a second arch under the first.
+    const beam = editor.plan('girder', 0, 0, L, 0);
+    expect(beam).toMatchObject({ ok: false, issue: 'limit' });
+    expect(beam.refusal?.short).toBe('Pas assez de poutre');
+    // Cable is not rationed.
+    expect(editor.plan('cable', 28, 12, 22, 0).ok).toBe(true);
+  });
+
+  it('could not be a chain of bars: hinged at every joint, an arch gives way before anything rolls on it', () => {
+    // The level has no bars to offer; this is what its girder is for. The same curve in steel bars, the same hangers straight down.
+    const b = new Blueprint(site.anchors).road(0, 0, L, 0);
+    for (let x = 0; x < L; x += 2) b.steel([x, archY(x, 12)], [x + 2, archY(x + 2, 12)]);
+    for (let x = 2; x < L; x += 2) b.cable([x, archY(x, 12)], [x, 0]);
+    const chain = b.build();
+    const world = new World(empty, chain);
+    world.advance(6);
+    expect(world.breaks.length).toBeGreaterThan(0);
+    expect(world.breaks[0].t).toBeLessThan(4);
+    // The girder along the same curve does not move by more than a hand.
+    const arch = new World(empty, build({ lean: 0 }));
+    const crown = arch.nodeAt(L / 2, 12);
+    arch.advance(6);
+    expect(arch.breaks.length).toBe(0);
+    expect(12 - arch.y[crown]).toBeLessThan(0.1);
   });
 });
 
