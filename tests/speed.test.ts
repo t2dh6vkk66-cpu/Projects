@@ -465,3 +465,152 @@ describe('the landing', () => {
     expect(f.status).toBe('failed');
   });
 });
+
+describe('the long descent', () => {
+  const site = level('la-grande-descente');
+  const EDGE = 20;
+  /** Runs a bridge and follows both tubs: their speed at the edge of the table, their flight, where and how they come down. */
+  function descend(on: LevelDef, design: Design) {
+    const world = new World(on, design);
+    const seen = world.vehicles.map(() => ({ edge: 0, airborne: 0, to: NaN, landedAt: NaN, nose: 0, landing: 0, pit: 0, curves: 0, top: 0, knocks: 0 }));
+    while (world.status === 'running' && world.time < 60) {
+      world.step();
+      for (const e of world.events) if (e.type === 'impact') seen[e.vehicle].knocks++;
+      world.events.length = 0;
+      world.vehicles.forEach((v, i) => {
+        if (v.state !== 'driving') return;
+        const s = seen[i];
+        const carried = load(world, i);
+        const speed = Math.hypot(v.vx, v.vy);
+        if (!s.edge && v.x >= EDGE) s.edge = speed;
+        if (v.x > EDGE && Number.isNaN(s.to)) {
+          if (carried < 0.03) s.airborne += world.dt;
+          else if (s.airborne > 0.3) {
+            s.to = v.x;
+            s.landedAt = world.time;
+            s.nose = v.angle;
+          }
+        }
+        if (!Number.isNaN(s.landedAt) && world.time < s.landedAt + 0.6) s.landing = Math.max(s.landing, carried);
+        // The two curves of rock at the bottom, and the level bridge over the pit between them.
+        if ((v.x > 50 && v.x < 72) || (v.x > 88 && v.x < 108)) s.curves = Math.max(s.curves, carried);
+        if (v.x > 74 && v.x < 84) s.pit = Math.max(s.pit, carried);
+        if (v.x > 140 && !s.top) s.top = speed;
+      });
+    }
+    return { world, seen, status: world.status, reason: world.failReason };
+  }
+  const alone = (i: number): LevelDef => ({ ...site, vehicles: [{ ...site.vehicles[i], delay: 0 }] });
+  const swap = (from: 'wood' | 'steel', to: 'wood' | 'steel', where: (m: DesignMember) => boolean): Design => ({
+    members: site.solution.members.map((m) => (m.mat === from && where(m) ? { ...m, mat: to } : m)),
+    floats: [],
+  });
+
+  it('is 154 m of track for two tubs: an incline, a table of rock that ends on 24 m of void, a bank 11 m lower, a pit at the bottom, and 17.5 m to climb', () => {
+    const course = site.course!;
+    const at = (x: number) => courseHeight(course, x);
+    expect(site.vehicles.map((v) => v.type)).toEqual(['tub', 'orecar']);
+    expect(at(-6.5)).toBeGreaterThan(31.5);
+    expect(at(-3)).toBeGreaterThan(30.5);
+    // The rock comes to the level at the edge: the last metre of the table neither climbs nor comes down.
+    expect(at(EDGE)).toBe(22);
+    expect(Math.abs(at(EDGE) - at(EDGE - 1))).toBeLessThan(0.03);
+    expect(at(44)).toBe(11);
+    expect(at(73)).toBe(3);
+    expect(at(85)).toBe(3);
+    expect(at(151)).toBe(20.5);
+    expect(site.flights).toEqual([[20, 25.5]]);
+    // The loaded tub weighs more than four times the empty one.
+    const [empty, loaded] = new World(site, site.solution).vehicles.map((v) => vehicleMass(v.spec));
+    expect(empty).toBe(330);
+    expect(loaded / empty).toBeGreaterThan(4.2);
+  });
+
+  it('sends both off the edge at nearly the same speed, the empty one a little slower: it comes down 3.5 m short of the loaded one', () => {
+    const { seen, status, world } = descend(site, site.solution);
+    const [empty, loaded] = seen;
+    expect(status).toBe('success');
+    expect(world.breaks.length).toBe(0);
+    // 43 and 47 km/h: four times the weight, a tenth more speed.
+    expect(empty.edge * 3.6).toBeGreaterThan(41.5);
+    expect(empty.edge * 3.6).toBeLessThan(44);
+    expect(loaded.edge * 3.6).toBeGreaterThan(46);
+    expect(loaded.edge * 3.6).toBeLessThan(48.5);
+    // The empty one lands between the pinnacle and the first needle, the loaded one between the two needles.
+    expect(empty.to).toBeGreaterThan(29.5);
+    expect(empty.to).toBeLessThan(32);
+    expect(loaded.to).toBeGreaterThan(33.5);
+    expect(loaded.to).toBeLessThan(36);
+    expect(loaded.to - empty.to).toBeGreaterThan(2.8);
+    expect(loaded.to - empty.to).toBeLessThan(4.2);
+    // Both leave the curve level and stay so: they meet a deck that goes down at 1 in 2 (26.6°) on all their wheels.
+    for (const tub of seen) {
+      expect(tub.airborne).toBeGreaterThan(0.7);
+      expect(tub.airborne).toBeLessThan(1.1);
+      expect(Math.abs((tub.nose * 180) / Math.PI + 26.6)).toBeLessThan(4);
+      expect(tub.knocks).toBe(0);
+      expect(tub.landing).toBeGreaterThan(2.6);
+      expect(tub.landing).toBeLessThan(4.6);
+    }
+    // And both have speed left at the top: 6 to 8 m/s.
+    expect(empty.top).toBeGreaterThan(6);
+    expect(loaded.top).toBeGreaterThan(5.5);
+  });
+
+  it('weighs twice its weight in the curves of the bottom, and hardly more than its weight on the level bridge between them, at 73 km/h', () => {
+    const { seen, world } = descend(site, site.solution);
+    for (const tub of seen) {
+      expect(tub.curves).toBeGreaterThan(1.8);
+      expect(tub.curves).toBeLessThan(2.25);
+      expect(tub.pit).toBeLessThan(1.35);
+    }
+    // So wood is enough over the pit, as the reference has it.
+    const pit = site.solution.members.filter((m) => m.x1 >= 73 && m.mat !== 'road');
+    expect(pit.length).toBe(5);
+    expect(pit.every((m) => m.mat === 'wood')).toBe(true);
+    void world;
+  });
+
+  it('carries the empty tub on a bare deck across the incline, and breaks under the loaded one', () => {
+    const bare: Design = { members: site.solution.members.filter((m) => m.mat === 'road' || m.x1 > 20), floats: [] };
+    // The empty tub alone goes all the way.
+    expect(descend(alone(0), bare).status).toBe('success');
+    const { world, status } = descend(site, bare);
+    expect(status).toBe('failed');
+    const first = world.breaks[0];
+    const piece = bare.members[first.source];
+    expect(piece.mat).toBe('road');
+    expect(piece.x2).toBeLessThanOrEqual(9);
+    // The empty tub was past the bridge by then, and the loaded one on it.
+    expect(world.vehicles[0].x).toBeGreaterThan(9);
+    expect(world.vehicles[0].state).not.toBe('failed');
+    expect(world.vehicles[1].state).toBe('failed');
+  });
+
+  it('holds the landing of the empty tub on a wooden strut that buckles under the landing of the loaded one', () => {
+    // The one piece of steel of the reference: from the second needle up to the joint the loaded tub comes down on.
+    const steel = site.solution.members.filter((m) => m.mat === 'steel');
+    expect(steel).toEqual([{ x1: 38, y1: 12, x2: 36, y2: 15, mat: 'steel' }]);
+    const wooden = swap('steel', 'wood', () => true);
+    expect(descend(alone(0), wooden).status).toBe('success');
+    const { world, seen, status } = descend(site, wooden);
+    expect(status).toBe('failed');
+    const first = world.breaks[0];
+    expect(wooden.members[first.source]).toEqual({ x1: 38, y1: 12, x2: 36, y2: 15, mat: 'wood' });
+    expect(first.mode).toBe('buckling');
+    expect(first.t - seen[1].landedAt).toBeGreaterThan(-0.05);
+    expect(first.t - seen[1].landedAt).toBeLessThan(0.3);
+  });
+
+  it('has to start at the pinnacle: a landing that begins at the first needle is too late for the empty tub', () => {
+    const late: Design = { members: site.solution.members.filter((m) => !(Math.min(m.x1, m.x2) >= 26 && Math.max(m.x1, m.x2) <= 32 && m.x1 !== m.x2)), floats: [] };
+    expect(late.members.some((m) => m.mat === 'road' && m.x1 === 32 && m.y1 === 17)).toBe(true);
+    expect(late.members.some((m) => m.mat === 'road' && m.x2 === 32)).toBe(false);
+    const { world, status } = descend(alone(0), late);
+    expect(status).toBe('failed');
+    expect(world.vehicles[0].x).toBeLessThan(44);
+    // The loaded one, alone, would have reached it.
+    const loaded = descend(alone(1), late);
+    expect(loaded.seen[0].to).toBeGreaterThan(33);
+  });
+});

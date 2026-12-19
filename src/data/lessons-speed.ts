@@ -44,8 +44,14 @@ export const SPEED_LESSONS: Lesson[] = [
   {
     id: 'chute',
     title: 'Le vide et le plein',
-    summary: 'Le poids ne change pas la chute. Il change tout le reste.',
-    body: ['…'],
-    takeaway: '…',
+    summary: 'Le poids ne change presque rien à la vitesse. Pour le pont, il change tout.',
+    body: [
+      'Lâche ensemble un marteau et une plume : le marteau touche le sol le premier. Mais c’est l’air qui retient la plume, pas sa légèreté. Sans air, ils tombent exactement ensemble. C’est vrai de toute chute et de toute descente : un objet quatre fois plus lourd est tiré vers le bas quatre fois plus fort, mais il est aussi quatre fois plus dur à mettre en mouvement. Les deux s’annulent, et le poids disparaît du résultat.',
+      'Tes deux wagonnets le montrent. Le plein pèse 1,4 t, le vide 330 kg : plus de quatre fois moins. Lâchés du même carreau, ils arrivent au bord du vide à 47 et à 43 km/h. Le poids n’y est presque pour rien, et la petite différence vient d’ailleurs : de ce qu’il faut dépenser pour faire tourner les roues et pour pousser l’air. Ces dépenses-là sont les mêmes pour les deux, mais le wagonnet vide a quatre fois moins de poids pour les payer. Il part donc un peu moins vite, et se pose 3,5 m plus tôt.',
+      'Pour le pont, en revanche, le poids est tout. À la même vitesse, le wagonnet plein appuie quatre fois plus fort sur chaque pièce, et frappe quatre fois plus fort en se posant. Un tablier qui porte le vide comme un ruban casse sous le plein. Voilà pourquoi un ouvrage se calcule toujours pour le plus lourd de ceux qui l’empruntent, et pour l’endroit où il pèse le plus : un creux, une réception. Sur un pont plat et droit, même à 73 km/h, il ne pèse guère plus que son poids.',
+    ],
+    takeaway: 'La vitesse d’une descente ne dépend presque pas du poids. Les efforts dans le pont, eux, lui sont proportionnels : c’est le plus lourd qui décide.',
+    didYouKnow:
+      'En 1971, sur la Lune, l’astronaute David Scott a lâché en même temps un marteau et une plume de faucon devant la caméra. Sans air pour retenir la plume, ils ont touché le sol ensemble.',
   },
 ];

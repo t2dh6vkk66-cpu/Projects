@@ -171,6 +171,9 @@ export class Game {
   private handsOn = false;
   /** How much more of the screen is kept ahead of a convoy that runs fast, as a share of its width: eased, frame by frame. */
   private lookAhead = 0;
+  /** The scale at which the test under way is watched (0: not yet known), and the share of it that speed takes off. */
+  private watchScale = 0;
+  private drawBack = 0;
   /** Shows a moving fingertip that demonstrates the building gesture. */
   guide = false;
   /** Size of the text drawn on the canvas, relative to 16 px type. */
@@ -342,6 +345,8 @@ export class Game {
     this.chase = null;
     this.handsOn = false;
     this.lookAhead = 0;
+    this.watchScale = 0;
+    this.drawBack = 0;
     let lead = 0;
     this.world.vehicles.forEach((v, i) => {
       if (v.startTime < this.world!.vehicles[lead].startTime) lead = i;
@@ -939,7 +944,10 @@ export class Game {
     let lowest = Infinity;
     for (const v of world.vehicles) {
       if (v.state === 'arrived') continue;
-      // Someone has yet to set off, or drives the other way: the view stays on the bridge.
+      // One that has yet to set off does not hold the view back: the view goes with those that are
+      // under way, and takes it in when it starts (see below).
+      if (v.state === 'waiting' && v.dir === 1) continue;
+      // One that drives the other way, or has come to grief: the view stays where it is.
       if (v.state !== 'driving' || v.dir !== 1) return;
       if (!last || v.x < last.x) last = v;
       if (!lead || v.x > lead.x) lead = v;
@@ -957,18 +965,31 @@ export class Game {
     // What runs fast is shown with more road ahead of it: at 30 km/h the nose is let go as far as three
     // quarters of the way across the screen, at 70 no further than two fifths. A tub that comes down
     // a slope, or a car in the air, is then seen together with what it is about to meet.
-    const ahead = Math.max(0, Math.min(0.36, (Math.hypot(lead.vx, lead.vy) - 8) * 0.03));
+    const speed = Math.hypot(lead.vx, lead.vy);
+    const ahead = Math.max(0, Math.min(0.36, (speed - 8) * 0.03));
     this.lookAhead += (ahead - this.lookAhead) * 0.04;
     const farLine = this.insets.left + 0.78 * free;
     const rightLine = farLine - this.lookAhead * free;
     const tail = last.x - last.spec.length / 2;
     const nose = lead.x + lead.spec.length / 2;
-    // A convoy too stretched to fit between them: the view draws back, never further than the whole site.
+    // The scale. The test is watched as closely as the view was when it began to go with the convoy,
+    // less what speed takes off: from 45 km/h the view draws back as well, by up to a quarter at
+    // 75 km/h (on a phone held on its side, a tub at that speed would otherwise cross what lies ahead
+    // of it in a second). A convoy too stretched to fit between the two lines draws it back further,
+    // never further than the whole site; and the view closes in again once the convoy is short again
+    // (its leader has arrived, or it has slowed down).
     const whole = this.zoomFloor / 0.9;
+    if (!this.watchScale) this.watchScale = cam.scale;
+    this.drawBack += (Math.max(0, Math.min(0.25, (speed - 12.5) * 0.03)) - this.drawBack) * 0.04;
+    if (this.drawBack < 0.001) this.drawBack = 0;
     const fit = (farLine - leftLine) / Math.max(1, nose - tail);
-    if (fit < cam.scale && cam.scale > whole && cam.sx(nose) > rightLine - 1) {
+    const want = Math.max(whole, Math.min(this.watchScale * (1 - this.drawBack), fit));
+    const more = want - cam.scale;
+    if (more < 0 ? cam.scale > whole && cam.sx(nose) > rightLine - 1 : more > 0 && this.chase !== null) {
       begin();
-      cam.scale += (Math.max(fit, whole) - cam.scale) * 0.06;
+      // Eased, and there when it is within a five-hundredth: a scale that crept for ever would have
+      // every picture kept at the scale of the view painted again at each frame.
+      cam.scale = Math.abs(more) < 0.002 * cam.scale ? want : cam.scale + more * 0.06;
     }
     // Far enough for the nose; never so far that the tail is lost.
     const forNose = nose - (rightLine - cam.width / 2) / cam.scale;
@@ -983,6 +1004,14 @@ export class Game {
     if (cx > cam.cx + 1e-6) {
       begin();
       cam.cx = cx;
+    } else if (this.chase && forTail < cam.cx - 1e-6) {
+      // One that has just set off behind the others: the view goes back for it, in a glide, and no
+      // further than it can without losing the leader off the right of the screen (the scale draws
+      // back meanwhile), nor beyond the left-hand end of the site.
+      const hold = nose - (this.insets.left + 0.94 * free - cam.width / 2) / cam.scale;
+      const start = this.level.view.minX - 4 + (cam.width / 2 - this.insets.left) / cam.scale;
+      const to = Math.max(forTail, hold, start);
+      if (to < cam.cx) cam.cx += (to - cam.cx) * 0.1;
     }
     // On a road that climbs and comes down, the view goes up and down with the convoy. While it
     // follows it along the road, it keeps it in the middle of the free height; while the whole

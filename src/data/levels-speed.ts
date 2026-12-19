@@ -283,88 +283,79 @@ function laReception(): LevelDef {
 }
 
 function laGrandeDescente(): LevelDef {
-  // The last run of the day, with both tubs: the empty one, then the loaded one. A yard that slopes, the
-  // incline and a gap of 16 m in it, a hollow, a ramp to build, a landing to build, a second hollow and a
-  // climb, with a last gap, to the bins.
+  // The last run of the day, with both tubs: the empty one, then the loaded one. A yard that slopes a little,
+  // the incline and a gap in it, then the rock curls up to the level and stops: a take-off from the end of
+  // the curve, so that a tub leaves it turning nose up as fast as the edge will tip it nose down, and stays
+  // level in the air. Below, two pinnacles and a needle on the line of the landing, down to the bank 11 m
+  // under the edge. Then the bottom of the mine, level, with a pit to cross at full speed, and the climb.
   const corners: Corner[] = [
     [-60, 32],
     [-16, 32, 4],
-    [-4, 30.5, 6],
-    [3, 27],
-    [19, 19],
-    [28, 14.5, 18],
-    [38, 17],
-    // The ramp, then the landing, as the reference bridge has them: the landing starts a hand under the
-    // flight of the empty tub, and runs on to where the loaded one comes down, eight metres further.
-    [44, 18.5],
-    [55, 17],
-    [71, 9],
-    [79, 5, 16],
-    [97, 5, 16],
-    [107, 10],
-    [117, 15],
-    [123, 18, 8],
-    [220, 18],
+    [-4, 31.5, 6],
+    [-1, 30],
+    [9, 25],
+    [15, 22, 10],
+    [20, 22],
+    // The landing, as the reference bridge has it: from the top of the pinnacle, 2 m under the edge, down to
+    // the bank at 1 in 2.
+    [25.5, 20],
+    [26, 20],
+    [44, 11],
+    [60, 3, 24],
+    [73, 3],
+    [85, 3],
+    [98, 3, 24],
+    [133, 20.5, 14],
+    [240, 20.5],
   ];
   const line = roadLine(corners);
-  const anchors = points(
-    [3, 27],
-    [19, 19],
-    [3, 24],
-    [19, 17],
-    [9, 22],
-    [13, 20],
-    [38, 17],
-    [38, 14],
-    [55, 17],
-    [55, 14],
-    [61, 12],
-    [67, 9],
-    [71, 9],
-    [107, 10],
-    [117, 15],
-    [107, 8],
-    [117, 12],
-    [111, 10],
-  );
+  const anchors = points([-1, 30], [9, 25], [-1, 27], [9, 23], [5, 25], [26, 20], [26, 17], [32, 15], [38, 12], [44, 11], [44, 9], [73, 3], [85, 3], [73, 0], [85, 0], [79, 0]);
   const b = new Blueprint(anchors);
-  // The gap in the incline: a post and two struts on each needle, a strut from each wall.
-  b.road(3, 27, 19, 19);
-  b.wood([9, 22], [9, 24]).wood([9, 22], [7, 25]).wood([9, 22], [11, 23]).wood([13, 20], [13, 22]).wood([13, 20], [15, 21]).wood([3, 24], [5, 26]).steel([19, 17], [17, 20]);
-  // The ramp: the truss of Le tremplin.
-  b.road(38, 17, 44, 18.5).wood([38, 14], [40, 15], [42, 16], [44, 18.5]).wood([40, 15], [40, 17.5]).wood([42, 16], [42, 18]).wood([38, 17], [40, 15]).wood([40, 17.5], [42, 16]);
-  // The landing: wood where the empty tub comes down, steel where the loaded one does.
-  b.road(55, 17, 71, 9);
-  b.wood([55, 14], [57, 16]).wood([61, 12], [61, 14]).wood([61, 12], [59, 15]).wood([61, 12], [63, 13]);
-  b.steel([67, 9], [67, 11]).steel([67, 9], [65, 12]).steel([67, 9], [69, 10]);
-  // The last gap, on the climb.
-  b.road(107, 10, 117, 15).wood([111, 10], [111, 12]).wood([111, 10], [109, 11]).steel([111, 10], [113, 13]).wood([117, 12], [115, 14]);
+  // The gap in the incline: a post and two struts on the needle, a strut from each wall.
+  b.road(-1, 30, 9, 25).wood([5, 25], [5, 27]).wood([5, 25], [3, 28]).wood([5, 25], [7, 26]).wood([-1, 27], [1, 29]).wood([9, 23], [7, 26]);
+  // The landing: from the first pinnacle to the bank. Wood where the empty tub comes down, steel where the loaded one does.
+  b.road(26, 20, 44, 11);
+  b.wood([26, 17], [28, 19]).wood([32, 15], [32, 17]).wood([32, 15], [30, 18]).wood([32, 15], [34, 16]);
+  b.wood([38, 12], [38, 14]).steel([38, 12], [36, 15]).wood([38, 12], [40, 13]).wood([44, 9], [42, 12]);
+  // The pit at the bottom.
+  b.road(73, 3, 85, 3).wood([79, 0], [79, 3]).wood([79, 0], [77, 3]).wood([79, 0], [81, 3]).wood([73, 0], [75, 3]).wood([85, 0], [83, 3]);
   return {
     id: 'la-grande-descente',
     world: 9,
     name: 'La grande descente',
     concept: 'Le vide et le plein',
-    brief: '…',
+    brief:
+      'La dernière descente de la journée, avec les deux wagonnets : le vide part devant, le plein le suit. Lâchés du même carreau, ils dévalent la même pente et s’envolent du même bord de roche, à plat, au-dessus de 24 m de vide. Le plein pèse quatre fois plus lourd que le vide ; il ne va pas quatre fois plus vite. Trois ouvrages à construire : un pont dans le plan incliné, une réception sous le saut, un pont sur la fosse, tout au fond. Chacun doit servir aux deux.',
     terrain: [
       ground(
         ...groundUnder(line, [
-          { from: 3, to: 19, bed: [[3, 23], [4, 14], ...needle(9, 22, 14), ...needle(13, 20, 13), [18, 12], [19, 15]] },
-          { from: 38, to: 71, bed: [[38, 13], [39, 1], ...needle(55, 17, 0), ...needle(61, 12, 0), ...needle(67, 9, 0), [70, 0], [71, 5]] },
-          { from: 107, to: 117, bed: [[107, 6], [108, -1], ...needle(111, 10, -1), [116, -1], [117, 10]] },
+          { from: -1, to: 9, bed: [[-1, 26], [0, 18], ...needle(5, 25, 18), [8, 17], [9, 21]] },
+          { from: 20, to: 44, bed: [[20, 16], [21, 4], ...tooth(26, 20, 13, 3), ...needle(32, 15, 3), ...needle(38, 12, 3), [43, 3], [44, 7]] },
+          { from: 73, to: 85, bed: [[73, -1], [74, -7], ...needle(79, 0, -7), [84, -7], [85, -1]] },
         ]),
       ),
     ],
     course: line,
-    flights: [[44, 54.5]],
+    flights: [[20, 25.5]],
     anchors,
-    vehicles: [tub(-3, 141), orecar(-7.5, 131, 5)],
-    bounds: { minX: -80, maxX: 220, minY: -50, maxY: 60 },
-    view: viewBox(-20, 153, -2, 38),
+    vehicles: [tub(-3, 151), orecar(-6.5, 142)],
+    bounds: { minX: -80, maxX: 240, minY: -50, maxY: 60 },
+    view: viewBox(-20, 163, -8, 38),
     materials: ['road', 'wood', 'steel'],
-    budget: 60000,
-    expertBudget: 50000,
-    hints: ['', '', ''],
+    budget: 16500,
+    expertBudget: 13400,
+    hints: [
+      'Essaie d’abord un tablier nu dans le plan incliné, et regarde : le wagonnet vide le traverse comme sur un ruban, le plein le casse. Même pente, même vitesse ou presque, mais quatre fois plus de poids sur le pont. C’est le plus lourd qui décide de la solidité d’un ouvrage.',
+      'Ils ne retombent pas au même endroit. Le vide quitte le bord à 43 km/h, le plein à 47 : il faut faire tourner les roues et pousser l’air, et cela coûte plus cher à celui qui a le moins de poids pour le tirer. Le vide se pose donc 3,5 m plus tôt. Ta réception doit partir du sommet de la grande aiguille pour le cueillir ; et c’est plus bas, là où se pose le plein, qu’elle reçoit le grand choc : près de quatre fois 1,4 t.',
+      'Dans le plan incliné : un tablier d’un bord à l’autre, un poteau et deux béquilles de bois depuis l’aiguille, une béquille de bois depuis chaque paroi. La réception : un trait de tablier du sommet de la grande aiguille jusqu’à la rive, à 1 m tous les 2 m. Une béquille de bois depuis l’ancrage sous ce sommet ; sur chacune des deux petites aiguilles, un poteau et deux béquilles de bois, sauf une : la béquille qui monte de la seconde aiguille vers le haut de la pente, en acier, car c’est là que se pose le plein ; une béquille de bois depuis la rive. Au fond : un tablier, un poteau et deux béquilles de bois depuis l’aiguille, une béquille de bois depuis chaque bord. Le bois y suffit : sur un pont plat et droit, même à 73 km/h, un wagonnet ne pèse guère plus que son poids.',
+    ],
     solution: b.build(),
+    failTips: {
+      spent:
+        'Regarde où il s’est arrêté. Au pied de ta réception ? Il est retombé avant elle : le wagonnet vide vole moins loin que le plein, fais partir le tablier du sommet de la grande aiguille. Dans la montée ? Il a laissé trop d’élan en route : une réception qui descend avec lui, des tabliers bien soutenus.',
+      bending: 'Le wagonnet plein pèse quatre fois le vide : un pont qui porte le premier qui passe peut céder sous le second. Donne un appui à chaque joint du tablier, et regarde où le plein se pose : c’est là que tombe le plus grand choc.',
+      buckling: 'Une béquille a flambé. Si c’est à la réception, regarde où se pose le wagonnet plein : il y pèse près de quatre fois son poids, et une longue béquille de bois n’y suffit pas. Là, passe à l’acier.',
+    },
     lesson: 'chute',
     ...sky.clear(),
     theme: 'minedusk',
@@ -372,5 +363,4 @@ function laGrandeDescente(): LevelDef {
 }
 
 /** The levels of this world, in the order the player meets them. */
-export const MINE_LEVELS: LevelDef[] = [lePlanIncline(), leTremplin(), laReception()];
-void laGrandeDescente;
+export const MINE_LEVELS: LevelDef[] = [lePlanIncline(), leTremplin(), laReception(), laGrandeDescente()];
