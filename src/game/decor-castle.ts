@@ -37,6 +37,8 @@ interface Engine {
   releases: number[];
   radii: number[];
   shapes: number[][];
+  /** It stands on a crag of the backdrop: no mound to raise under it. */
+  onRock: boolean;
 }
 
 interface CastlePlan {
@@ -83,6 +85,60 @@ const SLING_LENGTH = Math.hypot(SLING.x - TIP.x, SLING.y - TIP.y);
 const SLING_OPEN = Math.atan2(SLING.y - TIP.y, SLING.x - TIP.x) - 2 * Math.PI;
 
 const plans = new Map<string, CastlePlan>();
+
+/**
+ * Stonework does not move, and a wall is many strokes, two gradients and a clip: drawn again at
+ * every frame, the towers of a long site cost more than the bridge. Each piece is therefore
+ * painted once into a picture of its own, at the scale of the view, and that picture is laid
+ * down at each frame. While the view is zooming the pieces are painted directly, as before: a
+ * picture would be out of date at once.
+ */
+const stills = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number }>();
+let stillsOf = '';
+let stillScale = 0;
+let steady = 0;
+
+/** To call once a frame, before the pieces: tells whether the pictures kept so far still hold. */
+function keepStills(level: string, scale: number, dpr: number): void {
+  const of = `${level}@${dpr}`;
+  if (of !== stillsOf || scale !== stillScale) {
+    stills.clear();
+    stillsOf = of;
+    stillScale = scale;
+    steady = 0;
+  } else steady++;
+}
+
+/** Lays down the picture of a piece that lies within a box of the site, painting it first if need be. */
+function still(ctx: Ctx, cam: Camera, key: string, x1: number, x2: number, y1: number, y2: number, paint: (c: Ctx, view: Camera) => void): void {
+  const s = cam.scale;
+  const dpr = ctx.getTransform().a || 1;
+  const w = Math.ceil((x2 - x1) * s * dpr);
+  const h = Math.ceil((y2 - y1) * s * dpr);
+  if (steady < 2 || typeof document === 'undefined' || w < 2 || h < 2 || w * h > 3e6) {
+    paint(ctx, cam);
+    return;
+  }
+  let kept = stills.get(key);
+  if (!kept) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const c = canvas.getContext('2d');
+    if (!c) {
+      paint(ctx, cam);
+      return;
+    }
+    c.scale(dpr, dpr);
+    // The piece sees a view of its own box, at the scale of the real one.
+    const view = { scale: s, width: w / dpr, height: h / dpr, sx: (x: number) => (x - x1) * s, sy: (y: number) => (y2 - y) * s } as unknown as Camera;
+    paint(c, view);
+    kept = { canvas, w: w / dpr, h: h / dpr };
+    stills.set(key, kept);
+  }
+  // On whole pixels of the screen, so that the joints stay sharp.
+  ctx.drawImage(kept.canvas, Math.round(cam.sx(x1) * dpr) / dpr, Math.round(cam.sy(y2) * dpr) / dpr, kept.w, kept.h);
+}
 
 function plan(scene: Scene): CastlePlan {
   const { level, scenery } = scene;
@@ -158,7 +214,8 @@ function plan(scene: Scene): CastlePlan {
       const rnd = seeded(977 + i * 131);
       shapes.push(Array.from({ length: 11 }, () => 0.82 + 0.18 * rnd()));
     });
-    return { base, ground: scenery.groundAt(base.x), releases, radii, shapes };
+    const onRock = (level.backdrop ?? []).some((rock) => within(rock, base.x, base.y - 0.5));
+    return { base, ground: scenery.groundAt(base.x), releases, radii, shapes, onRock };
   });
 
   const torches: Vec2[] = [];
@@ -304,6 +361,17 @@ function banner(ctx: Ctx, cam: Camera, x: number, y: number, color: string, scen
 function tower(ctx: Ctx, cam: Camera, scene: Scene, t: Tower, stone: Stone, dusk: boolean, index: number): void {
   const s = cam.scale;
   if (cam.sx(t.x2) < -4 * s || cam.sx(t.x1) > cam.width + 4 * s) return;
+  if (scene.lite) towerBody(ctx, cam, scene, t, stone, dusk);
+  else {
+    const foot = Math.min(scene.scenery.groundAt(t.x1), scene.scenery.groundAt(t.x2), scene.scenery.groundAt((t.x1 + t.x2) / 2));
+    still(ctx, cam, `tower${index}`, t.x1 - 0.5, t.x2 + 0.5, foot - 0.2, t.top + 1.5, (c, view) => towerBody(c, view, scene, t, stone, dusk));
+    if (t.banner) banner(ctx, cam, (t.x1 + t.x2) / 2 + 0.9, t.top + 0.55, tint(t.banner, dusk), scene, index * 1.7);
+  }
+}
+
+/** The stone of a tower: its shaft, its crown, its gate if it has one, its slits and its window. */
+function towerBody(ctx: Ctx, cam: Camera, scene: Scene, t: Tower, stone: Stone, dusk: boolean): void {
+  const s = cam.scale;
   const ground = (x: number) => scene.scenery.groundAt(x);
   const detail = !scene.lite;
   wall(ctx, cam, ground, t.x1, t.x2, t.top - 1.1, stone, detail);
@@ -376,11 +444,19 @@ function tower(ctx: Ctx, cam: Camera, scene: Scene, t: Tower, stone: Stone, dusk
     ctx.closePath();
     ctx.fill();
   }
-  if (t.banner && !scene.lite) banner(ctx, cam, mid + 0.9, t.top + 0.55, tint(t.banner, dusk), scene, index * 1.7);
 }
 
 /** A pier in the water up to the deck, and above it a mast of stone to hang the bridge from. */
 function pier(ctx: Ctx, cam: Camera, scene: Scene, p: Pier, stone: Stone, dusk: boolean): void {
+  const bed = scene.scenery.groundAt(p.x);
+  if (scene.lite) pierBody(ctx, cam, scene, p, stone);
+  else {
+    still(ctx, cam, `pier${p.x}`, p.x - 2.1, p.x + 2.1, bed - 0.5, p.top + 0.6, (c, view) => pierBody(c, view, scene, p, stone));
+    if (p.top - p.deck > 1.5) banner(ctx, cam, p.x + 0.55, p.top + 0.25, tint(OURS, dusk), scene, 2.3);
+  }
+}
+
+function pierBody(ctx: Ctx, cam: Camera, scene: Scene, p: Pier, stone: Stone): void {
   const bed = scene.scenery.groundAt(p.x);
   const detail = !scene.lite;
   wall(ctx, cam, () => bed - 0.3, p.x - 1.5, p.x + 1.5, p.deck - 0.55, stone, detail);
@@ -390,12 +466,11 @@ function pier(ctx: Ctx, cam: Camera, scene: Scene, p: Pier, stone: Stone, dusk: 
     wall(ctx, cam, () => p.deck - 0.34, p.x - 0.8, p.x + 0.8, p.top - 0.9, stone, detail);
     wall(ctx, cam, () => p.top - 1.02, p.x - 1.05, p.x + 1.05, p.top - 0.3, stone, false);
     battlements(ctx, cam, p.x - 1.05, p.x + 1.05, p.top - 0.3, stone);
-    if (!scene.lite) banner(ctx, cam, p.x + 0.55, p.top + 0.25, tint(OURS, dusk), scene, 2.3);
   }
 }
 
-/** A torch in its iron bracket; the flame leans and licks by itself. */
-function torch(ctx: Ctx, cam: Camera, at: Vec2, time: number, still: boolean): void {
+/** A torch in its iron bracket. Lit at dusk: the flame leans and licks by itself. By day it waits, black. */
+function torch(ctx: Ctx, cam: Camera, at: Vec2, time: number, lit: boolean): void {
   const s = cam.scale;
   const x = cam.sx(at.x);
   const y = cam.sy(at.y);
@@ -406,7 +481,14 @@ function torch(ctx: Ctx, cam: Camera, at: Vec2, time: number, still: boolean): v
   ctx.moveTo(x, y + 0.55 * s);
   ctx.lineTo(x, y);
   ctx.stroke();
-  const t = still ? 1.3 : time;
+  if (!lit) {
+    ctx.fillStyle = '#2a2622';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 0.1 * s, 0.11 * s, 0.17 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  const t = time;
   const seed = at.x * 3.1 + at.y;
   const lean = Math.sin(t * 6.3 + seed) * 0.07 + Math.sin(t * 11.7 + seed * 2) * 0.04;
   const tall = 0.62 + 0.1 * Math.sin(t * 9.1 + seed * 1.3);
@@ -471,6 +553,10 @@ function mound(ctx: Ctx, cam: Camera, scene: Scene, engine: Engine, dusk: boolea
   const { theme } = scene.scenery;
   const s = cam.scale;
   const { base } = engine;
+  if (engine.onRock) {
+    if (!scene.lite) banner(ctx, cam, base.x - base.dir * 2.5, base.y, tint(THEIRS, dusk), scene, 4.1);
+    return;
+  }
   // The ground may slope under it: each foot of the mound comes down to the ground it finds.
   const left = Math.min(base.y, scene.scenery.groundAt(base.x - 4.6));
   const right = Math.min(base.y, scene.scenery.groundAt(base.x + 4.6));
@@ -642,6 +728,26 @@ function keep(ctx: Ctx, cam: Camera, scene: Scene, castle: CastlePlan, stone: St
   }
 }
 
+let haloPicture: HTMLCanvasElement | null = null;
+
+/** The glow of a torch, painted once: the same soft disc is laid over each of them. */
+function halo(): HTMLCanvasElement | null {
+  if (haloPicture || typeof document === 'undefined') return haloPicture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 192;
+  canvas.height = 192;
+  const c = canvas.getContext('2d');
+  if (!c) return null;
+  const glow = c.createRadialGradient(96, 96, 0, 96, 96, 96);
+  glow.addColorStop(0, 'rgba(255, 196, 110, 0.55)');
+  glow.addColorStop(0.25, 'rgba(255, 170, 90, 0.18)');
+  glow.addColorStop(1, 'rgba(255, 150, 70, 0)');
+  c.fillStyle = glow;
+  c.fillRect(0, 0, 192, 192);
+  haloPicture = canvas;
+  return canvas;
+}
+
 export const castleDecor: ThemeDecor = {
   far(ctx, cam, scene) {
     const castle = plan(scene);
@@ -653,19 +759,24 @@ export const castleDecor: ThemeDecor = {
     const stone = scene.scenery.theme.masonry ?? MASONRY;
     const { dusk } = castle;
     const ground = (x: number) => scene.scenery.groundAt(x);
+    if (!scene.lite) keepStills(`${scene.level.id}/${scene.level.theme}`, cam.scale, ctx.getTransform().a || 1);
     // The curtain wall from tower to tower, then the towers in front of it.
     for (let i = 0; i + 1 < castle.front.length; i++) {
       const a = castle.front[i];
       const b = castle.front[i + 1];
       if (cam.sx(a.x2) > cam.width || cam.sx(b.x1) < 0) continue;
       const top = ground((a.x2 + b.x1) / 2) + 5.6;
-      wall(ctx, cam, ground, a.x2 - 0.1, b.x1 + 0.1, top, stone, !scene.lite);
-      battlements(ctx, cam, a.x2 + 0.3, b.x1 - 0.3, top, stone);
+      const curtain = (c: Ctx, view: Camera) => {
+        wall(c, view, ground, a.x2 - 0.1, b.x1 + 0.1, top, stone, !scene.lite);
+        battlements(c, view, a.x2 + 0.3, b.x1 - 0.3, top, stone);
+      };
+      if (scene.lite) curtain(ctx, cam);
+      else still(ctx, cam, `curtain${i}`, a.x2 - 0.3, b.x1 + 0.3, Math.min(ground(a.x2), ground(b.x1)) - 0.2, top + 0.8, curtain);
     }
     castle.front.forEach((t, i) => tower(ctx, cam, scene, t, stone, dusk, i));
     castle.towers.forEach((t, i) => tower(ctx, cam, scene, t, stone, dusk, i + 5));
     for (const p of castle.piers) pier(ctx, cam, scene, p, stone, dusk);
-    if (!scene.lite) for (const at of castle.torches) torch(ctx, cam, at, scene.time, false);
+    if (!scene.lite) for (const at of castle.torches) torch(ctx, cam, at, scene.time, dusk);
     const time = scene.world ? scene.world.time : null;
     for (const engine of castle.engines) {
       mound(ctx, cam, scene, engine, dusk);
@@ -683,19 +794,16 @@ export const castleDecor: ThemeDecor = {
     const castle = plan(scene);
     if (!castle.dusk || scene.lite) return;
     const s = cam.scale;
+    const glow = halo();
+    if (!glow) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const t of castle.torches) {
       const x = cam.sx(t.x);
       if (x < -7 * s || x > cam.width + 7 * s) continue;
       const y = cam.sy(t.y + 0.35);
-      const flicker = 0.9 + 0.1 * Math.sin(scene.time * 8.3 + t.x * 2.1) * Math.sin(scene.time * 5.1 + t.y);
-      const glow = ctx.createRadialGradient(x, y, 0, x, y, 5 * s);
-      glow.addColorStop(0, `rgba(255, 196, 110, ${0.55 * flicker})`);
-      glow.addColorStop(0.25, `rgba(255, 170, 90, ${0.18 * flicker})`);
-      glow.addColorStop(1, 'rgba(255, 150, 70, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(x - 5 * s, y - 5 * s, 10 * s, 10 * s);
+      ctx.globalAlpha = 0.9 + 0.1 * Math.sin(scene.time * 8.3 + t.x * 2.1) * Math.sin(scene.time * 5.1 + t.y);
+      ctx.drawImage(glow, x - 5 * s, y - 5 * s, 10 * s, 10 * s);
     }
     ctx.restore();
   },
