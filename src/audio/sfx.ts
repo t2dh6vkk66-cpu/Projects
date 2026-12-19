@@ -377,6 +377,60 @@ class Sfx {
       this.birds = 0;
     }
   }
+
+  // ───────────────────────────── The harbour ─────────────────────────────
+
+  private pump: { gain: GainNode; filter: BiquadFilterNode } | null = null;
+
+  /** The bell of a bridge that is about to move: three strokes to open, two lower ones to close. */
+  bell(open: boolean): void {
+    const base = open ? 1320 : 990;
+    for (let i = 0; i < (open ? 3 : 2); i++) {
+      this.tone(base, 0.32, 'sine', 0.13, undefined, i * 0.2);
+      this.tone(base * 2.76, 0.18, 'sine', 0.05, undefined, i * 0.2);
+    }
+  }
+
+  /** A lock draws its bar, or drives it home. */
+  latch(locked: boolean): void {
+    this.tone(locked ? 96 : 120, 0.14, 'sine', 0.32, 60);
+    this.burst(0.05, locked ? 1900 : 1300, 2.5, 0.28);
+    if (locked) this.tone(740, 0.22, 'sine', 0.07, undefined, 0.02);
+  }
+
+  /** A boat runs into the bridge: timber gives, and the hull booms. */
+  crunch(): void {
+    this.burst(0.09, 1500, 2, 0.55);
+    this.burst(0.4, 520, 1, 0.4, 'bandpass', 160, 0.04);
+    this.tone(58, 0.55, 'sine', 0.5, 30);
+  }
+
+  /** A boat announces itself: 0, the deep horn of a ship; 1, that of a working boat; 2, the hooter of a yacht. */
+  horn(kind: 0 | 1 | 2): void {
+    if (kind === 2) {
+      this.tone(466, 0.22, 'square', 0.05);
+      this.tone(466, 0.3, 'square', 0.05, undefined, 0.3);
+      return;
+    }
+    const f = kind === 0 ? 98 : 155;
+    const long = kind === 0 ? 1.5 : 0.9;
+    this.tone(f, long, 'sawtooth', 0.11);
+    this.tone(f * 1.5, long, 'sawtooth', 0.05);
+    this.tone(f * 2.01, long, 'triangle', 0.05);
+  }
+
+  /** The pump that drives the pistons: a whine whose pitch follows their pace, from 0 (at rest) to 1. */
+  setPump(level: number): void {
+    if (!this.pump) {
+      if (level <= 0) return;
+      this.pump = this.loop('bandpass', 420, 5);
+      if (!this.pump) return;
+    }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.pump.filter.frequency.setTargetAtTime(330 + 260 * level, t, 0.1);
+    this.pump.gain.gain.setTargetAtTime(this.enabled && level > 0 ? 0.1 + 0.12 * level : 0, t, 0.12);
+  }
 }
 
 export const sfx = new Sfx();

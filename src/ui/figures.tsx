@@ -1,5 +1,6 @@
 import { LOAD_STOPS, loadColor } from '../game/themes';
 import { INK, PULL, PUSH, BEND, OK, LOAD, WOOD, STEEL, GROUND, STONE, Frame, Arrow, Label, Bar, Joint, Support, type Figure } from './figure-kit';
+import { PORT_FIGURES } from './figures-port';
 
 /** A figure for each lesson, by lesson id. A world that adds lessons keeps their figures in its own `figures-<world>.tsx`, spread in here. */
 const FIGURES: Record<string, Figure> = {
@@ -671,6 +672,7 @@ const FIGURES: Record<string, Figure> = {
       </Label>
     </Frame>
   ),
+  ...PORT_FIGURES,
   securite: () => (
     <Frame>
       <rect x={20} y={56} width={130} height={26} rx={8} fill={OK} />

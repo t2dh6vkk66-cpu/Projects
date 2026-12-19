@@ -164,6 +164,9 @@ export interface Piston {
   /** Asked for more than it can push or pull with: it has stopped short of its mark. */
   stalled: boolean;
   stallTime: number;
+  /** When it first stalled, in seconds of the test, and how far it had got; -1 if it never has. */
+  stalledAt: number;
+  stalledU: number;
   /** What it is pushing or pulling against right now, as a share of what it can: 0 when it is at rest or when its load helps it along. */
   effort: number;
   /** The work it has done on the bridge since the test began, J: what it gave while lifting, less what it took back while braking. */
@@ -227,6 +230,29 @@ export interface Mover {
   progress: number;
 }
 
+/** An order as it was given to one moving bridge, and when that bridge had carried it out. */
+export interface Order {
+  t: number;
+  open: boolean;
+  mover: number;
+  /** When it was open with every piston on its mark, or closed with every lock a pin again; -1 while it is not. */
+  done: number;
+}
+
+/** Which of a site's moving bridges stands at an abscissa: the one whose stretch holds it, or the nearest. */
+export function moverOf(zones: readonly { x1: number; x2: number }[], x: number): number {
+  let best = 0;
+  let gap = Infinity;
+  zones.forEach((z, i) => {
+    const d = x < z.x1 ? z.x1 - x : x > z.x2 ? x - z.x2 : 0;
+    if (d < gap) {
+      gap = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
 export class Hydraulics {
   readonly pistons: Piston[] = [];
   readonly locks: Lock[] = [];
@@ -238,6 +264,8 @@ export class Hydraulics {
   readonly pistonOf: Int32Array;
   /** How many of the level's orders have been given. */
   given = 0;
+  /** Every order given so far, bridge by bridge, in the order they were given. */
+  readonly log: Order[] = [];
   private readonly world: World;
   private readonly stages: readonly Stage[];
   private readonly zones: readonly { x1: number; x2: number }[];
@@ -271,7 +299,7 @@ export class Hydraulics {
       const mover = this.moverAt(0.5 * (source.x1 + source.x2));
       longest[mover] = Math.max(longest[mover], Math.abs(stroke));
       this.pistonOf[m] = this.pistons.length + 1;
-      this.pistons.push({ member: m, closed: world.mL0[m], stroke, mover, u: 0, rate: 0, clock: 0, speed: 0, moving: false, stalled: false, stallTime: 0, effort: 0, work: 0 });
+      this.pistons.push({ member: m, closed: world.mL0[m], stroke, mover, u: 0, rate: 0, clock: 0, speed: 0, moving: false, stalled: false, stallTime: 0, stalledAt: -1, stalledU: 0, effort: 0, work: 0 });
     }
     this.movers.forEach((mover, i) => (mover.rate = longest[i] > 0 ? PISTON_SPEED / longest[i] : 0));
 
@@ -322,18 +350,8 @@ export class Hydraulics {
     });
   }
 
-  /** Which of the site's moving bridges stands at an abscissa: the one whose stretch holds it, or the nearest. */
   private moverAt(x: number): number {
-    let best = 0;
-    let gap = Infinity;
-    this.zones.forEach((z, i) => {
-      const d = x < z.x1 ? z.x1 - x : x > z.x2 ? x - z.x2 : 0;
-      if (d < gap) {
-        gap = d;
-        best = i;
-      }
-    });
-    return best;
+    return moverOf(this.zones, x);
   }
 
   /** The damping of each lock and of each piston, worked out once the world has settled the mass of its nodes. */
@@ -365,6 +383,7 @@ export class Hydraulics {
       mover.open = stage.open;
       mover.since = t;
       for (const p of this.pistons) if (p.mover === i) p.clock = 0;
+      this.log.push({ t, open: stage.open, mover: i, done: -1 });
     });
     world.events.push({ type: 'stage', t, stage: index, open: stage.open });
   }
@@ -372,6 +391,25 @@ export class Hydraulics {
   /** Opens or closes every moving bridge at once, outside the level's own orders: how the bridge is shown open on the plan. */
   command(open: boolean): void {
     this.order({ time: 0, open }, -1, this.world.time);
+  }
+
+  /**
+   * Gives a piston another stroke in a bridge that is already standing: it keeps the length it
+   * has, and sets off from there for its new mark. How the plan follows the player's hand on the
+   * stroke without drawing the bridge afresh. Neither the old stroke nor the new may be nothing.
+   */
+  restroke(index: number, stroke: number): void {
+    const p = this.pistons[index];
+    if (!p || p.stroke === stroke || p.stroke === 0 || stroke === 0) return;
+    const length = p.closed + p.stroke * p.u;
+    p.stroke = stroke;
+    p.u = (length - p.closed) / stroke;
+    p.clock = 0;
+    p.stalled = false;
+    p.stallTime = 0;
+    let longest = 0;
+    for (const o of this.pistons) if (o.mover === p.mover) longest = Math.max(longest, Math.abs(o.stroke));
+    this.movers[p.mover].rate = longest > 0 ? PISTON_SPEED / longest : 0;
   }
 
   /**
@@ -447,6 +485,10 @@ export class Hydraulics {
         p.stallTime += dt;
         if (p.stallTime > STALL_TIME && !p.stalled) {
           p.stalled = true;
+          if (p.stalledAt < 0) {
+            p.stalledAt = t;
+            p.stalledU = p.u;
+          }
           world.events.push({ type: 'stall', t, member: m, x: 0.5 * (world.x[world.ma[m]] + world.x[world.mb[m]]), y: 0.5 * (world.y[world.ma[m]] + world.y[world.mb[m]]) });
         }
       } else {
@@ -512,6 +554,28 @@ export class Hydraulics {
         }
       } else if (!lock.held) lock.grip = Math.max(0, lock.grip - slip);
     });
+
+    // The last order given to each bridge is carried out once it is open on its marks, or closed and locked.
+    for (let i = this.log.length - 1, seen = 0; i >= 0 && seen !== (1 << this.movers.length) - 1; i--) {
+      const order = this.log[i];
+      if (seen & (1 << order.mover)) continue;
+      seen |= 1 << order.mover;
+      if (order.done >= 0) continue;
+      const mover = this.movers[order.mover];
+      if (order.open ? mover.out : mover.home && this.locks.every((l) => l.mover !== order.mover || l.shut)) order.done = t;
+    }
+  }
+
+  /** Was a moving bridge on its way, between an order and its carrying out, at an instant of the test? -1 if none was, else which. */
+  movingAt(t: number): number {
+    for (let i = this.log.length - 1; i >= 0; i--) {
+      const order = this.log[i];
+      if (order.t > t) continue;
+      // Only the last order a bridge had been given by then counts.
+      if (this.log.some((o, k) => k > i && o.mover === order.mover && o.t <= t)) continue;
+      if (order.done < 0 || order.done > t) return order.mover;
+    }
+    return -1;
   }
 
   /** The forces of the step that are neither a member's nor a vehicle's: the locks, and what the water takes off a counterweight. */

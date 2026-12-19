@@ -1,6 +1,6 @@
 import { WEIGHT_DROP } from './fittings';
 import { FLOAT_DROP, FLOAT_RADIUS } from './materials';
-import type { BoatId, BoatPass } from './types';
+import type { BoatId, BoatPass, WaterDef } from './types';
 import { F_DECK, SETTLE_TIME, waterSurface, type World } from './world';
 
 /**
@@ -147,9 +147,10 @@ export class Boat {
   maxX = 0;
   minY = 0;
   maxY = 0;
-  /** Where it met the bridge, if it did. */
+  /** Where it met the bridge, if it did, and what it met: a member of the world, or -1 for a float or a counterweight. */
   hitX = 0;
   hitY = 0;
+  hit = -1;
 
   constructor(index: number, pass: BoatPass) {
     this.index = index;
@@ -166,15 +167,18 @@ export class Boat {
   /** Stands the boat on the water as it is at an instant, and works out its outline there. */
   place(world: World, t: number): void {
     const water = world.level.water;
-    if (water) {
-      const half = this.spec.beam / 2;
-      const left = waterSurface(water, this.x - half, t);
-      const right = waterSurface(water, this.x + half, t);
-      this.y = (left + 2 * waterSurface(water, this.x, t) + right) / 4;
-      this.roll = ROLL_SHARE * Math.atan2(right - left, this.spec.beam);
-    }
+    if (water) ride(water, this.x, this.spec.beam, t, this);
     standOutline(this.spec, this.x, this.y, this.roll, this.outline, this);
   }
+}
+
+/** How a hull rides the water in its lane at an instant: the height of its waterline, the mean of the water across its beam, and its roll. */
+export function ride(water: WaterDef, x: number, beam: number, t: number, out: { y: number; roll: number }): void {
+  const half = beam / 2;
+  const left = waterSurface(water, x - half, t);
+  const right = waterSurface(water, x + half, t);
+  out.y = (left + 2 * waterSurface(water, x, t) + right) / 4;
+  out.roll = ROLL_SHARE * Math.atan2(right - left, beam);
 }
 
 /** Writes the outline of a boat standing at (x, y) and leaning by `roll` into `out`, and the box that holds it into `box`. */
@@ -361,6 +365,7 @@ export class Boats {
       boat.state = 'wrecked';
       boat.hitX = met.x;
       boat.hitY = met.y;
+      boat.hit = met.member;
       world.events.push({ type: 'crash', t, boat: boat.index, x: met.x, y: met.y, member: met.member });
       if (world.status === 'running') {
         world.status = 'failed';

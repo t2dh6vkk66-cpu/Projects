@@ -1,9 +1,10 @@
+import type { Fitting } from '../sim/fittings';
 import type { MaterialId } from '../sim/materials';
 import type { Bounds, BreakMode, Design, LevelSim, Vec2 } from '../sim/types';
 import { VEHICLE_SPECS } from '../sim/vehicles';
 import type { WeatherKind } from './weather';
 
-export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon' | 'city' | 'citynight' | 'castle' | 'castledusk';
+export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon' | 'city' | 'citynight' | 'castle' | 'castledusk' | 'port' | 'portdusk';
 
 /** How a piece of ground is drawn: bare earth under its turf, or the dressed stone of a quay, a wall, a pier. */
 export type GroundStyle = 'earth' | 'masonry';
@@ -44,6 +45,8 @@ export interface LevelDef extends LevelSim {
   materials: MaterialId[];
   /** Floats can be attached to joints. */
   floats?: boolean;
+  /** What a bridge that moves can be fitted with here, besides pistons: counterweights, locks, hinges. */
+  fittings?: Fitting[];
   budget: number;
   /** Spending no more than this earns the "économe" star. */
   expertBudget: number;

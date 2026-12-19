@@ -1,3 +1,5 @@
+import { PORT_LESSONS } from './lessons-port';
+
 export interface Lesson {
   id: string;
   title: string;
@@ -287,6 +289,7 @@ export const LESSONS: Lesson[] = [
     takeaway: 'Suis le poids jusqu’au sol : chaque pièce porte tout ce qui est au-dessus d’elle. Plus le chemin est droit, moins il coûte.',
     didYouKnow: 'À Paris, sur le pont de Bir-Hakeim, le métro roule au-dessus des voitures depuis le début du XXe siècle : sa voie repose sur deux rangées de fines colonnes d’acier, hautes de 6,90 m, debout sur le pont routier.',
   },
+  ...PORT_LESSONS,
   {
     id: 'choc',
     title: 'Le choc',

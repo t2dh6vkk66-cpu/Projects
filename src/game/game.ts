@@ -3,6 +3,7 @@ import { sfx } from '../audio/sfx';
 import { haptic, sceneDrawn } from '../native';
 import { finishBackX, finishX, openingView, type LevelDef } from '../data/level-types';
 import { memberCost } from '../sim/design';
+import type { Fitting } from '../sim/fittings';
 import { MATERIALS, MATERIAL_LIST, compressionCapacity, type MaterialId } from '../sim/materials';
 import type { BreakMode, Design, DesignMember, FailReason, SimEvent, Vec2 } from '../sim/types';
 import { vehicleMass, type Vehicle } from '../sim/vehicles';
@@ -10,12 +11,15 @@ import { F_DEBRIS, F_DECK, PHYSICS_HZ, World, waterSurface, windAt } from '../si
 import { Camera, type Framing, type Insets } from './camera';
 import { drawAnchors, drawDesign, drawFloat, drawMember, drawNode, drawWorld, pickWorldMember, snowDepth } from './draw-structure';
 import { drawBirds, drawWaterLife } from './ambient';
-import { Blockers, Outline, drawBeam, drawDropShadow, drawLitBars, drawReflections, sunDirection, vehicleLights, type Light } from './lighting';
+import { Blockers, Outline, drawBeam, drawDropShadow, drawLitBars, drawReflections, sunDirection, vehicleLights, type Light, type Mirror } from './lighting';
 import { DECOR, type Scene } from './decor';
 import { drawHeadlights, drawFarVehicle, drawVehicle } from './draw-vehicles';
+import { drawFittings, drawWeights, drawWorldFittings, drawWorldWeights } from './draw-port';
 import { EditorModel, type Plan, type PlanIssue } from './editor';
 import { Effects } from './effects';
 import { governor } from './governor';
+import { Port, type PortVerdict } from './port';
+import { PortView } from './port-view';
 import { Scenery } from './scenery';
 import { Siege } from './siege';
 import { THEMES, type LoadView } from './themes';
@@ -40,6 +44,8 @@ export interface Outcome {
    * player, `blow` when it gave way to a boulder.
    */
   firstBreak: { mode: BreakMode; mat: MaterialId; length: number; force: number; capacity: number; old: boolean; blow: boolean } | null;
+  /** On a bridge that moves: what went wrong with the manoeuvre, if that is what lost the test. */
+  port?: PortVerdict | null;
 }
 
 /** What the HUD shows about a member the player tapped. */
@@ -57,6 +63,10 @@ export interface Probe {
   index?: number;
   /** A piece of the bridge that was there before the player. */
   old?: boolean;
+  /** A piston on the drawing board: what it changes by when the bridge opens, and the least and the most it can, m. */
+  stroke?: { value: number; min: number; max: number };
+  /** A piston under test: how far it has gone (0 to 1), what it strains with (a share of what its pump can give), and whether it has stalled. */
+  piston?: { u: number; effort: number; stalled: boolean; moving: boolean };
 }
 
 const FONT = 'Nunito, ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -113,6 +123,9 @@ export class Game {
   private readonly preview: World;
   /** The bombardment, where the level has one: what is shown of it on the plan and during a test. */
   private readonly siege: Siege | null;
+  /** The harbour, where the bridge has to move for boats: the plan of the manoeuvre, and the boats as they are drawn. */
+  readonly port: Port | null;
+  private readonly portView: PortView | null;
   /** What the light needs of the frame being drawn: the bars, what stops a beam, what shines. */
   private readonly outline = new Outline();
   private readonly blockers = new Blockers();
@@ -200,6 +213,8 @@ export class Game {
     sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river' || level.theme === 'castle'), water: !!level.water });
     this.preview = new World(level, { members: [], floats: [] });
     this.siege = level.attacks?.length ? new Siege(level, this.preview.terrain, this.effects) : null;
+    this.port = level.boats?.length || level.stages?.length || level.fittings?.length || level.materials.includes('piston') ? new Port(level) : null;
+    this.portView = this.port ? new PortView(this.port, this.effects) : null;
     this.pick.value = level.materials[0];
     this.symmetry.value = false;
 
@@ -237,6 +252,7 @@ export class Game {
     sfx.setRain(0);
     sfx.setQuake(0);
     sfx.setAmbience(null);
+    this.portView?.end();
   }
 
   // ───────────────────────────── Commands from the HUD ─────────────────────────────
@@ -322,6 +338,9 @@ export class Game {
     this.weakest = -1;
     this.mode.value = 'sim';
     this.siege?.begin(this.world);
+    this.port?.setLook('closed', false);
+    this.portView?.begin();
+    if (this.port) this.port.joint.value = null;
     this.landed = [];
     this.fresh.length = 0;
     this.gone.length = 0;
@@ -367,6 +386,7 @@ export class Game {
     this.selected = -1;
     this.selectedOld = -1;
     sfx.stopEngine();
+    this.portView?.end();
   }
 
   undo(): void {
@@ -402,6 +422,7 @@ export class Game {
     this.selected = -1;
     this.selectedOld = -1;
     this.probe.value = null;
+    if (this.port) this.port.joint.value = null;
   }
 
   setPick(pick: Pick): void {
@@ -410,6 +431,41 @@ export class Game {
     this.selected = -1;
     this.selectedOld = -1;
     this.probe.value = null;
+    if (this.port) this.port.joint.value = null;
+  }
+
+  /** Puts a fitting on the joint the player has touched, or takes it off if it is there. */
+  toggleFitting(kind: Fitting): void {
+    const at = this.port?.joint.value;
+    if (!at) return;
+    const issue = this.editor.fittings.toggle(kind, at.x, at.y);
+    if (issue) {
+      sfx.invalid();
+      haptic.warning();
+      this.say(FITTING_ISSUE[issue]);
+      return;
+    }
+    if (this.editor.fittings.has(kind, at.x, at.y)) sfx.place(kind === 'weight' ? 'road' : 'steel');
+    else sfx.erase();
+    haptic.light();
+    this.sync();
+  }
+
+  /** Sets the mass of the counterweight on the joint the player has touched, kg. */
+  setWeight(mass: number): void {
+    const at = this.port?.joint.value;
+    if (!at || !this.editor.fittings.setWeight(at.x, at.y, mass)) return;
+    sfx.tap();
+    this.sync();
+  }
+
+  /** Sets what the piston the player has touched changes by when the bridge opens, m. */
+  setStroke(stroke: number): void {
+    const probe = this.probe.value;
+    if (this.selected < 0 || !probe?.stroke || !this.editor.fittings.setStroke(this.selected, stroke)) return;
+    const m = this.editor.members[this.selected];
+    this.probe.value = { ...probe, stroke: { ...probe.stroke, value: m.stroke ?? 0 } };
+    this.sync();
   }
 
   say(text: string): void {
@@ -430,6 +486,7 @@ export class Game {
     this.selectedOld = -1;
     this.probe.value = null;
     this.weakest = -1;
+    if (this.port) this.port.joint.value = null;
     this.sync();
   }
 
@@ -438,10 +495,16 @@ export class Game {
     const first = this.seenVersion === -1;
     this.seenVersion = this.editor.version;
     this.siege?.plan(this.editor.members);
+    if (this.port) {
+      this.port.setDesign(this.editor.design);
+      // A joint that has lost its last bar has nothing left to be fitted with.
+      const at = this.port.joint.value;
+      if (at && this.editor.membersAt(at.x, at.y).length === 0) this.port.joint.value = null;
+    }
     this.cost.value = this.editor.cost;
     this.canUndo.value = this.editor.canUndo;
     this.canRedo.value = this.editor.canRedo;
-    this.isEmpty.value = this.editor.members.length === 0 && this.editor.floats.length === 0;
+    this.isEmpty.value = this.editor.members.length === 0 && this.editor.floats.length === 0 && this.editor.fittings.empty;
 
     // Work out what has just appeared and disappeared, to animate it.
     const now = new Map<string, DesignMember>();
@@ -532,6 +595,12 @@ export class Game {
       return;
     }
     const tool = this.tool.value;
+    if (this.port?.showing) {
+      // The plan shows the bridge open: it is there to be looked at, not drawn on.
+      if (tool !== 'build') this.say(OPEN_LOOK);
+      this.gesture = pan;
+      return;
+    }
     if (tool === 'erase') {
       this.editor.beginStroke();
       this.gesture = { kind: 'erase', changed: false };
@@ -624,7 +693,8 @@ export class Game {
     if (g.kind === 'pan') {
       if (g.moved <= 6) this.tapAt(info.x, info.y, this.reach(info.type));
     } else if (g.kind === 'draw') {
-      if (g.plan?.ok) {
+      if (!g.moved) this.touchJoint(g.from.x, g.from.y);
+      else if (g.plan?.ok) {
         const plans = [g.plan];
         if (g.mirror?.ok) plans.push(g.mirror);
         this.editor.commit(plans);
@@ -683,9 +753,10 @@ export class Game {
   private eraseAt(wx: number, wy: number, reach: number): void {
     const g = this.gesture;
     const node = this.editor.nodeNear(wx, wy, reach * 0.7);
-    if (node && this.editor.eraseFloat(node.x, node.y)) {
+    if (node && (this.editor.eraseFloat(node.x, node.y) || this.editor.eraseFitting(node.x, node.y))) {
       if (g?.kind === 'erase') g.changed = true;
       sfx.erase();
+      this.sync();
       return;
     }
     const i = this.editor.memberNear(wx, wy, reach * 0.6);
@@ -771,11 +842,16 @@ export class Game {
       }
       return;
     }
-    const i = this.editor.memberNear(wx, wy, reach * 0.6);
+    if (this.port) this.port.joint.value = null;
+    // On a plan that shows the bridge open, a piece is touched where it is shown.
+    const open = this.port?.showing;
+    const shown = open ? pickWorldMember(open, wx, wy, reach * 0.7) : -1;
+    const i = open ? (shown < 0 ? -1 : open.mSource[shown] - (this.level.preset?.length ?? 0)) : this.editor.memberNear(wx, wy, reach * 0.6);
     this.selected = i;
-    this.selectedOld = i < 0 ? this.oldNear(wx, wy, reach * 0.6) : -1;
+    this.selectedOld = i < 0 && !open ? this.oldNear(wx, wy, reach * 0.6) : -1;
     if (i < 0 && this.selectedOld < 0) {
       this.probe.value = null;
+      if (open) this.say(OPEN_LOOK);
       return;
     }
     sfx.tap();
@@ -791,6 +867,18 @@ export class Game {
     const mat = MATERIALS[m.mat];
     const length = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
     this.probe.value = { mat: m.mat, length, cost: memberCost(m), tensionMax: mat.tensionMax, compressionMax: compressionCapacity(mat, length), index: i };
+    if (m.mat === 'piston') this.probe.value.stroke = { value: m.stroke ?? 0, ...this.editor.fittings.strokeRange(i) };
+  }
+
+  /** A joint of the bridge touched without drawing from it: where the level has fittings to offer, it can be given one. */
+  private touchJoint(x: number, y: number): void {
+    if (!this.port || !this.level.fittings?.length || this.editor.membersAt(x, y).length === 0) return;
+    sfx.tap();
+    this.selected = -1;
+    this.selectedOld = -1;
+    this.probe.value = null;
+    const at = this.port.joint.value;
+    this.port.joint.value = at && at.x === x && at.y === y ? null : { x, y };
   }
 
   // ───────────────────────────── Simulation ─────────────────────────────
@@ -812,7 +900,11 @@ export class Game {
     if (this.mode.value === 'sim' && this.world) {
       lived = this.stepSim(dt);
       this.siege?.follow(this.world, lived, dt);
-    } else if (!this.gesture) this.siege?.think(4);
+      this.portView?.follow(this.world, lived);
+    } else if (!this.gesture) {
+      this.siege?.think(4);
+      this.port?.think(4, dt);
+    }
     this.worldTime += lived;
     this.effects.update(lived);
     this.render(lived);
@@ -1011,6 +1103,9 @@ export class Game {
     } else if (this.siege && (e.type === 'launch' || e.type === 'strike')) {
       // The first thing a boulder strikes is worth seeing, as the first piece to give way is.
       if (this.siege.event(e, world, this.dustColor()) && this.slowMotion && world.status === 'running') this.slowLeft = Math.max(this.slowLeft, 0.9);
+    } else if (this.portView && (e.type === 'stage' || e.type === 'lock' || e.type === 'stall' || e.type === 'crash')) {
+      // A boat that runs into the bridge is worth seeing, even though the test is over by then.
+      if (this.portView.event(e, world, this.clock) && this.slowMotion) this.slowLeft = Math.max(this.slowLeft, 0.9);
     }
   }
 
@@ -1078,6 +1173,7 @@ export class Game {
       time: world.endTime,
       stars: { crossed, intact: crossed && world.breaks.length === 0, thrifty: crossed && !sandbox && cost <= this.level.expertBudget },
       firstBreak,
+      port: this.port?.verdict(world, this.editor.members),
     };
   }
 
@@ -1122,6 +1218,12 @@ export class Game {
       util: world.mUtil[m],
       bending: mat.deck ? bending : undefined,
     };
+    const piston = world.hydraulics?.pistons[world.hydraulics.pistonOf[m] - 1];
+    // A piston on its way is as near its limit as its pump is to what it can give.
+    if (piston) {
+      this.probe.value.piston = { u: piston.u, effort: piston.effort, stalled: piston.stalled, moving: piston.moving };
+      this.probe.value.util = Math.max(world.mUtil[m], piston.effort);
+    }
   }
 
   // ───────────────────────────── Rendering ─────────────────────────────
@@ -1176,7 +1278,10 @@ export class Game {
 
     // The bridge and the vehicles as the light sees them, and everything that shines.
     const outline = this.outline.clear();
+    // On the plan, the bridge shown open in place of the bridge as drawn.
+    const open = world ? null : (this.port?.showing ?? null);
     if (world) outline.addWorld(world);
+    else if (open) outline.addWorld(open);
     else {
       if (level.preset) outline.addDesign(level.preset);
       outline.addDesign(this.editor.members);
@@ -1188,12 +1293,14 @@ export class Game {
       const lamps = decor?.lamps?.(scene);
       if (lamps) for (const l of lamps) shining.push(l);
       for (const v of vehicles) if (v.state !== 'failed' || v.submerged < 0.3) vehicleLights(v, shining);
+      this.portView?.lights(shining);
     }
 
     scenery.drawSky(ctx, cam, now, wind);
     fx.drawBolt(ctx, cam);
     scenery.drawHills(ctx, cam);
     decor?.far?.(ctx, cam, scene);
+    this.portView?.drawFar(ctx, cam, world, now, wind);
     drawBirds(ctx, cam, scene);
     drawWaterLife(ctx, cam, scene);
     scenery.drawGorge(ctx, cam, now, simTime);
@@ -1211,7 +1318,9 @@ export class Game {
     this.drawFlags(ctx, world, wind);
 
     if (world) {
+      drawWorldWeights(ctx, cam, world);
       drawWorld(ctx, cam, world, this.view.value, this.selectedSim, this.gain, this.snow, 0.5 + 0.5 * Math.sin(this.clock * 15));
+      drawWorldFittings(ctx, cam, world, this.clock);
       this.siege?.drawTest(ctx, cam, world, this.clock, false);
       // Those that drive from right to left are on the far lane: drawn first, the others pass in front.
       for (const v of world.vehicles) if (v.dir === -1) drawFarVehicle(ctx, cam, v);
@@ -1221,9 +1330,22 @@ export class Game {
       this.drawGrid(ctx);
       if (this.ghost.value) drawDesign(ctx, cam, level.solution.members, [], level.anchors, { ghost: true });
       if (level.preset?.length) drawDesign(ctx, cam, level.preset, level.presetFloats ?? [], level.anchors, { snow: this.snow, old: true, selected: this.selectedOld });
-      this.drawGone(ctx);
-      drawDesign(ctx, cam, this.editor.members, this.editor.floats, level.anchors, { selected: this.selected, snow: this.snow });
-      this.drawFresh(ctx);
+      if (open) {
+        // The mechanism as it stands once every piston has made its stroke.
+        const own = level.preset?.length ?? 0;
+        let picked = -1;
+        if (this.selected >= 0) for (let m = 0; m < open.nMembers && picked < 0; m++) if (open.mSource[m] === this.selected + own && !open.mBroken[m]) picked = m;
+        drawWorldWeights(ctx, cam, open);
+        drawWorld(ctx, cam, open, 'off', picked, null, this.snow, 0);
+        drawWorldFittings(ctx, cam, open, this.clock);
+      } else {
+        this.drawGone(ctx);
+        drawWeights(ctx, cam, this.editor.fittings.weights, this.port?.joint.value);
+        drawDesign(ctx, cam, this.editor.members, this.editor.floats, level.anchors, { selected: this.selected, snow: this.snow });
+        drawFittings(ctx, cam, this.editor.fittings.hinges, this.editor.fittings.locks);
+        this.drawFresh(ctx);
+        this.drawJoint(ctx);
+      }
       drawAnchors(ctx, cam, level.anchors);
       this.drawWeakest(ctx);
       for (const v of this.preview.vehicles) if (v.dir === -1) drawFarVehicle(ctx, cam, v);
@@ -1232,6 +1354,7 @@ export class Game {
       this.siege?.drawPlan(ctx, cam, this.clock, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui);
       this.drawGesture(ctx);
     }
+    this.portView?.drawPlane(ctx, cam, world, now, this.clock, wind, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui);
 
     decor?.front?.(ctx, cam, scene);
     scenery.drawWater(ctx, cam, now, simTime);
@@ -1239,17 +1362,20 @@ export class Game {
       ctx.save();
       if (scenery.clipToWater(ctx, cam, now, simTime)) {
         const sun = scenery.sunOnScreen(cam);
-        drawReflections(ctx, cam, outline, vehicles, shining, {
+        const mirror: Mirror = {
           level: level.water.level,
           time: now,
           sun: sun.strength > 0.05 ? { x: sun.x, color: THEMES[level.theme].sun, strength: sun.strength * (THEMES[level.theme].stars ? 0.7 : 1) } : null,
           ink: this.lights ? [8, 10, 26] : [18, 32, 52],
-        });
+        };
+        drawReflections(ctx, cam, outline, vehicles, shining, mirror);
+        this.portView?.drawReflections(ctx, cam, mirror);
       }
       ctx.restore();
     }
     fx.drawSplashes(ctx, cam, simTime);
     this.effects.draw(ctx, cam);
+    this.portView?.drawFront(ctx, cam, world, now, this.clock, wind, this.ui);
 
     // From here on, everything is drawn over the weather's light: lamps, rain, and the interface.
     fx.drawLight(ctx, cam);
@@ -1555,6 +1681,22 @@ export class Game {
     ctx.globalAlpha = 1;
   }
 
+  /** A ring round the joint the player has touched to fit it with something. */
+  private drawJoint(ctx: CanvasRenderingContext2D): void {
+    const at = this.port?.joint.value;
+    if (!at) return;
+    const cam = this.camera;
+    const r = Math.max(13, cam.scale * 0.55) + 1.5 * Math.sin(this.clock * 5);
+    ctx.strokeStyle = 'rgba(20, 33, 61, 0.55)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cam.sx(at.x), cam.sy(at.y), r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
   private drawWeakest(ctx: CanvasRenderingContext2D): void {
     // The first piece to give way: one of the level's own, or one of the player's.
     const own = this.level.preset ?? [];
@@ -1718,7 +1860,16 @@ const ISSUE_TEXT: Record<PlanIssue, string> = {
   zone: 'Cette zone doit rester libre.',
   bounds: 'Trop loin du chantier.',
   exists: 'Il y a déjà une barre ici.',
+  joint: 'Un vérin va droit d’un joint à un autre : il ne peut pas en traverser un troisième.',
 };
+
+const OPEN_LOOK = 'Le pont est montré ouvert : touche « Fermé » pour le modifier.';
+
+const FITTING_ISSUE = {
+  nothing: 'Il n’y a pas de joint ici.',
+  anchor: 'Un contrepoids se suspend à un joint du pont, pas à un ancrage.',
+  deck: 'Une charnière se pose sur un joint du tablier.',
+} as const;
 
 const ISSUE_SHORT: Record<PlanIssue, string> = {
   length: 'Trop long',
@@ -1726,4 +1877,5 @@ const ISSUE_SHORT: Record<PlanIssue, string> = {
   zone: 'Zone interdite',
   bounds: 'Hors chantier',
   exists: 'Déjà construit',
+  joint: 'Joint sur le trajet',
 };

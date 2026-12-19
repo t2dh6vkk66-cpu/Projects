@@ -6,6 +6,9 @@ import type { Counterweight, Design, DesignMember } from './types';
  * engine: the engine, the editor and the screens all read them here.
  */
 
+/** What a bridge that moves is fitted with on its joints: a counterweight, a lock, a hinge. */
+export type Fitting = 'weight' | 'lock' | 'hinge';
+
 /** How fast the rod of a piston travels at full flow, m/s. The pistons of one bridge arrive together: the longest stroke goes at this speed. */
 export const PISTON_SPEED = 0.5;
 /**

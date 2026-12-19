@@ -1,0 +1,398 @@
+/*
+ * What a harbour site adds to the screen: the plan of the manoeuvre in the top bar, the switch
+ * that shows the bridge open, and what the probe says of a joint or of a piston.
+ */
+
+.theme-port {
+  --world: #17839c;
+}
+
+.theme-portdusk {
+  --world: #4a4f96;
+}
+
+.swatch-piston {
+  height: 0.56rem;
+  background: linear-gradient(90deg, #e2a21b 0 62%, #d7dee6 62% 100%);
+  box-shadow: inset 0 0.16rem 0 rgba(255, 255, 255, 0.45), 0 0 0 0.09rem #5b3d0a;
+}
+
+/* ───────────── The plan, in the top bar ───────────── */
+
+.plan {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 32rem;
+  height: var(--bar);
+  margin: 0 auto;
+  padding: 0.28rem 0.85rem 0.28rem 0.55rem;
+  border-radius: 1.05rem;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+
+/* The budget no longer has to push itself to the right: the plan takes the room between. */
+.plan ~ .budget {
+  margin-left: 0;
+}
+
+.plan.trouble {
+  box-shadow: var(--shadow), inset 0 0 0 0.12rem rgba(229, 72, 77, 0.55);
+}
+
+.plan-body {
+  position: relative;
+  height: 100%;
+  margin-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.12rem;
+}
+
+.plan-row {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  border-radius: 0.2rem;
+  background: rgba(20, 33, 61, 0.06);
+}
+
+.plan-icon {
+  position: absolute;
+  left: -1.2rem;
+  top: 50%;
+  width: 0.95rem;
+  height: 0.72rem;
+  transform: translateY(-50%);
+  color: var(--ink-soft);
+}
+
+.plan-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(20, 33, 61, 0.1);
+  z-index: 1;
+}
+
+.plan-mark.ten {
+  background: rgba(20, 33, 61, 0.22);
+}
+
+.plan-profile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--ink);
+}
+
+.plan-row.bridge.clash .plan-profile {
+  fill: var(--red);
+}
+
+/* An order: a thin post where it is given, amber to open, dark to close. */
+.plan-order {
+  position: absolute;
+  top: -0.05rem;
+  bottom: -0.05rem;
+  width: 0.16rem;
+  margin-left: -0.08rem;
+  border-radius: 0.08rem;
+  background: var(--ink);
+  z-index: 2;
+}
+
+.plan-order.open {
+  background: #e8930c;
+}
+
+.plan-span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 0.25rem;
+  border-radius: 0.2rem;
+  background: #17839c;
+  z-index: 2;
+}
+
+.plan-row.cars .plan-span {
+  background: #f0682a;
+}
+
+.plan-span.clash {
+  background: var(--red);
+  box-shadow: 0 0 0 0.1rem rgba(229, 72, 77, 0.3);
+}
+
+/* A vehicle on its way, from the instant it sets off to the instant it gets there. */
+.plan-way {
+  position: absolute;
+  top: 50%;
+  height: 0.12rem;
+  margin-top: -0.06rem;
+  border-radius: 0.06rem;
+  background: rgba(240, 104, 42, 0.45);
+  z-index: 1;
+}
+
+.plan-start {
+  position: absolute;
+  top: 50%;
+  width: 0.36rem;
+  height: 0.36rem;
+  margin: -0.18rem 0 0 -0.18rem;
+  border-radius: 50%;
+  background: #f0682a;
+  z-index: 2;
+}
+
+.plan-now {
+  position: absolute;
+  top: -0.2rem;
+  bottom: -0.2rem;
+  width: 0.14rem;
+  margin-left: -0.07rem;
+  border-radius: 0.07rem;
+  background: var(--accent);
+  box-shadow: 0 0 0 0.06rem rgba(255, 255, 255, 0.9);
+  z-index: 3;
+  transition: left 0.1s linear;
+}
+
+/* The plan in words. */
+.plan-list li {
+  grid-template-columns: 4.6rem 1fr;
+  column-gap: 0.6rem;
+  align-items: baseline;
+}
+
+.plan-list li > span:last-child {
+  grid-column: 2;
+}
+
+.plan-list .plan-when {
+  grid-row: span 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.plan-list .plan-icon {
+  position: static;
+  transform: none;
+  flex: none;
+}
+
+.plan-list li.bad {
+  background: #fff1f0;
+  box-shadow: inset 0 0 0 0.1rem rgba(229, 72, 77, 0.35);
+}
+
+.plan-list li.bad b {
+  color: var(--red);
+}
+
+/* ───────────── The bridge shown open ───────────── */
+
+.segmented.look {
+  position: absolute;
+  top: calc(var(--sat) + var(--bar) + 1.1rem);
+  right: calc(var(--sar) + 0.65rem);
+  height: max(2.75rem, 44px);
+  padding: 0.22rem;
+  animation: pop 0.18s var(--ease-spring);
+}
+
+.segmented.look button {
+  min-width: 4.4rem;
+  padding: 0 0.8rem;
+  font-size: 0.86rem;
+}
+
+/* ───────────── A joint, a piston ───────────── */
+
+.probe.joint {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.joint-fittings {
+  gap: 0.4rem;
+}
+
+.chip-toggle.fit {
+  padding: 0 0.85rem 0 0.6rem;
+  text-align: left;
+}
+
+.chip-toggle.fit span {
+  display: grid;
+  line-height: 1.12;
+}
+
+.chip-toggle.fit b {
+  font-size: 0.88rem;
+}
+
+.chip-toggle.fit small {
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.72;
+}
+
+.probe.joint .stepper-row {
+  padding-top: 0;
+  font-size: 0.86rem;
+}
+
+.probe.joint .stepper button {
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.joint-blurb {
+  margin: 0;
+  max-width: 19rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.stroke {
+  margin-top: 0.45rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.stroke-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.35rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.stroke-text b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.stroke-slider {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.stroke-slider .btn-mini {
+  flex: none;
+  width: max(2.75rem, 44px);
+  height: max(2.75rem, 44px);
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.stroke-slider .btn-mini:disabled {
+  opacity: 0.35;
+}
+
+.stroke-slider input[type='range'] {
+  flex: 1 1 8rem;
+  min-width: 6rem;
+  height: max(2.75rem, 44px);
+  margin: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: none;
+}
+
+.stroke-slider input[type='range']::-webkit-slider-runnable-track {
+  height: 0.5rem;
+  border-radius: 0.25rem;
+  background: linear-gradient(90deg, #d7dee6, #e2a21b);
+  box-shadow: inset 0 0 0 1px rgba(20, 33, 61, 0.22);
+}
+
+.stroke-slider input[type='range']::-moz-range-track {
+  height: 0.5rem;
+  border-radius: 0.25rem;
+  background: linear-gradient(90deg, #d7dee6, #e2a21b);
+  box-shadow: inset 0 0 0 1px rgba(20, 33, 61, 0.22);
+}
+
+.stroke-slider input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  margin-top: -0.6rem;
+  border-radius: 50%;
+  background: #fff;
+  border: 0.16rem solid var(--ink);
+  box-shadow: 0 0.1rem 0.3rem rgba(20, 33, 61, 0.35);
+}
+
+.stroke-slider input[type='range']::-moz-range-thumb {
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: #fff;
+  border: 0.16rem solid var(--ink);
+  box-shadow: 0 0.1rem 0.3rem rgba(20, 33, 61, 0.35);
+}
+
+.probe-caps .hot {
+  color: var(--red);
+  font-weight: 800;
+}
+
+.boat-badge canvas {
+  width: 6rem;
+  height: 4rem;
+}
+
+/* ───────────── Layouts ───────────── */
+
+/* Phones held upright: the plan has a line of its own under the bars, and what hangs under them moves down by as much. */
+@media (max-width: 40rem) {
+  .plan {
+    order: 7;
+    flex: 1 0 100%;
+    max-width: none;
+    height: 2.5rem;
+  }
+
+  .play:has(.plan) .toast,
+  .play:has(.plan) .probe {
+    top: calc(var(--sat) + var(--bar) + 7.6rem);
+  }
+
+  .segmented.look {
+    top: calc(var(--sat) + 2 * var(--bar) + 4.1rem);
+  }
+
+  .play:has(.segmented.look) .probe {
+    top: calc(var(--sat) + 2 * var(--bar) + 7.6rem);
+  }
+}
+
+/* Phones held sideways: the probe of a joint or of a piston keeps to the left, clear of the switch. */
+@media (max-height: 480px) {
+  .probe.joint,
+  .probe:has(.stroke) {
+    max-width: min(23rem, calc(100vw - 13rem));
+  }
+
+  .joint-blurb {
+    display: none;
+  }
+}

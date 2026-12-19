@@ -74,6 +74,8 @@ export function drawBirds(ctx: Ctx, cam: Camera, scene: Scene): void {
 export function drawWaterLife(ctx: Ctx, cam: Camera, scene: Scene): void {
   const { level, scenery } = scene;
   if (scene.lite || !level.water || !hasBirds(scene)) return;
+  // A harbour's water is for boats: no brood paddles across their channel.
+  if (level.boats?.length) return;
   // Clear of the moored boat, where there is one (the city), and of the banks.
   drawDucks(ctx, cam, scene, scenery.gapMin + (level.theme === 'city' ? 4.2 : 1.6), scenery.gapMax - 1.4);
 }
