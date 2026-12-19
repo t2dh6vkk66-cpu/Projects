@@ -1,0 +1,597 @@
+import { describe, expect, it } from 'vitest';
+import { ground, points, viewBox, type LevelDef } from '../src/data/level-types';
+import { LEVELS } from '../src/data/levels';
+import { deckOnTruss } from '../src/data/trusses';
+import { EditorModel, type Plan } from '../src/game/editor';
+import { EVERY_SERIES, floatRow, planSeries, seriesMemory, type SeriesAllow, type SeriesPlan } from '../src/game/tools-series';
+import { Blueprint, sameSlot } from '../src/sim/design';
+import type { MaterialId } from '../src/sim/materials';
+import type { DesignMember } from '../src/sim/types';
+
+const base = {
+  world: 2,
+  name: '',
+  concept: '',
+  brief: '',
+  vehicles: [{ type: 'van' as const, x: -6, goalX: 60 }],
+  bounds: { minX: -80, maxX: 160, minY: -40, maxY: 40 },
+  budget: 500000,
+  expertBudget: 500000,
+  hints: ['', '', ''],
+  solution: { members: [], floats: [] },
+  theme: 'meadow' as const,
+  weather: 'clear' as const,
+};
+
+/** A gorge of sixteen metres between two banks at the same height, with an anchor low in each wall. */
+const flat: LevelDef = {
+  ...base,
+  id: 'flat',
+  terrain: [ground([-20, 0], [0, 0], [0, -6], [1, -14], [15, -14], [16, -6], [16, 0], [40, 0])],
+  anchors: points([0, 0], [16, 0], [0, -2], [16, -2], [0, -3], [16, -3]),
+  view: viewBox(-8, 24, -10, 10),
+  axis: 8,
+  materials: ['road', 'wood', 'steel', 'cable'],
+};
+
+/** The same gorge, its far bank four metres higher: a deck of eight pieces that climbs one in four. */
+const slope: LevelDef = {
+  ...base,
+  id: 'slope',
+  terrain: [ground([-20, 0], [0, 0], [0, -6], [1, -14], [15, -14], [16, -6], [16, 4], [40, 4])],
+  anchors: points([0, 0], [16, 4], [0, -3], [16, 1]),
+  view: viewBox(-8, 24, -10, 12),
+  materials: ['road', 'wood', 'steel', 'cable'],
+};
+
+type At = [number, number];
+
+/** A stroke of the tool: the finger goes down on a joint and through the points given; what it would build at the last of them. */
+function stroke(editor: EditorModel, mat: MaterialId, from: At, path: At[], allow: SeriesAllow = EVERY_SERIES, axis?: number): { plan: SeriesPlan | null; mirror: Plan | null } {
+  const memory = seriesMemory();
+  let plan: SeriesPlan | null = null;
+  for (const [x, y] of path) plan = planSeries(editor, mat, { x: from[0], y: from[1] }, { x, y }, memory, allow, undefined, axis);
+  return { plan, mirror: memory.mirror };
+}
+
+/** The same, laid. */
+function draw(editor: EditorModel, mat: MaterialId, from: At, path: At[], allow: SeriesAllow = EVERY_SERIES, axis?: number): SeriesPlan {
+  const { plan, mirror } = stroke(editor, mat, from, path, allow, axis);
+  expect(plan?.ok, `stroke of ${mat} from ${from} to ${path[path.length - 1]}: ${plan ? plan.issue : 'not a series'}`).toBe(true);
+  editor.commit(mirror ? [plan!, mirror] : [plan!]);
+  return plan!;
+}
+
+function deck(level: LevelDef, x1: number, y1: number, x2: number, y2: number): EditorModel {
+  const editor = new EditorModel(level);
+  editor.commit([editor.plan('road', x1, y1, x2, y2)]);
+  return editor;
+}
+
+const has = (members: DesignMember[], mat: MaterialId, x1: number, y1: number, x2: number, y2: number): boolean => members.some((m) => m.mat === mat && sameSlot(m, { x1, y1, x2, y2, mat }));
+
+/** The same bridge: the same pieces of the same materials between the same joints, whatever their order. */
+function expectSame(built: DesignMember[], wanted: DesignMember[]): void {
+  const missing = wanted.filter((w) => !has(built, w.mat, w.x1, w.y1, w.x2, w.y2));
+  const extra = built.filter((b) => !has(wanted, b.mat, b.x1, b.y1, b.x2, b.y2));
+  expect({ missing, extra }).toEqual({ missing: [], extra: [] });
+  expect(built.length).toBe(wanted.length);
+}
+
+describe('a truss in one stroke', () => {
+  it('lays a V under each piece of a level deck and a chord from point to point, as deep as the finger', () => {
+    const editor = deck(flat, 0, 0, 16, 0);
+    const plan = draw(editor, 'wood', [0, 0], [[0.8, -1.2], [8, -2.1], [15.2, -1.9]]);
+    expect(plan.series).toBe('truss');
+    expect(plan.count).toBe(8);
+    const wanted = new Blueprint(flat.anchors);
+    deckOnTruss(wanted, 0, 0, 16, 0, { web: () => 'wood', chord: 'wood' });
+    expectSame(editor.members, wanted.build().members);
+    // The budget counts every piece: eight pieces of deck, sixteen bars of √5 m, seven of chord.
+    expect(editor.cost).toBe(8 * 400 + 16 * 224 + 7 * 200);
+    expect(plan.cost).toBe(16 * 224 + 7 * 200);
+  });
+
+  it('goes as far as the finger and no further', () => {
+    const editor = deck(flat, 0, 0, 16, 0);
+    const plan = draw(editor, 'wood', [0, 0], [[6.4, -2]]);
+    // The points at 1, 3 and 5 are behind the finger; the one at 7 is still ahead.
+    expect(plan.count).toBe(3);
+    expect(editor.members.filter((m) => m.mat === 'wood').length).toBe(6 + 2);
+    expect(editor.hasNode(5, -2)).toBe(true);
+    expect(editor.hasNode(7, -2)).toBe(false);
+    expect([plan.x2, plan.y2]).toEqual([5, -2]);
+  });
+
+  it('is as deep as the finger is far from the deck, under it or over it', () => {
+    for (const [fy, py] of [
+      [-0.9, -1],
+      [-1.4, -1],
+      [-1.6, -2],
+      [-2.4, -2],
+      [-2.6, -3],
+      [1.2, 1],
+      [2.2, 2],
+    ]) {
+      const editor = deck(flat, 0, 0, 16, 0);
+      draw(editor, 'wood', [2, 0], [[9.4, fy]]);
+      for (const x of [3, 5, 7, 9]) expect(editor.hasNode(x, py), `finger ${fy} m from the deck: a point at ${x},${py}`).toBe(true);
+      expect(editor.members.filter((m) => m.mat === 'wood').length).toBe(8 + 3);
+    }
+  });
+
+  it('runs from right to left as well', () => {
+    const editor = deck(flat, 0, 0, 16, 0);
+    const plan = draw(editor, 'steel', [16, 0], [[9.6, -2]]);
+    expect(plan.count).toBe(3);
+    for (const x of [15, 13, 11]) expect(editor.hasNode(x, -2)).toBe(true);
+    expect(has(editor.members, 'steel', 16, 0, 15, -2)).toBe(true);
+    expect(has(editor.members, 'steel', 11, -2, 10, 0)).toBe(true);
+    expect(has(editor.members, 'steel', 15, -2, 13, -2)).toBe(true);
+  });
+
+  it('is never deeper than its bars can reach: wood stops at three metres, steel at four', () => {
+    const wood = deck(flat, 0, 0, 16, 0);
+    const shallow = draw(wood, 'wood', [0, 0], [[5, -5.2]]);
+    expect(shallow.leashed).toBe(true);
+    expect(wood.hasNode(1, -3)).toBe(true);
+    const steel = deck(flat, 0, 0, 16, 0);
+    draw(steel, 'steel', [0, 0], [[5, -5.2]]);
+    expect(steel.hasNode(1, -4)).toBe(true);
+  });
+
+  it('follows a sloping deck in steps, as the reference bridges do: the chord stays on the grid', () => {
+    const editor = deck(slope, 0, 0, 16, 4);
+    // The finger ends under the last joint of the deck, two metres under the road.
+    const plan = draw(editor, 'wood', [0, 0], [[1, -1.8], [8, 0], [16, 2]]);
+    expect(plan.count).toBe(8);
+    const wanted = new Blueprint(slope.anchors);
+    deckOnTruss(wanted, 0, 0, 16, 4, { web: () => 'wood', chord: 'wood' });
+    expectSame(editor.members, wanted.build().members);
+    for (const m of editor.members.filter((q) => q.mat === 'wood' && q.y1 < q.x1 / 4 - 1 && q.y2 < q.x2 / 4 - 1)) {
+      // Every joint of the chord is a grid point, 1.5 to 2.5 m under the road.
+      for (const [x, y] of [
+        [m.x1, m.y1],
+        [m.x2, m.y2],
+      ]) {
+        expect(Number.isInteger(x) && Number.isInteger(y)).toBe(true);
+        expect(x / 4 - y).toBeGreaterThan(1.5);
+        expect(x / 4 - y).toBeLessThanOrEqual(2.5);
+      }
+    }
+  });
+
+  it('keeps its depth when the finger wavers, and changes it when the finger clearly moves', () => {
+    const editor = deck(slope, 0, 0, 16, 4);
+    const under = (x: number, depth: number): At => [x, x / 4 - depth];
+    const points = (plan: SeriesPlan | null): string => [...new Set(plan!.parts.flatMap((p) => [`${p.x1},${p.y1}`, `${p.x2},${p.y2}`]).filter((k) => !k.includes('.')))].sort().join(' ');
+    const steady = stroke(editor, 'wood', [0, 0], [under(4, 2), under(8, 2)]).plan;
+    // A quarter of a metre up or down on the way: the same chord.
+    const wavering = stroke(editor, 'wood', [0, 0], [under(4, 2), under(5, 2.2), under(6, 1.85), under(7, 2.25), under(8, 2)]).plan;
+    expect(points(wavering)).toBe(points(steady));
+    // Half a metre deeper: the next chord down.
+    const deeper = stroke(editor, 'wood', [0, 0], [under(4, 2), under(8, 2.6)]).plan;
+    expect(points(deeper)).not.toBe(points(steady));
+  });
+
+  it('starts its chord at a joint beside the deck, and ends it on the joint under the finger', () => {
+    const editor = deck(flat, 0, 0, 16, 0);
+    // From the anchor two metres under the end of the deck to the one at the far end.
+    const plan = draw(editor, 'steel', [0, -2], [[1, -2], [9, -2.2], [16, -2]]);
+    expect(plan.series).toBe('truss');
+    const wanted = new Blueprint(flat.anchors).road(0, 0, 16, 0);
+    for (let x = 0; x < 16; x += 2) wanted.steel([x, 0], [x + 1, -2], [x + 2, 0]);
+    wanted.steel([0, -2], [1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2], [13, -2], [15, -2], [16, -2]);
+    expectSame(editor.members, wanted.build().members);
+  });
+
+  it('goes on from the last point of a chord already laid', () => {
+    const editor = deck(flat, 0, 0, 16, 0);
+    draw(editor, 'wood', [0, 0], [[5.4, -2]]);
+    const more = draw(editor, 'wood', [5, -2], [[6, -2], [15.3, -2.1]]);
+    expect(more.series).toBe('truss');
+    const wanted = new Blueprint(flat.anchors);
+    deckOnTruss(wanted, 0, 0, 16, 0, { web: () => 'wood', chord: 'wood' });
+    expectSame(editor.members, wanted.build().members);
+  });
+
+  it('ties itself to a truss that ends where it begins or where it stops', () => {
+    const editor = deck(flat, 0, 0, 16, 0);
+    draw(editor, 'wood', [0, 0], [[5.4, -2]]);
+    draw(editor, 'wood', [16, 0], [[10.6, -2]]);
+    expect(editor.members.filter((m) => m.mat === 'wood').length).toBe(2 * (6 + 2));
+    // From the joint of the deck where the first one stopped to the one where the second began:
+    // two V's, the chord between them, and a piece of chord to the last point of each neighbour.
+    const plan = draw(editor, 'wood', [6, 0], [[9.4, -2]]);
+    expect(plan.count).toBe(3);
+    expect(plan.parts.length).toBe(4 + 1 + 2);
+    const wanted = new Blueprint(flat.anchors);
+    deckOnTruss(wanted, 0, 0, 16, 0, { web: () => 'wood', chord: 'wood' });
+    expectSame(editor.members, wanted.build().members);
+    // At another depth there is no neighbour: the joints of the other truss are not where this one's points would be.
+    const other = deck(flat, 0, 0, 16, 0);
+    draw(other, 'wood', [0, 0], [[5.4, -2]]);
+    expect(draw(other, 'wood', [6, 0], [[9.4, -1]]).parts.length).toBe(4 + 1);
+  });
+
+  it('lays a single V where the finger passes a single piece: the way to strengthen a truss V by V', () => {
+    const editor = deck(flat, 0, 0, 16, 0);
+    draw(editor, 'wood', [0, 0], [[15.2, -2]]);
+    const cost = editor.cost;
+    const plan = draw(editor, 'steel', [6, 0], [[7.3, -2]]);
+    expect(plan.count).toBe(1);
+    expect(plan.parts.length).toBe(2);
+    expect(has(editor.members, 'steel', 6, 0, 7, -2)).toBe(true);
+    expect(has(editor.members, 'steel', 7, -2, 8, 0)).toBe(true);
+    // The chord on either side of the point stays as it was, and the two bars cost the difference.
+    expect(has(editor.members, 'wood', 5, -2, 7, -2)).toBe(true);
+    expect(has(editor.members, 'wood', 7, -2, 9, -2)).toBe(true);
+    expect(editor.cost - cost).toBe(2 * (671 - 224));
+    expect(plan.cost).toBe(2 * (671 - 224));
+    expect(editor.members.length).toBe(8 + 16 + 7);
+  });
+
+  it('is taken back whole by one undo, and brought back whole by one redo', () => {
+    const editor = deck(flat, 0, 0, 16, 0);
+    draw(editor, 'wood', [0, 0], [[15.2, -2]]);
+    expect(editor.members.length).toBe(8 + 23);
+    expect(editor.undo()).toBe(true);
+    expect(editor.members.length).toBe(8);
+    expect(editor.cost).toBe(3200);
+    expect(editor.redo()).toBe(true);
+    expect(editor.members.length).toBe(8 + 23);
+    // One more undo takes the deck away: the truss was one step, not twenty-three.
+    editor.undo();
+    editor.undo();
+    expect(editor.members.length).toBe(0);
+    expect(editor.canUndo).toBe(false);
+  });
+
+  it('stops at the first V it cannot build, and says why it cannot go on', () => {
+    // A rock stands under the middle of the deck: the V's that would enter it are not laid.
+    const rocky: LevelDef = { ...flat, id: 'rocky', terrain: [...flat.terrain, points([6.2, -14], [6.4, -1.2], [10.6, -1.2], [10.8, -14])] };
+    const editor = deck(rocky, 0, 0, 16, 0);
+    const plan = draw(editor, 'wood', [0, 0], [[15.2, -2]]);
+    expect(plan.leashed).toBe(true);
+    expect(plan.count).toBe(3);
+    expect(plan.blocked?.length).toBeGreaterThan(0);
+    expect(editor.hasNode(5, -2)).toBe(true);
+    expect(editor.hasNode(7, -2)).toBe(false);
+    // Where even the first V is in the rock, nothing is laid, and the stroke is refused like any other.
+    const { plan: refused } = stroke(editor, 'wood', [8, 0], [[11.4, -2]]);
+    expect(refused).toMatchObject({ ok: false, issue: 'terrain' });
+    expect(refused!.parts.length).toBeGreaterThan(0);
+  });
+
+  it('does not enter a zone that must stay clear', () => {
+    const zoned: LevelDef = { ...flat, id: 'zoned', noBuild: [{ x1: 6, y1: -8, x2: 10, y2: -0.5, label: 'Chenal' }] };
+    const editor = deck(zoned, 0, 0, 16, 0);
+    const plan = draw(editor, 'wood', [0, 0], [[15.2, -2]]);
+    expect(plan.count).toBe(3);
+    expect(plan.leashed).toBe(true);
+    const { plan: refused } = stroke(editor, 'wood', [6, 0], [[9.4, -2]]);
+    expect(refused).toMatchObject({ ok: false, issue: 'zone' });
+  });
+
+  it('leaves alone what is already there, and builds only what is missing', () => {
+    const editor = deck(flat, 0, 0, 16, 0);
+    draw(editor, 'wood', [0, 0], [[7.4, -2]]);
+    const again = stroke(editor, 'wood', [0, 0], [[7.4, -2]]).plan;
+    expect(again).toMatchObject({ ok: false, issue: 'exists' });
+    const further = draw(editor, 'wood', [0, 0], [[15.2, -2]]);
+    // Four V's and the four pieces of chord that reach them: the first four were there.
+    expect(further.parts.length).toBe(8 + 4);
+    expect(editor.members.length).toBe(8 + 23);
+  });
+
+  it('leaves to the ordinary tool a stroke that does not run along the deck', () => {
+    const editor = deck(flat, 0, 0, 16, 0);
+    // Straight down from a joint of the deck: a post, not a truss.
+    expect(stroke(editor, 'wood', [4, 0], [[4.2, -2.6]]).plan).toBeNull();
+    // A deck, a cable: nothing to repeat beside a deck.
+    expect(stroke(editor, 'road', [0, 0], [[9, -2]]).plan).toBeNull();
+    expect(stroke(editor, 'cable', [0, 0], [[9, -2]]).plan).toBeNull();
+    // From an anchor in the wall up to the deck: a strut.
+    expect(stroke(editor, 'steel', [0, -3], [[1.2, -1.4]]).plan).toBeNull();
+    // A joint far under the deck is no start for a chord: its bars could not reach.
+    const deep: LevelDef = { ...flat, id: 'deep', anchors: [...flat.anchors, { x: 0, y: -6 }] };
+    const far = deck(deep, 0, 0, 16, 0);
+    expect(stroke(far, 'steel', [0, -6], [[6, -6]]).plan).toBeNull();
+  });
+});
+
+describe('a fan in one stroke', () => {
+  /** A mast of steel on the middle of a deck of twenty metres, six metres high. */
+  function mast(): EditorModel {
+    const level: LevelDef = { ...flat, id: 'mast', terrain: [ground([-20, 0], [0, 0], [0, -6], [1, -14], [19, -14], [20, -6], [20, 0], [40, 0])], anchors: points([0, 0], [20, 0], [-1, 5], [21, 5]), axis: 10 };
+    const editor = deck(level, 0, 0, 20, 0);
+    editor.commit([editor.plan('steel', 10, 0, 10, 6)]);
+    return editor;
+  }
+
+  it('sends a piece from the joint where it starts to every joint of the stretch the finger sweeps', () => {
+    const editor = mast();
+    const plan = draw(editor, 'cable', [10, 6], [[8, 3], [6.1, 0.2], [4, -0.3], [0.3, 0.1]]);
+    expect(plan.series).toBe('fan');
+    expect(plan.count).toBe(4);
+    for (const x of [0, 2, 4, 6]) expect(has(editor.members, 'cable', 10, 6, x, 0)).toBe(true);
+    // The joint at 8 m was not swept: the stroke came onto the deck at 6 m.
+    expect(has(editor.members, 'cable', 10, 6, 8, 0)).toBe(false);
+    expect(plan.cost).toBe(editor.cost - 10 * 400 - 6 * 300);
+  });
+
+  it('gives back the joints the finger comes back over', () => {
+    const editor = mast();
+    const plan = draw(editor, 'cable', [10, 6], [[6, 0], [0, 0], [3.8, 0.2]]);
+    expect(plan.count).toBe(2);
+    expect(has(editor.members, 'cable', 10, 6, 2, 0)).toBe(false);
+  });
+
+  it('with the mirror on, lays both sides of the mast', () => {
+    const editor = mast();
+    const { plan, mirror } = stroke(editor, 'cable', [10, 6], [[6, 0], [0, 0]], EVERY_SERIES, 10);
+    expect(plan!.count).toBe(4);
+    expect(mirror?.parts.length).toBe(4);
+    editor.commit([plan!, mirror!]);
+    for (const x of [0, 2, 4, 6, 14, 16, 18, 20]) expect(has(editor.members, 'cable', 10, 6, x, 0)).toBe(true);
+    // One stroke, one step.
+    editor.undo();
+    expect(editor.members.filter((m) => m.mat === 'cable').length).toBe(0);
+  });
+
+  it('stops at the first joint out of reach', () => {
+    const editor = mast();
+    // From the anchor high on the left cliff. A cable is 14 m long at most: the joint at 14 m is
+    // reached in two pieces, through the grid point the line crosses, as a stroke of the finger
+    // would reach it; the joint at 16 m, 17.7 m away on a line that crosses none, is not.
+    const plan = draw(editor, 'cable', [-1, 5], [[2, 0], [18, 0]]);
+    expect(plan.count).toBe(7);
+    expect(plan.leashed).toBe(true);
+    expect(plan.blocked).toEqual([{ x1: -1, y1: 5, x2: 16, y2: 0, mat: 'cable' }]);
+    expect([plan.x2, plan.y2]).toEqual([14, 0]);
+    expect(has(editor.members, 'cable', -1, 5, 11, 1) && has(editor.members, 'cable', 11, 1, 14, 0)).toBe(true);
+    // Wood reaches four metres: not even the first joint.
+    const { plan: short } = stroke(editor, 'wood', [21, 5], [[18, 0], [14, 0]]);
+    expect(short).toMatchObject({ ok: false, issue: 'length' });
+  });
+
+  it('ties nothing between two anchors, and skips what is already there', () => {
+    const editor = mast();
+    const plan = draw(editor, 'cable', [-1, 5], [[0, 0], [6, 0]]);
+    // The end of the deck is an anchor: a cable from an anchor to an anchor holds nothing.
+    expect(plan.count).toBe(3);
+    expect(has(editor.members, 'cable', -1, 5, 0, 0)).toBe(false);
+    const more = draw(editor, 'cable', [-1, 5], [[2, 0], [10, 0]]);
+    expect(more.count).toBe(2);
+    expect(more.parts.map((p) => p.x2)).toEqual([8, 10]);
+  });
+
+  it('is not offered before its lesson: the stroke is an ordinary one', () => {
+    const editor = mast();
+    expect(stroke(editor, 'cable', [10, 6], [[6, 0], [0, 0]], { truss: true, posts: true, fan: false }).plan).toBeNull();
+  });
+});
+
+describe('posts and hangers in one stroke', () => {
+  /** Two decks of sixteen metres, one five metres above the other. */
+  function twoDecks(): EditorModel {
+    const level: LevelDef = { ...flat, id: 'two', anchors: points([0, 0], [16, 0], [0, 5], [16, 5], [0, -2], [16, -2]) };
+    const editor = deck(level, 0, 0, 16, 0);
+    editor.commit([editor.plan('road', 0, 5, 16, 5)]);
+    return editor;
+  }
+
+  it('stands a post on every joint of the stretch, up to the joint of the deck above', () => {
+    const editor = twoDecks();
+    const plan = draw(editor, 'steel', [0, 0], [[3, 0.2], [9, -0.3], [16, 0.1]]);
+    expect(plan.series).toBe('posts');
+    // Seven posts: the ends of both decks are anchors, which hold each other already.
+    expect(plan.count).toBe(7);
+    for (let x = 2; x < 16; x += 2) expect(has(editor.members, 'steel', x, 0, x, 5)).toBe(true);
+    expect(editor.members.filter((m) => m.mat === 'steel').length).toBe(7);
+    editor.undo();
+    expect(editor.members.filter((m) => m.mat === 'steel').length).toBe(0);
+  });
+
+  it('is drawn as well by going up to the other deck and along it', () => {
+    const editor = twoDecks();
+    const plan = draw(editor, 'steel', [4, 0], [[4, 2.5], [4.1, 4.9], [10, 5.2]]);
+    expect(plan.series).toBe('posts');
+    expect(plan.parts.map((p) => p.x1)).toEqual([4, 6, 8, 10]);
+  });
+
+  it('refuses a material that cannot reach: wood is four metres long, the decks five apart', () => {
+    const editor = twoDecks();
+    // Nothing stands within reach over any joint: the stroke is an ordinary one, along the deck.
+    expect(stroke(editor, 'wood', [0, 0], [[8, 0]]).plan).toBeNull();
+  });
+
+  /** A deck of twenty-four metres under a cable that hangs from two towers: its joints stand over every other joint of the deck, off the grid. */
+  function hung(): { editor: EditorModel; sag: (x: number) => number } {
+    const level: LevelDef = { ...flat, id: 'hung', terrain: [ground([-20, 0], [0, 0], [0, -6], [1, -14], [23, -14], [24, -6], [24, 0], [44, 0])], anchors: points([0, 0], [24, 0], [0, 8], [24, 8]), axis: 12 };
+    const editor = deck(level, 0, 0, 24, 0);
+    const sag = (x: number): number => Math.round((2 + (6 * (x - 12) ** 2) / 144) * 1000) / 1000;
+    for (let x = 0; x < 24; x += 4) editor.commit([editor.plan('cable', x, sag(x), x + 4, sag(x + 4))]);
+    return { editor, sag };
+  }
+
+  it('hangs the deck from every joint of a cable that stands over one of its own', () => {
+    const { editor, sag } = hung();
+    const plan = draw(editor, 'cable', [0, 0], [[12, 0.3], [24, 0]]);
+    expect(plan.series).toBe('posts');
+    expect(plan.count).toBe(5);
+    for (const x of [4, 8, 12, 16, 20]) expect(has(editor.members, 'cable', x, 0, x, sag(x))).toBe(true);
+    // Nothing at the joints between, which have no joint of the cable over them.
+    expect(editor.membersAt(6, 0).every((m) => m.mat === 'road')).toBe(true);
+  });
+
+  it('is drawn as well from a joint of the cable, down to the deck and along it', () => {
+    const { editor, sag } = hung();
+    const plan = draw(editor, 'cable', [4, sag(4)], [[4, 3], [4, 0.1], [12.4, 0]]);
+    expect(plan.series).toBe('posts');
+    expect(plan.count).toBe(3);
+    for (const x of [4, 8, 12]) expect(has(editor.members, 'cable', x, 0, x, sag(x))).toBe(true);
+    // A fan from that joint would have tied it to the joints at 6 and 10 m as well.
+    expect(editor.members.filter((m) => m.mat === 'cable').length).toBe(6 + 3);
+  });
+
+  it('with the mirror on, half the span is enough', () => {
+    const { editor } = hung();
+    const { plan, mirror } = stroke(editor, 'cable', [0, 0], [[12, 0]], EVERY_SERIES, 12);
+    expect(plan!.count).toBe(3);
+    // The hanger of the middle is its own image.
+    expect(mirror?.parts.length).toBe(2);
+  });
+
+  it('from a mast, a stroke that comes down its foot is still a fan', () => {
+    const level: LevelDef = { ...flat, id: 'mast', anchors: points([0, 0], [16, 0]) };
+    const editor = deck(level, 0, 0, 16, 0);
+    editor.commit([editor.plan('steel', 8, 0, 8, 6)]);
+    const plan = draw(editor, 'cable', [8, 6], [[8, 3], [8, 0.2], [2, 0]]);
+    expect(plan.series).toBe('fan');
+    expect(plan.parts.map((p) => p.x2)).toEqual([6, 4, 2]);
+  });
+});
+
+describe('a row of floats in one stroke', () => {
+  const lake: LevelDef = { ...flat, id: 'lake', anchors: points([0, 0], [16, 0]), water: { level: -1.8 }, floats: true, materials: ['road', 'wood'] };
+
+  it('gives a float to one joint in two, from the first the finger touched to the last', () => {
+    const editor = deck(lake, 0, 0, 16, 0);
+    expect(floatRow(editor, { x: 2, y: 0 }, 2.4)).toEqual([]);
+    expect(floatRow(editor, { x: 2, y: 0 }, 13.7)).toEqual([2, 6, 10, 14].map((x) => ({ x, y: 0 })));
+    expect(floatRow(editor, { x: 12, y: 0 }, 3.2)).toEqual([12, 8, 4].map((x) => ({ x, y: 0 })));
+    // An anchor carries no float, and a joint that has one is left alone.
+    editor.toggleFloat(4, 0);
+    expect(floatRow(editor, { x: 0, y: 0 }, 9)).toEqual([{ x: 8, y: 0 }]);
+  });
+
+  it('is one step for undo, whatever its length', () => {
+    const editor = deck(lake, 0, 0, 16, 0);
+    expect(editor.setFloats(floatRow(editor, { x: 2, y: 0 }, 14))).toBe(true);
+    expect(editor.floats.length).toBe(4);
+    expect(editor.cost).toBe(8 * 400 + 4 * 500);
+    expect(editor.undo()).toBe(true);
+    expect(editor.floats.length).toBe(0);
+    expect(editor.members.length).toBe(8);
+    expect(editor.redo()).toBe(true);
+    expect(editor.floats.length).toBe(4);
+    // Taken away as a row too.
+    expect(editor.setFloats([2, 6].map((x) => ({ x, y: 0 })), false)).toBe(true);
+    expect(editor.floats.map((f) => f.x)).toEqual([10, 14]);
+    editor.undo();
+    expect(editor.floats.length).toBe(4);
+  });
+
+  it('is all or nothing: a joint that cannot carry a float leaves the bridge as it was', () => {
+    const editor = deck(lake, 0, 0, 16, 0);
+    editor.toggleFloat(2, 0);
+    editor.undo();
+    expect(editor.canRedo).toBe(true);
+    const version = editor.version;
+    expect(editor.setFloats([{ x: 4, y: 0 }, { x: 8, y: 0 }, { x: 16, y: 0 }])).toBe(false);
+    expect(editor.floats.length).toBe(0);
+    expect(editor.canUndo).toBe(true);
+    // Nothing was done, so nothing was forgotten: what could be redone still can.
+    expect(editor.canRedo).toBe(true);
+    expect(editor.version).toBeGreaterThan(version);
+    editor.undo();
+    expect(editor.members.length).toBe(0);
+  });
+});
+
+describe('a material the site rations', () => {
+  /** A site that gives thirty metres of wood and no more, as the levels that ration a material will: the editor answers `limit`, with its words. */
+  class Rationed extends EditorModel {
+    plan(mat: MaterialId, x1: number, y1: number, x2: number, y2: number, along: DesignMember[] = []): Plan {
+      const plan = super.plan(mat, x1, y1, x2, y2);
+      if (!plan.ok || mat !== 'wood') return plan;
+      const length = (list: DesignMember[]): number => list.filter((m) => m.mat === 'wood').reduce((sum, m) => sum + Math.hypot(m.x2 - m.x1, m.y2 - m.y1), 0);
+      if (length(this.members) + length(along) + length(plan.parts) <= 30) return plan;
+      return { ...plan, ok: false, issue: 'limit' as Plan['issue'], refusal: { short: 'Plus de bois', text: 'Le chantier n’a que 30 m de bois.' } } as Plan;
+    }
+  }
+
+  it('refuses the whole stroke, with the site’s words, if the whole stroke does not fit', () => {
+    const editor = new Rationed(flat);
+    editor.commit([editor.plan('road', 0, 0, 16, 0)]);
+    // Eight V's and their chord are 49.8 m of wood.
+    const { plan } = stroke(editor, 'wood', [0, 0], [[15.2, -2]]);
+    expect(plan).toMatchObject({ ok: false, issue: 'limit', refusal: { short: 'Plus de bois', text: 'Le chantier n’a que 30 m de bois.' } });
+    // What is shown is the stroke that was asked for, not the part of it that would fit.
+    expect(plan!.parts.length).toBe(23);
+    // Four V's and three pieces of chord are 23.9 m: that stroke fits, and is laid whole.
+    const fits = draw(editor, 'wood', [0, 0], [[7.4, -2]]);
+    expect(fits.parts.length).toBe(11);
+    // What is left is 6.1 m: not enough for one more V and the piece of chord that ties it to the others.
+    expect(stroke(editor, 'wood', [8, 0], [[9.4, -2]]).plan).toMatchObject({ ok: false, issue: 'limit' });
+    // Steel is not rationed here.
+    expect(draw(editor, 'steel', [8, 0], [[15.2, -2]]).count).toBe(4);
+  });
+
+  it('does not lay the mirror image if it is the image that does not fit', () => {
+    const editor = new Rationed(flat);
+    editor.commit([editor.plan('road', 0, 0, 16, 0)]);
+    const { plan, mirror } = stroke(editor, 'wood', [0, 0], [[5.4, -2]], EVERY_SERIES, 8);
+    // Three V's and two pieces of chord: 17.4 m, and as much again for the image: only one of them fits.
+    expect(plan?.ok).toBe(true);
+    expect(mirror).toBeNull();
+  });
+});
+
+describe('the reference bridges', () => {
+  const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
+  const wood = (m: DesignMember): DesignMember => ({ ...m, mat: m.mat === 'steel' ? 'wood' : m.mat });
+
+  it('the four trusses of the road of the crests: one stroke each, the chord in the steps of the reference', () => {
+    const site = level('la-route-des-cretes');
+    const editor = new EditorModel(site);
+    const spans: [number, number, number, number][] = [
+      [0, 0, 16, 4],
+      [56, 7, 72, 3],
+      [80, 1, 94, 1],
+    ];
+    for (const [x1, y1, x2, y2] of spans) {
+      editor.commit([editor.plan('road', x1, y1, x2, y2)]);
+      // Under the last joint of the deck, two metres down.
+      draw(editor, 'wood', [x1, y1], [[x2, y2 - 2]]);
+    }
+    const under = (m: DesignMember): boolean => spans.some(([x1, y1, x2, y2]) => Math.min(m.x1, m.x2) >= x1 && Math.max(m.x1, m.x2) <= x2 && Math.abs((m.x1 + m.x2) / 2 - (x1 + x2) / 2) < (x2 - x1) / 2 && Math.max(m.y1, m.y2) <= Math.max(y1, y2));
+    // The struts from the anchors of the site are laid by hand: everything else of those three bridges is there, all of wood.
+    const anchors = new Set(site.anchors.map((a) => a.x + ',' + a.y));
+    const deckEnds = new Set(spans.flatMap(([x1, y1, x2, y2]) => [x1 + ',' + y1, x2 + ',' + y2]));
+    const strut = (m: DesignMember): boolean => [m.x1 + ',' + m.y1, m.x2 + ',' + m.y2].some((k) => anchors.has(k) && !deckEnds.has(k));
+    const wanted = site.solution.members.filter((m) => under(m) && !strut(m)).map(wood);
+    expectSame(editor.members, wanted);
+  });
+
+  it('the second bridge of the descent to the lake, whose truss is shallower', () => {
+    const site = level('la-descente-au-lac');
+    const editor = new EditorModel(site);
+    editor.commit([editor.plan('road', 20, 4, 32, 1)]);
+    // The finger ends on the last point of the chord, where the reference has it.
+    draw(editor, 'wood', [20, 4], [[31, 0]]);
+    const wanted = new Blueprint(site.anchors);
+    deckOnTruss(wanted, 20, 4, 32, 1, { web: () => 'wood', chord: 'wood', depth: 1.5 });
+    expectSame(editor.members, wanted.build().members);
+  });
+
+  it('a span of the elevated line, from one abutment to the other: deck, V’s, and the chord through the pier', () => {
+    const site = level('la-ligne-aerienne');
+    const editor = new EditorModel(site);
+    editor.commit([editor.plan('road', 30, 0, 54, 2)]);
+    draw(editor, 'steel', [30, -2], [[31, -2], [42, -1], [54, 0]]);
+    expectSame(editor.members, site.solution.members.filter((m) => Math.min(m.x1, m.x2) >= 30 && Math.max(m.x1, m.x2) <= 54));
+  });
+
+  it('the two storeys: two decks, a truss and a row of posts, four strokes in all', () => {
+    const site = level('deux-etages');
+    const editor = new EditorModel(site);
+    editor.commit([editor.plan('road', 0, 0, 36, 0)]);
+    editor.commit([editor.plan('road', 0, 5, 36, 5)]);
+    draw(editor, 'steel', [0, -2], [[36, -2]]);
+    draw(editor, 'steel', [0, 0], [[36, 0]]);
+    expectSame(editor.members, site.solution.members);
+    expect(editor.cost).toBeLessThanOrEqual(site.budget);
+  });
+});

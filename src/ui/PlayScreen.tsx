@@ -63,6 +63,7 @@ import {
 } from './icons';
 import { LessonCard } from './LessonCard';
 import { Sheet } from './Sheet';
+import { SeriesGuide, SeriesTool } from './ToolsHud';
 
 interface Props {
   level: LevelDef;
@@ -271,6 +272,7 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
       {game && mode === 'sim' && <SimBar game={game} barRef={bottomRef} />}
       {game && !outcome && <ProbeChip game={game} />}
       {game && <Toast game={game} />}
+      {game && mode === 'build' && <SeriesGuide game={game} level={level} />}
 
       {panel?.kind === 'brief' && <BriefPanel level={level} number={number ?? 0} onClose={() => setPanel(null)} />}
       {panel?.kind === 'conditions' && <ConditionsPanel level={level} onClose={() => setPanel(null)} />}
@@ -412,6 +414,7 @@ function BuildBar({ game, level, barRef, onMaterialInfo, onClear }: { game: Game
             <span>Miroir</span>
           </button>
         )}
+        <SeriesTool game={game} level={level} />
         <button class="tool" disabled={!game.canUndo.value} onClick={() => game.undo()} aria-label="Annuler">
           <IconUndo />
           <span>Annuler</span>

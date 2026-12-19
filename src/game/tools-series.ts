@@ -1,0 +1,596 @@
+/**
+ * The Série tool: a stroke that runs along a deck repeats itself at every joint of the stretch it
+ * covers, so that a long bridge is not laid bar by bar.
+ *
+ *   - Beside the deck, under it or over it: a V for each piece of deck and a chord from point to
+ *     point (a truss). The chord's joints stay on the grid, and keep the depth of the finger.
+ *   - From a joint of the deck, along the deck itself: a straight piece from every joint of the
+ *     stretch to the joint that stands right over or under it (hangers up to a cable, posts
+ *     between two decks).
+ *   - From a joint that is not on the deck, to the deck and along it: a piece from that joint to
+ *     every joint of the stretch (the stays of a mast, the struts of a pier).
+ *
+ * Every piece is planned by the editor as if it had been drawn alone: what a stroke of the tool
+ * lays is exactly what as many strokes of the finger would have laid. Any other stroke is left to
+ * the ordinary tool.
+ */
+import { memberCost, sameSlot } from '../sim/design';
+import { MATERIALS, type MaterialId } from '../sim/materials';
+import type { DesignMember, Vec2 } from '../sim/types';
+import type { EditorModel, Plan } from './editor';
+
+export type SeriesKind = 'truss' | 'posts' | 'fan';
+
+/** Which repetitions the tool may lay: a site offers those whose lesson the player has passed. */
+export interface SeriesAllow {
+  truss: boolean;
+  posts: boolean;
+  fan: boolean;
+}
+
+export const EVERY_SERIES: SeriesAllow = { truss: true, posts: true, fan: true };
+
+/**
+ * How the finger is read. `reach`: how far it catches a joint, m. `waver`: how far it strays from
+ * the line it follows without meaning to, m (a dozen points of the screen): seen from far, the
+ * lines the tool tells apart must be further apart than that.
+ */
+export interface Touch {
+  reach: number;
+  waver: number;
+}
+
+export const STEADY: Touch = { reach: 0.7, waver: 0 };
+
+/** What a stroke of the tool would build. It is a plan like any other, and is committed like one. */
+export interface SeriesPlan extends Plan {
+  series: SeriesKind;
+  /** How many times the stroke repeats: V's, posts or stays. */
+  count: number;
+  /** The pieces that stopped the series short of the finger: shown, but not built. */
+  blocked?: DesignMember[];
+  /** The series stops short of the finger: a piece further on cannot be built, or the truss is as deep as its material allows. */
+  leashed: boolean;
+}
+
+/** What the tool remembers of a stroke from one move of the finger to the next. */
+export interface SeriesMemory {
+  /** The joint where a stroke that began away from the deck came onto it. */
+  entry: Vec2 | null;
+  /** The finger has left the line of the deck for one of its sides: a truss, until it comes back. */
+  beside: boolean;
+  /** The depth the truss was last given, m: it changes when the finger has clearly moved, not when it wavers. */
+  depth: number;
+  /** What was last planned, and from what: the same shape is not planned twice. */
+  signature: string;
+  plan: SeriesPlan | null;
+  mirror: Plan | null;
+}
+
+export function seriesMemory(): SeriesMemory {
+  return { entry: null, beside: false, depth: NaN, signature: '', plan: null, mirror: null };
+}
+
+/** The finger is on a deck when it is closer to it than the first, and beside it when it is further than the second, m. */
+const ON_DECK = 0.5;
+const OFF_DECK = 0.75;
+/** A stroke that came onto a deck stays on it while the finger is no further from it than this, m. */
+const STAY_ON = 1;
+/** A chord that starts beside a deck is drawn by a finger that keeps this close to its line, m. */
+const ON_CHORD = 1;
+/** A truss is never shallower than this, m. */
+const MIN_DEPTH = 1;
+/** The finger must move this far from the depth of the truss for the truss to follow, m. */
+const DEPTH_SLACK = 0.3;
+/** A chord reaches a joint that is no further than this from its last point, across and up or down, m. */
+const END_ACROSS = 2.5;
+const END_UP = 1.5;
+
+type Line = [number, number, number, number];
+
+/** One repetition of a series: the lines it is made of, and where the series stands once it is laid. */
+interface Unit {
+  lines: Line[];
+  end: Vec2;
+}
+
+interface Shape {
+  kind: SeriesKind;
+  units: Unit[];
+  /** The truss is shallower than the finger asks: its bars reach no further. */
+  shallow?: boolean;
+}
+
+const key = (x: number, y: number): string => x + ',' + y;
+const same = (a: Vec2, b: Vec2): boolean => a.x === b.x && a.y === b.y;
+
+/** The decks of a bridge: the joints they run through, and each run from left to right. */
+class Decks {
+  private readonly at = new Map<string, DesignMember[]>();
+  private readonly pieces: DesignMember[];
+
+  constructor(members: DesignMember[]) {
+    this.pieces = members.filter((m) => MATERIALS[m.mat].deck);
+    for (const m of this.pieces) {
+      for (const k of [key(m.x1, m.y1), key(m.x2, m.y2)]) {
+        const list = this.at.get(k);
+        if (list) list.push(m);
+        else this.at.set(k, [m]);
+      }
+    }
+  }
+
+  has(x: number, y: number): boolean {
+    return this.at.has(key(x, y));
+  }
+
+  /** The joint a deck goes on to from `cur`, to the right (1) or to the left (-1): the straightest way where it forks. */
+  private next(cur: Vec2, dir: 1 | -1, prev: Vec2 | null): Vec2 | null {
+    const slope = prev ? (cur.y - prev.y) / (cur.x - prev.x) : 0;
+    let best: Vec2 | null = null;
+    let bend = Infinity;
+    for (const m of this.at.get(key(cur.x, cur.y)) ?? []) {
+      const other = m.x1 === cur.x && m.y1 === cur.y ? { x: m.x2, y: m.y2 } : { x: m.x1, y: m.y1 };
+      if ((other.x - cur.x) * dir < 1e-6) continue;
+      const b = Math.abs((other.y - cur.y) / (other.x - cur.x) - slope);
+      if (b < bend) {
+        bend = b;
+        best = other;
+      }
+    }
+    return best;
+  }
+
+  /** The joints of the deck that runs through a joint, from left to right. */
+  chain(through: Vec2): Vec2[] {
+    const out: Vec2[] = [through];
+    for (const dir of [1, -1] as const) {
+      let prev: Vec2 | null = null;
+      let cur = through;
+      for (;;) {
+        const next = this.next(cur, dir, prev);
+        if (!next) break;
+        if (dir > 0) out.push(next);
+        else out.unshift(next);
+        prev = cur;
+        cur = next;
+      }
+    }
+    return out;
+  }
+
+  /** How far a point is from the nearest piece of deck, m. */
+  distance(x: number, y: number): number {
+    let best = Infinity;
+    for (const m of this.pieces) {
+      const dx = m.x2 - m.x1;
+      const dy = m.y2 - m.y1;
+      let t = ((x - m.x1) * dx + (y - m.y1) * dy) / (dx * dx + dy * dy);
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      best = Math.min(best, Math.hypot(x - m.x1 - t * dx, y - m.y1 - t * dy));
+    }
+    return best;
+  }
+
+  /** The deck that passes right over or under a point, the nearest in height: a joint of it, and its height there. */
+  over(x: number, y: number): { joint: Vec2; y: number } | null {
+    let found: { joint: Vec2; y: number } | null = null;
+    for (const m of this.pieces) {
+      if (x < Math.min(m.x1, m.x2) - 1e-9 || x > Math.max(m.x1, m.x2) + 1e-9 || m.x1 === m.x2) continue;
+      const h = m.y1 + ((m.y2 - m.y1) * (x - m.x1)) / (m.x2 - m.x1);
+      if (!found || Math.abs(h - y) < Math.abs(found.y - y)) found = { joint: { x: m.x1, y: m.y1 }, y: h };
+    }
+    return found;
+  }
+}
+
+/** Height of a deck at an abscissa; beyond its ends, the height of its last joint. */
+function heightAt(chain: Vec2[], x: number): number {
+  if (x <= chain[0].x) return chain[0].y;
+  for (let i = 0; i + 1 < chain.length; i++) {
+    const a = chain[i];
+    const b = chain[i + 1];
+    if (x <= b.x) return a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x);
+  }
+  return chain[chain.length - 1].y;
+}
+
+/** The joint of a deck nearest to an abscissa. */
+function nearestJoint(chain: Vec2[], x: number): number {
+  let best = 0;
+  for (let i = 1; i < chain.length; i++) if (Math.abs(chain[i].x - x) < Math.abs(chain[best].x - x)) best = i;
+  return best;
+}
+
+/** The joints of a deck from one of them to another, in that order. */
+function stretch(chain: Vec2[], from: number, to: number): Vec2[] {
+  const out: Vec2[] = [];
+  const step = to >= from ? 1 : -1;
+  for (let i = from; i !== to + step; i += step) out.push(chain[i]);
+  return out;
+}
+
+/**
+ * The grid height of the point of a V, `depth` under the road (side -1) or over it (side 1).
+ * Half-way cases go away from the road, a deeper truss rather than a shallower one: the rule of
+ * `trussPoint`, which the reference bridges are built with. Heights read off a sloping deck are
+ * only good to the millimetre; a half-way case is one to within two.
+ */
+function pointHeight(road: number, depth: number, side: 1 | -1): number {
+  const q = side < 0 ? road - depth - 0.5 : road + depth + 0.5;
+  const whole = Math.round(q);
+  if (Math.abs(q - whole) < 2e-3) return whole;
+  return side < 0 ? Math.ceil(q) : Math.floor(q);
+}
+
+/**
+ * A truss along a deck: for each piece of deck ahead of the start, as far as the finger, a point
+ * on the grid beside the middle of the piece, a bar from each end of the piece to the point, and a
+ * chord from the point before. A start that is not on the deck is the first joint of the chord;
+ * a joint under the finger at the end, its last. Where the truss stops one piece short of a joint
+ * that stands where its next point would, a truss laid earlier ends there: the chord goes on to
+ * it, unless something joins them already.
+ */
+function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2, side: 1 | -1, depth: number, fx: number, snap: Vec2 | null, maxLength: number): Shape | null {
+  const dir = fx >= from.x ? 1 : -1;
+  const onDeck = decks.has(from.x, from.y);
+  const order = dir > 0 ? chain : chain.slice().reverse();
+  const start = onDeck ? order.findIndex((j) => same(j, from)) : 0;
+  if (start < 0) return null;
+  /** The point of the V of the piece of deck from the i-th joint to the next, at a given depth. */
+  const pointOf = (i: number, deep: number): Vec2 => {
+    const a = order[i];
+    const b = order[i + 1];
+    const px = Math.round((a.x + b.x) / 2);
+    return { x: px, y: pointHeight(a.y + ((b.y - a.y) * (px - a.x)) / (b.x - a.x), deep, side) };
+  };
+  /** The point of a truss that is already there, next to the one this stroke lays at `p`, and not yet joined to it. */
+  const neighbour = (i: number, deep: number, p: Vec2): Vec2 | null => {
+    if (i < 0 || i + 1 >= order.length) return null;
+    const q = pointOf(i, deep);
+    if (same(q, p) || decks.has(q.x, q.y) || !editor.hasNode(q.x, q.y)) return null;
+    const link: DesignMember = { x1: q.x, y1: q.y, x2: p.x, y2: p.y, mat: 'wood' };
+    if ([...(editor.level.preset ?? []), ...editor.members].some((m) => sameSlot(m, link))) return null;
+    return q;
+  };
+  const build = (deep: number): Unit[] | null => {
+    const units: Unit[] = [];
+    let last: Vec2 | null = onDeck ? null : from;
+    let reached = start - 1;
+    for (let i = start; i + 1 < order.length; i++) {
+      const a = order[i];
+      const b = order[i + 1];
+      const p = pointOf(i, deep);
+      const px = p.x;
+      // Behind a start that is beside the deck: not this stroke's.
+      if (!onDeck && (px - from.x) * dir < 0) continue;
+      if ((fx - px) * dir < -0.5) break;
+      reached = i;
+      const lines: Line[] = [];
+      if (units.length === 0 && onDeck) {
+        const before = neighbour(i - 1, deep, p);
+        if (before) lines.push([before.x, before.y, p.x, p.y]);
+      }
+      if (last && !same(last, p)) {
+        // The chord leaves a joint that is at its height, or nearly: anything else is not a chord.
+        if (units.length === 0 && (Math.abs(p.y - last.y) > 1 || Math.abs(p.x - last.x) > 2)) return null;
+        lines.push([last.x, last.y, p.x, p.y]);
+      }
+      lines.push([a.x, a.y, p.x, p.y], [p.x, p.y, b.x, b.y]);
+      units.push({ lines, end: p });
+      last = p;
+    }
+    if (last && units.length) {
+      const after = neighbour(reached + 1, deep, last);
+      if (after) units.push({ lines: [[last.x, last.y, after.x, after.y]], end: last });
+    }
+    return units;
+  };
+  let units = build(depth);
+  if (!units || units.length === 0) return null;
+  const fits = (list: Unit[]): boolean => list[0].lines.every(([x1, y1, x2, y2]) => Math.hypot(x2 - x1, y2 - y1) <= maxLength);
+  let shallow = false;
+  if (!fits(units)) {
+    // A chord that starts where it does has the depth it has: if its bars cannot reach the deck, it is not a truss.
+    if (!onDeck) return null;
+    // Deeper than the bars of the first V can reach: as deep as they do.
+    for (let deep = depth - 0.5; deep >= MIN_DEPTH; deep -= 0.5) {
+      const again = build(deep);
+      if (!again || again.length === 0) break;
+      units = again;
+      shallow = true;
+      if (fits(units)) break;
+    }
+  }
+  const end = units[units.length - 1].end;
+  if (snap && !decks.has(snap.x, snap.y) && !same(snap, end) && !same(snap, from)) {
+    const across = (snap.x - end.x) * dir;
+    const joined = units[units.length - 1].lines.some(([, , x2, y2]) => x2 === snap.x && y2 === snap.y);
+    if (!joined && across > -1e-9 && across <= END_ACROSS && Math.abs(snap.y - end.y) <= END_UP) units.push({ lines: [[end.x, end.y, snap.x, snap.y]], end: snap });
+  }
+  return { kind: 'truss', units, shallow };
+}
+
+/**
+ * A piece from one joint to every joint of a stretch of deck. Nothing between two anchors, which
+ * would hold nothing; nothing down the mast the fan starts from, whose foot is a joint of the deck
+ * like the others.
+ */
+function fanShape(editor: EditorModel, from: Vec2, joints: Vec2[]): Shape | null {
+  const fixed = editor.isAnchor(from.x, from.y);
+  const units: Unit[] = [];
+  for (const j of joints) {
+    if (same(j, from) || (fixed && editor.isAnchor(j.x, j.y))) continue;
+    if (j.x === from.x && joinedUpright(editor, from, j)) continue;
+    units.push({ lines: [[from.x, from.y, j.x, j.y]], end: j });
+  }
+  return units.length ? { kind: 'fan', units } : null;
+}
+
+/**
+ * A straight piece from every joint of a stretch of deck to the joint right over it or right under
+ * it, no further than the material reaches. `side` says which when the stroke has shown it (it came
+ * down from a cable); otherwise the side where more joints have one, and the finger's on a tie.
+ */
+function postsShape(editor: EditorModel, joints: Vec2[], maxLength: number, side: 1 | -1 | 0, lean: number): Shape | null {
+  const columns = new Map<number, number[]>();
+  for (const n of editor.nodes()) {
+    const ys = columns.get(n.x);
+    if (ys) ys.push(n.y);
+    else columns.set(n.x, [n.y]);
+  }
+  const partner = (j: Vec2, way: 1 | -1): Vec2 | null => {
+    let best: number | null = null;
+    for (const y of columns.get(j.x) ?? []) {
+      const rise = (y - j.y) * way;
+      if (rise < 1e-6 || rise > maxLength) continue;
+      if (best === null || rise < (best - j.y) * way) best = y;
+    }
+    // Two anchors hold each other already.
+    if (best === null || (editor.isAnchor(j.x, j.y) && editor.isAnchor(j.x, best))) return null;
+    return { x: j.x, y: best };
+  };
+  const up = joints.map((j) => partner(j, 1));
+  const down = joints.map((j) => partner(j, -1));
+  const count = (list: (Vec2 | null)[]): number => list.filter(Boolean).length;
+  const way = side !== 0 ? side : count(up) !== count(down) ? (count(up) > count(down) ? 1 : -1) : lean < 0 ? -1 : 1;
+  const chosen = way > 0 ? up : down;
+  const units: Unit[] = [];
+  joints.forEach((j, i) => {
+    const p = chosen[i];
+    if (p) units.push({ lines: [[j.x, j.y, p.x, p.y]], end: j });
+  });
+  return units.length ? { kind: 'posts', units } : null;
+}
+
+/** Are two joints one above the other already joined by pieces that run straight from one to the other? */
+function joinedUpright(editor: EditorModel, a: Vec2, b: Vec2): boolean {
+  const low = Math.min(a.y, b.y);
+  const high = Math.max(a.y, b.y);
+  let covered = 0;
+  for (const m of [...(editor.level.preset ?? []), ...editor.members]) {
+    if (m.x1 !== a.x || m.x2 !== a.x) continue;
+    if (Math.min(m.y1, m.y2) < low - 1e-9 || Math.max(m.y1, m.y2) > high + 1e-9) continue;
+    covered += Math.abs(m.y2 - m.y1);
+  }
+  return covered >= high - low - 1e-6;
+}
+
+/** `plan`, told what the same stroke lays besides: a site that rations a material judges the whole stroke at once. */
+type PlanAlong = (mat: MaterialId, x1: number, y1: number, x2: number, y2: number, along?: DesignMember[]) => Plan;
+
+const planner =
+  (editor: EditorModel): PlanAlong =>
+  (mat, x1, y1, x2, y2, along) =>
+    (editor.plan as PlanAlong).call(editor, mat, x1, y1, x2, y2, along);
+
+const slotOf = (m: DesignMember): string => {
+  const forward = m.x1 < m.x2 || (m.x1 === m.x2 && m.y1 <= m.y2);
+  return (forward ? `${m.x1},${m.y1},${m.x2},${m.y2}` : `${m.x2},${m.y2},${m.x1},${m.y1}`) + (MATERIALS[m.mat].deck ? 'd' : 's');
+};
+
+/**
+ * What a set of new pieces adds to the cost of the bridge, and their length: a piece that takes
+ * the place of another is paid less what the other cost.
+ */
+function priceOf(editor: EditorModel, parts: DesignMember[]): { cost: number; length: number } {
+  let cost = 0;
+  let length = 0;
+  for (const p of parts) {
+    const old = editor.members.find((q) => sameSlot(q, p));
+    cost += memberCost(p) - (old ? memberCost(old) : 0);
+    length += Math.hypot(p.x2 - p.x1, p.y2 - p.y1);
+  }
+  return { cost, length };
+}
+
+/**
+ * Plans the units of a series one after the other, each line as a stroke of its own. The series
+ * goes as far as it can: a unit that cannot be built (too long, in the rock, in a zone to keep
+ * clear) stops it there, and is kept aside to be shown. A material the site rations is another
+ * matter: if the whole stroke does not fit in what is left, none of it is laid.
+ */
+function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): SeriesPlan {
+  const plan = planner(editor);
+  const parts: DesignMember[] = [];
+  const taken = new Set<string>();
+  let end = from;
+  let count = 0;
+  let refused: { plan: Plan; line: Line; unit: number } | null = null;
+  for (let u = 0; u < shape.units.length; u++) {
+    const unit = shape.units[u];
+    const fresh: DesignMember[] = [];
+    const slots: string[] = [];
+    for (const line of unit.lines) {
+      const one = plan(mat, line[0], line[1], line[2], line[3], [...parts, ...fresh]);
+      if (!one.ok) {
+        // Already there: nothing to lay, and nothing in the way.
+        if (one.issue === 'exists' || one.issue === undefined) continue;
+        refused = { plan: one, line, unit: u };
+        break;
+      }
+      for (const p of one.parts) {
+        const slot = slotOf(p);
+        if (taken.has(slot) || slots.includes(slot)) continue;
+        slots.push(slot);
+        fresh.push(p);
+      }
+    }
+    if (refused) break;
+    for (const slot of slots) taken.add(slot);
+    parts.push(...fresh);
+    end = unit.end;
+    if (fresh.length) count++;
+  }
+  const base = { series: shape.kind, count, x2: end.x, y2: end.y, cost: 0, length: 0, leashed: false };
+  let blocked: DesignMember[] | undefined;
+  if (refused) {
+    const [x1, y1, x2, y2] = refused.line;
+    blocked = refused.plan.parts.length ? refused.plan.parts : [{ x1, y1, x2, y2, mat }];
+    if ((refused.plan.issue as string) === 'limit') {
+      // What the site rations is refused with the site's own words, which come with the refusal;
+      // and what is shown is the whole stroke that was asked for, not the part of it that would fit.
+      const asked = shape.units.slice(refused.unit).flatMap((unit) => unit.lines.map(([ax, ay, bx, by]): DesignMember => ({ x1: ax, y1: ay, x2: bx, y2: by, mat })));
+      return { ...refused.plan, ...base, count: 0, parts: [...parts, ...asked], ok: false };
+    }
+    if (parts.length === 0) return { ...base, parts: blocked, ok: false, issue: refused.plan.issue, x2, y2 };
+  }
+  if (parts.length === 0) return { ...base, parts: [], ok: false, issue: 'exists' };
+  return { ...base, parts, ok: true, ...priceOf(editor, parts), blocked, leashed: !!blocked || !!shape.shallow };
+}
+
+/**
+ * The mirror image of a series about the vertical line x = axis, as one plan: every piece of it
+ * that is not already part of the stroke itself. All of it or none: half a truss in the rock of
+ * the other bank is of no use.
+ */
+export function mirrorSeries(editor: EditorModel, mat: MaterialId, series: SeriesPlan, axis: number): Plan | null {
+  if (!series.ok) return null;
+  const plan = planner(editor);
+  const taken = new Set(series.parts.map(slotOf));
+  const parts: DesignMember[] = [];
+  for (const p of series.parts) {
+    const one = plan(mat, 2 * axis - p.x1, p.y1, 2 * axis - p.x2, p.y2, [...series.parts, ...parts]);
+    if (!one.ok) {
+      if (one.issue === 'exists' || one.issue === undefined) continue;
+      return null;
+    }
+    for (const q of one.parts) {
+      const slot = slotOf(q);
+      if (taken.has(slot)) continue;
+      taken.add(slot);
+      parts.push(q);
+    }
+  }
+  if (parts.length === 0) return null;
+  return { parts, ok: true, ...priceOf(editor, parts), x2: 2 * axis - series.x2, y2: series.y2 };
+}
+
+let cached: { editor: EditorModel; version: number; decks: Decks } | null = null;
+
+function decksOf(editor: EditorModel): Decks {
+  if (!cached || cached.editor !== editor || cached.version !== editor.version) {
+    cached = { editor, version: editor.version, decks: new Decks([...(editor.level.preset ?? []), ...editor.members]) };
+  }
+  return cached.decks;
+}
+
+/** Which series, if any, a stroke from a joint to where the finger is describes. */
+function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2, touch: Touch, memory: SeriesMemory, allow: SeriesAllow): Shape | null {
+  const spec = MATERIALS[mat];
+  // A deck is already laid piece after piece by a single stroke, and a cable that hangs has a shape of its own.
+  if (spec.deck || (spec as { hangs?: boolean }).hangs) return null;
+  const decks = decksOf(editor);
+  const snap = editor.nodeNear(finger.x, finger.y, Math.min(0.7, touch.reach));
+  const snapOnDeck = !!snap && decks.has(snap.x, snap.y);
+  const bars = !spec.tensionOnly;
+
+  if (decks.has(from.x, from.y)) {
+    const chain = decks.chain(from);
+    const away = snapOnDeck ? 0 : decks.distance(finger.x, finger.y);
+    if (away < Math.max(ON_DECK, 0.8 * touch.waver)) memory.beside = false;
+    else if (away >= Math.max(OFF_DECK, touch.waver)) memory.beside = true;
+    const offset = finger.y - heightAt(chain, finger.x);
+    if (!memory.beside) {
+      if (!allow.posts) return null;
+      const joints = stretch(chain, chain.findIndex((j) => same(j, from)), nearestJoint(chain, finger.x));
+      return postsShape(editor, joints, spec.maxLength, 0, offset);
+    }
+    if (!allow.truss || !bars) return null;
+    const deep = Math.max(MIN_DEPTH, Math.abs(offset));
+    if (!(Math.abs(deep - memory.depth) <= DEPTH_SLACK)) memory.depth = deep;
+    return trussShape(editor, decks, chain, from, offset < 0 ? -1 : 1, memory.depth, finger.x, snap, spec.maxLength);
+  }
+
+  // The stroke began away from the deck. Is it on one now?
+  if (memory.entry) {
+    const stay = Math.max(STAY_ON, 2 * touch.waver);
+    const chain = decks.has(memory.entry.x, memory.entry.y) ? decks.chain(memory.entry) : null;
+    if (!chain) memory.entry = null;
+    else if (!snapOnDeck && (Math.abs(finger.y - heightAt(chain, finger.x)) > stay || finger.x < chain[0].x - stay || finger.x > chain[chain.length - 1].x + stay)) memory.entry = null;
+  }
+  if (!memory.entry && snapOnDeck) memory.entry = snap;
+  if (memory.entry) {
+    const entry = memory.entry;
+    const chain = decks.chain(entry);
+    const joints = stretch(chain, chain.findIndex((j) => same(j, entry)), nearestJoint(chain, finger.x));
+    // Straight down from a joint of a cable, or straight up from a joint of another structure: not a fan, but hangers or posts.
+    if (from.x === entry.x && !editor.isAnchor(from.x, from.y) && !joinedUpright(editor, from, entry)) {
+      return allow.posts ? postsShape(editor, joints, spec.maxLength, from.y > entry.y ? 1 : -1, 0) : null;
+    }
+    return allow.fan ? fanShape(editor, from, joints) : null;
+  }
+
+  // Beside a deck, at the height of a chord: the chord starts here, and keeps this depth.
+  if (allow.truss && bars && Number.isInteger(from.x) && Number.isInteger(from.y)) {
+    const deck = decks.over(from.x, from.y);
+    if (deck) {
+      const depth = Math.abs(deck.y - from.y);
+      const side = from.y < deck.y ? -1 : 1;
+      const chain = decks.chain(deck.joint);
+      // The finger keeps to the line of the chord: one that makes for the deck is drawing something else.
+      const stray = (finger.y - heightAt(chain, finger.x)) * side - depth;
+      if (depth >= OFF_DECK && Math.abs(stray) <= Math.max(ON_CHORD, 1.5 * touch.waver)) return trussShape(editor, decks, chain, from, side, Math.max(MIN_DEPTH, depth), finger.x, snap, spec.maxLength);
+    }
+  }
+  return null;
+}
+
+/**
+ * What a stroke of the Série tool, from a joint to where the finger is, would build; null when
+ * the stroke is an ordinary one. `axis` is the line the stroke is mirrored about when the mirror
+ * is on. The plan is kept in `memory`, with its mirror image, until the stroke describes another
+ * shape.
+ */
+export function planSeries(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2, memory: SeriesMemory, allow: SeriesAllow = EVERY_SERIES, touch: Touch = STEADY, axis?: number): SeriesPlan | null {
+  const shape = shapeOf(editor, mat, from, finger, touch, memory, allow);
+  if (!shape) {
+    memory.signature = '';
+    memory.plan = null;
+    memory.mirror = null;
+    return null;
+  }
+  const signature = `${editor.version}|${mat}|${axis}|${shape.kind}|${shape.shallow ? 1 : 0}|${shape.units.map((u) => u.lines.map((l) => l.join(',')).join(';')).join('/')}`;
+  if (signature !== memory.signature || !memory.plan) {
+    memory.signature = signature;
+    memory.plan = lay(editor, mat, shape, from);
+    memory.mirror = axis === undefined ? null : mirrorSeries(editor, mat, memory.plan, axis);
+  }
+  return memory.plan;
+}
+
+/**
+ * The joints a stroke of floats along a deck gives one to: from the joint where it began to the
+ * joint nearest the finger, one joint in two, which is a float every four metres on an ordinary
+ * deck. Only joints that can carry one and have none; empty for a stroke that has not left its
+ * first joint, which is a touch.
+ */
+export function floatRow(editor: EditorModel, from: Vec2, fx: number): Vec2[] {
+  const decks = decksOf(editor);
+  if (!decks.has(from.x, from.y)) return [];
+  const chain = decks.chain(from);
+  const start = chain.findIndex((j) => same(j, from));
+  const end = nearestJoint(chain, fx);
+  if (end === start) return [];
+  return stretch(chain, start, end).filter((j, i) => i % 2 === 0 && !editor.isAnchor(j.x, j.y) && editor.membersAt(j.x, j.y).length > 0 && !editor.hasFloat(j.x, j.y));
+}
