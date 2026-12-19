@@ -367,7 +367,7 @@ export const LESSONS: Lesson[] = [
     body: [
       'La masse mesure la quantité de matière ; elle est la même partout. Le poids est la force avec laquelle un astre attire cette masse : il dépend de l’endroit où l’on se trouve.',
       'Sur Terre, la pesanteur vaut 9,8 N par kilogramme. Sur la Lune, 1,6 seulement. Un camion de 10 tonnes y pèse autant qu’une voiture chez nous.',
-      'Mais sa masse n’a pas changé : il est toujours aussi difficile à lancer et à arrêter. Et un pont lunaire pourrait être six fois plus léger… ou franchir bien plus loin.',
+      'Mais sa masse n’a pas changé : il est toujours aussi difficile à lancer et à arrêter. Et un pont lunaire pourrait être six fois plus léger… ou franchir bien plus loin. Dans le jeu, un tablier de 60 m qui pend d’un bord à l’autre d’un cratère, tiré comme une corde, y porte un camion de 9,6 tonnes ; sur Terre, ce même pont se déchirerait sous son propre poids en moins de deux secondes.',
     ],
     takeaway: 'Poids = masse × pesanteur. La masse ne change pas, le poids si.',
   },
