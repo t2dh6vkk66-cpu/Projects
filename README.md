@@ -89,7 +89,6 @@ Il faut un Mac avec Xcode 16 ou plus récent (gratuit sur le Mac App Store, dont
 ```bash
 git clone https://github.com/t2dh6vkk66-cpu/Projects.git
 cd Projects
-git checkout cursor/bridge-builder-game-0bee
 npm install
 npm run ios        # construit le jeu, le copie dans le projet iOS et ouvre Xcode
 ```
