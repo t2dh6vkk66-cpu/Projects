@@ -280,11 +280,11 @@ export const LESSONS: Lesson[] = [
     title: 'Le train de charges',
     summary: 'Une charge aussi longue que le pont.',
     body: [
-      'Une voiture charge un pont en un endroit. Un train le charge d’un bout à l’autre : ce qui compte alors, c’est son poids par mètre. Une rame de 44 tonnes, longue de 36 m, pèse 1,2 tonne sur chaque mètre du pont à la fois.',
-      'Sous une telle charge, une poutre posée sur plusieurs appuis ne plie pas partout dans le même sens. Au milieu de chaque travée, elle se creuse : le bas est tiré, le haut est comprimé. Au-dessus de chaque pile, elle se cambre : là, c’est le haut qui est tiré.',
-      'Or le tablier d’un pont sert aussi de membrure à la poutre qui le porte. Il résiste bien quand on le comprime, moins bien quand on le tire. Au-dessus des piles, on le renforce donc : dans le jeu, une barre d’acier peut doubler un tronçon de tablier, entre les deux mêmes joints.',
+      'Une voiture charge un pont en un endroit. Un train le charge sur toute sa longueur : ce qui compte alors, c’est son poids par mètre. Une rame de 44 tonnes, longue de 36 m, pèse 1,2 tonne sur chaque mètre qu’elle couvre, et elle couvre plusieurs travées à la fois.',
+      'Sous une telle charge, une poutre d’un seul tenant, posée sur plusieurs appuis, ne plie pas partout dans le même sens. Au milieu de chaque travée, elle se creuse. Au-dessus de chaque appui, elle se cambre. Sous une voiture seule, c’est au milieu d’une travée qu’elle souffre le plus ; sous la rame, qui charge en même temps les travées de part et d’autre, c’est au-dessus des appuis.',
+      'Le remède est le même dans les deux cas : rapprocher les appuis. Là où l’on ne peut pas fonder, une rue, un canal, c’est à la pile d’écarter les bras. Une pile en V tient la poutre en deux points depuis une seule fondation. Ses deux bras poussent ; entre leurs têtes, la poutre est tirée : elle ferme le triangle.',
     ],
-    takeaway: 'Au milieu d’une travée, le bas de la poutre est tiré ; au-dessus d’une pile, c’est le haut. Renforce chaque membrure là où elle est tirée.',
+    takeaway: 'Une charge longue fatigue la poutre au-dessus de ses appuis. Rapproche-les : une pile en V en fait deux sur une seule fondation.',
     didYouKnow: 'La ligne 6 du métro de Paris passe près de la moitié de son trajet sur des viaducs. Depuis 1974, ses rames y roulent sur pneus : moins de bruit et de vibrations pour les immeubles qu’elle longe.',
   },
   {

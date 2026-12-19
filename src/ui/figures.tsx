@@ -640,31 +640,42 @@ const FIGURES: Record<string, Figure> = {
     <Frame>
       {[0, 1, 2].map((i) => (
         <g key={i}>
-          <rect x={46 + i * 78} y={14} width={72} height={20} rx={5} fill="#e9efe9" stroke="#1f5f49" stroke-width="2" />
-          <rect x={48 + i * 78} y={27} width={68} height={6} fill="#2f8f6b" />
-          <circle cx={58 + i * 78} cy={37} r={4} fill={INK} />
-          <circle cx={106 + i * 78} cy={37} r={4} fill={INK} />
+          <rect x={46 + i * 78} y={8} width={72} height={20} rx={5} fill="#e9efe9" stroke="#1f5f49" stroke-width="2" />
+          <rect x={48 + i * 78} y={21} width={68} height={6} fill="#2f8f6b" />
+          <circle cx={58 + i * 78} cy={31} r={4} fill={INK} />
+          <circle cx={106 + i * 78} cy={31} r={4} fill={INK} />
         </g>
       ))}
-      {/* The beam as it bends, much exaggerated: hollow in each span, arched over the pier. */}
-      <path d="M30 62Q95 96 160 58Q225 96 290 62" fill="none" stroke="#3b4252" stroke-width="12" stroke-linecap="round" />
-      <path d="M58 82Q95 96 132 79" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
-      <path d="M188 79Q225 96 262 82" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
-      <path d="M136 61Q160 50 184 61" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
-      <Support x={30} y={70} />
-      <Support x={160} y={66} />
-      <Support x={290} y={70} />
-      <Label x={95} y={108} color={PULL} size={11}>
-        tiré en bas
+      {/* The beam as it bends, much exaggerated: hollow in each span, arched over the heads of the two piers. */}
+      <path d="M14 52Q42 62 70 50Q95 44 120 50Q160 72 200 50Q225 44 250 50Q278 62 306 52" fill="none" stroke="#3b4252" stroke-width="10" stroke-linecap="round" />
+      {/* Where it is pulled between the two heads of a pier. */}
+      <path d="M74 49Q95 44 116 49" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
+      <path d="M204 49Q225 44 246 49" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
+      {/* Where it arches its back: over each head. */}
+      {[70, 120, 200, 250].map((x) => (
+        <circle key={x} cx={x} cy={50} r={7} fill="none" stroke={BEND} stroke-width="3" />
+      ))}
+      {/* The two piers in V: their arms push. Between them, a street where nothing can be founded. */}
+      <rect x={126} y={104} width={68} height={8} fill={GROUND} opacity="0.45" />
+      {[95, 225].map((x) => (
+        <g key={x}>
+          <Bar x1={x} y1={108} x2={x - 25} y2={56} color={PUSH} width={5} />
+          <Bar x1={x} y1={108} x2={x + 25} y2={56} color={PUSH} width={5} />
+          <line x1={x - 24} y1={112} x2={x + 24} y2={112} stroke={GROUND} stroke-width="5" stroke-linecap="round" />
+          <Joint x={x} y={108} anchor />
+        </g>
+      ))}
+      <Label x={160} y={98} size={10}>
+        rue : pas de fondation
       </Label>
-      <Label x={225} y={108} color={PULL} size={11}>
-        tiré en bas
+      <Label x={78} y={130} color={PUSH} size={11}>
+        les bras poussent
       </Label>
-      <Label x={160} y={126} color={PULL} size={11}>
-        au-dessus de la pile : tiré en haut
+      <Label x={238} y={130} color={PULL} size={11}>
+        entre leurs têtes : tirée
       </Label>
-      <Label x={160} y={144} size={11}>
-        une rame charge tout le pont à la fois
+      <Label x={160} y={145} color={BEND} size={11}>
+        sous la rame : cambrée sur chaque appui
       </Label>
     </Frame>
   ),

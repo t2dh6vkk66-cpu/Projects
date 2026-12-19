@@ -285,46 +285,109 @@ function leViaduc(): LevelDef {
   };
 }
 
+/** The elevated metro: its length, its slope, and how far under the mouth of the tunnel the boulevard lies, m. */
+const METRO_SPAN = 120;
+const METRO_GRADE = 0.05;
+const METRO_STREET = -5;
+/** The street that crosses the boulevard and the canal: from kerb to kerb, from quay to quay, m. */
+const METRO_STREET_CROSSING: [number, number] = [28, 40];
+const METRO_CANAL: [number, number] = [70, 90];
+/** Where a pier may stand: the foundations along the boulevard, clear of the street and of the canal. */
+const METRO_FOUNDATIONS = [4, 10, 16, 24, 44, 50, 56, 62, 66, 94, 100, 106, 112];
+
+/** Height of the track at abscissa x: it climbs five centimetres per metre. */
+export const metroY = (x: number): number => Math.round(METRO_GRADE * x * 1000) / 1000;
+
+/** A pier of the elevated metro: on the foundation at `at`, a column, or two arms that reach the track so many metres behind and ahead. */
+export interface MetroPier {
+  at: number;
+  back: number;
+  ahead: number;
+}
+
+const column = (at: number): MetroPier => ({ at, back: 0, ahead: 0 });
+const vee = (at: number, back = 4, ahead = back): MetroPier => ({ at, back, ahead });
+
+/** The piers of the reference: a V on each side of the street and of the canal, its arm twice as long over the water. */
+const METRO_PIERS: MetroPier[] = [column(10), vee(24), vee(44), column(56), vee(66, 4, 8), vee(94, 8, 4), vee(106)];
+
+/** How the elevated metro is built: the reference, or the reference with something changed. */
+export interface MetroPlan {
+  piers?: MetroPier[];
+  /** The girder under the track, from the tunnel to the station. */
+  girder?: boolean;
+}
+
+/**
+ * One girder under the track, from the mouth of the tunnel to the station, and its piers: columns of
+ * girder, or piers in V whose two arms leave the same foundation and hold the track at two points.
+ */
+export function metroLine(anchors: { x: number; y: number }[], plan: MetroPlan = {}): Blueprint {
+  const L = METRO_SPAN;
+  const b = new Blueprint(anchors).road(0, 0, L, metroY(L));
+  if (plan.girder !== false) b.add('girder', 0, 0, L, metroY(L));
+  for (const p of plan.piers ?? METRO_PIERS) {
+    if (!p.back && !p.ahead) b.add('girder', p.at, METRO_STREET, p.at, metroY(p.at));
+    if (p.back) b.add('girder', p.at, METRO_STREET, p.at - p.back, metroY(p.at - p.back));
+    if (p.ahead) b.add('girder', p.at, METRO_STREET, p.at + p.ahead, metroY(p.at + p.ahead));
+  }
+  return b;
+}
+
 function leMetroAerien(): LevelDef {
-  const anchors = points([0, 0], [36, 0], [0, -2], [36, -2], [17, -2], [19, -2]);
-  const b = new Blueprint(anchors).road(0, 0, 36, 0);
-  for (let x = 0; x < 36; x += 2) b.steel([x, 0], [x + 1, -2], [x + 2, 0]);
-  b.steel([0, -2], ...Array.from({ length: 18 }, (_, i): [number, number] => [2 * i + 1, -2]), [36, -2]);
-  // Where the beam arches its back, the deck is its top chord and is pulled: a steel bar alongside takes the pull.
-  for (const x of [0, 16, 18, 34]) b.steel([x, 0], [x + 2, 0]);
+  const L = METRO_SPAN;
+  const top = metroY(L);
+  const [kerb1, kerb2] = METRO_STREET_CROSSING;
+  const [quay1, quay2] = METRO_CANAL;
+  const anchors = points([0, 0], [L, top], ...METRO_FOUNDATIONS.map((x): [number, number] => [x, METRO_STREET]));
   return {
     id: 'le-metro-aerien',
+    rev: 2,
     world: 5,
     name: 'Le métro aérien',
     concept: 'Le train de charges',
     brief:
-      'La ligne sort de terre et file au-dessus du boulevard, d’une station à l’autre : 36 m, avec une seule pile de pierre au milieu. Une rame de trois voitures, 44 tonnes en tout, va s’y engager : quand elle est sur le pont, elle le charge d’un bout à l’autre. Le boulevard doit rester dégagé sur 5,70 m de haut.',
-    terrain: [slab(0, 0, 'left'), slab(36, 0, 'right'), points([-120, -8], [156, -8], [156, -80], [-120, -80]), pier(17, 19, -2, -8)],
-    groundStyles: ['masonry', 'masonry', 'earth', 'masonry'],
+      'La ligne sort de terre au pied de la butte et grimpe vers la station aérienne : 120 m à 5 %, le long du terre-plein du boulevard, par-dessus une rue, puis le canal. Une rame de trois voitures va s’y engager : 44 tonnes, 36 m de long, elle charge trois travées à la fois. Sous la voie, une poutre d’un seul tenant ; sous la poutre, des piles, là où le terre-plein offre une fondation. Il n’y en a ni dans la rue ni dans le canal. Or, sous la rame, la poutre franchit douze mètres à l’aise, seize de justesse, et casse à vingt.',
+    terrain: [
+      quay(0, 0, 'left'),
+      slab(L, top, 'right'),
+      // The boulevard, five metres under the mouth of the tunnel, and the canal that cuts it.
+      points([0, METRO_STREET], [quay1, METRO_STREET], [quay1, -9], [quay2, -9], [quay2, METRO_STREET], [L + 120, METRO_STREET], [L + 120, -80], [0, -80]),
+    ],
+    groundStyles: ['masonry', 'masonry', 'masonry'],
     openGap: true,
+    course: [
+      [-120, 0],
+      [0, 0],
+      [L, top],
+      [L + 140, top],
+    ],
     anchors,
-    vehicles: [metro(-6.6, 44, 3)],
-    bounds,
-    view: viewBox(-10, 46, -8.6, 11.4),
+    vehicles: [metro(-6.6, L + 44, 3)],
+    finish: L + 6,
+    bounds: { minX: -80, maxX: L + 80, minY: -40, maxY: 40 },
+    view: viewBox(-22, L + 14, -10, 38),
+    water: { level: -6.6, waveAmp: 0.03, waveLength: 8, wavePeriod: 3.6 },
     noBuild: [
-      { x1: 0.5, y1: -8, x2: 16, y2: -2.3, label: 'Gabarit du boulevard' },
-      { x1: 20, y1: -8, x2: 35.5, y2: -2.3, label: 'Gabarit du boulevard' },
+      { x1: kerb1, y1: METRO_STREET, x2: kerb2, y2: 0.7, label: 'Gabarit de la rue' },
+      { x1: quay1, y1: -9, x2: quay2, y2: -3, label: 'Gabarit des péniches' },
     ],
-    materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 50000,
-    expertBudget: 37000,
+    materials: ['road', 'steel', 'cable', 'girder'],
+    budget: 260000,
+    expertBudget: 215000,
     hints: [
-      'Le boulevard doit rester dégagé : rien ne descend à plus de 2 m sous le tablier. Commence par un treillis d’acier de cette hauteur, d’une station à l’autre, posé sur la pile et sur les appuis des stations.',
-      'Teste-le, et regarde le tablier pendant que la rame passe : il vire au rouge au-dessus de la pile, et près des stations. À ces endroits la poutre se cambre vers le haut : le tablier, qui lui sert de membrure haute, est tiré plus qu’il ne peut l’être.',
-      'Une barre peut relier les deux mêmes joints qu’un tronçon de tablier : double le tablier d’une barre d’acier là où il est trop tiré. Les deux tronçons au-dessus de la pile, le premier et le dernier.',
+      'Trace le tablier d’un trait, de la sortie du tunnel à la station, et double-le d’une poutre : elle suit la pente. Puis dresse une colonne de poutre sur les fondations voisines de la rue et du canal, et teste. La poutre casse au-dessus de la rue : vingt mètres d’une colonne à l’autre, c’est trop.',
+      'Pas de fondation dans la rue : c’est à la pile d’écarter les bras. D’une même fondation, lance deux poutres inclinées vers la voie, l’une 4 m en arrière, l’autre 4 m en avant : une pile en V. La voie est soutenue en deux points au lieu d’un, et il ne reste que 12 m à franchir au-dessus de la rue.',
+      'Une pile en V sur chacune des deux fondations qui bordent la rue (à 24 et 44 m du tunnel), et sur les deux qui bordent le canal (à 66 et 94 m) : là, le bras qui s’avance au-dessus de l’eau est deux fois plus long, 8 m, et il ne reste que 12 m entre les deux. Une colonne à 10 m et une à 56 m ; après le canal, un dernier V à 106 m. Nulle part la poutre ne franchit plus de 12 m.',
     ],
-    solution: b.build(),
+    solution: metroLine(anchors).build(),
     failTips: {
-      tension: 'Si c’est le tablier qui a cédé, regarde où : au-dessus d’une pile ou d’un appui, la poutre se cambre et c’est sa membrure haute, le tablier, qui est tirée. Double-le d’une barre d’acier entre les deux mêmes joints.',
+      bending:
+        'La poutre a plié. Regarde où. Au milieu d’une travée : elle va trop loin d’un appui au suivant ; rapproche-les par une pile en V, ou allonge un bras. Au-dessus d’un appui : la rame charge les deux travées voisines à la fois ; raccourcis-les.',
     },
     lesson: 'train',
     ...sky.clear(),
-    theme: 'citynight',
+    theme: 'city',
   };
 }
 

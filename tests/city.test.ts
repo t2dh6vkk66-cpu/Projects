@@ -2,17 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { LESSONS } from '../src/data/lessons';
 import { LEVELS } from '../src/data/levels';
 import type { LevelDef } from '../src/data/level-types';
-import { viaductBridge, type ViaductPlan } from '../src/data/levels-city';
+import { metroLine, metroY, viaductBridge, type MetroPier, type ViaductPlan } from '../src/data/levels-city';
 import { EditorModel } from '../src/game/editor';
 import { Blueprint, designCost, memberLength, splitLine } from '../src/sim/design';
 import { compressionCapacity, MATERIALS } from '../src/sim/materials';
 import { runDesign } from '../src/sim/run';
 import type { Design, DesignMember } from '../src/sim/types';
-import { vehicleMass } from '../src/sim/vehicles';
+import { COUPLER_GAP, VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
 import { GRAVITY, World } from '../src/sim/world';
 
 const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
-const is = (m: DesignMember, x1: number, y1: number, x2: number, y2: number) => (m.x1 === x1 && m.y1 === y1 && m.x2 === x2 && m.y2 === y2) || (m.x1 === x2 && m.y1 === y2 && m.x2 === x1 && m.y2 === y1);
 /** What all the supports carry together, across the bridge and along it. */
 const carried = (world: World) => {
   let up = 0;
@@ -236,44 +235,235 @@ describe('the viaduct: tall piers', () => {
 });
 
 describe('the elevated metro: a train of loads', () => {
-  const metro = level('le-metro-aerien');
-  /** The reference bridge without the steel that doubles its deck. */
-  const plain: Design = { members: metro.solution.members.filter((m) => !(m.mat === 'steel' && m.y1 === 0 && m.y2 === 0)), floats: [] };
-  const cars = (n: number): LevelDef => ({ ...metro, vehicles: [{ ...metro.vehicles[0], cars: n }] });
+  const site = level('le-metro-aerien');
+  const L = 120;
+  const STREET = -5;
+  const column = (at: number): MetroPier => ({ at, back: 0, ahead: 0 });
+  const vee = (at: number, back = 4, ahead = back): MetroPier => ({ at, back, ahead });
+  const REFERENCE = [column(10), vee(24), vee(44), column(56), vee(66, 4, 8), vee(94, 8, 4), vee(106)];
+  const build = (piers: MetroPier[] = REFERENCE) => metroLine(site.anchors, { piers }).build();
+  const pieces = (d: Design) =>
+    d.members
+      .map((m) => {
+        const ends = [`${m.x1},${m.y1}`, `${m.x2},${m.y2}`].sort();
+        return `${m.mat} ${ends[0]} ${ends[1]}`;
+      })
+      .sort();
+  /** A piece of the girder that runs under the track. */
+  const underTrack = (m: DesignMember) => m.mat === 'girder' && m.x1 !== m.x2 && Math.abs(m.y1 - metroY(m.x1)) < 1e-6 && Math.abs(m.y2 - metroY(m.x2)) < 1e-6;
+  /** Where the piers of a bridge hold the track. */
+  const held = (d: Design): number[] => {
+    const at = new Set<number>();
+    for (const m of d.members) {
+      if (m.mat !== 'girder' || underTrack(m)) continue;
+      for (const [x, y] of [
+        [m.x1, m.y1],
+        [m.x2, m.y2],
+      ]) if (Math.abs(y - metroY(x)) < 1e-6) at.add(x);
+    }
+    return [...at].sort((a, b) => a - b);
+  };
+  const first = (d: Design) => {
+    const run = runDesign(site, d, 120);
+    const b = run.breaks[0];
+    return { run, piece: b ? d.members[b.source] : null, mode: b?.mode, t: b?.t ?? Infinity };
+  };
+  /** The train over the reference: run once for the tests that look at it. */
+  let crossed: ReturnType<typeof runDesign> | null = null;
+  const reference = () => (crossed ??= runDesign(site, site.solution, 120));
+  /** These tests run the train over a hundred and twenty metres several times: they are given the time a busy machine needs. */
+  const LONG = 360_000;
+  /** The train, or a single car of it, over the reference with nothing allowed to break: how hard the girder under the track bends at each of its joints, and what its pieces carry. */
+  const measured = new Map<number, ReturnType<typeof crossing>>();
+  const measure = (cars: number) => {
+    if (!measured.has(cars)) measured.set(cars, crossing(cars));
+    return measured.get(cars)!;
+  };
+  const crossing = (cars: number) => {
+    const d = site.solution;
+    const world = new World({ ...site, vehicles: [{ ...site.vehicles[0], cars }] }, d, { unbreakable: true });
+    const bend = new Map<number, number>();
+    const pull = new Map<number, number>();
+    const push = new Map<number, number>();
+    const legs = new Map<string, number>();
+    while (world.status === 'running' && world.time < 120) {
+      world.advance(0.02);
+      for (let b = 0; b < world.nBends; b++) {
+        const m = d.members[world.mSource[world.bm1[b]]];
+        const n = d.members[world.mSource[world.bm2[b]]];
+        if (!underTrack(m) || !underTrack(n)) continue;
+        const x = [m.x1, m.x2].find((v) => v === n.x1 || v === n.x2)!;
+        bend.set(x, Math.max(bend.get(x) ?? 0, Math.abs(world.bMoment[b])));
+      }
+      for (let m = 0; m < world.nMembers; m++) {
+        const q = d.members[world.mSource[m]];
+        if (q.mat !== 'girder') continue;
+        if (underTrack(q)) {
+          const x = Math.min(q.x1, q.x2);
+          pull.set(x, Math.max(pull.get(x) ?? 0, world.mForce[m]));
+          push.set(x, Math.max(push.get(x) ?? 0, -world.mForce[m]));
+        } else {
+          // A piece of a pier, named by its foundation and the way it leans.
+          const foot = REFERENCE.map((p) => p.at).reduce((a, b) => (Math.abs(b - (q.x1 + q.x2) / 2) < Math.abs(a - (q.x1 + q.x2) / 2) ? b : a));
+          const lean = Math.sign((q.x1 + q.x2) / 2 - foot);
+          const name = `${foot}${lean < 0 ? ' back' : lean > 0 ? ' ahead' : ''}`;
+          legs.set(name, Math.max(legs.get(name) ?? 0, -world.mForce[m]));
+        }
+      }
+    }
+    expect(world.status).toBe('success');
+    return { bend, pull, push, legs };
+  };
 
-  it('is a train of three cars, as long as the bridge', () => {
-    const world = new World(metro, metro.solution);
-    expect(world.vehicles.length).toBe(3);
-    expect(metro.solution.members.length - plain.members.length).toBe(4);
-  });
+  it('climbs six metres in a hundred and twenty, from the mouth of a tunnel to the station, over a street and a canal where nothing can be founded', () => {
+    expect(site.rev).toBe(2);
+    expect(site.anchors.slice(0, 2).map((a) => [a.x, a.y])).toEqual([
+      [0, 0],
+      [L, 6],
+    ]);
+    const foundations = site.anchors.slice(2);
+    expect(foundations.map((a) => a.x)).toEqual([4, 10, 16, 24, 44, 50, 56, 62, 66, 94, 100, 106, 112]);
+    foundations.forEach((a) => expect(a.y).toBe(STREET));
+    const [street, canal] = site.noBuild!;
+    expect([street.label, canal.label]).toEqual(['Gabarit de la rue', 'Gabarit des péniches']);
+    // Twenty metres from one foundation to the next across the street, twenty-eight across the canal.
+    expect([street.x1 - 4, street.x2 + 4]).toEqual([24, 44]);
+    expect([canal.x1 - 4, canal.x2 + 4]).toEqual([66, 94]);
+    foundations.forEach((a) => expect((a.x > street.x1 && a.x < street.x2) || (a.x > canal.x1 && a.x < canal.x2)).toBe(false));
+    expect(site.materials).toEqual(['road', 'steel', 'cable', 'girder']);
+    const deck = site.solution.members.filter((m) => m.mat === 'road');
+    expect(deck.length).toBe(60);
+    deck.forEach((m) => expect((m.y2 - m.y1) / (m.x2 - m.x1)).toBeCloseTo(0.05, 9));
+    // The train: three cars, 44 tonnes over 36 metres, as the brief and the notebook say.
+    const spec = VEHICLE_SPECS.metro;
+    expect(site.vehicles).toEqual([expect.objectContaining({ type: 'metro', cars: 3 })]);
+    expect((3 * vehicleMass(spec)) / 1000).toBeCloseTo(44.4, 6);
+    expect(3 * spec.length + 2 * COUPLER_GAP).toBeCloseTo(36.2, 6);
+    expect((3 * vehicleMass(spec)) / 1000 / (3 * spec.length + 2 * COUPLER_GAP)).toBeCloseTo(1.2, 1);
+    const world = new World(site, site.solution);
+    const lead = world.vehicles[0];
+    const start = lead.y;
+    while (world.status === 'running' && world.time < 120) world.advance(0.1);
+    expect(world.status).toBe('success');
+    expect(world.breaks.length).toBe(0);
+    expect(lead.y - start).toBeGreaterThan(5.6);
+    expect(lead.y - start).toBeLessThan(6.2);
+  }, LONG);
 
-  it('pulls the deck apart over the pier when the truss is left plain: there the beam arches its back', () => {
-    const run = runDesign(metro, plain, 80);
-    expect(run.status).toBe('failed');
-    const first = plain.members[run.breaks[0].source];
-    expect(run.breaks[0].mode).toBe('tension');
-    expect(first.mat).toBe('road');
-    // One of the two pieces of deck that meet above the pier.
-    expect([16, 18]).toContain(Math.min(first.x1, first.x2));
-  });
-
-  it('is what the length of the train does: one car alone crosses the plain truss', () => {
-    const one = runDesign(cars(1), plain, 80);
-    expect(one.status).toBe('success');
-    expect(one.breaks.length).toBe(0);
-    const three = runDesign(cars(3), plain, 80);
-    const overPier = plain.members.findIndex((m) => m.mat === 'road' && is(m, 16, 0, 18, 0));
-    // The same piece of deck: much more loaded when the train covers both spans than under a single car.
-    expect(one.peaks[overPier]).toBeLessThan(0.85);
-    expect(three.peaks[overPier]).toBeGreaterThan(one.peaks[overPier] + 0.15);
-  });
-
-  it('holds once the deck is doubled with steel where it is pulled', () => {
-    const run = runDesign(metro, metro.solution, 80);
+  it('is built as its third hint says: one girder under the track, a pier in V on each side of the street and of the canal, its arm twice as long over the water', () => {
+    const b = new Blueprint(site.anchors).road(0, 0, L, 6);
+    // Laid along the track, the girder follows it.
+    b.add('girder', 0, 0, L, 6);
+    for (const at of [10, 56]) b.add('girder', at, STREET, at, metroY(at));
+    for (const [at, back, ahead] of [
+      [24, 4, 4],
+      [44, 4, 4],
+      [66, 4, 8],
+      [94, 8, 4],
+      [106, 4, 4],
+    ]) b.add('girder', at, STREET, at - back, metroY(at - back)).add('girder', at, STREET, at + ahead, metroY(at + ahead));
+    expect(pieces(b.build())).toEqual(pieces(site.solution));
+    expect(pieces(build())).toEqual(pieces(site.solution));
+    const under = site.solution.members.filter(underTrack);
+    expect(under.length).toBe(60);
+    // Every arm is a straight strut, steeper than one in one: none of them vaults.
+    for (const m of site.solution.members.filter((q) => q.mat === 'girder' && !underTrack(q))) expect(Math.abs(m.y2 - m.y1)).toBeGreaterThan(Math.abs(m.x2 - m.x1));
+    // Nowhere does the girder go further than twelve metres from one support to the next.
+    const at = [0, ...held(site.solution), L];
+    expect(at).toEqual([0, 10, 20, 28, 40, 48, 56, 62, 74, 86, 98, 102, 110, L]);
+    at.slice(1).forEach((x, i) => expect(x - at[i]).toBeLessThanOrEqual(12));
+    const run = reference();
     expect(run.status).toBe('success');
     expect(run.breaks.length).toBe(0);
-    expect(Math.max(...run.peaks)).toBeLessThan(0.7);
+    expect(run.peakUtil).toBeGreaterThan(0.55);
+    expect(run.peakUtil).toBeLessThan(0.8);
+    expect(designCost(site.solution)).toBeLessThanOrEqual(site.budget);
+  }, LONG);
+
+  it('cannot stand on columns alone: twenty metres over the street are too far, and the girder breaks there as the train comes onto it', () => {
+    const d = build([10, 24, 44, 56, 66, 94, 106].map(column));
+    expect(held(d)).toEqual([10, 24, 44, 56, 66, 94, 106]);
+    const { run, piece, mode } = first(d);
+    expect(run.status).toBe('failed');
+    expect(piece!.mat).toBe('girder');
+    expect(mode).toBe('bending');
+    expect(underTrack(piece!)).toBe(true);
+    expect(Math.min(piece!.x1, piece!.x2)).toBeGreaterThanOrEqual(24);
+    expect(Math.max(piece!.x1, piece!.x2)).toBeLessThanOrEqual(44);
+    // The train never reaches the canal.
+    expect(run.world.vehicles[0].x).toBeLessThan(66);
   });
+
+  it('needs longer arms over the canal: four metres each leave twenty between them and the girder breaks; six hold, eight hold at ease', () => {
+    const arms = (reach: number) => build([column(10), vee(24), vee(44), column(56), vee(66, 4, reach), vee(94, reach, 4), vee(106)]);
+    const short = first(arms(4));
+    expect(short.run.status).toBe('failed');
+    expect(short.mode).toBe('bending');
+    expect(underTrack(short.piece!)).toBe(true);
+    expect(Math.min(short.piece!.x1, short.piece!.x2)).toBeGreaterThanOrEqual(62);
+    expect(Math.max(short.piece!.x1, short.piece!.x2)).toBeLessThanOrEqual(98);
+    // The train has crossed the street by then.
+    expect(short.run.world.vehicles[0].x).toBeGreaterThan(44);
+    const six = runDesign(site, arms(6), 120);
+    expect(six.status).toBe('success');
+    expect(six.breaks.length).toBe(0);
+    // Eight metres are the reference's.
+    expect(pieces(arms(8))).toEqual(pieces(site.solution));
+    expect(six.peakUtil).toBeGreaterThan(reference().peakUtil + 0.15);
+  }, LONG);
+
+  it('is bent most over its piers by the train, which loads the spans on either side of them at once, and at mid-span by a single car', () => {
+    const over = new Set(held(site.solution));
+    const worst = (bend: Map<number, number>, supported: boolean) => Math.max(...[...bend.entries()].filter(([x]) => over.has(x) === supported).map(([, v]) => v));
+    const train = measure(3);
+    const car = measure(1);
+    expect(worst(train.bend, true)).toBeGreaterThan(worst(train.bend, false) * 1.08);
+    expect(worst(car.bend, false)).toBeGreaterThan(worst(car.bend, true) * 1.15);
+    // And the train bends it more than one car does, though no axle of it is heavier.
+    expect(worst(train.bend, true)).toBeGreaterThan(worst(car.bend, false) * 1.15);
+    // Over the piers the train asks half as much again as one car.
+    expect(worst(train.bend, true)).toBeGreaterThan(worst(car.bend, true) * 1.4);
+  }, LONG);
+
+  it('stands on arms that push: between the two heads of a V the girder is pulled, between two piers it is pushed, and the long arms over the canal push hardest', () => {
+    const { pull, push, legs } = measure(3);
+    const most = (of: Map<number, number>, from: number, to: number) => Math.max(...[...of.entries()].filter(([x]) => x >= from && x < to).map(([, v]) => v));
+    // Inside the V on the foundation at 44 m, and inside the one at 66 m.
+    expect(most(pull, 40, 48)).toBeGreaterThan(30e3);
+    expect(most(push, 40, 48)).toBeLessThan(10e3);
+    expect(most(pull, 62, 74)).toBeGreaterThan(45e3);
+    // Over the canal, between the long arms of two piers that face each other.
+    expect(most(push, 74, 86)).toBeGreaterThan(80e3);
+    expect(most(pull, 74, 86)).toBeLessThan(10e3);
+    // Every arm and every column is pushed, the long arms most of all.
+    for (const [, v] of legs) expect(v).toBeGreaterThan(80e3);
+    expect(legs.get('66 ahead')!).toBeGreaterThan(legs.get('66 back')! * 1.3);
+    expect(legs.get('94 back')!).toBeGreaterThan(legs.get('94 ahead')! * 1.3);
+    expect(Math.max(...legs.values())).toBe(legs.get('66 ahead'));
+    expect(legs.get('66 ahead')!).toBeLessThan(MATERIALS.girder.crushMax * 0.4);
+  }, LONG);
+
+  it('keeps the street and the canal clear', () => {
+    for (const zone of site.noBuild!) {
+      for (const m of site.solution.members) {
+        for (const t of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+          const x = m.x1 + (m.x2 - m.x1) * t;
+          const y = m.y1 + (m.y2 - m.y1) * t;
+          expect(x > zone.x1 && x < zone.x2 && y > zone.y1 && y < zone.y2).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('has a cheaper bridge on file: shorter arms over the canal, one column fewer, a column where the last V stood', () => {
+    const thrifty = build([column(10), vee(24), vee(44), vee(66, 4, 6), vee(94, 6, 4), column(106)]);
+    expect(designCost(thrifty)).toBeLessThanOrEqual(site.expertBudget);
+    expect(designCost(site.solution)).toBeGreaterThan(site.expertBudget);
+    const run = runDesign(site, thrifty, 120);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeGreaterThan(0.85);
+  }, LONG);
 });
 
 describe('two decks: the load on its way down', () => {
@@ -384,19 +574,18 @@ describe('a girder laid along a deck that slopes', () => {
   });
 
   it('is laid by the editor in one stroke, and is one continuous beam: two pieces in line at every joint', () => {
-    const site = level('le-canal');
-    const editor = new EditorModel({ ...site, materials: ['road', 'girder'] });
-    const deck = editor.plan('road', 0, 0, 24, 3);
+    const site = level('le-metro-aerien');
+    const editor = new EditorModel(site);
+    const deck = editor.plan('road', 0, 0, 120, 6);
     expect(deck.ok).toBe(true);
     editor.commit([deck]);
-    const beam = editor.plan('girder', 0, 0, 24, 3);
+    const beam = editor.plan('girder', 0, 0, 120, 6);
     expect(beam.ok).toBe(true);
-    expect(beam.parts.length).toBe(12);
-    beam.parts.forEach((m) => expect((m.y2 - m.y1) / (m.x2 - m.x1)).toBeCloseTo(1 / 8, 9));
+    expect(beam.parts.length).toBe(60);
+    beam.parts.forEach((m) => expect((m.y2 - m.y1) / (m.x2 - m.x1)).toBeCloseTo(0.05, 9));
     editor.commit([beam]);
     const world = new World({ ...site, vehicles: [] }, { members: editor.members, floats: [] });
-    // Eleven joints between the banks: a spring of bending for the deck and one for the girder at each.
-    expect(world.nBends).toBe(22);
+    // Fifty-nine joints between the banks: a spring of bending for the deck and one for the girder at each.
+    expect(world.nBends).toBe(118);
   });
 });
-
