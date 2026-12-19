@@ -63,6 +63,13 @@ export interface Probe {
 const FONT = 'Nunito, ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const MAX_STEPS_PER_FRAME = 220;
 
+/**
+ * The share of the way to its goal that the view covers in a frame lasting `dt`, for a view that
+ * covers `share` of it in a sixtieth of a second. A glide then lasts as long on a screen that draws
+ * a hundred and twenty times a second, or thirty, as on one that draws sixty.
+ */
+const eased = (share: number, dt: number): number => 1 - Math.pow(1 - share, dt * 60);
+
 type Gesture =
   | { kind: 'pan'; x: number; y: number; moved: number; startX: number; startY: number }
   | { kind: 'pinch'; dist: number; midX: number; midY: number }
@@ -336,7 +343,9 @@ export class Game {
     this.fresh.length = 0;
     this.gone.length = 0;
 
-    this.camera.hold();
+    // A view still gliding to the site (the level has just opened) is there at once: the test is
+    // watched from the site's own framing, and the view comes back to it afterwards.
+    this.camera.settle();
     this.follow = null;
     // A test started again from its result: back to where the last one was watched from.
     if (this.chase) {
@@ -876,21 +885,21 @@ export class Game {
     }
     if (this.follow) {
       // Fetching the convoy: the view glides to its leader, goes with it, and lets go once back
-      // where the player was looking. A fifth of the way each frame: there in a third of a second.
+      // where the player was looking. A fifth of the way each sixtieth of a second: there in a third of a second.
       const cam = this.camera;
       const v = world.vehicles[this.follow.lead];
-      // Closing in on a long course seen whole: an eighth of the way each frame.
+      // Closing in on a long course seen whole: an eighth of the way each sixtieth of a second.
       const closer = this.follow.scale;
-      if (closer) cam.scale += (closer - cam.scale) * 0.12;
+      if (closer) cam.scale += (closer - cam.scale) * eased(0.12, dt);
       const target = Math.min(this.follow.home, v.x + (0.3 * cam.width) / cam.scale);
-      cam.cx += (target - cam.cx) * 0.2;
+      cam.cx += (target - cam.cx) * eased(0.2, dt);
       // In height, the leader is kept in the middle of the free part of the screen.
       const height = cam.height - this.insets.top - this.insets.bottom;
       const at = cam.sy(v.y);
       const high = this.insets.top + 0.3 * height;
       const low = this.insets.top + 0.7 * height;
       const off = at < high ? at - high : at > low ? at - low : 0;
-      if (off !== 0) cam.cy -= (off / cam.scale) * 0.2;
+      if (off !== 0) cam.cy -= (off / cam.scale) * eased(0.2, dt);
       if (closer) {
         // Close enough, and on the leader: from here the view keeps the whole convoy, as on any course.
         if (Math.abs(closer - cam.scale) < 0.05 && Math.abs(cam.cx - target) * cam.scale < 0.5) {
@@ -901,7 +910,7 @@ export class Game {
         cam.cx = target;
         this.follow = null;
       }
-    } else if (!this.handsOn && world.status === 'running') this.chaseLast(world);
+    } else if (!this.handsOn && world.status === 'running') this.chaseLast(world, dt);
     this.detectSplashes(world);
 
     let fastest = 0;
@@ -944,7 +953,7 @@ export class Game {
    * On a site wider than the screen, the camera goes with the last vehicle once it nears the right-hand
    * edge: the end of its journey is worth seeing too. It never shows more than the site has.
    */
-  private chaseLast(world: World): void {
+  private chaseLast(world: World, dt: number): void {
     const cam = this.camera;
     let last: Vehicle | null = null;
     let lead: Vehicle | null = null;
@@ -975,7 +984,7 @@ export class Game {
     const fit = (rightLine - leftLine) / Math.max(1, nose - tail);
     if (fit < cam.scale && cam.scale > whole && cam.sx(nose) > rightLine - 1) {
       begin();
-      cam.scale += (Math.max(fit, whole) - cam.scale) * 0.06;
+      cam.scale += (Math.max(fit, whole) - cam.scale) * eased(0.06, dt);
     }
     // Far enough for the nose; never so far that the tail is lost.
     const forNose = nose - (rightLine - cam.width / 2) / cam.scale;
@@ -1004,8 +1013,8 @@ export class Game {
     const off = down - up > low - high ? (up + down) / 2 - (high + low) / 2 : up < high ? up - high : down > low ? down - low : 0;
     if (off !== 0) {
       begin();
-      // Eased: a tenth of the way each frame, so that a bump in the road does not shake the picture.
-      cam.cy -= (off / cam.scale) * 0.1;
+      // Eased: a tenth of the way each sixtieth of a second, so that a bump in the road does not shake the picture.
+      cam.cy -= (off / cam.scale) * eased(0.1, dt);
     }
   }
 

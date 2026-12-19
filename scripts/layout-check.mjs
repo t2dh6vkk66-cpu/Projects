@@ -300,6 +300,8 @@ async function run(device) {
     await look(`${id}: briefing`);
     await page.click('.sheet.brief .btn.primary');
     await look(`${id}: building`, 1500);
+    // On a busy machine the view may still be gliding to the site: its framing is read once it is there.
+    await page.waitForFunction(() => !window.__game.camera.gliding);
     const home = await framing();
 
     await page.click('.btn-round.hint');
@@ -346,6 +348,7 @@ async function run(device) {
     await page.waitForSelector('.result-wrap', { state: 'detached' });
     // Back on the plan, the site is where the player left it: the bars that slide back in must not shift it.
     await page.waitForTimeout(700);
+    await page.waitForFunction(() => !window.__game.camera.gliding);
     const back = await framing();
     const shift = Math.max(Math.abs(back.x - home.x), Math.abs(back.y - home.y));
     if (shift > 1 || Math.abs(back.scale / home.scale - 1) > 0.002) {
