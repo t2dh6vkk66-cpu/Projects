@@ -388,9 +388,8 @@ const scenarios = {
   },
 
   /**
-   * The great suspension bridge, where the site has a main cable that hangs (it comes from another
-   * branch: skipped where the level is still the short one). A hundred metres, 249 pieces: a deck,
-   * a cable, its hangers and a girder of fifty V's, four gestures with Série and the mirror.
+   * The great suspension bridge, whose main cable hangs by itself. A hundred metres, 249 pieces:
+   * a deck, a cable, its hangers and a girder of fifty V's, four gestures with Série and the mirror.
    */
   async suspension(t) {
     await t.go('#/jouer/le-pont-suspendu');
@@ -478,8 +477,8 @@ const scenarios = {
   },
 
   /**
-   * The arch whose deck hangs from a net of leaning cables (another branch's: skipped where the
-   * site has no girder that vaults): a deck, an arch and forty-eight cables in four gestures.
+   * The arch whose deck hangs from a net of leaning cables: a deck, a girder that vaults and
+   * forty-eight cables in four gestures.
    */
   async arch(t) {
     await t.go('#/jouer/l-arche');
@@ -503,23 +502,31 @@ const scenarios = {
     await t.up();
     const rib = await t.game((g) => g.editor.members.filter((m) => m.mat === 'girder').length);
     same('the rib and its image: a joint over every joint of the deck', rib, span / 2);
-    // The net. One cable by hand, from the joint of the deck at 8 m to the joint of the rib six metres back; the mirror lays its image.
     await pick(t, slot('cable'));
     await series(t, true);
+    // Hangers first, as the site's first hint has it: a slide along half the deck, and every joint hangs from the joint of the rib right over it.
+    await t.trace([[2, 0], [10, 0.2], [20, -0.1]]);
+    await t.shot(`${shots}/arch-2-hangers-finger-half-way.png`);
+    await t.move(...(await t.at(span / 2, 0)));
+    await t.up();
+    same('a hanger from every joint of the deck to the rib over it: twenty-seven with the mirror', (await count(t)).cable, span / 2 - 1);
+    await t.press('.tools .tool[aria-label="Annuler"]');
+    same('and one step to take them back', (await count(t)).cable ?? 0, 0);
+    // The net. One cable by hand, from the joint of the deck at 8 m to the joint of the rib six metres back; the mirror lays its image.
     const at = (x) => t.game((g, wanted) => {
       const n = g.editor.nodes().filter((q) => q.x === wanted && q.y > 0.5).sort((a, b) => a.y - b.y)[0];
       return [n.x, n.y];
     }, x);
     await t.trace([[8, 0], [5.4, 0.9], await at(2)]);
-    await t.shot(`${shots}/arch-2-one-cable-by-hand.png`);
+    await t.shot(`${shots}/arch-3-one-cable-by-hand.png`);
     await t.up();
     same('one cable and its image, as any stroke lays them', (await count(t)).cable, 2);
     // Then a stroke from that joint along the deck: every joint hangs the same way, and the mirror makes the net of it.
     await t.trace([[8, 0], [20, 0.2], [36, -0.1]]);
-    await t.shot(`${shots}/arch-3-the-net-finger-half-way.png`);
+    await t.shot(`${shots}/arch-4-the-net-finger-half-way.png`);
     await t.move(...(await t.at(span - 2, 0)));
     await t.up();
-    await t.shot(`${shots}/arch-4-the-net-laid.png`);
+    await t.shot(`${shots}/arch-5-the-net-laid.png`);
     same('the whole net: 48 cables', (await count(t)).cable, 48);
     same('four gestures in all', await t.game((g) => g.editor.undoStack.length), 4);
     same('the bridge is the reference bridge, piece for piece', await isReference(t), { missing: 0, extra: 0, floats: true });
@@ -531,13 +538,13 @@ const scenarios = {
     await t.stroke([[10, 0], [7.4, 1.4], await at(4)]);
     await t.page.waitForSelector('.toast', { timeout: 3000 });
     same('a second leaning cable by hand: a line says how the tool repeats it', await t.page.locator('.toast').innerText(), 'Avec Série\u00a0: pars du joint d’où part ton premier câble et glisse le long du tablier. Les autres joints s’accrochent de la même façon.');
-    await t.shot(`${shots}/arch-5-second-cable-by-hand.png`);
+    await t.shot(`${shots}/arch-6-second-cable-by-hand.png`);
   },
 
   /**
-   * A material the site rations, for real (another branch's: skipped where the site rations
-   * nothing): the mine gives 190 m of steel. A truss of steel over the whole girder is refused
-   * whole, in the site's words; a stretch that fits is laid.
+   * A material the site rations by the metre: the mine gives 190 m of steel. A truss of steel over
+   * the whole girder is refused whole, in the site's words for what the whole of it asks; a stretch
+   * that fits is laid.
    */
   async rationed(t) {
     await t.go('#/jouer/poids-lourd');
@@ -584,6 +591,78 @@ const scenarios = {
     await t.shot(`${shots}/rationed-4-steel-where-it-fits.png`);
     await mirror(t, false);
     await series(t, false);
+  },
+
+  /**
+   * The road hung along the cliff: twenty-nine joints, twenty-nine cables and no more, from seven
+   * rings in the rock. A fan that asks for more than the site has lays nothing, and the site says
+   * how many it asked for; seven fans that fit lay the lot.
+   */
+  async cliffs(t) {
+    await t.go('#/jouer/les-falaises');
+    if (!(await t.game((g) => !!g.level.limits?.cable))) {
+      console.log('  skipped: this site does not count its cables');
+      return;
+    }
+    const road = (x) => -0.2 * x;
+    const scale = big ? 17 : 11;
+    await t.show(scale, 30, -2);
+    await t.shot(`${shots}/cliffs-0-site.png`);
+    await t.stroke([[0, 0], [30, road(30)], [60, road(60)]]);
+    same('the deck, sixty metres down twelve, in one stroke', (await count(t)).road, 30);
+    await pick(t, 2);
+    await series(t, true);
+    /** A fan from a ring: the finger comes down on it, reaches the deck at one joint and slides along it to another. */
+    const fan = async (ring, from, to, picture) => {
+      await t.trace([ring, [from, road(from)], [(from + to) / 2, road((from + to) / 2)]]);
+      if (picture) await t.shot(picture);
+      await t.move(...(await t.at(to, road(to))));
+    };
+    // From the ring at the top of the first cliff, a sweep along the whole road: far more cables than the twenty-nine there are.
+    await fan([0, 11], 2, 58);
+    await t.shot(`${shots}/cliffs-1-more-than-the-site-has.png`);
+    await t.up();
+    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    const said = await t.page.locator('.toast').innerText();
+    check('a fan that asks for more cables than are left lays none, and the site says how many it asked for', /^Il ne reste que 29 câbles\s: il en faudrait \d+\.$/.test(said) && !(await count(t)).cable, said);
+    await t.shot(`${shots}/cliffs-2-the-site-says-why.png`);
+    // The fans of the site: each of the four high rings to the joints nearest it, each of the three low ones to the joint under it and its two neighbours.
+    await fan([20, 7], 14, 26, `${shots}/cliffs-3-fan-finger-half-way.png`);
+    await t.up();
+    same('seven stays from one ring in one stroke', (await count(t)).cable, 7);
+    for (const [ring, from, to] of [
+      [[40, 3], 34, 46],
+      [[0, 11], 2, 6],
+      [[60, -1], 58, 54],
+      [[10, 3], 8, 12],
+      [[30, -1], 28, 32],
+    ]) {
+      await fan(ring, from, to);
+      await t.up();
+    }
+    await fan([50, -5], 48, 52);
+    await t.shot(`${shots}/cliffs-4-the-last-three.png`);
+    await t.up();
+    same('twenty-nine stays, and none left', (await count(t)).cable, 29);
+    same('eight gestures in all', await t.game((g) => g.editor.undoStack.length), 8);
+    same('the bridge is the reference bridge, piece for piece', await isReference(t), { missing: 0, extra: 0, floats: true });
+    await t.shot(`${shots}/cliffs-5-built.png`);
+    // One more, by hand: there is none left, and the site says so.
+    await series(t, false);
+    await t.page.waitForSelector('.toast', { state: 'detached', timeout: 8000 }).catch(() => {});
+    await t.stroke([[20, 7], [15, 2], [10, road(10)]]);
+    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    const none = await t.page.locator('.toast').innerText();
+    check('a thirtieth cable is refused in the site’s words', /^Les 29 câbles du chantier sont posés\s: il n’en reste plus\.$/.test(none) && (await count(t)).cable === 29, none);
+    await t.game((g) => g.startTest());
+    for (let i = 0; i < 240; i++) {
+      const done = await t.game((g) => {
+        if (g.world && g.world.status === 'running') g.fastForward(1);
+        return g.world ? g.world.status : 'none';
+      });
+      if (done !== 'running') break;
+    }
+    same('the road hung in eight gestures carries its coach', await t.game((g) => ({ status: g.world.status, broken: g.world.breaks.length })), { status: 'success', broken: 0 });
   },
 
   /** The second post laid by hand between the two decks: a line says the tool would have laid them all. */
