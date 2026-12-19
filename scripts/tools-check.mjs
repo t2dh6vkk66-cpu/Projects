@@ -605,8 +605,9 @@ const scenarios = {
       return;
     }
     const road = (x) => -0.2 * x;
-    const scale = big ? 17 : 11;
-    await t.show(scale, 30, -2);
+    // The whole site between the bars, from the highest ring to the foot of the road: twenty-three metres of height.
+    const scale = big ? 17 : 9;
+    await t.show(scale, 30, -0.5);
     await t.shot(`${shots}/cliffs-0-site.png`);
     await t.stroke([[0, 0], [30, road(30)], [60, road(60)]]);
     same('the deck, sixty metres down twelve, in one stroke', (await count(t)).road, 30);
