@@ -12,6 +12,7 @@ const bounds = { minX: -80, maxX: 120, minY: -40, maxY: 40 };
 const spawn =
   (type: VehicleSpawn['type']) =>
   (x: number, goalX: number, delay = 0, speed?: number): VehicleSpawn => ({ type, x, goalX, delay, speed });
+const rider = spawn('rider');
 const cart = spawn('cart');
 const wagon = spawn('wagon');
 
@@ -128,4 +129,52 @@ function leBouclier(): LevelDef {
   };
 }
 
-export const FORTRESS_LEVELS: LevelDef[] = [lePremierBoulet(), leBouclier()];
+function tirCroise(): LevelDef {
+  // A stone pier in the middle of the river: the deck climbs to it from each bank, and its top is there to hang things from.
+  const anchors = points([0, 0], [28, 0], [14, 2], [14, 8], [0, -3], [28, -3]);
+  const left: Catapult = { x: -8, y: 3, dir: 1 };
+  const right: Catapult = { x: 36, y: 3, dir: -1 };
+  // The deck climbs two metres in twelve, runs level past the pier, and comes down again:
+  // its joints are two metres apart, a third of a metre up or down at each on the slopes.
+  const rise = (x: number) => Math.round((Math.min(x, 28 - x, 12) / 6) * 1000) / 1000;
+  // Under it, a girder one metre deep that follows the hump.
+  const low = (x: number) => Math.round(rise(x)) - 1;
+  const b = new Blueprint(anchors).road(0, 0, 12, 2).road(12, 2, 16, 2).road(16, 2, 28, 0);
+  for (let x = 0; x < 28; x += 2) b.wood([x, rise(x)], [x + 1, low(x + 1)], [x + 2, rise(x + 2)]);
+  for (let x = 1; x < 27; x += 2) b.wood([x, low(x)], [x + 2, low(x + 2)]);
+  // Stays to the joints the boulders come down on: there the blow has two ways to go.
+  for (const x of [8, 10, 18, 20]) b.cable([14, 8], [x, rise(x)]);
+  return {
+    id: 'tir-croise',
+    world: 6,
+    name: 'Tir croisé',
+    concept: 'Deux chemins',
+    brief:
+      'Une pile de pierre se dresse au milieu de la rivière : de quoi haubaner tout le pont depuis son sommet, ou le poser dessus. Mais l’ennemi tient les hauteurs des deux rives, et ses deux catapultes tirent l’une après l’autre. Ici, un pont qui ne compte que sur une seule sorte d’appui ne passera pas la journée.',
+    terrain: [earth([0, 0], [0, -4], [1, -9], [27, -9], [28, -4], [28, 0], [148, 0])],
+    anchors,
+    vehicles: [rider(-3, 44), cart(-8, 38)],
+    attacks: [shot(left, 1.5, [8, 1.3], 2.2, 0.3), shot(right, 4, [20, 1.3], 2.2, 0.3)],
+    catapults: [left, right],
+    bounds,
+    view: viewBox(-11, 39, -6, 13),
+    axis: 14,
+    water: { level: -5, waveAmp: 0.06, waveLength: 10, wavePeriod: 3.6 },
+    materials: ['road', 'wood', 'steel', 'cable'],
+    budget: 19000,
+    expertBudget: 14800,
+    hints: [
+      'Essaie les deux ponts que tu connais. Suspendu à ses seuls haubans, le tablier se déchire : le câble frappé tire d’un coup sec sur son joint. Posé sur un simple treillis, il casse aussi : le boulet tombe en pleine travée, loin de tout appui.',
+      'Aucun des deux ne tient seul, mais ensemble ils tiennent. Là où le boulet tombe, le choc a alors deux chemins pour s’en aller : le hauban, vers le sommet de la pile, et le treillis, vers les appuis. Chacun n’en porte qu’une part. Ne laisse jamais une charge dépendre d’une seule pièce : c’est la redondance.',
+      'Le tablier en trois parties : une rampe depuis chaque rive, un palier devant la pile. Dessous, un treillis de bois d’un mètre de haut, qui suit la pente : un V sous chaque tronçon, pointes reliées par une membrure. Et quatre haubans depuis le sommet de la pile, vers les joints situés à 8 et 10 m de chaque rive, là où tombent les boulets.',
+    ],
+    solution: b.build(),
+    failTips: {
+      blow: 'Là où ce boulet est tombé, le choc n’avait qu’un chemin pour s’en aller, et ce chemin a cédé. Donne-lui-en deux : un treillis tout le long du tablier, qui relie chaque joint à ses voisins, et un hauban vers le joint où tombe le boulet.',
+    },
+    ...sky.clear(),
+    theme: 'meadow',
+  };
+}
+
+export const FORTRESS_LEVELS: LevelDef[] = [lePremierBoulet(), leBouclier(), tirCroise()];

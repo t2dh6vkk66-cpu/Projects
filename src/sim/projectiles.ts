@@ -25,6 +25,17 @@ const GROUND_DAMPING = 0.7;
  * its joints, cannot show: that swing is damped at this ratio instead.
  */
 const WRAP_DAMPING = 0.3;
+/**
+ * A cable bent around rough stone is gripped by it, as a rope is by a bollard, all the harder as
+ * it is taut. While it recovers its length, part of its pull is spent against that grip: it gives
+ * back this much less than it took. The grip comes on as the cable starts to recover and goes as
+ * it stops, over the time the engine smooths every force; at rest it does nothing, and the
+ * tension is then exactly that of a cable of that length.
+ */
+const WRAP_GRIP = 0.6;
+/** How fast a cable recovers, m/s, for the grip to act in full. */
+const GRIP_SPEED = 0.05;
+const GRIP_TAU = 0.025;
 /** Stone on timber, on earth, on stone. */
 const FRICTION = 0.6;
 /** A rough block does not roll like a wheel: it stops on any slope gentler than this. On earth it sinks in, and rolls worse still. */
@@ -218,8 +229,12 @@ export class Projectiles {
   readonly list: Projectile[];
   /** For each member, the boulder a cable is bent around (its index + 1), or 0. */
   readonly wrapped: Uint8Array;
+  /** For each cable bent around a boulder, how far the stone's grip on it is engaged, 0 to 1. */
+  private readonly grip: Float64Array;
+  private readonly gripAlpha: number;
   private readonly world: World;
 
+  private readonly bend = { x1: 0, y1: 0, x2: 0, y2: 0, cx: 0, cy: 0, r: 0, from: 0, to: 0, ccw: true };
   private n = 0;
   private readonly cPen = new Float64Array(8);
   private readonly cNx = new Float64Array(8);
@@ -231,6 +246,8 @@ export class Projectiles {
     this.world = world;
     const members = world.ma.length;
     this.wrapped = new Uint8Array(members);
+    this.grip = new Float64Array(members);
+    this.gripAlpha = 1 - Math.exp(-world.dt / GRIP_TAU);
     this.list = attacks.map((a, i) => new Projectile(i, a, members, world.conservative));
   }
 
@@ -347,6 +364,7 @@ export class Projectiles {
     const turn = span - alphaA - alphaB;
     if (!(turn > 0) || p.gone) {
       this.wrapped[m] = 0;
+      this.grip[m] = 0;
       p.side[m] = 0;
       return false;
     }
@@ -368,8 +386,13 @@ export class Projectiles {
       // The detour grows as the boulder advances and as the joints give way.
       const rate = -((w.vx[a] - p.vx) * uax + (w.vy[a] - p.vy) * uay) - ((w.vx[b] - p.vx) * ubx + (w.vy[b] - p.vy) * uby);
       f = elastic + w.mC[m] * rate;
+      if (!w.conservative) {
+        const recovering = rate >= 0 ? 0 : rate < -GRIP_SPEED ? 1 : -rate / GRIP_SPEED;
+        this.grip[m] += (recovering - this.grip[m]) * this.gripAlpha;
+        f -= WRAP_GRIP * elastic * this.grip[m];
+      }
       if (f < 0) f = 0;
-    }
+    } else this.grip[m] = 0;
     w.fx[a] += f * uax;
     w.fy[a] += f * uay;
     w.fx[b] += f * ubx;
@@ -472,6 +495,53 @@ export class Projectiles {
     return true;
   }
 
+  /**
+   * A second boulder against a cable that a first one already holds bent. The cable then runs
+   * taut from each joint to the first boulder: the second one is pushed back by whichever run it
+   * leans on, and pushes back on the two ends of that run, a joint and the first boulder, by the
+   * lever rule. (A cable bends around one boulder at a time: two on the same one is a rare meeting,
+   * and this keeps the second from going through.)
+   */
+  private lean(p: Projectile, m: number, dt: number): void {
+    const w = this.world;
+    const bend = this.bend;
+    if (!this.path(m, bend)) return;
+    const first = this.list[this.wrapped[m] - 1];
+    const R = p.radius + HALF_WIDTH[3];
+    for (let side = 0; side < 2; side++) {
+      const joint = side === 0 ? w.ma[m] : w.mb[m];
+      const jx = w.x[joint];
+      const jy = w.y[joint];
+      const tx = side === 0 ? bend.x1 : bend.x2;
+      const ty = side === 0 ? bend.y1 : bend.y2;
+      const dx = tx - jx;
+      const dy = ty - jy;
+      const l2 = dx * dx + dy * dy;
+      if (l2 < 1e-6) continue;
+      let u = ((p.x - jx) * dx + (p.y - jy) * dy) / l2;
+      u = u < 0 ? 0 : u > 1 ? 1 : u;
+      const qx = p.x - (jx + u * dx);
+      const qy = p.y - (jy + u * dy);
+      const d2 = qx * qx + qy * qy;
+      if (d2 >= R * R || d2 < 1e-12) continue;
+      const d = Math.sqrt(d2);
+      const nx = qx / d;
+      const ny = qy / d;
+      const closing = -((p.vx - ((1 - u) * w.vx[joint] + u * first.vx)) * nx + (p.vy - ((1 - u) * w.vy[joint] + u * first.vy)) * ny);
+      let inv = 1 / p.mass + (u * u) / first.mass;
+      if (!w.fixed[joint]) inv += ((1 - u) * (1 - u)) / w.mass[joint];
+      const N = Math.min(p.k, 0.25 / (inv * dt * dt)) * (R - d) + Math.min(p.c, 0.5 / (inv * dt)) * closing;
+      if (N <= 0) continue;
+      p.fx += N * nx;
+      p.fy += N * ny;
+      w.fx[joint] -= N * nx * (1 - u);
+      w.fy[joint] -= N * ny * (1 - u);
+      first.fx -= N * nx * u;
+      first.fy -= N * ny * u;
+      p.onBridge = true;
+    }
+  }
+
   /** A member has broken: nothing holds a boulder against it any more. */
   released(m: number): void {
     this.wrapped[m] = 0;
@@ -544,6 +614,8 @@ export class Projectiles {
         if (cable) {
           // A cable only pulls; what a boulder can press on is the joints it is tied to.
           if (flags & F_DEBRIS) continue;
+          // And, where another boulder already holds it bent, its two taut runs on either side of that one.
+          if (this.wrapped[m] !== 0 && this.wrapped[m] !== p.index + 1) this.lean(p, m, dt);
           const d1 = (px - x1) * (px - x1) + (py - y1) * (py - y1);
           if (d1 < r * r && d1 > 1e-12) {
             const d = Math.sqrt(d1);
