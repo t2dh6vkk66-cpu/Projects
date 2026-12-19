@@ -338,3 +338,130 @@ describe('the ramp', () => {
     expect(reference.foot).toBeLessThan(2.2);
   });
 });
+
+describe('the landing', () => {
+  const site = level('la-reception');
+  /** Runs a bridge and follows the flight from the lip of rock. */
+  function fly(on: LevelDef, design: Design, unbreakable = false) {
+    const world = new World(on, design, { unbreakable });
+    const tub = world.vehicles[0];
+    const weight = vehicleMass(tub.spec) * GRAVITY;
+    let airborne = 0;
+    let to = NaN;
+    let landedAt = NaN;
+    let down = { vx: 0, vy: 0 };
+    let landing = 0;
+    let knocks = 0;
+    let verdictInAir = false;
+    let lowest = Infinity;
+    const lip = tub.spec.wheelRadius - tub.spec.axleY + 18.5;
+    while (world.status === 'running' && world.time < 60) {
+      world.step();
+      for (const e of world.events) if (e.type === 'impact') knocks++;
+      world.events.length = 0;
+      const carried = tub.wLoad.reduce((sum, l) => sum + l, 0) / weight;
+      if (tub.x > 44 && Number.isNaN(to)) {
+        if (carried < 0.03) {
+          airborne += world.dt;
+          down = { vx: tub.vx, vy: tub.vy };
+          lowest = Math.min(lowest, tub.y - lip);
+          if (world.status !== 'running') verdictInAir = true;
+        } else if (airborne > 0.3) {
+          to = tub.x;
+          landedAt = world.time;
+        }
+      }
+      if (!Number.isNaN(landedAt) && world.time < landedAt + 0.6) landing = Math.max(landing, carried);
+    }
+    // Speed across a deck that goes down at 1 in 2, and across a level one.
+    const across = Math.abs(down.vy + 0.5 * down.vx) / Math.hypot(1, 0.5);
+    return { world, tub, airborne, to, down, across, fall: -lowest, landing, knocks, verdictInAir, status: world.status, reason: world.failReason, landedAt };
+  }
+  /** The reference bridge with another landing: a deck along a line, on posts from rock that is not there, that nothing can break. */
+  function withLanding(line: [number, number][]) {
+    const members: DesignMember[] = site.solution.members.filter((m) => Math.max(m.x1, m.x2) <= 44 || Math.min(m.x1, m.x2) >= 100);
+    const anchors = [...site.anchors];
+    for (let i = 1; i < line.length; i++) {
+      const [x1, y1] = line[i - 1];
+      const [x2, y2] = line[i];
+      const n = Math.round((x2 - x1) / 2);
+      for (let k = 0; k < n; k++) {
+        const at = (u: number): [number, number] => [x1 + (x2 - x1) * u, Math.round((y1 + (y2 - y1) * u) * 1000) / 1000];
+        const [ax, ay] = at(k / n);
+        const [bx, by] = at((k + 1) / n);
+        members.push({ x1: ax, y1: ay, x2: bx, y2: by, mat: 'road' });
+        if (!anchors.some((a) => a.x === bx && a.y === by)) {
+          members.push({ x1: bx, y1: by - 2.5, x2: bx, y2: by, mat: 'steel' });
+          anchors.push({ x: bx, y: by - 2.5 });
+        }
+      }
+    }
+    return fly({ ...site, anchors }, { members, floats: [] }, true);
+  }
+
+  it('is a site of 157 m where the rock is the ramp: a lip, 23 m of void with two needles in it, and a bank 7.5 m lower', () => {
+    const course = site.course!;
+    const at = (x: number) => courseHeight(course, x);
+    expect(at(44)).toBe(18.5);
+    expect(at(67)).toBe(11);
+    expect(site.flights).toEqual([[44, 55]]);
+    // The track climbs at 1 in 4 to the lip; the reference landing comes down at 1 in 2.
+    expect(at(44) - at(40)).toBeCloseTo(1, 6);
+    expect(at(55) - at(57)).toBeCloseTo(1, 6);
+    expect(at(141)).toBe(23);
+  });
+
+  it('catches the loaded tub 18 m from the lip and nearly 6 m lower, along its flight: a blow of four times its weight, and it rolls on', () => {
+    const f = fly(site, site.solution);
+    expect(f.status).toBe('success');
+    expect(f.world.breaks.length).toBe(0);
+    expect(f.verdictInAir).toBe(false);
+    expect(f.airborne).toBeGreaterThan(1.1);
+    expect(f.airborne).toBeLessThan(1.6);
+    expect(f.to).toBeGreaterThan(61);
+    expect(f.to).toBeLessThan(66);
+    expect(f.fall).toBeGreaterThan(4.5);
+    // It comes down at 17 m/s and at eight in ten; the deck goes down at one in two: 3 to 4 m/s across it.
+    expect(Math.hypot(f.down.vx, f.down.vy)).toBeGreaterThan(16);
+    expect(f.down.vy / f.down.vx).toBeLessThan(-0.7);
+    expect(f.down.vy / f.down.vx).toBeGreaterThan(-0.9);
+    expect(f.across).toBeGreaterThan(2.8);
+    expect(f.across).toBeLessThan(4.6);
+    expect(f.landing).toBeGreaterThan(3);
+    expect(f.landing).toBeLessThan(5.5);
+    expect(f.knocks).toBe(0);
+  });
+
+  it('is brutal on a level deck at the height of the bank: all its falling speed at once, seventeen times its weight, and no speed left', () => {
+    const along = withLanding([
+      [55, 17],
+      [67, 11],
+    ]);
+    const flat = withLanding([
+      [55, 11],
+      [67, 11],
+    ]);
+    expect(along.status).toBe('success');
+    expect(along.landing).toBeLessThan(5.5);
+    expect(flat.status).toBe('failed');
+    // Across a level deck: its whole vertical speed.
+    expect(Math.abs(flat.down.vy)).toBeGreaterThan(10.5);
+    expect(flat.landing).toBeGreaterThan(12);
+    expect(flat.landing).toBeGreaterThan(3 * along.landing);
+    expect(flat.knocks).toBeGreaterThan(0);
+  });
+
+  it('gives way where the tub comes down when the struts under that point are of wood', () => {
+    const wood: Design = { members: site.solution.members.map((m) => (m.mat === 'steel' && m.x1 > 50 && m.x1 < 70 ? { ...m, mat: 'wood' as const } : m)), floats: [] };
+    const f = fly(site, wood);
+    expect(f.world.breaks.length).toBeGreaterThan(0);
+    const first = f.world.breaks[0];
+    const piece = wood.members[first.source];
+    // Within a quarter of a second of the landing, and within two joints of it.
+    expect(first.t - f.landedAt).toBeGreaterThan(-0.05);
+    expect(first.t - f.landedAt).toBeLessThan(0.3);
+    expect(Math.min(piece.x1, piece.x2)).toBeGreaterThanOrEqual(f.to - 3);
+    expect(Math.max(piece.x1, piece.x2)).toBeLessThanOrEqual(f.to + 5);
+    expect(f.status).toBe('failed');
+  });
+});

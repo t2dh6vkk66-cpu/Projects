@@ -28,4 +28,24 @@ export const SPEED_LESSONS: Lesson[] = [
     didYouKnow:
       'Au saut à ski, la table d’où s’élance le sauteur ne monte pas : elle descend d’une dizaine de degrés. Ce n’est pas elle qui l’envoie en l’air, mais sa vitesse, plus de 90 km/h sur les grands tremplins, et la colline qui se dérobe sous lui.',
   },
+  {
+    id: 'reception',
+    title: 'La réception',
+    summary: 'Ce qui compte n’est pas la vitesse, mais la part de vitesse qu’il faut arrêter.',
+    body: [
+      'Un wagonnet qui retombe d’un saut va vite : 17 m/s, plus de 60 km/h. Et pourtant il peut se poser presque sans choc, ou s’écraser. Tout dépend de la façon dont sa trajectoire rencontre le sol.',
+      'Décompose sa vitesse en deux parts. L’une longe le sol : celle-là, ses roues la gardent, rien ne l’arrête. L’autre le traverse : c’est elle, et elle seule, que la réception doit arrêter d’un coup. Sur une pente qui descend presque comme lui, cette part est petite : dans le jeu, 3 à 4 m/s, et un choc de quatre fois et demie son poids. Sur un tablier à plat, c’est toute sa vitesse de chute, 12 m/s : dix-sept fois son poids, de quoi briser n’importe quel pont.',
+      'Ce choc, il faut encore le porter. Il ne dure qu’un instant, mais il tombe en un point précis : là où les roues touchent. Un pont de réception se construit pour ce point, avec des appuis solides sous les joints où le wagonnet se pose. Et ce que le choc lui prend est perdu pour la suite : après une réception brutale, il n’a plus assez d’élan pour remonter.',
+    ],
+    takeaway: 'À la réception, seule compte la vitesse qui traverse le sol. Une pente qui suit la trajectoire la réduit à presque rien ; un sol à plat la prend tout entière.',
+    didYouKnow:
+      'Au saut à ski, les sauteurs retombent de la hauteur de plusieurs étages sans se blesser : la piste de réception descend à plus de 30 degrés, presque comme leur trajectoire. Ce qu’ils redoutent, c’est de voler trop loin et de retomber là où elle s’aplatit.',
+  },
+  {
+    id: 'chute',
+    title: 'Le vide et le plein',
+    summary: 'Le poids ne change pas la chute. Il change tout le reste.',
+    body: ['…'],
+    takeaway: '…',
+  },
 ];

@@ -1,5 +1,4 @@
 import { Blueprint } from '../sim/design';
-import type { VehicleSpawn } from '../sim/types';
 import { spawn } from './level-kit';
 import { ground, points, viewBox, type LevelDef, type WorldDef } from './level-types';
 import { groundUnder, lineHeight, roadLine, type Corner } from './road-line';
@@ -194,8 +193,168 @@ function leTremplin(): LevelDef {
   };
 }
 
-/** The levels of this world, in the order the player meets them. */
-export const MINE_LEVELS: LevelDef[] = [lePlanIncline(), leTremplin()];
+function laReception(): LevelDef {
+  // The same in-run as the ramp's, but here the rock itself is the ramp: up at 1 in 4 to a lip. Beyond, the
+  // void: a pinnacle whose top is half a metre under the flight, a needle, and the far bank 7.5 m below the
+  // lip. Then down into a hollow, and a climb at 1 in 2, with a gap, to the bins.
+  const corners: Corner[] = [
+    [-60, 30.5],
+    [-4, 30.5, 6],
+    [5, 26],
+    [15, 21],
+    [28, 14.5, 20],
+    [44, 18.5],
+    // The landing, as the reference bridge has it: 12 m at 1 in 2 from the top of the pinnacle to the bank.
+    [55, 17],
+    [67, 11],
+    [79, 5, 20],
+    [97, 5, 16],
+    [107, 10],
+    [119, 16],
+    [133, 23, 8],
+    [220, 23],
+  ];
+  const line = roadLine(corners);
+  const anchors = points([5, 26], [15, 21], [5, 23], [15, 19], [9, 22], [55, 17], [55, 14], [55, 11], [61, 11], [67, 11], [67, 8], [107, 10], [119, 16], [107, 8], [119, 13], [113, 11]);
+  const b = new Blueprint(anchors);
+  b.road(5, 26, 15, 21).wood([9, 22], [9, 24]).wood([9, 22], [11, 23]).wood([5, 23], [7, 25]).wood([15, 19], [13, 22]);
+  // The landing: a deck that comes down with the flight, from the top of the pinnacle to the bank.
+  b.road(55, 17, 67, 11);
+  b.wood([55, 14], [57, 16]).steel([55, 14], [59, 15]).steel([61, 11], [61, 14]).steel([61, 11], [59, 15]).steel([61, 11], [63, 13]).steel([67, 8], [65, 12]);
+  // The last gap, on the climb.
+  b.road(107, 10, 119, 16).wood([113, 11], [113, 13]).wood([113, 11], [111, 12]).steel([113, 11], [115, 14]).wood([107, 8], [109, 11]).wood([119, 13], [117, 15]);
+  return {
+    id: 'la-reception',
+    world: 9,
+    name: 'La réception',
+    concept: 'Le choc d’une réception',
+    brief:
+      'Ici, c’est la roche qui fait tremplin : le wagonnet s’envole tout seul, à 50 km/h. Mais en face, rien pour le recevoir : la rive est 7,5 m plus bas, au-delà de 23 m de vide. Une grande aiguille de roche monte juste sous sa trajectoire, une petite attend à mi-chemin. Construis-lui une réception. Sur un pont à plat, au niveau de la rive, il s’écraserait : il arrive en descendant, et c’est en descendant qu’il faut le cueillir.',
+    terrain: [
+      ground(
+        ...groundUnder(line, [
+          { from: 5, to: 15, bed: [[5, 22], [6, 14], ...needle(9, 22, 14), [14, 13], [15, 17]] },
+          { from: 44, to: 67, bed: [[44, 12], [45, 1], ...needle(55, 17, 0), ...needle(61, 11, 0), [66, 0], [67, 7]] },
+          { from: 107, to: 119, bed: [[107, 6], [108, -1], ...needle(113, 11, -1), [118, -1], [119, 11]] },
+        ]),
+      ),
+    ],
+    course: line,
+    flights: [[44, 55]],
+    anchors,
+    vehicles: [orecar(-3, 141)],
+    bounds: { minX: -80, maxX: 220, minY: -50, maxY: 60 },
+    view: viewBox(-16, 154, -2, 36),
+    materials: ['road', 'wood', 'steel'],
+    budget: 19000,
+    expertBudget: 11200,
+    hints: [
+      'Regarde comment il arrive : après une seconde de vol, il descend presque autant qu’il avance. Sur un tablier à plat, toute cette vitesse de chute doit s’arrêter d’un coup : un choc de dix-sept fois son poids. Sur un tablier qui descend avec lui, il ne reste à arrêter que la petite part de sa vitesse qui traverse la pente.',
+      'Pars du sommet de la grande aiguille, juste sous sa trajectoire, et descends droit jusqu’à la rive : 1 m tous les 2 m. Puis regarde où il se pose, aux deux tiers de la descente : c’est là que tombe le choc, plus de quatre fois son poids. Le bois n’y suffit pas.',
+      'Dans le plan incliné : un tablier d’un bord à l’autre, un poteau et une béquille de bois depuis l’aiguille, une béquille de bois depuis chaque paroi. La réception : un trait de tablier du sommet de la grande aiguille jusqu’à la rive. Depuis l’ancrage situé 3 m sous ce sommet, une béquille de bois vers le premier joint et une d’acier vers le deuxième. Sur la petite aiguille, un poteau d’acier de 3 m et deux béquilles d’acier vers les joints voisins. Depuis l’ancrage de la rive, une béquille d’acier vers l’avant-dernier joint. Dans la montée : un tablier, un poteau et une béquille de bois depuis l’aiguille, une béquille d’acier vers le joint d’en haut, une béquille de bois depuis chaque paroi.',
+    ],
+    solution: b.build(),
+    failTips: {
+      spent:
+        'Il s’est écrasé en se recevant, et y a laissé son élan. Sur un tablier à plat, toute sa vitesse de chute s’arrête d’un coup. Fais descendre la réception avec lui : du sommet de la grande aiguille jusqu’à la rive.',
+      bending: 'Regarde où le wagonnet s’est posé : c’est là que le tablier a cédé. À cet endroit, la réception reçoit plus de quatre fois son poids : il lui faut un appui d’acier sous chaque joint.',
+      buckling: 'Regarde où le wagonnet s’est posé : la béquille qui a flambé était juste dessous. À cet endroit, la réception reçoit plus de quatre fois son poids : passe à l’acier.',
+    },
+    lesson: 'reception',
+    ...sky.clear(),
+    theme: 'mine',
+  };
+}
 
-// Kept for the levels to come: the empty tub.
-export const emptyTub: (x: number, goalX: number, delay?: number) => VehicleSpawn = tub;
+function laGrandeDescente(): LevelDef {
+  // The last run of the day, with both tubs: the empty one, then the loaded one. A yard that slopes, the
+  // incline and a gap of 16 m in it, a hollow, a ramp to build, a landing to build, a second hollow and a
+  // climb, with a last gap, to the bins.
+  const corners: Corner[] = [
+    [-60, 32],
+    [-16, 32, 4],
+    [-4, 30.5, 6],
+    [3, 27],
+    [19, 19],
+    [28, 14.5, 18],
+    [38, 17],
+    // The ramp, then the landing, as the reference bridge has them: the landing starts a hand under the
+    // flight of the empty tub, and runs on to where the loaded one comes down, eight metres further.
+    [44, 18.5],
+    [55, 17],
+    [71, 9],
+    [79, 5, 16],
+    [97, 5, 16],
+    [107, 10],
+    [117, 15],
+    [123, 18, 8],
+    [220, 18],
+  ];
+  const line = roadLine(corners);
+  const anchors = points(
+    [3, 27],
+    [19, 19],
+    [3, 24],
+    [19, 17],
+    [9, 22],
+    [13, 20],
+    [38, 17],
+    [38, 14],
+    [55, 17],
+    [55, 14],
+    [61, 12],
+    [67, 9],
+    [71, 9],
+    [107, 10],
+    [117, 15],
+    [107, 8],
+    [117, 12],
+    [111, 10],
+  );
+  const b = new Blueprint(anchors);
+  // The gap in the incline: a post and two struts on each needle, a strut from each wall.
+  b.road(3, 27, 19, 19);
+  b.wood([9, 22], [9, 24]).wood([9, 22], [7, 25]).wood([9, 22], [11, 23]).wood([13, 20], [13, 22]).wood([13, 20], [15, 21]).wood([3, 24], [5, 26]).steel([19, 17], [17, 20]);
+  // The ramp: the truss of Le tremplin.
+  b.road(38, 17, 44, 18.5).wood([38, 14], [40, 15], [42, 16], [44, 18.5]).wood([40, 15], [40, 17.5]).wood([42, 16], [42, 18]).wood([38, 17], [40, 15]).wood([40, 17.5], [42, 16]);
+  // The landing: wood where the empty tub comes down, steel where the loaded one does.
+  b.road(55, 17, 71, 9);
+  b.wood([55, 14], [57, 16]).wood([61, 12], [61, 14]).wood([61, 12], [59, 15]).wood([61, 12], [63, 13]);
+  b.steel([67, 9], [67, 11]).steel([67, 9], [65, 12]).steel([67, 9], [69, 10]);
+  // The last gap, on the climb.
+  b.road(107, 10, 117, 15).wood([111, 10], [111, 12]).wood([111, 10], [109, 11]).steel([111, 10], [113, 13]).wood([117, 12], [115, 14]);
+  return {
+    id: 'la-grande-descente',
+    world: 9,
+    name: 'La grande descente',
+    concept: 'Le vide et le plein',
+    brief: '…',
+    terrain: [
+      ground(
+        ...groundUnder(line, [
+          { from: 3, to: 19, bed: [[3, 23], [4, 14], ...needle(9, 22, 14), ...needle(13, 20, 13), [18, 12], [19, 15]] },
+          { from: 38, to: 71, bed: [[38, 13], [39, 1], ...needle(55, 17, 0), ...needle(61, 12, 0), ...needle(67, 9, 0), [70, 0], [71, 5]] },
+          { from: 107, to: 117, bed: [[107, 6], [108, -1], ...needle(111, 10, -1), [116, -1], [117, 10]] },
+        ]),
+      ),
+    ],
+    course: line,
+    flights: [[44, 55]],
+    anchors,
+    vehicles: [tub(-3, 141), orecar(-7.5, 131, 5)],
+    bounds: { minX: -80, maxX: 220, minY: -50, maxY: 60 },
+    view: viewBox(-20, 153, -2, 38),
+    materials: ['road', 'wood', 'steel'],
+    budget: 60000,
+    expertBudget: 50000,
+    hints: ['', '', ''],
+    solution: b.build(),
+    lesson: 'chute',
+    ...sky.clear(),
+    theme: 'minedusk',
+  };
+}
+
+/** The levels of this world, in the order the player meets them. */
+export const MINE_LEVELS: LevelDef[] = [lePlanIncline(), leTremplin(), laReception()];
+void laGrandeDescente;
