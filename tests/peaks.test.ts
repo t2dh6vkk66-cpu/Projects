@@ -197,6 +197,24 @@ describe('the footbridge: a ribbon of deck in a gale', () => {
   });
 });
 
+describe('the footbridge: its third star', () => {
+  const bridge = level('la-passerelle');
+  const tie = (m: DesignMember) => m.mat === 'cable' && m.x1 === m.x2 && Math.min(m.y1, m.y2) < 0;
+  const tiedAt = (xs: number[]): Design => ({ floats: [], members: bridge.solution.members.filter((m) => !tie(m) || xs.includes(m.x1)) });
+  it('is won by tying the deck to the wind cable at four joints only: the second and the fourth from each bank', () => {
+    const four = tiedAt([10, 22, 40, 52]);
+    const run = runDesign(bridge, four, 70);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeLessThan(0.92);
+    expect(bridge.expertBudget / designCost(four)).toBeGreaterThan(1.05);
+    expect(bridge.expertBudget / designCost(four)).toBeLessThan(1.08);
+    expect(designCost(bridge.solution)).toBeGreaterThan(bridge.expertBudget);
+    // Two ties are not enough, wherever they are; nor four that leave the ends of the deck free.
+    for (const xs of [[16, 46], [28, 34], [22, 28, 34, 40]]) expect(runDesign(bridge, tiedAt(xs), 70).status, JSON.stringify(xs)).toBe('failed');
+  });
+});
+
 describe('first snow: two old bridges and a gorge, under 150 kg of snow per metre', () => {
   const road = level('premiere-neige');
   const old = road.preset!;

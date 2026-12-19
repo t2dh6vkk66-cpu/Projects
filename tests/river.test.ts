@@ -644,6 +644,29 @@ describe('the crossing', () => {
   });
 });
 
+describe('the crossing: its third star', () => {
+  const site = level('le-croisement');
+  it('is won by reading the loads: the steel bars that never pass a tenth of their strength can be wood, and no others', () => {
+    const d = site.solution;
+    const test = runDesign(site, d, 90);
+    expect(test.status).toBe('success');
+    const swap = (limit: number): Design => ({ floats: [], members: d.members.map((m, i) => (m.mat === 'steel' && test.peaks[i] < limit && memberLength(m) <= 4.01 ? { ...m, mat: 'wood' as const } : m)) });
+    const green = swap(0.1);
+    expect(green.members.filter((m) => m.mat === 'wood').length).toBe(15);
+    const run = runDesign(site, green, 90);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeLessThan(0.9);
+    expect(site.expertBudget / designCost(green)).toBeGreaterThan(1.05);
+    expect(site.expertBudget / designCost(green)).toBeLessThan(1.08);
+    expect(designCost(d)).toBeGreaterThan(site.expertBudget);
+    // Bars that reach 15 % are too much for wood: one of them buckles under the first lorry.
+    const greedy = runDesign(site, swap(0.15), 90);
+    expect(greedy.status).toBe('failed');
+    expect(greedy.breaks[0].mode).toBe('buckling');
+  });
+});
+
 describe('the descent to the lake: a road on stilts that float', () => {
   const lake = level('la-descente-au-lac');
   const ref = lake.solution;

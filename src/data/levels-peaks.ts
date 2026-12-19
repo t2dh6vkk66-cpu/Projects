@@ -118,7 +118,7 @@ function laPasserelle(): LevelDef {
     hints: [
       'Le câble porteur, d’abord : il part du sommet d’une aiguille, descend jusqu’à 2 m du tablier et remonte vers l’autre aiguille, avec un joint tous les 6 m. Un câble chargé sur toute sa longueur prend de lui-même la forme d’une parabole : donne-la-lui d’avance, en le faisant descendre de 5 m, puis de 4, 3, 2 et 1 m. Sous chaque joint, une suspente jusqu’au tablier. Puis teste, et regarde ce que les rafales font de ce pont-là.',
       'Les rafales soulèvent le tablier de près d’un mètre : les suspentes se détendent, puis tout retombe d’un coup, et le pont casse. Un câble ne sait que tirer. Il en faut d’autres, qui tirent vers le bas.',
-      'Sous le tablier, le même câble à l’envers : de l’ancrage bas d’une paroi, il monte de 5 m, puis de 4, 3, 2 et 1 m, tous les 6 m, passe à 2 m sous le tablier et redescend vers l’autre paroi. Relie chacun de ses joints au joint du tablier juste au-dessus. Pris entre ses deux câbles, le tablier ne peut plus ni monter ni descendre.',
+      'Sous le tablier, le même câble à l’envers : de l’ancrage bas d’une paroi, il monte de 5 m, puis de 4, 3, 2 et 1 m, tous les 6 m, passe à 2 m sous le tablier et redescend vers l’autre paroi. Relie chacun de ses joints au joint du tablier juste au-dessus. Pris entre ses deux câbles, le tablier ne peut plus ni monter ni descendre. Pour l’étoile d’économie : le tablier est raide, faut-il vraiment le retenir à chaque joint ?',
     ],
     solution: b.build(),
     failTips: {

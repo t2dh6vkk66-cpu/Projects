@@ -55,7 +55,7 @@ function archimede(): LevelDef {
     materials: ['road'],
     floats: true,
     budget: 18500,
-    expertBudget: 16500,
+    expertBudget: 17100,
     hints: [
       'Trace un tablier de rive à rive sur chaque bras du lac. Puis choisis Flotteur dans la palette et touche un joint du tablier : le flotteur pend juste dessous, à fleur d’eau.',
       'Un flotteur porte le tablier comme le ferait une pile, et s’enfonce d’autant plus qu’on le charge. Sous une voiture, le tablier franchit 4 m entre deux appuis ; sous un scooter, six fois plus léger, le double. Regarde qui passe sur chaque pont.',
@@ -272,11 +272,11 @@ function leCroisement(): LevelDef {
     water: { level: -3, waveAmp: 0.05, waveLength: 9, wavePeriod: 3.4 },
     materials: ['road', 'wood', 'steel'],
     budget: 110000,
-    expertBudget: 90000,
+    expertBudget: 98000,
     hints: [
       'Cinq travées, cinq ponts. Construis d’abord partout celui qui suffit à un camion seul : un V d’acier sous chaque tronçon du tablier, pointes à 2 m environ sous la route, et une membrure d’acier de pointe en pointe. Teste, et surveille la jauge : où sont les deux camions quand elle monte le plus haut ?',
       'Sur les rampes, les camions passent l’un après l’autre. Sur la travée du sommet, ils se croisent : chaque pièce y porte la somme de ce que chacun lui demande, et le tablier, tiré près des piles, cède le premier. Plus un treillis est haut, moins ses membrures forcent : donne plus de hauteur à celui du sommet, et à lui seul.',
-      'Sous les quatre rampes : un V d’acier sous chaque tronçon, pointes à 2 m environ sous la route, reliées par une membrure d’acier qui monte par paliers. Sous la travée du sommet, le même treillis haut de 3 m : pointes à 3 m sous la route, membrure horizontale. Pour l’étoile d’économie, repère ensuite les barres qui restent bien vertes…',
+      'Sous les quatre rampes : un V d’acier sous chaque tronçon, pointes à 2 m environ sous la route, reliées par une membrure d’acier qui monte par paliers. Sous la travée du sommet, le même treillis haut de 3 m : pointes à 3 m sous la route, membrure horizontale. Pour l’étoile d’économie, teste ce pont tout en acier, puis touche ses barres une à une : celles qui ne dépassent jamais un dixième de leur résistance peuvent être en bois.',
     ],
     solution: b.build(),
     failTips: {
