@@ -135,6 +135,10 @@ export async function open({ device = 'ipad', engine = 'chromium', url = 'http:/
       }, [scale, wx, wy]);
       await page.waitForTimeout(120);
     },
+    /** Where a finger is on the screen. */
+    finger(id = 0) {
+      return fingers.get(id);
+    },
     async down(x, y, id = 0) {
       fingers.set(id, { x, y });
       await send('down', id);

@@ -68,7 +68,13 @@ const reachAfterScroll = async (t, wx, wy, edge) => {
   const [, y] = await t.at(wx, wy);
   await t.move(edge - 150, y);
   await t.page.waitForTimeout(160);
-  await t.move(...(await t.at(wx, wy)));
+  // Near the edge the view moves on under the finger: the finger goes where the point is, as one that is looked at does, not where it was.
+  for (let i = 0; i < 6; i++) {
+    const [ax, ay] = await t.at(wx, wy);
+    const f = t.finger();
+    if (Math.hypot(ax - f.x, ay - f.y) < 2) break;
+    await t.move(ax, ay);
+  }
 };
 const mirror = async (t, on) => {
   const is = () => t.game((g) => g.symmetry.value);
