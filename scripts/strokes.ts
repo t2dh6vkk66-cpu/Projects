@@ -414,6 +414,31 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
         }
       }
 
+      // Rows of ties: the stretches of joints that the reference hangs, each by a cable that leans the same way, from a joint so far across.
+      for (const mat of materials) {
+        if (!MATERIALS[mat].tensionOnly) continue;
+        const leans = new Set<number>();
+        for (const j of chain) for (const [k, m] of to.get(key(j.x, j.y)) ?? []) if (m === mat && !onChain.has(k)) leans.add(Number(k.split(',')[0]) - j.x);
+        for (const dx of leans) {
+          if (dx === 0) continue;
+          const far = chain.map((j) => {
+            const found = [...(to.get(key(j.x, j.y)) ?? [])].find(([k, m]) => m === mat && !onChain.has(k) && Number(k.split(',')[0]) === j.x + dx);
+            const y = found ? Number(found[0].split(',')[1]) : NaN;
+            return found && editor.hasNode(j.x + dx, y) ? { x: j.x + dx, y } : null;
+          });
+          for (let i = 0; i < far.length; i++) {
+            if (!far[i]) continue;
+            let j = i;
+            while (j + 1 < far.length && far[j + 1]) j++;
+            if (j > i) {
+              series('ties', mat, chain[i], [far[i]!, far[j]!]);
+              series('ties', mat, chain[j], [far[j]!, far[i]!]);
+            }
+            i = j;
+          }
+        }
+      }
+
       // Fans: from a joint that is not on this deck, the stretches of joints the reference ties it to.
       for (const [from, targets] of to) {
         if (onChain.has(from)) continue;

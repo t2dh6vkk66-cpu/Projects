@@ -6,7 +6,9 @@
  *     point (a truss). The chord's joints stay on the grid, and keep the depth of the finger.
  *   - From a joint of the deck, along the deck itself: a straight piece from every joint of the
  *     stretch to the joint that stands right over or under it (hangers up to a cable, posts
- *     between two decks).
+ *     between two decks). With a cable, from a joint of the deck to the joint it is to hang from
+ *     and on along that joint's line: the same tie from every joint, upright or leaning (the net
+ *     of an arch).
  *   - From a joint that is not on the deck, to the deck and along it: a piece from that joint to
  *     every joint of the stretch (the stays of a mast, the struts of a pier).
  *
@@ -64,6 +66,8 @@ export interface SeriesMemory {
   /** The depths that give the chord as it was last laid, m, and the side of the deck it was on: while the finger keeps to them, or nearly, the chord stays. */
   band: [number, number] | null;
   side: number;
+  /** How the first tie of a stroke of cable leans: from its joint of the deck to the joint it hangs from, m. */
+  tie: { dx: number; dy: number } | null;
   /** What was last planned, and from what: the same shape is not planned twice. */
   signature: string;
   plan: SeriesPlan | null;
@@ -71,7 +75,7 @@ export interface SeriesMemory {
 }
 
 export function seriesMemory(): SeriesMemory {
-  return { entry: null, beside: false, depth: NaN, band: null, side: 0, signature: '', plan: null, mirror: null };
+  return { entry: null, beside: false, depth: NaN, band: null, side: 0, tie: null, signature: '', plan: null, mirror: null };
 }
 
 /** The finger is on a deck when it is closer to it than the first, and beside it when it is further than the second, m. */
@@ -395,6 +399,37 @@ function postsShape(editor: EditorModel, joints: Vec2[], maxLength: number, side
   return units.length ? { kind: 'posts', units } : null;
 }
 
+/**
+ * The same tie from every joint of a stretch of deck: each joint to the joint that stands where
+ * the first tie's far end stood for its own, so far across (`dx`) and on the same side of the
+ * deck; of several, the one nearest the height the first was at. A joint with none gets nothing,
+ * nor does one whose tie would be longer than the material reaches.
+ */
+function tiesShape(editor: EditorModel, chain: Vec2[], joints: Vec2[], maxLength: number, tie: { dx: number; dy: number }): Shape | null {
+  const own = new Set(chain.map((j) => key(j.x, j.y)));
+  const columns = new Map<number, number[]>();
+  for (const n of editor.nodes()) {
+    if (own.has(key(n.x, n.y))) continue;
+    const ys = columns.get(n.x);
+    if (ys) ys.push(n.y);
+    else columns.set(n.x, [n.y]);
+  }
+  const side = tie.dy >= 0 ? 1 : -1;
+  const units: Unit[] = [];
+  for (const j of joints) {
+    const x = j.x + tie.dx;
+    const road = heightAt(chain, x);
+    let best: number | null = null;
+    for (const y of columns.get(x) ?? []) {
+      if ((y - road) * side < 1e-6 || Math.hypot(tie.dx, y - j.y) > maxLength) continue;
+      if (best === null || Math.abs(y - j.y - tie.dy) < Math.abs(best - j.y - tie.dy)) best = y;
+    }
+    if (best === null || (editor.isAnchor(j.x, j.y) && editor.isAnchor(x, best))) continue;
+    units.push({ lines: [[j.x, j.y, x, best]], end: j });
+  }
+  return units.length ? { kind: 'posts', units } : null;
+}
+
 /** Are two joints one above the other already joined by pieces that run straight from one to the other? */
 function joinedUpright(editor: EditorModel, a: Vec2, b: Vec2): boolean {
   const low = Math.min(a.y, b.y);
@@ -573,12 +608,21 @@ function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2,
     if (away < Math.max(ON_DECK, 0.8 * touch.waver)) memory.beside = false;
     else if (away >= Math.max(OFF_DECK, touch.waver)) memory.beside = true;
     const offset = finger.y - heightAt(chain, finger.x);
+    const first = chain.findIndex((j) => same(j, from));
     if (!memory.beside) {
+      memory.tie = null;
       if (!allow.posts) return null;
-      const joints = stretch(chain, chain.findIndex((j) => same(j, from)), nearestJoint(chain, finger.x));
-      return postsShape(editor, joints, spec.maxLength, 0, offset);
+      return postsShape(editor, stretch(chain, first, nearestJoint(chain, finger.x)), spec.maxLength, 0, offset);
     }
-    if (!allow.truss || !bars) return null;
+    if (!bars) {
+      // A cable drawn from the deck to a joint it can hang from is the first of a row of ties: the
+      // others follow as the finger goes on along the line that joint is on.
+      if (!allow.posts) return null;
+      if (!memory.tie && snap && !snapOnDeck && !same(snap, from)) memory.tie = { dx: snap.x - from.x, dy: snap.y - from.y };
+      if (!memory.tie) return null;
+      return tiesShape(editor, chain, stretch(chain, first, nearestJoint(chain, finger.x - memory.tie.dx)), spec.maxLength, memory.tie);
+    }
+    if (!allow.truss) return null;
     const deep = Math.max(MIN_DEPTH, Math.abs(offset));
     const side = offset < 0 ? -1 : 1;
     // The chord follows the finger, but not its wavering: it stays while the finger keeps to the depths that give it, or nearly.

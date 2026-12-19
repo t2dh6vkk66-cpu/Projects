@@ -484,6 +484,57 @@ describe('posts and hangers in one stroke', () => {
     expect(mirror?.parts.length).toBe(2);
   });
 
+  /** A deck of twenty-four metres under an arch whose joints stand over every joint of the deck, off the grid. */
+  function arched(): { editor: EditorModel; rib: (x: number) => number } {
+    const level: LevelDef = { ...flat, id: 'arch', terrain: [ground([-20, 0], [0, 0], [0, -6], [1, -14], [23, -14], [24, -6], [24, 0], [44, 0])], anchors: points([0, 0], [24, 0]), axis: 12 };
+    const editor = deck(level, 0, 0, 24, 0);
+    const rib = (x: number): number => Math.round((6 - (6 * (x - 12) ** 2) / 144) * 1000) / 1000;
+    for (let x = 0; x < 24; x += 2) editor.commit([editor.plan('steel', x, rib(x), x + 2, rib(x + 2))]);
+    return { editor, rib };
+  }
+
+  it('with a cable, from the deck to a joint of the arch and on along the arch: the same leaning tie from every joint', () => {
+    const { editor, rib } = arched();
+    // From the joint at 2 m to the joint of the arch at 6 m, four metres further on; then along the arch to its joint at 16 m.
+    const plan = draw(editor, 'cable', [2, 0], [[4, 2], [6, rib(6)], [10, rib(10) - 0.2], [16, rib(16)]]);
+    expect(plan.series).toBe('posts');
+    // The joints at 2, 4 … 12 m, each tied to the joint of the arch four metres further on.
+    expect(plan.count).toBe(6);
+    for (const x of [2, 4, 6, 8, 10, 12]) expect(has(editor.members, 'cable', x, 0, x + 4, rib(x + 4))).toBe(true);
+    expect(editor.members.filter((m) => m.mat === 'cable').length).toBe(6);
+    // The other way, from the joint at 22 m to the joint of the arch at 18 m: with the first, a net.
+    const back = draw(editor, 'cable', [22, 0], [[18, rib(18)], [8, rib(8)]]);
+    expect(back.count).toBe(6);
+    for (const x of [22, 20, 18, 16, 14, 12]) expect(has(editor.members, 'cable', x, 0, x - 4, rib(x - 4))).toBe(true);
+    // One stroke, one step.
+    editor.undo();
+    expect(editor.members.filter((m) => m.mat === 'cable').length).toBe(6);
+  });
+
+  it('the first tie straight up, the others are hangers; with the mirror, half the arch is enough', () => {
+    const { editor, rib } = arched();
+    const { plan, mirror } = stroke(editor, 'cable', [2, 0], [[2, 1], [2, rib(2)], [12, rib(12)]], EVERY_SERIES, 12);
+    expect(plan!.parts.map((p) => [p.x1, p.x2])).toEqual([2, 4, 6, 8, 10, 12].map((x) => [x, x]));
+    expect(mirror?.parts.length).toBe(5);
+    // A joint with nothing where its tie would end gets none: six metres on from the joint at 18 m the arch has come down to the deck.
+    const wide = stroke(editor, 'cable', [12, 0], [[18, rib(18)], [23.4, 0.9]]).plan;
+    expect(wide!.parts.map((p) => [p.x1, p.x2])).toEqual([
+      [12, 18],
+      [14, 20],
+      [16, 22],
+    ]);
+    // Back on the deck, the finger asks for what it always asks there: a hanger over each joint.
+    const down = stroke(editor, 'cable', [16, 0], [[22, rib(22)], [24, 0.3]]).plan;
+    expect(down!.parts.map((p) => [p.x1, p.x2])).toEqual([16, 18, 20, 22].map((x) => [x, x]));
+  });
+
+  it('a bar drawn the same way is no row of ties: beside the deck a bar starts a truss, or is a bar', () => {
+    const { editor, rib } = arched();
+    expect(stroke(editor, 'steel', [2, 0], [[2, 1], [2, rib(2)]]).plan).toBeNull();
+    // And a cable that reaches no joint is a cable like any other.
+    expect(stroke(editor, 'cable', [2, 0], [[5, -3]]).plan).toBeNull();
+  });
+
   it('from a mast, a stroke that comes down its foot is still a fan', () => {
     const level: LevelDef = { ...flat, id: 'mast', anchors: points([0, 0], [16, 0]) };
     const editor = deck(level, 0, 0, 16, 0);

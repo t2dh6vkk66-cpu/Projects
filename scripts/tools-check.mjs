@@ -392,6 +392,19 @@ const scenarios = {
     await t.tap(20, 0);
     same('and a touch on either takes both away', (await count(t)).floats, 0);
     await mirror(t, false);
+    // Two fingers with a float in hand, each on a joint: the view zooms, no float is hung.
+    const was = await view(t);
+    const [ax, ay] = await t.at(6, 0);
+    const [bx, by] = await t.at(16, 0);
+    await t.quick('down', ax, ay, 1);
+    await t.quick('down', bx, by, 2);
+    await t.move(bx + 80, by - 30, 2);
+    await t.move(ax - 60, ay + 20, 1);
+    const zoomed = (await view(t)).scale / was.scale;
+    await t.up(2);
+    await t.up(1);
+    check('two fingers with a float in hand zoom the view', zoomed > 1.1, `scale × ${zoomed.toFixed(2)}`);
+    same('and hang nothing', [(await count(t)).floats, await t.game((g) => g.editor.undoStack.length)], [0, await t.game((g) => g.editor.undoStack.length)]);
     await series(t, false);
   },
 
