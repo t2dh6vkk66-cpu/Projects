@@ -221,7 +221,7 @@ Sur un Mac saturé, par exemple quand les simulateurs viennent tout juste de dé
 Outils de mise au point, dans `scripts/` :
 
 - `npx tsx scripts/verify-levels.ts <id> prune` cherche un pont moins cher pour un niveau, en retirant des barres une à une ; c’est ce qui a servi à fixer les budgets d’expert.
-- `npx tsx scripts/verify-levels.ts all expert` met à jour `tests/expert-designs.json` : pour chaque niveau dont le pont de référence dépasse le budget d’expert, un pont qui prouve que la troisième étoile est à portée. Les tests le rejouent.
+- `npx tsx scripts/verify-levels.ts all expert` met à jour `tests/expert-designs/` (un fichier par monde) : pour chaque niveau dont le pont de référence dépasse le budget d’expert, un pont qui prouve que la troisième étoile est à portée. Les tests le rejouent.
 - `node scripts/shot.mjs` prend des captures du jeu dans un navigateur sans affichage (Chromium ou WebKit), `node scripts/sheet.mjs` en assemble plusieurs en une planche.
 - `node scripts/perf.mjs` mesure le temps de dessin d’une image, niveau par niveau.
 - `node scripts/make-icons.mjs` régénère l’icône, à partir de `public/icons/icon.svg`, et les deux images de l’écran de lancement.

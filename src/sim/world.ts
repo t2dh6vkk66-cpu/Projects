@@ -415,8 +415,10 @@ export class World {
         v.failY = level.failY ?? (isFinite(road) ? road - 4.5 : level.bounds.minY - 5);
         v.downY = level.failY ?? (isFinite(road) ? road - 1.5 : v.failY);
         // On a site that declares its course, a vehicle that sets off from it is judged against it all the way.
-        if (level.course && level.failY === undefined && Math.abs(ground - courseHeight(level.course, x)) < 1.5) {
+        const course = s.course ?? level.course;
+        if (course && level.failY === undefined && Math.abs(ground - courseHeight(course, x)) < 1.5) {
           v.onCourse = true;
+          v.course = course;
           this.followCourse(v);
         }
         if (cars > 1) {
@@ -721,7 +723,7 @@ export class World {
 
   /** Sets the heights below which a vehicle has fallen from the road of the course, where it is now. */
   private followCourse(v: Vehicle): void {
-    const road = courseHeight(this.level.course!, v.x);
+    const road = courseHeight(v.course!, v.x);
     v.failY = road - 4.5;
     v.downY = road - 1.5;
   }

@@ -209,6 +209,8 @@ export class Vehicle {
   downY = -Infinity;
   /** It drives along the course its site declares: those two heights then follow the road under it. */
   onCourse = false;
+  /** That course: the level's, or the one given to this vehicle alone. */
+  course: readonly (readonly [number, number])[] | null = null;
   /** 1 while dry, falls to 0 as the hull floods. */
   buoyancy = 1;
   submerged = 0;

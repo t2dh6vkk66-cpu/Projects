@@ -309,7 +309,10 @@ export class Scenery {
   /** Is this point on the road of the course the site declares? Never, on a site that declares none. */
   private onCourse(x: number, y: number): boolean {
     const course = this.level.course;
-    return !!course && Math.abs(y - courseHeight(course, x)) < 0.35;
+    if (course && Math.abs(y - courseHeight(course, x)) < 0.35) return true;
+    // A vehicle may have a road of its own: a second route, on another floor.
+    for (const v of this.level.vehicles) if (v.course && Math.abs(y - courseHeight(v.course, x)) < 0.35) return true;
+    return false;
   }
 
   /**
@@ -389,7 +392,7 @@ export class Scenery {
     if (level.vehicles.length) keepOut.push(finishX(level));
     const back = finishBackX(level);
     if (back !== null) keepOut.push(back);
-    const course = level.course;
+    const course = level.course ?? level.vehicles.find((v) => v.course)?.course;
     const place = (from: number, to: number) => {
       let x = from + 1.5 + rnd() * 2.5;
       while (x < to) {

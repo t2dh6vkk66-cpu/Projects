@@ -1,0 +1,290 @@
+import { Blueprint } from '../sim/design';
+import { bounds, car, scooter, truck, van } from './level-kit';
+import { ground, points, viewBox, type LevelDef } from './level-types';
+import { deckOnTruss, trussPoint } from './trusses';
+import { sky } from './weather';
+
+// ───────────────────────────── 3. Le fleuve ─────────────────────────────
+
+function archimede(): LevelDef {
+  const anchors = points([0, 0], [16, 0]);
+  return {
+    id: 'archimede',
+    world: 3,
+    name: 'Archimède',
+    concept: 'La poussée d’Archimède',
+    brief:
+      'Seize mètres d’eau calme, et pas un ancrage en vue. Voici les flotteurs : touche un joint du tablier pour y accrocher un gros bidon étanche. L’eau le pousse vers le haut, d’autant plus fort qu’il s’enfonce.',
+    terrain: [ground([0, 0], [0, -2], [2, -6], [14, -6], [16, -2], [16, 0])],
+    anchors,
+    vehicles: [car(-5, 21)],
+    bounds,
+    view: viewBox(-7, 23, -5, 4),
+    axis: 8,
+    water: { level: -1.8 },
+    materials: ['road'],
+    floats: true,
+    budget: 6200,
+    expertBudget: 4700,
+    hints: [
+      'Choisis Flotteur dans la palette, puis touche un joint du tablier. Le flotteur pend juste dessous, à fleur d’eau.',
+      'Un flotteur porte le tablier comme le ferait une pile. Sous une voiture, le tablier franchit 4 m entre deux appuis.',
+      'Tablier de rive à rive, puis quatre flotteurs : à 2, 6, 10 et 14 m de la rive gauche.',
+    ],
+    solution: new Blueprint(anchors).road(0, 0, 16, 0).float(2, 0).float(6, 0).float(10, 0).float(14, 0).build(),
+    lesson: 'archimede',
+    ...sky.clear(),
+    theme: 'river',
+  };
+}
+
+function laHoule(): LevelDef {
+  const anchors = points([0, 0], [20, 0]);
+  const b = new Blueprint(anchors).road(0, 0, 20, 0);
+  for (let x = 4; x <= 16; x += 4) b.float(x, 0);
+  for (let x = 0; x < 20; x += 2) b.wood([x, 0], [x + 1, 1], [x + 2, 0]);
+  b.wood([1, 1], [3, 1], [5, 1], [7, 1], [9, 1], [11, 1], [13, 1], [15, 1], [17, 1], [19, 1]);
+  return {
+    id: 'la-houle',
+    world: 3,
+    name: 'La houle',
+    concept: 'Raidir un pont flottant',
+    brief:
+      'Le lac est agité, et c’est une camionnette qui doit passer. Chaque flotteur monte et descend avec les vagues, puis s’enfonce sous la charge : un tablier seul se tordrait. Il lui faut une poutre qui le raidisse.',
+    terrain: [ground([0, 0], [0, -2], [2, -7], [18, -7], [20, -2], [20, 0])],
+    anchors,
+    vehicles: [van(-6, 26)],
+    bounds,
+    view: viewBox(-8, 28, -5, 5),
+    axis: 10,
+    water: { level: -1.8, waveAmp: 0.3, waveLength: 11, wavePeriod: 3.2 },
+    materials: ['road', 'wood'],
+    floats: true,
+    budget: 12500,
+    expertBudget: 10800,
+    hints: [
+      'Des flotteurs sous chaque joint ne suffisent pas : celui qui est sous la roue s’enfonce plus que ses voisins, et le tablier casse en flexion.',
+      'Un treillis le long du tablier répartit la charge d’une roue sur plusieurs flotteurs. Même bas, 1 m de haut, il change tout.',
+      'Un flotteur tous les 4 m. Au-dessus du tablier, un petit treillis : un V renversé sur chaque tronçon, pointe à 1 m de haut, et une membrure qui relie les pointes.',
+    ],
+    solution: b.build(),
+    failTips: {
+      bending: 'Le flotteur qui est sous la roue s’enfonce plus que ses voisins, et le tablier plie entre eux. Un treillis tout le long du tablier répartirait la charge sur plusieurs flotteurs.',
+    },
+    lesson: 'archimede',
+    ...sky.rain(7),
+    theme: 'river',
+  };
+}
+
+function leChenal(): LevelDef {
+  const anchors = points([0, 0], [16, 0], [0, -3], [16, -3]);
+  const b = new Blueprint(anchors).road(0, 0, 16, 0).steel([0, 0], [2, 2], [4, 3], [6, 3], [8, 3]);
+  for (const x of [2, 4, 6, 8]) b.wood([x, x === 2 ? 2 : 3], [x, 0]);
+  b.cable([2, 2], [4, 0]).cable([4, 3], [6, 0]).cable([6, 3], [8, 0]).cable([6, 0], [8, 3]).mirror(8);
+  return {
+    id: 'le-chenal',
+    world: 3,
+    name: 'Le chenal',
+    concept: 'Treillis Pratt',
+    brief:
+      'Les péniches doivent pouvoir passer : rien ne doit descendre sous le tablier au milieu du fleuve. Toute la charpente ira donc au-dessus. Fais travailler chaque matériau comme il aime : l’acier en compression, les câbles en traction.',
+    terrain: [ground([0, 0], [0, -3], [1, -7], [15, -7], [16, -3], [16, 0])],
+    anchors,
+    vehicles: [van(-6, 29), car(-15, 22)],
+    bounds,
+    view: viewBox(-8, 24, -5, 5),
+    axis: 8,
+    water: { level: -2.2, waveAmp: 0.06, waveLength: 8, wavePeriod: 3 },
+    noBuild: [{ x1: 3, y1: -6, x2: 13, y2: -0.2, label: 'Chenal de navigation' }],
+    materials: ['road', 'wood', 'steel', 'cable'],
+    budget: 16000,
+    expertBudget: 11500,
+    hints: [
+      'Un treillis au-dessus du tablier : une membrure haute qui part des rives, des montants verticaux, des diagonales.',
+      'La membrure haute est comprimée : acier. Les montants aussi sont comprimés, mais courts : le bois suffit. Les diagonales qui descendent vers le milieu sont tendues : de simples câbles.',
+      'Membrure d’acier : des rives vers (2 ; +2), (4 ; +3), puis à plat à 3 m de haut. Un montant en bois sous chaque joint. Des câbles en diagonale, du haut de chaque montant vers le pied du montant suivant, côté milieu ; croise-les dans le panneau central.',
+    ],
+    solution: b.build(),
+    lesson: 'treillis',
+    ...sky.cloudy(),
+    theme: 'river',
+  };
+}
+
+function leCroisement(): LevelDef {
+  const anchors = points([0, 0], [14, 0]);
+  const b = new Blueprint(anchors).road(0, 0, 14, 0);
+  for (let x = 0; x < 14; x += 2) {
+    // Only the V in the middle stays in wood.
+    const mat = x === 6 ? 'wood' : 'steel';
+    b.add(mat, x, 0, x + 1, -2).add(mat, x + 1, -2, x + 2, 0);
+  }
+  b.steel([1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2], [13, -2]);
+  return {
+    id: 'le-croisement',
+    world: 3,
+    name: 'Le croisement',
+    concept: 'Additionner les charges',
+    brief:
+      'Ce pont-ci est à double sens. Un camion attend sur chaque rive : ils partiront au même instant et se croiseront au beau milieu du fleuve. Un pont taillé pour un camion n’en porte pas forcément deux : à l’instant du croisement, leurs efforts s’ajoutent, barre par barre.',
+    terrain: [ground([0, 0], [0, -3], [1, -7], [13, -7], [14, -3], [14, 0])],
+    anchors,
+    vehicles: [truck(-7, 21), { ...truck(21, -7), dir: -1 }],
+    // A flag on each bank, just past the bridge. Each lorry waits behind the other one's, far enough
+    // for the cloth, which flies away from the bridge, to stay clear of its cab.
+    finish: 15.6,
+    finishBack: -1.6,
+    bounds,
+    view: viewBox(-11, 25, -5, 5),
+    axis: 7,
+    water: { level: -2.7, waveAmp: 0.05, waveLength: 9, wavePeriod: 3.4 },
+    materials: ['road', 'wood', 'steel'],
+    budget: 15400,
+    expertBudget: 13200,
+    hints: [
+      'Construis d’abord le pont qui suffirait à un seul camion : des V sous le tablier, une membrure d’acier, de l’acier pour le V de chaque rive, du bois ailleurs. Teste-le, et surveille la jauge à l’instant où les camions se croisent.',
+      'Au croisement, chaque barre porte la somme de ce que chaque camion lui demande. Les diagonales en bois les plus proches des rives flambent les premières : passe-les en acier, en partant des rives, jusqu’à ce que le pont tienne.',
+      'Des V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure d’acier. En acier aussi : les trois V de chaque rive. En bois : le V du milieu. Pour l’étoile d’économie, repère ensuite les barres d’acier qui restent bien vertes…',
+    ],
+    solution: b.build(),
+    lesson: 'superposition',
+    ...sky.clear(),
+    theme: 'river',
+  };
+}
+
+
+function laDescenteAuLac(): LevelDef {
+  const anchors = points(
+    // From the cliff down to the terrace, over a rock.
+    [0, 9],
+    [12, 6],
+    [0, 6],
+    [12, 3],
+    [6, 4],
+    // From the terrace down to the shore.
+    [20, 4],
+    [32, 1],
+    [20, 1],
+    [32, 0],
+    // The lake: nothing but water between the two shores.
+    [38, 1],
+    [62, 1],
+    // Up to the far cliff, over a rock.
+    [74, 3],
+    [90, 7],
+    [74, 0],
+    [90, 4],
+    [82, 2],
+  );
+  const b = new Blueprint(anchors);
+  const wood = { web: () => 'wood' as const, chord: 'wood' as const };
+  deckOnTruss(b, 0, 9, 12, 6, wood);
+  const first = (k: number) => trussPoint(0, 9, 12, 6, k);
+  b.steel([0, 6], first(0)).steel([6, 4], first(2)).steel([6, 4], first(3)).steel(first(5), [12, 3]);
+  // The second bridge skims the water at its foot: a shallower truss.
+  deckOnTruss(b, 20, 4, 32, 1, { ...wood, depth: 1.5 });
+  const second = (k: number) => trussPoint(20, 4, 32, 1, k, 1.5);
+  b.steel([20, 1], second(0)).steel(second(5), [32, 0]);
+  // On the lake: a float every four metres, and a low truss above the deck to make them work together.
+  b.road(38, 1, 62, 1);
+  for (const x of [42, 46, 50, 54, 58]) b.float(x, 1);
+  for (let x = 38; x < 62; x += 2) b.wood([x, 1], [x + 1, 2], [x + 2, 1]);
+  for (let x = 39; x < 61; x += 2) b.wood([x, 2], [x + 2, 2]);
+  deckOnTruss(b, 74, 3, 90, 7, wood);
+  const last = (k: number) => trussPoint(74, 3, 90, 7, k);
+  b.steel([74, 0], last(0)).steel([82, 2], last(3)).steel([82, 2], last(4)).steel(last(7), [90, 4]);
+  return {
+    id: 'la-descente-au-lac',
+    world: 3,
+    name: 'La descente au lac',
+    concept: 'Descendre, flotter, remonter',
+    brief:
+      'La route quitte la falaise, neuf mètres au-dessus du lac, descend jusqu’à la rive par deux ponts en pente, traverse vingt-quatre mètres d’eau, puis remonte de l’autre côté. Quatre brèches sur quatre-vingt-dix mètres. Là-haut, des parois et des rochers où s’appuyer ; en bas, rien que de l’eau : c’est l’affaire des flotteurs. Trois véhicules attendent au sommet.',
+    terrain: [
+      ground(
+        [0, 9],
+        [0, 3],
+        [0.6, -4],
+        [0, -14],
+        [4.6, -14],
+        [5.6, -4],
+        [5.8, 4],
+        [6.2, 4],
+        [6.4, -4],
+        [7.4, -14],
+        [12, -14],
+        [11.4, -3],
+        [12, 1],
+        [12, 6],
+        [20, 4],
+        [20, -1],
+        [20.6, -6],
+        [20, -14],
+        [32, -14],
+        [31.4, -6],
+        [32, -2],
+        [32, 1],
+        [38, 1],
+        [38, -2],
+        [38.6, -6],
+        [38, -14],
+        [62, -14],
+        [61.4, -6],
+        [62, -2],
+        [62, 1],
+        [66, 1],
+        [74, 3],
+        [74, -1],
+        [74.6, -6],
+        [74, -14],
+        [80.4, -14],
+        [81.4, -6],
+        [81.6, 2],
+        [82.4, 2],
+        [82.6, -6],
+        [83.6, -14],
+        [90, -14],
+        [89.4, -4],
+        [90, 2],
+        [90, 7],
+      ),
+    ],
+    course: [
+      [-60, 9],
+      [0, 9],
+      [12, 6],
+      [20, 4],
+      [32, 1],
+      [38, 1],
+      [62, 1],
+      [66, 1],
+      [74, 3],
+      [90, 7],
+      [160, 7],
+    ],
+    anchors,
+    vehicles: [van(-6, 109), car(-16, 102), scooter(-24, 96)],
+    bounds: { minX: -80, maxX: 180, minY: -50, maxY: 50 },
+    view: viewBox(-10, 100, -6, 14),
+    axis: 50,
+    water: { level: -0.8, waveAmp: 0.05, waveLength: 11, wavePeriod: 3.4 },
+    materials: ['road', 'wood', 'steel', 'cable'],
+    floats: true,
+    budget: 42500,
+    expertBudget: 34500,
+    hints: [
+      'Trace d’abord les quatre tabliers, d’ancrage en ancrage. Puis occupe-toi d’une brèche à la fois, de gauche à droite, en testant après chacune : le convoi te dira jusqu’où il va.',
+      'Les trois ponts en pente reposent sur des treillis : des V sous la route, une membrure de pointe en pointe, des jambes d’acier depuis les ancrages des parois et des rochers. Sur le lac, des flotteurs sous le tablier, et un petit treillis au-dessus pour qu’ils travaillent ensemble.',
+      'Sous chaque pont en pente : des V de bois dont les pointes restent à 2 m environ sous la route (1,5 m pour le deuxième, qui frôle l’eau), une membrure de bois de pointe en pointe, et une jambe d’acier de chaque ancrage vers les pointes voisines. Sur le lac : un flotteur tous les 4 m, de 4 à 20 m de la rive ; puis, au-dessus du tablier, un V renversé de bois sur chaque tronçon, pointe à 1 m de haut, et une membrure qui relie les pointes.',
+    ],
+    solution: b.build(),
+    lesson: 'archimede',
+    ...sky.clear(),
+    theme: 'river',
+  };
+}
+
+/** The levels of this world, in the order the player meets them. */
+export const RIVER_LEVELS = [archimede, laHoule, leChenal, leCroisement, laDescenteAuLac];

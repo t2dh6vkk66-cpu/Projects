@@ -3,17 +3,18 @@
  *   npx tsx scripts/verify-levels.ts            all levels
  *   npx tsx scripts/verify-levels.ts <id>       one level, with details
  *   npx tsx scripts/verify-levels.ts <id> prune look for a cheaper bridge by removing members
- *   npx tsx scripts/verify-levels.ts all expert  refresh tests/expert-designs.json: for every level
+ *   npx tsx scripts/verify-levels.ts all expert  refresh tests/expert-designs/<world>.json: for every level
  *                                                whose reference bridge costs more than the expert
  *                                                budget, a bridge that proves three stars can be won
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { LEVELS } from '../src/data/levels';
+import { readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { LEVELS, WORLDS } from '../src/data/levels';
 import type { LevelDef } from '../src/data/level-types';
 import { designCost, memberLength } from '../src/sim/design';
 import { MATERIALS } from '../src/sim/materials';
 import { runDesign } from '../src/sim/run';
 import type { Design, DesignMember } from '../src/sim/types';
+import { EXPERT_DIR, loadExpert, worldSlug } from '../tests/expert';
 
 const pct = (u: number) => (u * 100).toFixed(0) + '%';
 const name = (m: DesignMember) => `${m.mat[0]}(${m.x1},${m.y1}>${m.x2},${m.y2})`;
@@ -79,11 +80,10 @@ function prune(level: LevelDef, quiet = false): Design {
   return { members, floats };
 }
 
-const EXPERT_FILE = new URL('../tests/expert-designs.json', import.meta.url);
 
 /** Keeps a proven three-star bridge on file for each level whose reference bridge is too dear. */
 function refreshExpert(): number {
-  const saved: Record<string, Design> = existsSync(EXPERT_FILE) ? JSON.parse(readFileSync(EXPERT_FILE, 'utf8')) : {};
+  const saved = loadExpert();
   const next: Record<string, Design> = {};
   let missing = 0;
   const wins = (level: LevelDef, design: Design) => {
@@ -108,7 +108,12 @@ function refreshExpert(): number {
       missing++;
     }
   }
-  writeFileSync(EXPERT_FILE, JSON.stringify(next, null, 1) + '\n');
+  // One file per world, named after it: two people working on two worlds do not touch the same file.
+  for (const file of readdirSync(EXPERT_DIR)) if (file.endsWith('.json')) rmSync(EXPERT_DIR + file);
+  for (const world of WORLDS) {
+    const mine = Object.fromEntries(LEVELS.filter((l) => l.world === world.id && next[l.id]).map((l) => [l.id, next[l.id]]));
+    if (Object.keys(mine).length) writeFileSync(EXPERT_DIR + worldSlug(world.name) + '.json', JSON.stringify(mine, null, 1) + '\n');
+  }
   return missing;
 }
 

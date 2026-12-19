@@ -40,6 +40,8 @@ export interface VehicleSpawn {
   speed?: number;
   /** A train: this many cars coupled one behind the other, the first one at `x`. */
   cars?: number;
+  /** The road this vehicle follows, where it is not the level's `course`: a second route, on another floor or another way round. */
+  course?: [number, number][];
 }
 
 /** A boulder thrown at the bridge: when, from where, how fast, how heavy. */

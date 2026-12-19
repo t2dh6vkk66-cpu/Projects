@@ -141,6 +141,24 @@ describe('every long course', () => {
   });
 });
 
+describe('a course of its own', () => {
+  it('judges a vehicle against the road it was given, where the level declares none', () => {
+    // The ridge road with no course of its own; the coach carries it instead. A second vehicle, given
+    // nothing, is judged the old way: it has fallen once lower than where it set off from and stuck.
+    const coach = { ...ridge.vehicles[0], course: ridge.course };
+    const level: LevelDef = { ...ridge, course: undefined, vehicles: [coach] };
+    const world = new World(level, ridge.solution);
+    const v = world.vehicles[0];
+    expect(v.onCourse).toBe(true);
+    expect(v.course).toBe(ridge.course);
+    while (world.status === 'running' && world.time < 120) world.advance(0.05);
+    expect(world.status).toBe('success');
+    const plain = new World({ ...ridge, course: undefined }, ridge.solution);
+    expect(plain.vehicles[0].onCourse).toBe(false);
+    expect(plain.vehicles[0].course).toBeNull();
+  });
+});
+
 describe('the ridge road', () => {
   /** The reference bridge without the pieces that lie between two abscissas. */
   const without = (from: number, to: number): Design => ({ members: ridge.solution.members.filter((m) => Math.max(m.x1, m.x2) <= from || Math.min(m.x1, m.x2) >= to), floats: [] });

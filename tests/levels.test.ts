@@ -8,10 +8,10 @@ import { runDesign } from '../src/sim/run';
 import type { Design } from '../src/sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
 import { World } from '../src/sim/world';
-import expertDesigns from './expert-designs.json';
+import { loadExpert } from './expert';
 
 /** Bridges that prove the third star can be won where the reference bridge is too dear for it. */
-const EXPERT = expertDesigns as Record<string, Design>;
+const EXPERT = loadExpert();
 
 function expectBuildable(level: LevelDef, design: Design): void {
   const editor = new EditorModel(level);
