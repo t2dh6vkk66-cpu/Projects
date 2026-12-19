@@ -9,6 +9,8 @@ La plupart montrent un pont qui marche : pour chercher par soi-même, mieux vaut
 
 Les numéros de niveau cités ici, et ceux qu’on lit sur les images et dans les vidéos, sont ceux que portaient les niveaux le jour de la prise. Des niveaux ont été ajoutés depuis, et les numéros des suivants ont glissé : « Le vieux pont », numéro 8 sur ces images, est aujourd’hui le 9. Les noms, eux, n’ont pas changé.
 
+Des niveaux ont aussi été refaits en bien plus grand sous le même nom. Tout le canyon l’a été : « Le vieux pont » de la première vidéo, des deux premières images et des prises dans les simulateurs iOS est l’ancien, une douzaine de mètres de bois ; celui d’aujourd’hui en fait 52, sur trois piles de pierre (voir [Le canyon : huit grands ouvrages](#le-canyon--huit-grands-ouvrages)). Ces prises restent pour ce qu’elles montrent du jeu, la charge de chaque pièce qui passe du vert au rouge jusqu’à la rupture, en attendant d’être refaites.
+
 Les images de travail, prises au fil des changements pour juger de chacun, sont rangées par jour dans [`suivi/`](suivi/) : journaux du [18 décembre](suivi/2026-12-18/README.md) et du [19 décembre 2026](suivi/2026-12-19/README.md).
 
 ## Vidéos

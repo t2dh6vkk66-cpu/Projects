@@ -69,6 +69,13 @@ export interface Probe {
 const FONT = 'Nunito, ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const MAX_STEPS_PER_FRAME = 220;
 
+/**
+ * The share of the way to its goal that the view covers in a frame lasting `dt`, for a view that
+ * covers `share` of it in a sixtieth of a second. A glide then lasts as long on a screen that draws
+ * a hundred and twenty times a second, or thirty, as on one that draws sixty.
+ */
+const eased = (share: number, dt: number): number => 1 - Math.pow(1 - share, dt * 60);
+
 type Gesture =
   | { kind: 'pan'; x: number; y: number; moved: number; startX: number; startY: number }
   | { kind: 'pinch'; dist: number; midX: number; midY: number }
@@ -175,7 +182,7 @@ export class Game {
   private chase: { home: number; homeY: number; homeScale: number } | null = null;
   /** The player has moved the view during this test: the camera no longer moves by itself. */
   private handsOn = false;
-  /** How much more of the screen is kept ahead of a convoy that runs fast, as a share of its width: eased, frame by frame. */
+  /** How much more of the screen is kept ahead of a convoy that runs fast, as a share of its width: eased over time. */
   private lookAhead = 0;
   /** The scale at which the test under way is watched (0: not yet known), and the share of it that speed takes off. */
   private watchScale = 0;
@@ -300,7 +307,13 @@ export class Game {
       return cam.framing({ minX: Math.max(view.minX, Math.min(left, back - 1.9)), maxX: flag, minY: view.minY, maxY: view.maxY }, this.insets);
     }
     const wide = cam.framing({ minX: left, maxX: flag, minY: view.minY, maxY: view.maxY }, this.insets);
-    return wide.scale >= 20 ? wide : cam.framing({ minX: left, maxX: right, minY: view.minY, maxY: view.maxY }, this.insets);
+    if (wide.scale >= 20) return wide;
+    const alone = cam.framing({ minX: left, maxX: right, minY: view.minY, maxY: view.maxY }, this.insets);
+    // On a site so long that two metres of bank are a few points, the anchors at its two ends would be
+    // cut by the edges of the screen: they get eighteen points of room.
+    const room = 18 / alone.scale;
+    if (room <= 2) return alone;
+    return cam.framing({ minX: Math.max(view.minX, this.scenery.gapMin - room), maxX: Math.min(view.maxX, this.scenery.gapMax + Math.max(3, room)), minY: view.minY, maxY: view.maxY }, this.insets);
   }
 
   /** Glides back to the view of the whole site. */
@@ -349,7 +362,9 @@ export class Game {
     this.fresh.length = 0;
     this.gone.length = 0;
 
-    this.camera.hold();
+    // A view still gliding to the site (the level has just opened) is there at once: the test is
+    // watched from the site's own framing, and the view comes back to it afterwards.
+    this.camera.settle();
     this.follow = null;
     // A test started again from its result: back to where the last one was watched from.
     if (this.chase) {
@@ -894,23 +909,23 @@ export class Game {
     this.swing?.sample(world);
     if (this.follow) {
       // Fetching the convoy: the view glides to its leader, goes with it, and lets go once back
-      // where the player was looking. A fifth of the way each frame: there in a third of a second.
+      // where the player was looking. A fifth of the way each sixtieth of a second: there in a third of a second.
       const cam = this.camera;
       const v = world.vehicles[this.follow.lead];
-      // Closing in on a long course seen whole: an eighth of the way each frame.
+      // Closing in on a long course seen whole: an eighth of the way each sixtieth of a second.
       const closer = this.follow.scale;
       // There once it is within a twentieth of a pixel per metre: a scale that crept towards it for ever
       // would have every picture kept at the scale of the view painted again at each frame.
-      if (closer) cam.scale = Math.abs(closer - cam.scale) < 0.05 ? closer : cam.scale + (closer - cam.scale) * 0.12;
+      if (closer) cam.scale = Math.abs(closer - cam.scale) < 0.05 ? closer : cam.scale + (closer - cam.scale) * eased(0.12, dt);
       const target = Math.min(this.follow.home, v.x + (0.3 * cam.width) / cam.scale);
-      cam.cx += (target - cam.cx) * 0.2;
+      cam.cx += (target - cam.cx) * eased(0.2, dt);
       // In height, the leader is kept in the middle of the free part of the screen.
       const height = cam.height - this.insets.top - this.insets.bottom;
       const at = cam.sy(v.y);
       const high = this.insets.top + 0.3 * height;
       const low = this.insets.top + 0.7 * height;
       const off = at < high ? at - high : at > low ? at - low : 0;
-      if (off !== 0) cam.cy -= (off / cam.scale) * 0.2;
+      if (off !== 0) cam.cy -= (off / cam.scale) * eased(0.2, dt);
       if (closer) {
         // Close enough, and on the leader: from here the view keeps the whole convoy, as on any course.
         // Or close enough and the leader already where `chaseLast` keeps a convoy: at a low frame rate
@@ -923,7 +938,7 @@ export class Game {
         cam.cx = target;
         this.follow = null;
       }
-    } else if (!this.handsOn && world.status === 'running') this.chaseLast(world);
+    } else if (!this.handsOn && world.status === 'running') this.chaseLast(world, dt);
     this.detectSplashes(world);
 
     let fastest = 0;
@@ -966,7 +981,7 @@ export class Game {
    * On a site wider than the screen, the camera goes with the last vehicle once it nears the right-hand
    * edge: the end of its journey is worth seeing too. It never shows more than the site has.
    */
-  private chaseLast(world: World): void {
+  private chaseLast(world: World, dt: number): void {
     const cam = this.camera;
     let last: Vehicle | null = null;
     let lead: Vehicle | null = null;
@@ -998,7 +1013,7 @@ export class Game {
     const speed = Math.hypot(lead.vx, lead.vy);
     // In an earthquake too, whatever the speed: what the ground is doing to the bridge ahead is the thing to watch.
     const ahead = Math.max(this.level.quake ? 0.3 : 0, Math.min(0.36, (speed - 8) * 0.03));
-    this.lookAhead += (ahead - this.lookAhead) * 0.04;
+    this.lookAhead += (ahead - this.lookAhead) * eased(0.04, dt);
     const farLine = this.insets.left + 0.78 * free;
     const rightLine = farLine - this.lookAhead * free;
     const tail = last.x - last.spec.length / 2;
@@ -1011,7 +1026,7 @@ export class Game {
     // (its leader has arrived, or it has slowed down).
     const whole = this.zoomFloor / 0.9;
     if (!this.watchScale) this.watchScale = cam.scale;
-    this.drawBack += (Math.max(0, Math.min(0.25, (speed - 12.5) * 0.03)) - this.drawBack) * 0.04;
+    this.drawBack += (Math.max(0, Math.min(0.25, (speed - 12.5) * 0.03)) - this.drawBack) * eased(0.04, dt);
     if (this.drawBack < 0.001) this.drawBack = 0;
     const fit = (farLine - leftLine) / Math.max(1, nose - tail);
     const want = Math.max(whole, Math.min(this.watchScale * (1 - this.drawBack), fit));
@@ -1020,7 +1035,7 @@ export class Game {
       begin();
       // Eased, and there when it is within a five-hundredth: a scale that crept for ever would have
       // every picture kept at the scale of the view painted again at each frame.
-      cam.scale = Math.abs(more) < 0.002 * cam.scale ? want : cam.scale + more * 0.06;
+      cam.scale = Math.abs(more) < 0.002 * cam.scale ? want : cam.scale + more * eased(0.06, dt);
     }
     // Far enough for the nose; never so far that the tail is lost.
     const forNose = nose - (rightLine - cam.width / 2) / cam.scale;
@@ -1042,7 +1057,7 @@ export class Game {
       const hold = nose - (this.insets.left + 0.94 * free - cam.width / 2) / cam.scale;
       const start = this.level.view.minX - 4 + (cam.width / 2 - this.insets.left) / cam.scale;
       const to = Math.max(forTail, hold, start);
-      if (to < cam.cx) cam.cx += (to - cam.cx) * 0.1;
+      if (to < cam.cx) cam.cx += (to - cam.cx) * eased(0.1, dt);
     }
     // On a road that climbs and comes down, the view goes up and down with the convoy. While it
     // follows it along the road, it keeps it in the middle of the free height; while the whole
@@ -1057,8 +1072,8 @@ export class Game {
     const off = down - up > low - high ? (up + down) / 2 - (high + low) / 2 : up < high ? up - high : down > low ? down - low : 0;
     if (off !== 0) {
       begin();
-      // Eased: a tenth of the way each frame, so that a bump in the road does not shake the picture.
-      cam.cy -= (off / cam.scale) * 0.1;
+      // Eased: a tenth of the way each sixtieth of a second, so that a bump in the road does not shake the picture.
+      cam.cy -= (off / cam.scale) * eased(0.1, dt);
     }
   }
 
