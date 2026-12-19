@@ -1,9 +1,10 @@
 import type { MaterialId } from '../sim/materials';
 import type { Bounds, BreakMode, Design, LevelSim, Vec2 } from '../sim/types';
 import { VEHICLE_SPECS } from '../sim/vehicles';
+import type { Limits } from './limits';
 import type { WeatherKind } from './weather';
 
-export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon' | 'city' | 'citynight' | 'castle' | 'castledusk';
+export type ThemeId = 'meadow' | 'canyon' | 'canyonnoon' | 'canyondusk' | 'river' | 'peaks' | 'dusk' | 'moon' | 'city' | 'citynight' | 'castle' | 'castledusk';
 
 /** How a piece of ground is drawn: bare earth under its turf, or the dressed stone of a quay, a wall, a pier. */
 export type GroundStyle = 'earth' | 'masonry';
@@ -75,6 +76,8 @@ export interface LevelDef extends LevelSim {
   axis?: number;
   /** Areas that must stay clear (shipping channels…). */
   noBuild?: Zone[];
+  /** What the site rations beyond its budget: so many metres of a material, so many pieces, so many floats. */
+  limits?: Limits;
   theme: ThemeId;
   /** The sky over the level; its physical effects are in `wind`, `grip` and `deckLoad`. */
   weather: WeatherKind;

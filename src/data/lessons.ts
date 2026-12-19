@@ -1,3 +1,5 @@
+import { CANYON_LESSONS } from './lessons-canyon';
+
 export interface Lesson {
   id: string;
   title: string;
@@ -101,11 +103,12 @@ export const LESSONS: Lesson[] = [
     body: [
       'Pendant un test, chaque pièce du pont prend la couleur de sa charge : la part de sa résistance qu’elle utilise. Vert clair, elle ne fait presque rien. Jaune, elle travaille à la moitié de ce qu’elle peut donner. Orange, il est temps de s’en soucier. Rouge, elle est à sa limite : un peu plus, et elle casse.',
       'La jauge, en bas de l’écran, suit la pièce la plus chargée ; un trait y reste là où elle est montée le plus haut. Touche une barre pour lire sa charge exacte, et savoir si elle est tirée, poussée ou fléchie.',
-      'Un pont casse par sa pièce la plus chargée. Mais la renforcer n’est pas toujours le bon remède : souvent, mieux vaut offrir aux efforts un autre chemin. Un appui de plus, une barre qui ferme un triangle… et la pièce qui souffrait repasse au vert.',
+      'Un pont casse par sa pièce la plus chargée. Mais la renforcer n’est pas toujours le bon remède : souvent, mieux vaut offrir aux efforts un autre chemin. Un appui de plus, une barre qui ferme un triangle… et la pièce qui cédait tient, avec de la marge.',
     ],
     takeaway: 'Cherche le rouge : c’est là que le pont cédera. Puis demande-toi comment soulager cette pièce, pas seulement comment la grossir.',
     didYouKnow: 'Sur les grands ponts, des capteurs mesurent en permanence l’effort dans les câbles et les poutres : les ingénieurs lisent leur ouvrage comme toi, en couleurs sur un écran.',
   },
+  ...CANYON_LESSONS,
   {
     id: 'cables',
     title: 'Câbles et haubans',
@@ -133,14 +136,16 @@ export const LESSONS: Lesson[] = [
   {
     id: 'suspendu',
     title: 'Le pont suspendu',
-    summary: 'Un câble porteur, des suspentes, un tablier raide.',
+    summary: 'Un câble qui pend, des suspentes, un tablier raide.',
     body: [
-      'Dans un pont suspendu, un grand câble passe d’un pylône à l’autre en dessinant une courbe. Des câbles verticaux, les suspentes, y accrochent le tablier. Le câble porteur est ancré solidement à ses deux extrémités.',
-      'Un câble prend toujours la forme qui équilibre les charges qu’il porte. Si une charge se déplace, la forme change : sous un camion, le tablier s’enfonce d’un côté et se soulève de l’autre.',
-      'Il faut donc un tablier raide, ou des haubans en plus, pour répartir la charge sur plusieurs suspentes. C’est ce qu’on appelle la poutre de rigidité.',
+      'Dans un pont suspendu, un grand câble pend d’un pylône à l’autre. Des câbles verticaux, les suspentes, y accrochent le tablier.',
+      'C’est en pendant que ce câble porte. Tendu tout droit, il ne retient rien : le pont s’effondre sous son propre poids. Plus il est creusé, moins il est tendu. Et sous un poids réparti également, comme celui du tablier, il dessine une parabole : sa pente change d’autant à chaque suspente, et chaque suspente porte la même part.',
+      'Un câble porteur est fait de plusieurs câbles réunis en un seul. Celui du jeu en vaut quatre : quatre fois plus résistant, quatre fois plus lourd, quatre fois plus cher. Sur cent mètres de portée, un câble simple casserait sous le seul poids du pont ; le porteur, lui, n’y emploie pas le tiers de sa force.',
+      'Mais un câble est souple : il prend toujours la forme qui équilibre les charges qu’il porte. Quand un convoi s’avance, il se creuse d’un côté et se relève de l’autre, de plus d’un demi-mètre sur le grand pont. Le tablier doit suivre sans casser : il lui faut une poutre de rigidité, un treillis qui tient chacun de ses joints et répartit le poids de chaque roue sur plusieurs suspentes.',
     ],
-    takeaway: 'Un pont suspendu est souple par nature : raidis son tablier.',
-    didYouKnow: 'En 1940, le pont de Tacoma (États-Unis), trop souple, s’est mis à onduler dans le vent jusqu’à se rompre.',
+    takeaway: 'Un câble porteur porte en pendant : plus il est creusé, moins il est tendu. Et comme il est souple, le tablier qu’il porte doit être raide.',
+    didYouKnow:
+      'Chacun des deux câbles porteurs du Golden Gate, à San Francisco, réunit plus de 27 000 fils d’acier. Et en 1940, le pont de Tacoma, aux États-Unis, trop souple, s’est mis à onduler dans le vent jusqu’à se rompre.',
   },
   {
     id: 'arc',
@@ -149,9 +154,10 @@ export const LESSONS: Lesson[] = [
     body: [
       'Un arc transforme le poids qu’il porte en compression le long de sa courbe. Chaque morceau s’appuie sur le suivant, jusqu’aux appuis.',
       'En échange, l’arc pousse sur ses appuis vers l’extérieur : c’est la poussée. Il lui faut des culées solides, de la roche par exemple. Plus l’arc est plat, plus il pousse fort.',
-      'Comme le câble, un arc de barres articulées a une forme idéale pour une charge donnée. Quand un véhicule se déplace, il faut le trianguler avec le tablier pour qu’il garde sa forme.',
+      'Comme le câble, un arc a une forme idéale pour une charge donnée : la parabole, pour un poids réparti également. Mais là où un câble tendu retrouve toujours sa forme, un arc comprimé la perd : fait de barres articulées, il s’effondre avant qu’un véhicule n’y roule. Il lui faut une poutre, dont les tronçons restent dans le prolongement l’un de l’autre.',
+      'Et quand un véhicule avance, le poids n’est plus réparti : l’arc plie, le plus fort vers le quart de sa portée. Des suspentes inclinées, qui se croisent, forment des triangles avec le tablier : elles répartissent la charge le long de l’arc, qui plie alors deux fois moins.',
     ],
-    takeaway: 'L’arc est un câble à l’envers : la traction devient compression, et il pousse sur ses appuis.',
+    takeaway: 'L’arc est un câble à l’envers : la traction devient compression, et il pousse sur ses appuis. Mais comprimé, il ne garde pas sa forme tout seul : il doit être raide.',
     didYouKnow: 'Le pont du Gard, bâti par les Romains il y a deux mille ans, tient sans mortier : ses pierres ne travaillent qu’en compression.',
   },
   {

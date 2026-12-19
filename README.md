@@ -22,6 +22,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   - « La ligne aérienne » (84 m, de nuit) : trois travées de viaduc pour le métro, dont une en rampe, d’une station à l’autre.
   - Les quatre niveaux de la forteresse sont aussi de longues routes, de 70 à 96 m, avec jusqu’à 12 m de dénivelé.
   - Un test se regarde de près : au départ, la vue se rapproche du convoi, puis le suit le long de la route, en montée comme en descente. Elle garde tout le convoi à l’écran, du dernier véhicule au premier, recule d’elle-même s’il s’étire, et revient au parcours entier à la fin. Là où l’action est ailleurs que sous le convoi (les tirs de la forteresse), la vue d’ensemble reste.
+- **Le canyon des grands ouvrages** : les huit niveaux du canyon sont chacun une famille de ponts, en grand. Une poutre-treillis de 80 m au-dessus de la route, l’acier compté ; un vieux pont de bois de 52 m à renforcer sans rien lui retirer ; 60 m de route accrochés à une paroi par vingt-neuf câbles ; un mât et son éventail de haubans ; un pont suspendu de 100 m ; un arc de 56 m dont le tablier pend à un filet de suspentes croisées ; deux consoles et une travée suspendue entre elles, à la manière du pont du Forth ; et, pour finir, 222 m de route qui descendent dans le canyon et en ressortent par trois ouvrages que leur site impose.
 - **Des ponts attaqués** : dans « La forteresse », une catapulte tire sur le chantier. Le tracé en pointillés montre, avant le test, où chaque boulet tombera et quand. Il faut choisir : bâtir assez fort pour encaisser le choc, l’arrêter en douceur avec un filet de câbles tendu au-dessus de la route, ou passer ailleurs. Un boulet qui touche un véhicule le met hors de combat. Quatre niveaux, tous de longues routes : une montée de 12 m vers le château sous les tirs d’une catapulte perchée ; un chariot à protéger ; un pont à haubans de 52 m pris entre deux catapultes, sous la pluie ; et le siège, 78 m, trois ponts de trois sortes, quatre tirs, et un char à bœufs de 8,6 tonnes.
   - Les boulets sont de vrais projectiles : une parabole, un choc qui se partage entre les deux joints de la pièce touchée, un rebond, une chute dans l’eau. Un câble se plie autour du boulet qu’il retient, et casse si le choc est trop rude.
 - **De grands ouvrages en ville** : quatre ponts de 24 à 40 m, entre des quais de pierre, sous les toits de zinc. Un tablier qui monte de trois mètres d’un quai à l’autre ; un viaduc sur trois piles de trois hauteurs, au-dessus d’une rue qu’il faut laisser libre ; une rame de métro de trois voitures attelées, aussi longue que le pont ; un pont à deux étages, où le métro roule au-dessus des voitures.
@@ -32,11 +33,14 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   - le vent pousse sur chaque barre, par rafales ;
   - la neige ajoute son poids sur chaque mètre de tablier ;
   - la pluie et la neige réduisent l’adhérence des pneus.
-- **4 matériaux** : tablier, bois, acier, câble — plus des flotteurs sur l’eau.
+- **6 matériaux** : tablier, bois, acier, câble — plus des flotteurs sur l’eau — et, dans le canyon, deux pièces de grands ouvrages :
+  - le **câble porteur**, quatre câbles en un. On ne le dessine pas point par point : tiré d’un joint vers un autre plus bas, il pend tout seul en parabole, avec un joint tous les quatre mètres pour y suspendre le tablier ;
+  - la **poutre** d’acier, continue d’un joint à l’autre, qui résiste à la flexion. Tirée vers le haut, elle se cintre en arc.
+- **Des matériaux rationnés** : un chantier peut n’accorder que tant de mètres d’acier ou tant de câbles. Le bouton du matériau dit ce qu’il en reste, et un trait refusé dit pourquoi.
 - **10 véhicules**, du scooter (186 kg) à l’autobus (12,9 t) et à la rame de métro (trois voitures de 14,8 t, attelées), qui gardent leurs distances ; et, dans la forteresse, un cavalier, une charrette, un chariot bâché et un char à bœufs.
 - **3 étoiles par niveau** : traverser dans le budget, sans rien casser, et pour un coût d’expert.
 - **3 indices progressifs par niveau**, le dernier pouvant afficher le plan d’un pont qui marche.
-- **Un carnet de l’ingénieur** : 31 leçons illustrées, débloquées au fil des niveaux.
+- **Un carnet de l’ingénieur** : 32 leçons illustrées, débloquées au fil des niveaux.
 - **Une lumière calculée** à partir de la scène, dans le plan de l’image :
   - de jour, l’ombre du pont et des véhicules sur la paroi du ravin ou sur la falaise, derrière eux ;
   - sur l’eau, leur reflet, qui ondule et s’efface avec la profondeur, le scintillement du soleil et les traînées des réverbères ;
