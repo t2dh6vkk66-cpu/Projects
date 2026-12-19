@@ -94,9 +94,10 @@ function byHand(game: Game): { upright: number; leaning: number; stays: number; 
 }
 
 /**
- * What the tool says of itself, over the site: its sheet the first time it is turned on, and a
- * line when it arrives and each time it learns something. It also tells the game what the site
- * offers.
+ * What the tool says of itself, over the site: its sheet the first time it is turned on, a line
+ * when it arrives and when it learns rows of floats, and a line when the player starts to repeat
+ * by hand what it would lay in one stroke (a second post, a second tie that leans like the first,
+ * a second stay from the same ring). It also tells the game what the site offers.
  */
 export function SeriesGuide({ game, level }: { game: Game; level: LevelDef }) {
   void progressVersion.value;
