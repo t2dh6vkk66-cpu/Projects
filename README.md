@@ -9,7 +9,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   <img src="captures/jeu/charge-du-vert-au-rouge-ipad.png" alt="Un vieux pont sous un camion : la charge de chaque pièce, du vert au rouge" width="49%">
 </p>
 
-À droite, le niveau « Le vieux pont » un instant avant la rupture : le camion s’engage sur la première travée d’un pont de bois de 52 m, testé tel qu’on l’a trouvé. Presque tout est vert ; près de la première pile, une diagonale et la membrure basse passent au jaune, à l’orange, puis au rouge. La jauge suit la pièce la plus chargée : 95 %. D’autres captures et huit vidéos sont dans [`captures/`](captures/README.md). Pour y jouer sur un iPad, avec ou sans ordinateur : [Y jouer sur un iPad](#y-jouer-sur-un-ipad).
+À droite, le niveau « Le vieux pont » un instant avant la rupture : le camion s’engage sur la première travée d’un pont de bois de 52 m, testé tel qu’on l’a trouvé. Presque tout est vert ; près de la première pile, une diagonale et la membrure basse passent au jaune, à l’orange, puis au rouge. La jauge suit la pièce la plus chargée : 95 %. D’autres captures et neuf vidéos sont dans [`captures/`](captures/README.md). Pour y jouer sur un iPad, avec ou sans ordinateur : [Y jouer sur un iPad](#y-jouer-sur-un-ipad).
 
 ## Ce qu’il contient
 
