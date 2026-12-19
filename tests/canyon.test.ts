@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../src/data/levels';
-import { mineGirder } from '../src/data/levels-canyon';
+import { corniche, CORNICHE_RINGS, mineGirder } from '../src/data/levels-canyon';
 import type { LevelDef } from '../src/data/level-types';
 import { allowances } from '../src/data/limits';
 import { EditorModel } from '../src/game/editor';
@@ -206,6 +206,251 @@ describe('the girder of the mine', () => {
     const run = runDesign(site, design, 80);
     expect(run.status).toBe('success');
     expect(run.breaks.length).toBe(0);
+  });
+});
+
+describe('a stay', () => {
+  // One piece of deck hinged on the bank, its free end held by one cable; snow on it, so that the joint
+  // weighs 10 kN: the example of the notebook.
+  const hung = (ringX: number, ringY: number) => {
+    const anchors = [
+      { x: 0, y: 0 },
+      { x: ringX, y: ringY },
+    ];
+    const site = {
+      terrain: [
+        [
+          { x: -60, y: 0 },
+          { x: 0, y: 0 },
+          { x: 0, y: -40 },
+          { x: -60, y: -40 },
+        ],
+      ],
+      anchors,
+      vehicles: [],
+      bounds: { minX: -70, maxX: 60, minY: -50, maxY: 40 },
+      deckLoad: 950,
+    };
+    const design = new Blueprint(anchors).road(0, 0, 2, 0).cable([ringX, ringY], [2, 0]).build();
+    const world = new World(site, design);
+    world.advance(8);
+    const at = (mat: 'road' | 'cable') => {
+      for (let m = 0; m < world.nMembers; m++) if (design.members[world.mSource[m]].mat === mat) return world.mForce[m];
+      return NaN;
+    };
+    return { stay: at('cable'), deck: at('road'), drop: -world.y[world.nodeAt(2, 0)], breaks: world.breaks.length };
+  };
+
+  it('pulls what it carries when it is vertical, twice as much at thirty degrees, and far more when it lies nearly flat', () => {
+    const weight = ((70 + 950) * 2 * 9.81) / 2;
+    expect(weight).toBeGreaterThan(9.9e3);
+    expect(weight).toBeLessThan(10.1e3);
+    const upright = hung(2, 6);
+    expect(upright.breaks).toBe(0);
+    expect(upright.stay / weight).toBeGreaterThan(0.99);
+    expect(upright.stay / weight).toBeLessThan(1.03);
+    // Seven along for four up: 29.7 degrees, whose sine is 0.496.
+    const leaning = hung(-5, 4);
+    expect(leaning.stay / weight).toBeGreaterThan(1.97);
+    expect(leaning.stay / weight).toBeLessThan(2.08);
+    // The formula of the notebook, T = P / sin(angle), to within a few per cent (the stay has a weight of its own).
+    expect((leaning.stay * 4) / Math.hypot(7, 4) / weight).toBeGreaterThan(0.98);
+    expect((leaning.stay * 4) / Math.hypot(7, 4) / weight).toBeLessThan(1.04);
+    // Eight along for two up: 14 degrees. More than four times the weight, and more than the formula says:
+    // the joint has gone down, and the deck that the stay pushes against the bank now pushes it further down.
+    const flat = hung(-6, 2);
+    expect(flat.stay / weight).toBeGreaterThan(Math.hypot(8, 2) / 2);
+    expect(flat.stay / weight).toBeLessThan(6);
+  });
+
+  it('pushes the deck towards the bank as it pulls at an angle, and lets the joint down the more it lies flat', () => {
+    const upright = hung(2, 6);
+    const leaning = hung(-5, 4);
+    const flat = hung(-6, 2);
+    // Compression is counted negative: none under a vertical stay, the horizontal share of the pull under a leaning one.
+    expect(Math.abs(upright.deck)).toBeLessThan(300);
+    expect(-leaning.deck / leaning.stay).toBeGreaterThan(0.85);
+    expect(-leaning.deck / leaning.stay).toBeLessThan(0.89);
+    expect(-flat.deck).toBeGreaterThan(-leaning.deck * 1.8);
+    // Millimetres under the vertical stay, centimetres under the flat one.
+    expect(upright.drop).toBeLessThan(0.004);
+    expect(leaning.drop).toBeGreaterThan(upright.drop * 3);
+    expect(flat.drop).toBeGreaterThan(leaning.drop * 3);
+    expect(flat.drop).toBeGreaterThan(0.03);
+  });
+
+  it('is as long as the site asks: a cable reaches any joint, whatever the direction and the slope of the deck', () => {
+    // On the grid, where the direction has a step short enough: cut there, as ever.
+    expect(splitLine('cable', 0, 16, 28, 0)!.map((p) => [p.x2, p.y2])).toEqual([
+      [7, 12],
+      [14, 8],
+      [21, 4],
+      [28, 0],
+    ]);
+    // On the grid, but in a direction whose only step is longer than a piece of cable: equal pieces, off the grid.
+    const odd = splitLine('cable', 28, 15, 24, 0)!;
+    expect(odd.length).toBe(2);
+    expect(odd[0]).toMatchObject({ x1: 28, y1: 15, x2: 26, y2: 7.5 });
+    expect(odd[1]).toMatchObject({ x1: 26, y1: 7.5, x2: 24, y2: 0 });
+    // To a joint of a deck that slopes, which is off the grid.
+    const far = splitLine('cable', 0, 20, 30, -6.4)!;
+    expect(far.length).toBe(3);
+    for (const p of far) expect(memberLength(p)).toBeLessThanOrEqual(MATERIALS.cable.maxLength);
+    expect(far[2]).toMatchObject({ x2: 30, y2: -6.4 });
+    expect(far.reduce((s, p) => s + memberLength(p), 0)).toBeCloseTo(Math.hypot(30, 26.4), 2);
+    // Wood and steel still stop where they did: a bar has a length it cannot exceed.
+    expect(splitLine('steel', 28, 15, 24, 0)).toBeNull();
+    expect(splitLine('wood', 0, 0, 5, 0.4)).toBeNull();
+    // In the editor: drawn, counted as the pieces it is made of, undone in one step.
+    const editor = new EditorModel(level('le-mat'));
+    const before = editor.members.length;
+    const plan = editor.plan('cable', 0, 0, 17, 7);
+    expect(plan.ok).toBe(true);
+    expect(plan.parts.length).toBe(2);
+    editor.commit([plan]);
+    expect(editor.members.length).toBe(before + 2);
+    editor.undo();
+    expect(editor.members.length).toBe(before);
+  });
+});
+
+describe('the corniche', () => {
+  const site = level('les-falaises');
+  const L = 60;
+  const y = (x: number) => Math.round(-0.2 * x * 1000) / 1000;
+  type Ring = [number, number];
+  const high: Ring[] = [
+    [0, 11],
+    [20, 7],
+    [40, 3],
+    [60, -1],
+  ];
+  const low: Ring[] = [
+    [10, 3],
+    [30, -1],
+    [50, -5],
+  ];
+  const degrees = (r: Ring, x: number) => (Math.atan2(r[1] - y(x), Math.abs(r[0] - x)) * 180) / Math.PI;
+  const lengthTo = (r: Ring, x: number) => Math.hypot(r[0] - x, r[1] - y(x));
+  const steepest = (x: number) => CORNICHE_RINGS.reduce((a, b) => (degrees(b, x) > degrees(a, x) ? b : a));
+  const shortest = (x: number) => CORNICHE_RINGS.reduce((a, b) => (lengthTo(b, x) < lengthTo(a, x) ? b : a));
+  /** The shortest stay among those at least `min` degrees steep. */
+  const thrifty = (min: number) => (x: number) => CORNICHE_RINGS.filter((r) => degrees(r, x) >= min).reduce((a, b) => (lengthTo(b, x) < lengthTo(a, x) ? b : a));
+  const stays = (d: Design) => d.members.filter((m) => m.mat === 'cable');
+  const pieces = (d: Design) => d.members.map((m) => `${m.mat} ${m.x1},${m.y1} ${m.x2},${m.y2}`).sort();
+
+  it('is sixty metres of road hung along a cliff, down twelve metres, under two rows of rings', () => {
+    expect(CORNICHE_RINGS).toEqual([...high, ...low]);
+    expect(site.anchors.map((a) => [a.x, a.y])).toEqual([[0, 0], [L, -12], ...high, ...low]);
+    // The upper row is eleven or twelve metres above the road, the lower row five.
+    for (const [x, ringY] of high) expect(Math.abs(ringY - y(x) - 11)).toBeLessThanOrEqual(0.01);
+    for (const [x, ringY] of low) expect(ringY - y(x)).toBe(5);
+    // Nothing to stand on: a wall behind the road, no anchor below it, and no wood or steel on site.
+    expect(site.backdrop!.length).toBe(1);
+    expect(site.anchors.every((a) => a.y >= y(a.x))).toBe(true);
+    expect(site.materials).toEqual(['road', 'cable']);
+    const deck = site.solution.members.filter((m) => m.mat === 'road');
+    expect(deck.length).toBe(30);
+    for (const m of deck) expect((m.y2 - m.y1) / (m.x2 - m.x1)).toBeCloseTo(-0.2, 6);
+    // The coach drives down the hanging road.
+    const world = new World(site, site.solution);
+    expect(world.vehicles.map((v) => v.spec.id)).toEqual(['bus']);
+    expect(Math.round(vehicleMass(VEHICLE_SPECS.bus) / 10) / 100).toBe(12.86);
+    const coach = world.vehicles[0];
+    const start = coach.y;
+    while (world.status === 'running' && world.time < 80) world.advance(0.1);
+    expect(world.status).toBe('success');
+    expect(world.breaks.length).toBe(0);
+    expect(start - coach.y).toBeGreaterThan(11.7);
+    expect(start - coach.y).toBeLessThan(12.3);
+  });
+
+  it('holds with every joint hung from the ring that gives it the steepest stay: what its third hint describes', () => {
+    expect(pieces(corniche(site.anchors, steepest).build())).toEqual(pieces(site.solution));
+    // In the words of the hint: from each low ring, the joint under it and its two neighbours; every other joint from the nearest high ring.
+    const byHint = (x: number): Ring => low.find((r) => Math.abs(r[0] - x) <= 2) ?? high.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a));
+    expect(pieces(corniche(site.anchors, byHint).build())).toEqual(pieces(site.solution));
+    expect(stays(site.solution).length).toBe(29);
+    // Every stay is in one piece, and at least 55 degrees steep.
+    for (const m of stays(site.solution)) {
+      expect(memberLength(m)).toBeLessThan(14);
+      expect(degrees([m.x1, m.y1], m.x2)).toBeGreaterThan(55);
+    }
+    const run = runDesign(site, site.solution, 80);
+    expect(run.status).toBe('success');
+    expect(run.peakUtil).toBeGreaterThan(0.6);
+    expect(run.peakUtil).toBeLessThan(0.85);
+    // The stays themselves are far from their limit: what works hardest is the deck, between a long stay and a short one.
+    const stayPeak = Math.max(...site.solution.members.map((m, i) => (m.mat === 'cable' ? run.peaks[i] : 0)));
+    expect(stayPeak).toBeLessThan(0.65);
+  });
+
+  it('breaks when its joints are hung from the nearest ring: stays that lie flat let the deck bend', () => {
+    const flat = corniche(site.anchors, shortest).build();
+    // Cheaper by a fifth, and within the ration: nothing but the test says it is wrong.
+    expect(designCost(flat)).toBeLessThan(designCost(site.solution) * 0.85);
+    expect(stays(flat).length).toBe(29);
+    const flattest = Math.min(...stays(flat).map((m) => degrees([m.x1, m.y1], m.x2)));
+    expect(flattest).toBeLessThan(35);
+    const run = runDesign(site, flat, 80);
+    expect(run.status).toBe('failed');
+    const first = flat.members[run.breaks[0].source];
+    expect(first.mat).toBe('road');
+    expect(run.breaks[0].mode).toBe('bending');
+    // The deck gives way at a joint whose stay is flatter than 50 degrees.
+    const heldFlat = (x: number) => degrees(shortest(x), x) < 50;
+    expect(heldFlat(first.x1) || heldFlat(first.x2)).toBe(true);
+    // Stays of 45 degrees and more are not enough either; from 55 degrees on, the coach passes.
+    expect(runDesign(site, corniche(site.anchors, thrifty(45)).build(), 80).status).toBe('failed');
+    const enough = runDesign(site, corniche(site.anchors, thrifty(55)).build(), 80);
+    expect(enough.status).toBe('success');
+    expect(enough.breaks.length).toBe(0);
+  });
+
+  it('asks so much because the coach is heavy: a car and a van cross on the flat stays', () => {
+    const flat = corniche(site.anchors, shortest).build();
+    for (const type of ['car', 'van'] as const) {
+      const run = runDesign({ ...site, vehicles: [{ ...site.vehicles[0], type }] }, flat, 80);
+      expect(run.status, type).toBe('success');
+      expect(run.breaks.length, type).toBe(0);
+    }
+  });
+
+  it('needs every one of its twenty-nine stays, and the site gives twenty-nine cables', () => {
+    expect(site.limits).toEqual({ cable: { pieces: 29 } });
+    for (const x of [2, 10, 20, 26, 30, 44, 58]) {
+      const without: Design = { members: site.solution.members.filter((m) => !(m.mat === 'cable' && m.x2 === x)), floats: [] };
+      expect(stays(without).length).toBe(28);
+      expect(runDesign(site, without, 80).status, `no stay at ${x}`).toBe('failed');
+    }
+    const editor = new EditorModel(site);
+    for (const m of site.solution.members) {
+      const plan = editor.plan(m.mat, m.x1, m.y1, m.x2, m.y2);
+      expect(plan.ok).toBe(true);
+      editor.commit([plan]);
+    }
+    expect(allowances(site.limits, editor)[0]).toMatchObject({ pick: 'cable', metres: false, max: 29, used: 29, left: 0 });
+    // No joint can be held twice.
+    const second = editor.plan('cable', 10, 3, 14, y(14));
+    expect(second).toMatchObject({ ok: false, issue: 'limit' });
+    expect(second.refusal).toEqual({ short: 'Plus de câble', text: 'Les 29 câbles du chantier sont posés : il n’en reste plus.' });
+    // A stay moved to another ring is still one stay: take it away, draw it again.
+    editor.eraseMember(editor.members.findIndex((m) => m.mat === 'cable' && m.x2 === 14));
+    expect(editor.plan('cable', 10, 3, 14, y(14)).ok).toBe(true);
+  });
+
+  it('leaves the third star to who sees that a low ring holds one joint more on the downhill side', () => {
+    // Downhill the road falls away from the ring: the stay to the second joint is steeper there than uphill.
+    for (const [x] of low) {
+      expect(degrees([x, y(x) + 5], x + 4)).toBeGreaterThan(55);
+      expect(degrees([x, y(x) + 5], x - 4)).toBeLessThan(47);
+    }
+    const lean = corniche(site.anchors, thrifty(55)).build();
+    const moved = stays(lean).filter((m) => !site.solution.members.some((q) => is(q, m.x1, m.y1, m.x2, m.y2)));
+    expect(moved.map((m) => m.x2)).toEqual([14, 34, 54]);
+    expect(designCost(lean)).toBeLessThanOrEqual(site.expertBudget);
+    expect(designCost(site.solution)).toBeGreaterThan(site.expertBudget);
+    expect(designCost(site.solution)).toBeLessThanOrEqual(site.budget);
   });
 });
 

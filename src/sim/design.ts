@@ -61,7 +61,9 @@ function hangLine(mat: MaterialId, x1: number, y1: number, x2: number, y2: numbe
  *
  * A deck goes further: it runs straight from joint to joint whatever its slope. Where the grid
  * has no step for its direction, it is cut into equal pieces, whose joints are then off the grid:
- * a bridge may climb from one bank to a higher one in a single line.
+ * a bridge may climb from one bank to a higher one in a single line. So does a cable, which only
+ * pulls and needs no joint in particular on its way: a stay reaches any joint from any other,
+ * however far and whatever the direction, a deck that slopes included.
  *
  * A material that hangs (the main cable) is not pulled straight between two joints at different
  * heights: it hangs from the higher to the lower, where it arrives level (see `hangLine`). Between
@@ -102,11 +104,11 @@ export function splitLine(
   }
   // One end is off the grid, or the grid has no step short enough in this direction.
   if (length <= max) return [{ x1, y1, x2, y2, mat }];
-  if (!MATERIALS[mat].deck) return null;
+  if (!MATERIALS[mat].deck && !MATERIALS[mat].tensionOnly) return null;
   let pieces = Math.ceil(length / max - 1e-9);
   // Two metres of ground per piece, as on the flat, wherever the slope leaves them short enough.
   const flat = Math.abs(dx) / 2;
-  if (Number.isInteger(flat) && flat >= pieces && length / flat <= max) pieces = flat;
+  if (MATERIALS[mat].deck && Number.isInteger(flat) && flat >= pieces && length / flat <= max) pieces = flat;
   const out: DesignMember[] = [];
   for (let i = 0; i < pieces; i++) {
     const a = i / pieces;

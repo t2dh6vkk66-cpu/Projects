@@ -1,5 +1,5 @@
 import { Blueprint } from '../sim/design';
-import { bounds, car, truck, van } from './level-kit';
+import { bounds, bus, car, truck, van } from './level-kit';
 import { ground, mesa, points, viewBox, type LevelDef } from './level-types';
 import { deckOnTruss, trussPoint } from './trusses';
 import { sky } from './weather';
@@ -166,31 +166,107 @@ function leVieuxPont(): LevelDef {
   };
 }
 
+/** The corniche: how far the road hangs along the cliff, and how far down it goes meanwhile, m. */
+const CORNICHE = 60;
+const CORNICHE_DROP = 12;
+/** The rings sealed in the cliff: a row far above the road, and a row close to it. */
+const HIGH_RINGS: [number, number][] = [
+  [0, 11],
+  [20, 7],
+  [40, 3],
+  [60, -1],
+];
+const LOW_RINGS: [number, number][] = [
+  [10, 3],
+  [30, -1],
+  [50, -5],
+];
+
+/** Height of the hanging road at abscissa x. */
+const cornicheY = (x: number): number => Math.round(((-CORNICHE_DROP * x) / CORNICHE) * 1000) / 1000;
+
+/**
+ * The road hung along the cliff, every joint from one ring: `ring` says which, for the joint at x.
+ * (The reference takes the ring that gives the steepest stay.)
+ */
+export function corniche(anchors: { x: number; y: number }[], ring: (x: number) => [number, number]): Blueprint {
+  const b = new Blueprint(anchors).road(0, 0, CORNICHE, -CORNICHE_DROP);
+  for (let x = 2; x < CORNICHE; x += 2) b.cable(ring(x), [x, cornicheY(x)]);
+  return b;
+}
+
+export const CORNICHE_RINGS = [...HIGH_RINGS, ...LOW_RINGS];
+
+/** How steep the stay from a ring to the joint at x is, as the sine of its angle with the road's horizontal. */
+const steepness = (ring: [number, number], x: number): number => (ring[1] - cornicheY(x)) / Math.hypot(ring[0] - x, ring[1] - cornicheY(x));
+
 function lesFalaises(): LevelDef {
-  const anchors = points([0, 0], [14, 0], [-1, 5], [15, 5]);
+  const L = CORNICHE;
+  const D = CORNICHE_DROP;
+  const anchors = points([0, 0], [L, -D], ...HIGH_RINGS, ...LOW_RINGS);
+  const b = corniche(anchors, (x) => CORNICHE_RINGS.reduce((best, r) => (steepness(r, x) > steepness(best, x) ? r : best)));
   return {
     id: 'les-falaises',
+    rev: 2,
     world: 2,
     name: 'Les falaises',
     concept: 'Les câbles',
     brief:
-      'Le canyon est sans fond, mais deux ancrages sont scellés en haut des falaises. Voici le câble : léger, solide, et il peut être très long. Mais il ne sait que tirer. Suspends le tablier par le dessus !',
-    terrain: [ground([0, 0], [0.5, -8], [0, -34], [14, -34], [13.5, -8], [14, 0])],
-    backdrop: [mesa('left', 0), mesa('right', 14)],
-    anchors,
-    vehicles: [car(-5, 26), van(-13, 19)],
-    bounds,
-    view: viewBox(-7, 21, -3, 7),
-    axis: 7,
-    materials: ['road', 'wood', 'cable'],
-    budget: 9600,
-    expertBudget: 8850,
-    hints: [
-      'Un câble tendu entre un ancrage haut et un joint du tablier retient ce joint. Un tel câble s’appelle un hauban.',
-      'La camionnette exige que chaque joint du tablier soit tenu. Il y a six joints libres : trois pour chaque falaise.',
-      'Depuis chaque ancrage haut, tire trois haubans vers les trois joints du tablier les plus proches.',
+      'La vieille route en corniche longeait la falaise ; sur soixante mètres, elle est tombée dans le canyon. Plus rien où s’appuyer : il ne reste que la paroi, et les anneaux que les muletiers y ont scellés. Voici le câble : léger, solide, mais il ne sait que tirer. Suspends à la falaise une route qui descend de douze mètres, pour le car des visiteurs du belvédère : 12,9 tonnes. Le chantier a reçu vingt-neuf câbles, pas un de plus.',
+    terrain: [ground([0, 0], [0, -5], [0.7, -13], [0, -60], [L, -60], [L - 0.7, -D - 13], [L, -D - 5], [L, -D])],
+    backdrop: [
+      points(
+        [-140, -70],
+        [-140, 31],
+        [-96, 30],
+        [-91, 27],
+        [-62, 27.5],
+        [-57, 24.5],
+        [-31, 25],
+        [-28, 22],
+        [-6, 21.5],
+        [-2, 24],
+        [13, 24.5],
+        [17, 21],
+        [33, 20],
+        [36, 17],
+        [52, 16.5],
+        [55, 13.5],
+        [74, 13],
+        [78, 10],
+        [104, 9.5],
+        [108, 12.5],
+        [140, 13],
+        [200, 12],
+        [200, -70],
+      ),
     ],
-    solution: new Blueprint(anchors).road(0, 0, 14, 0).cable([-1, 5], [2, 0]).cable([-1, 5], [4, 0]).cable([-1, 5], [6, 0]).mirror(7).build(),
+    course: [
+      [-100, 0],
+      [0, 0],
+      [L, -D],
+      [L + 140, -D],
+    ],
+    anchors,
+    vehicles: [bus(-9, L + 26)],
+    bounds: { minX: -90, maxX: L + 130, minY: -70, maxY: 50 },
+    view: viewBox(-17, L + 30, -22, 14),
+    materials: ['road', 'cable'],
+    limits: { cable: { pieces: 29 } },
+    budget: 58000,
+    expertBudget: 50500,
+    hints: [
+      'Trace le tablier d’un bord à l’autre, puis tire un câble d’un anneau de la paroi jusqu’à un joint du tablier : c’est un hauban, il retient ce joint par le haut. Le car est lourd : chacun des vingt-neuf joints doit avoir le sien.',
+      'Tous les haubans ne se valent pas. Couché, presque à plat, un hauban doit tirer bien plus fort pour porter le même poids : il s’allonge, le joint descend, et le tablier plie. Redressé, il tient. Les anneaux du bas sont tout près de la route, mais leurs câbles se couchent dès qu’ils s’en éloignent.',
+      'De chaque anneau du bas : un hauban vers le joint juste en dessous, et un vers chacun de ses deux voisins. Tous les autres joints : à l’anneau du haut le plus proche. Vingt-neuf joints, vingt-neuf haubans.',
+    ],
+    solution: b.build(),
+    failTips: {
+      bending:
+        'Le tablier a plié. Regarde le hauban qui tenait ce joint : s’il est couché, presque à plat, il doit tirer très fort pour porter peu, il s’allonge et laisse descendre le joint. Accroche ce joint à un anneau plus haut, d’où le câble descend plus droit. Et si le joint n’avait pas de hauban, donne-lui le sien.',
+      tension:
+        'Un hauban a cassé. Plus un câble est couché, plus il doit tirer fort pour porter le même poids : presque à plat, sa tension devient énorme. Accroche ce joint à un anneau plus haut, d’où le câble descend plus droit.',
+    },
     lesson: 'cables',
     ...sky.clear(),
     theme: 'canyon',
