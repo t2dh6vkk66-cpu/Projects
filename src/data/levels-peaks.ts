@@ -528,7 +528,12 @@ function leCol(): LevelDef {
       [180, 0],
     ],
     anchors,
-    vehicles: [truck(-7, 50), car(-17, 42.5), { ...truck(50, -18), dir: -1, y: upper, course: COL_UPPER }],
+    // Each vehicle is told which road it stands on: under a ledge, the highest ground is not the lower road.
+    vehicles: [
+      { ...truck(-7, 50), y: 0 },
+      { ...car(-17, 42.5), y: 0 },
+      { ...truck(50, -18), dir: -1, y: upper, course: COL_UPPER },
+    ],
     finish: 36,
     finishBack: -10,
     bounds: { minX: -100, maxX: 140, minY: -50, maxY: 50 },
