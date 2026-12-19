@@ -1809,6 +1809,14 @@ dd.with-icon {
   --world: #6b4a8a;
 }
 
+.theme-mine {
+  --world: #4f7c6e;
+}
+
+.theme-minedusk {
+  --world: #5a5488;
+}
+
 .level-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9.8rem, 1fr));

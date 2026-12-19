@@ -71,7 +71,7 @@ export const FAIL_TEXT: Record<FailReason, string> = {
   stuck: 'Un véhicule n’arrive plus à avancer.',
   timeout: 'Les véhicules n’ont pas atteint l’autre rive à temps.',
   struck: 'Un boulet a frappé le convoi de plein fouet.',
-  spent: 'Un véhicule sans moteur s’est arrêté avant l’arrivée.',
+  spent: 'Un wagonnet s’est arrêté avant l’arrivée : il n’avait plus assez de vitesse.',
 };
 
 /** A sentence explaining how the first member failed. */
@@ -119,6 +119,19 @@ export const BLOW_TIP =
 /** Why a boulder could hit the convoy, and what to try, where the level has nothing more specific to say. */
 export const STRUCK_WHY = 'Le boulet et le convoi se sont trouvés au même endroit au même instant. Sur ton plan, la silhouette en pointillés montre où sera le convoi quand chaque boulet tombera.';
 export const STRUCK_TIP = 'Mets quelque chose sur le chemin du boulet, au-dessus du convoi : tout ce qu’il rencontre avant l’arrête ou le dévie.';
+
+/**
+ * Why a vehicle with no engine ran out of speed, and what to try, where the level has nothing more specific to say.
+ * `lacking`: how much higher its road still climbed ahead of it, m.
+ */
+export function spentWhy(lacking: number | undefined): string {
+  const start = 'Rien ne le pousse : toute sa vitesse vient de la hauteur qu’il a descendue, et chaque montée la lui reprend.';
+  if (lacking === undefined) return start;
+  if (lacking < 0.05) return `${start} Ici la route ne montait plus : ce sont ses roues et l’air qui ont usé ce qui lui restait.`;
+  return `${start} Il lui manquait encore ${metres(lacking)} de hauteur pour passer le haut de la montée.`;
+}
+export const SPENT_TIP =
+  'Sa vitesse, c’est de la hauteur : garde-la-lui. Chaque cassure de la route, chaque creux brutal, chaque saut reçu à plat lui en prend une part ; les roues et l’air aussi, à chaque mètre. Donne-lui une route lisse, sans bosse inutile, et le chemin le plus court.';
 
 /** "un boulet de 190 kg", "3 boulets de 190 kg", "3 boulets de 120 à 190 kg". */
 export function boulders(masses: number[]): string {

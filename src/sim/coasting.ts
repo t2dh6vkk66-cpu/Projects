@@ -1,7 +1,7 @@
 import type { Terrain } from './terrain';
 import type { FailReason } from './types';
 import type { Vehicle } from './vehicles';
-import { RHO_AIR, type World } from './world';
+import { RHO_AIR, courseHeight, type World } from './world';
 
 /**
  * Vehicles with no engine: a tub let go at the top of a slope.
@@ -172,4 +172,20 @@ export function coastingVerdict(world: World, v: Vehicle, interval: number, stal
   if (v.backTime >= BACK_TIME) return 'spent';
   if (stalled < STOP_TIME) return null;
   return rolling ? 'spent' : tilt > 0.9 ? 'flipped' : 'stuck';
+}
+
+/**
+ * How much higher the road still climbs ahead of the vehicle that ran out of speed, m: from the
+ * furthest point it reached to the highest point of its course before its goal. 0 where the road
+ * no longer climbs; undefined when no vehicle is out of speed, or on a site that declares no course.
+ */
+export function heightLacking(world: World): number | undefined {
+  const v = world.vehicles.find((o) => o.state === 'failed' && o.spec.coasts !== undefined);
+  if (!v || !v.course) return undefined;
+  const reached = v.progress * v.dir;
+  const from = Math.min(reached, v.goalX);
+  const to = Math.max(reached, v.goalX);
+  let top = courseHeight(v.course, v.goalX);
+  for (const [x, y] of v.course) if (x > from && x < to && y > top) top = y;
+  return Math.max(0, top - courseHeight(v.course, reached));
 }

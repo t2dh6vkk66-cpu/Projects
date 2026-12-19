@@ -18,6 +18,7 @@ import {
   FAIL_TITLES,
   MATERIAL_BLURB,
   MATERIAL_NAMES,
+  SPENT_TIP,
   STRUCK_TIP,
   STRUCK_WHY,
   blowSentence,
@@ -29,6 +30,7 @@ import {
   kilonewtons,
   metres,
   percent,
+  spentWhy,
   tonnes,
 } from './format';
 import {
@@ -1040,6 +1042,12 @@ function ResultPanel({
             <p>{breakSentence(outcome.firstBreak.mode, outcome.firstBreak.mat, outcome.firstBreak.length, outcome.firstBreak.force, outcome.firstBreak.capacity)}</p>
             <p class="tip">{level.failTips?.[outcome.firstBreak.mode] ?? breakTip(outcome.firstBreak.mode, outcome.firstBreak.mat, level, outcome.firstBreak.old)}</p>
             <p class="muted">La pièce qui a lâché la première clignote en rouge sur ton plan.</p>
+          </div>
+        ) : reason === 'spent' ? (
+          <div class="diagnosis">
+            <b>Pourquoi ?</b>
+            <p>{spentWhy(outcome.lacking)}</p>
+            <p class="tip">{level.failTips?.spent ?? SPENT_TIP}</p>
           </div>
         ) : (
           <div class="diagnosis">

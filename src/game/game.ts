@@ -3,6 +3,7 @@ import { sfx } from '../audio/sfx';
 import { haptic, sceneDrawn } from '../native';
 import { finishBackX, finishX, openingView, type LevelDef } from '../data/level-types';
 import { memberCost } from '../sim/design';
+import { heightLacking } from '../sim/coasting';
 import { MATERIALS, MATERIAL_LIST, compressionCapacity, type MaterialId } from '../sim/materials';
 import type { BreakMode, Design, DesignMember, FailReason, SimEvent, Vec2 } from '../sim/types';
 import { vehicleMass, type Vehicle } from '../sim/vehicles';
@@ -40,6 +41,8 @@ export interface Outcome {
    * player, `blow` when it gave way to a boulder.
    */
   firstBreak: { mode: BreakMode; mat: MaterialId; length: number; force: number; capacity: number; old: boolean; blow: boolean } | null;
+  /** For a vehicle with no engine that ran out of speed: how much higher its road still climbed ahead of it, m. */
+  lacking?: number;
 }
 
 /** What the HUD shows about a member the player tapped. */
@@ -166,6 +169,8 @@ export class Game {
   private chase: { home: number; homeY: number; homeScale: number } | null = null;
   /** The player has moved the view during this test: the camera no longer moves by itself. */
   private handsOn = false;
+  /** How much more of the screen is kept ahead of a convoy that runs fast, as a share of its width: eased, frame by frame. */
+  private lookAhead = 0;
   /** Shows a moving fingertip that demonstrates the building gesture. */
   guide = false;
   /** Size of the text drawn on the canvas, relative to 16 px type. */
@@ -336,6 +341,7 @@ export class Game {
     }
     this.chase = null;
     this.handsOn = false;
+    this.lookAhead = 0;
     let lead = 0;
     this.world.vehicles.forEach((v, i) => {
       if (v.startTime < this.world!.vehicles[lead].startTime) lead = i;
@@ -921,12 +927,18 @@ export class Game {
     // The convoy, from the tail of its last vehicle to the nose of its first, is kept between these
     // two lines of the screen: the view only moves when the nose reaches the second.
     const leftLine = this.insets.left + 0.12 * free;
-    const rightLine = this.insets.left + 0.78 * free;
+    // What runs fast is shown with more road ahead of it: at 30 km/h the nose is let go as far as three
+    // quarters of the way across the screen, at 70 no further than two fifths. A tub that comes down
+    // a slope, or a car in the air, is then seen together with what it is about to meet.
+    const ahead = Math.max(0, Math.min(0.36, (Math.hypot(lead.vx, lead.vy) - 8) * 0.03));
+    this.lookAhead += (ahead - this.lookAhead) * 0.04;
+    const farLine = this.insets.left + 0.78 * free;
+    const rightLine = farLine - this.lookAhead * free;
     const tail = last.x - last.spec.length / 2;
     const nose = lead.x + lead.spec.length / 2;
     // A convoy too stretched to fit between them: the view draws back, never further than the whole site.
     const whole = this.zoomFloor / 0.9;
-    const fit = (rightLine - leftLine) / Math.max(1, nose - tail);
+    const fit = (farLine - leftLine) / Math.max(1, nose - tail);
     if (fit < cam.scale && cam.scale > whole && cam.sx(nose) > rightLine - 1) {
       begin();
       cam.scale += (Math.max(fit, whole) - cam.scale) * 0.06;
@@ -1078,6 +1090,7 @@ export class Game {
       time: world.endTime,
       stars: { crossed, intact: crossed && world.breaks.length === 0, thrifty: crossed && !sandbox && cost <= this.level.expertBudget },
       firstBreak,
+      lacking: world.failReason === 'spent' ? heightLacking(world) : undefined,
     };
   }
 

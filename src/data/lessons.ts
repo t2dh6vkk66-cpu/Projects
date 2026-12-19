@@ -1,3 +1,5 @@
+import { SPEED_LESSONS } from './lessons-speed';
+
 export interface Lesson {
   id: string;
   title: string;
@@ -381,6 +383,7 @@ export const LESSONS: Lesson[] = [
     takeaway: 'Un séisme pousse à l’horizontale : contrevente dans les deux sens.',
     didYouKnow: 'Au Japon, des ponts reposent sur des appuis en caoutchouc qui filtrent les secousses.',
   },
+  ...SPEED_LESSONS,
 ];
 
 export function lessonById(id: string): Lesson | undefined {
