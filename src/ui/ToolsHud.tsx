@@ -25,6 +25,7 @@ const TIPS = {
   fan: 'Série trace maintenant les haubans : d’un ancrage ou d’un mât, rejoins le tablier et glisse le long.',
   floats: 'Avec Série, fais glisser un flotteur le long du tablier : la rangée garde l’écart de tes deux premiers.',
   posts: 'Avec Série, glisse le long du tablier : toutes ces pièces droites se posent d’un seul trait.',
+  ties: 'Avec Série et un câble : du tablier, rejoins le joint où l’accrocher, puis glisse de joint en joint. Les autres câbles suivent.',
   on: 'Série : trace le long du tablier. Dessous ou dessus, un treillis ; sur le tablier, des pièces droites.',
 };
 
@@ -57,8 +58,12 @@ export function SeriesTool({ game, level }: { game: Game; level: LevelDef }) {
   );
 }
 
-/** Pieces of the bridge laid by hand, straight up from a joint of the deck: the second one says the player is about to repeat himself. */
-function uprightsByHand(game: Game): number {
+/**
+ * What the player is laying by hand between the deck and what runs over or under it: how many
+ * pieces straight up from a joint of the deck, and how many cables that lean the same way from
+ * one. The second of either says the player is about to repeat himself.
+ */
+function byHand(game: Game): { upright: number; leaning: number } {
   const members = game.editor.members;
   const deck = new Set<string>();
   for (const m of members) {
@@ -66,7 +71,18 @@ function uprightsByHand(game: Game): number {
     deck.add(m.x1 + ',' + m.y1);
     deck.add(m.x2 + ',' + m.y2);
   }
-  return members.filter((m) => !MATERIALS[m.mat].deck && m.x1 === m.x2 && (deck.has(m.x1 + ',' + m.y1) || deck.has(m.x2 + ',' + m.y2))).length;
+  let upright = 0;
+  const leans = new Map<number, number>();
+  for (const m of members) {
+    if (MATERIALS[m.mat].deck) continue;
+    const from1 = deck.has(m.x1 + ',' + m.y1);
+    const from2 = deck.has(m.x2 + ',' + m.y2);
+    if (from1 === from2) continue;
+    const dx = from1 ? m.x2 - m.x1 : m.x1 - m.x2;
+    if (dx === 0) upright++;
+    else if (MATERIALS[m.mat].tensionOnly) leans.set(dx, (leans.get(dx) ?? 0) + 1);
+  }
+  return { upright, leaning: Math.max(0, ...leans.values()) };
 }
 
 /**
@@ -97,11 +113,15 @@ export function SeriesGuide({ game, level }: { game: Game; level: LevelDef }) {
     return () => clearInterval(timer);
   }, [game, key]);
 
-  // A second piece laid straight up from the deck by hand, the tool off: it could have been one stroke.
+  // A second piece laid by hand straight up from the deck, or a second cable that leans like the first: it could have been one stroke.
   const cost = game.cost.value;
   useEffect(() => {
-    if (!aids.posts || game.aids.series.value || settings.value.tips.includes('serie-posts')) return;
-    if (uprightsByHand(game) >= 2 && firstTime('serie-posts')) game.say(TIPS.posts);
+    if (!aids.posts) return;
+    const tips = settings.value.tips;
+    if (tips.includes('serie-posts') && tips.includes('serie-ties')) return;
+    const laid = byHand(game);
+    if (laid.leaning >= 2 && firstTime('serie-ties')) game.say(TIPS.ties);
+    else if (laid.upright >= 2 && !game.aids.series.value && firstTime('serie-posts')) game.say(TIPS.posts);
   }, [game, cost]);
 
   if (!game.aids.guide.value) return null;

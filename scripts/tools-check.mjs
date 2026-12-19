@@ -496,6 +496,53 @@ const scenarios = {
   },
 
   /**
+   * The arch whose deck hangs from a net of leaning cables (another branch's: skipped where the
+   * site has no girder that vaults): a deck, an arch and forty-eight cables in three gestures.
+   */
+  async arch(t) {
+    await t.go('#/jouer/l-arche');
+    if (!(await t.game((g) => g.level.materials.includes('girder')))) {
+      console.log('  skipped: this site has no arch to vault yet');
+      return;
+    }
+    const palette = await t.game((g) => g.level.materials);
+    const slot = (mat) => palette.indexOf(mat) + 1;
+    const span = await t.game((g) => Math.max(...g.level.anchors.map((a) => a.x)));
+    const rise = await t.game((g) => Math.max(...g.level.solution.members.filter((m) => m.mat === 'girder').map((m) => Math.max(m.y1, m.y2))));
+    const scale = Math.min(big ? 30 : 20, (t.device.width - (big ? 120 : 200)) / span);
+    await t.frame(scale, span / 2, big ? rise / 2 - 2 : rise / 2 + 1);
+    await t.stroke([[0, 0], [span / 2, 0], [span, 0]]);
+    same('the deck, from rim to rim', (await count(t)).road, span / 2);
+    await pick(t, slot('girder'));
+    await mirror(t, true);
+    await t.trace([[0, 0], [span / 8, rise / 2], [span / 4, (3 * rise) / 4]]);
+    await t.move(...(await t.at(span / 2, rise)));
+    await t.shot(`${shots}/arch-1-the-rib-vaults-under-the-finger.png`);
+    await t.up();
+    const rib = await t.game((g) => g.editor.members.filter((m) => m.mat === 'girder').length);
+    same('the rib and its image: a joint over every joint of the deck', rib, span / 2);
+    // The net: from the deck to the joint of the rib six metres on, then along the rib and over its crown.
+    await pick(t, slot('cable'));
+    await series(t, true);
+    const at = (x) => t.game((g, wanted) => {
+      const n = g.editor.nodes().filter((q) => q.x === wanted && q.y > 0.5).sort((a, b) => a.y - b.y)[0];
+      return [n.x, n.y];
+    }, x);
+    await t.trace([[2, 0], [5, 3], await at(8)]);
+    await t.shot(`${shots}/arch-2-the-first-tie.png`);
+    for (const x of [16, 28, 40]) await t.move(...(await t.at(...(await at(x)))));
+    await t.shot(`${shots}/arch-3-the-net-finger-over-the-crown.png`);
+    await t.move(...(await t.at(...(await at(span - 2)))));
+    await t.up();
+    await t.shot(`${shots}/arch-4-the-net-laid.png`);
+    same('the whole net in one stroke with the mirror: 48 cables', (await count(t)).cable, 48);
+    same('three gestures in all', await t.game((g) => g.editor.undoStack.length), 3);
+    same('the bridge is the reference bridge, piece for piece', await isReference(t), { missing: 0, extra: 0, floats: true });
+    await mirror(t, false);
+    await series(t, false);
+  },
+
+  /**
    * A material the site rations, for real (another branch's: skipped where the site rations
    * nothing): the mine gives 190 m of steel. A truss of steel over the whole girder is refused
    * whole, in the site's words; a stretch that fits is laid.

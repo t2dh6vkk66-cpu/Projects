@@ -19,7 +19,7 @@ export const DEVICES = {
  * What the game finds in its storage: everything unlocked, no sound, and the one-time tips already
  * given, unless said otherwise. `sandbox` is the site of the free-play workshop.
  */
-export function storage({ tips = ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-floats', 'serie-posts'], unlockAll = true, levels = {}, sandbox } = {}) {
+export function storage({ tips = ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-floats', 'serie-posts', 'serie-ties'], unlockAll = true, levels = {}, sandbox } = {}) {
   return JSON.stringify({ version: 1, levels, designs: {}, settings: { sound: false, slowMotion: false, unlockAll, seenLessons: [], haptics: false, tips, sandbox } });
 }
 
