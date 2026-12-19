@@ -385,15 +385,28 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
       }
 
       // Posts and hangers: the stretches of joints that the reference ties to the joint right over or under them.
+      // A joint that has a joint over it which the reference leaves alone ends a stretch: the tool would tie it.
+      const columns = new Map<number, number[]>();
+      for (const n of editor.nodes()) columns.set(n.x, [...(columns.get(n.x) ?? []), n.y]);
       for (const mat of materials) {
         for (const side of [1, -1]) {
-          const tied = chain.map((j) => [...(to.get(key(j.x, j.y))?.entries() ?? [])].some(([k, m]) => m === mat && Number(k.split(',')[0]) === j.x && (Number(k.split(',')[1]) - j.y) * side > 0 && editor.hasNode(j.x, Number(k.split(',')[1]))));
-          const firstTied = tied.indexOf(true);
-          const lastTied = tied.lastIndexOf(true);
-          if (firstTied < 0) continue;
+          const reach = MATERIALS[mat].maxLength;
+          const over = (j: Vec2): number[] => (columns.get(j.x) ?? []).filter((y) => (y - j.y) * side > 1e-6 && (y - j.y) * side <= reach);
+          const tied = chain.map((j) => over(j).some((y) => wanted(j, { x: j.x, y }) === mat));
+          const spare = chain.map((j, i) => !tied[i] && over(j).length > 0 && !(editor.isAnchor(j.x, j.y) && over(j).every((y) => editor.isAnchor(j.x, y))));
           const lean = (j: Vec2): Vec2 => ({ x: j.x, y: j.y + 0.2 * side });
-          series('posts', mat, chain[firstTied], [lean(chain[lastTied])]);
-          series('posts', mat, chain[lastTied], [lean(chain[firstTied])]);
+          for (let i = 0; i < chain.length; i++) {
+            if (!tied[i]) continue;
+            let j = i;
+            let last = i;
+            while (j + 1 < chain.length && !spare[j + 1]) {
+              j++;
+              if (tied[j]) last = j;
+            }
+            series('posts', mat, chain[i], [lean(chain[last])]);
+            series('posts', mat, chain[last], [lean(chain[i])]);
+            i = j;
+          }
         }
       }
 
