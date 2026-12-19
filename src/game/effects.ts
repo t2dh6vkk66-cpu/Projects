@@ -49,7 +49,7 @@ export class Effects {
   breakAt(x: number, y: number, mat: MaterialId): void {
     const style = MATERIAL_STYLE[mat];
     this.rings.push({ x, y, r: 0.2, grow: 5, life: 0.35, max: 0.35, color: '255, 255, 255' });
-    const count = mat === 'cable' ? 6 : 14;
+    const count = mat === 'cable' ? 6 : mat === 'maincable' ? 10 : 14;
     for (let i = 0; i < count; i++) {
       const a = this.random() * Math.PI * 2;
       const v = 1.5 + this.random() * 5;

@@ -1,4 +1,4 @@
-export type MaterialId = 'road' | 'wood' | 'steel' | 'cable'
+export type MaterialId = 'road' | 'wood' | 'steel' | 'cable' | 'maincable' | 'girder'
   | 'stone' | 'ashlar';
 
 export interface Material {
@@ -16,6 +16,17 @@ export interface Material {
   EI: number;
   /** Ropes and cables carry tension only: they go slack instead of pushing. */
   tensionOnly: boolean;
+  /**
+   * Laid over more than one piece, it is not pulled straight: it hangs, as the main cable of a
+   * suspension bridge does (see `splitLine`).
+   */
+  hangs?: boolean;
+  /**
+   * Laid from a joint to a higher one, it is not a straight line either: it vaults, as the rib of
+   * an arch does, and arrives level at its higher end (see `splitLine`). A hanging cable upside down.
+   * Such a piece needs no joint in particular on its way: it is laid as far as one pulls it.
+   */
+  vaults?: boolean;
   /** Stone carries compression only: pulled, the joint between two stones opens instead of holding. */
   pressOnly?: boolean;
   /** Depth of a block of stone, m: how far off centre the thrust may pass through a joint (see `masonry.ts`). */
@@ -35,7 +46,8 @@ export interface Material {
   /**
    * Deck members are continuous over the joints between them, like a real
    * girder: E·I resisting a change of slope (N·m²) and the bending moment at
-   * which the deck snaps (N·m). Zero for pin-jointed truss members.
+   * which the deck snaps (N·m). So are the pieces of a steel girder. Zero for
+   * pin-jointed truss members.
    */
   bendEI: number;
   bendMax: number;
@@ -126,11 +138,57 @@ export const MATERIALS: Record<MaterialId, Material> = {
     bendEI: 0,
     bendMax: 0,
   },
+  // The main cable of a great suspension bridge: four cables laid side by side and bound into one.
+  // Four times the section, so four times the strength, the stiffness, the weight and the price;
+  // twice the diameter. Only offered by the levels that name it.
+  maincable: {
+    id: 'maincable',
+    index: 4,
+    density: 12,
+    EA: 1.2e8,
+    tensionMax: 600e3,
+    crushMax: 0,
+    EI: 0,
+    tensionOnly: true,
+    hangs: true,
+    maxLength: 14.01,
+    cost: 560,
+    damping: 0.06,
+    windWidth: 0.08,
+    bulkDensity: 7800,
+    deck: false,
+    bendEI: 0,
+    bendMax: 0,
+  },
+  // A steel girder: an I-beam forty centimetres deep. Where bars laid end to end fold at every joint,
+  // its pieces stay in line: it resists bending. Laid level it is a beam, stood up a column, and
+  // thrown from a low joint to a higher one it is the rib of an arch. Twice the strength and the
+  // weight of a steel bar, three times its price. Only offered by the levels that name it.
+  girder: {
+    id: 'girder',
+    index: 5,
+    density: 90,
+    EA: 8e7,
+    tensionMax: 800e3,
+    crushMax: 800e3,
+    EI: eulerEI(800e3, 4.5),
+    tensionOnly: false,
+    vaults: true,
+    maxLength: 4.01,
+    cost: 900,
+    damping: 0.08,
+    windWidth: 0.4,
+    bulkDensity: 7800,
+    deck: false,
+    bendEI: 5e7,
+    bendMax: 300e3,
+  },
   // Dressed stone: it bears a great weight and weighs a great deal itself, in short blocks, for
-  // little money. Pulled, it holds nothing: the joint between two blocks opens.
+  // little money. Pulled, it holds nothing: the joint between two blocks opens. (Its place in
+  // the list, like that of the great blocks, is given below: whatever comes next.)
   stone: {
     id: 'stone',
-    index: 4,
+    index: -1,
     density: 260,
     EA: 1.2e8,
     tensionMax: 0,
@@ -152,7 +210,7 @@ export const MATERIALS: Record<MaterialId, Material> = {
   // the same thrust per metre of depth, and the work weighs twice as much on what carries it.
   ashlar: {
     id: 'ashlar',
-    index: 5,
+    index: -1,
     density: 520,
     EA: 2.4e8,
     tensionMax: 0,
@@ -172,8 +230,12 @@ export const MATERIALS: Record<MaterialId, Material> = {
   },
 };
 
-export const MATERIAL_LIST: Material[] = [MATERIALS.road, MATERIALS.wood, MATERIALS.steel, MATERIALS.cable];
-MATERIAL_LIST.push(MATERIALS.stone, MATERIALS.ashlar);
+export const MATERIAL_LIST: Material[] = [MATERIALS.road, MATERIALS.wood, MATERIALS.steel, MATERIALS.cable, MATERIALS.maincable, MATERIALS.girder];
+// The two stones take the next places in the list, whichever they are: nothing relies on their number.
+for (const id of ['stone', 'ashlar'] as const) {
+  MATERIALS[id].index = MATERIAL_LIST.length;
+  MATERIAL_LIST.push(MATERIALS[id]);
+}
 
 /** Euler's critical load for a pin-ended member: P = π²·E·I / L². */
 export function eulerLoad(mat: Material, length: number): number {
@@ -201,3 +263,8 @@ export const FLOAT_DROP = 1.1;
 export const FLOAT_WIDTH = 3;
 export const FLOAT_MASS = 110;
 export const FLOAT_COST = 500;
+
+/** Is a line of this material laid as far as one pulls it, whatever the direction? A cable is, a girder, and stone, block after block. */
+export function reachesAnywhere(mat: Material): boolean {
+  return mat.tensionOnly || !!mat.vaults || !!mat.pressOnly;
+}

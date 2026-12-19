@@ -1,5 +1,5 @@
 import { archLine } from './arch';
-import { FLOAT_COST, MATERIALS, type MaterialId } from './materials';
+import { FLOAT_COST, MATERIALS, reachesAnywhere, type MaterialId } from './materials';
 import type { Design, DesignMember, Vec2 } from './types';
 
 export function memberLength(m: DesignMember): number {
@@ -26,6 +26,57 @@ function gcd(a: number, b: number): number {
 /** Joints that are not on the grid are placed to the millimetre, so that the same joint always has the same name. */
 const mm = (v: number): number => Math.round(v * 1000) / 1000;
 
+/** Along a hanging cable, a joint stands above every fourth metre: over every other joint of a deck, where its hangers go. */
+const HANG_STEP = 4;
+/** Along the rib of an arch, a joint stands above every second metre: over every joint of a deck. */
+const VAULT_STEP = 2;
+/** A joint of a vaulting rib that would fall this close to an existing joint is that joint, m. */
+const TOUCH = 0.3;
+
+/**
+ * Half a parabola between two joints at different heights, level at one of them: at the lower one
+ * for a cable that hangs (steepest where it leaves its support, level at its lowest point: the
+ * shape a cable takes under a load spread evenly along the span), at the higher one for a rib that
+ * vaults (the same curve upside down: the shape in which an arch carries such a load by
+ * compression alone, from its foot to its crown). It is cut above every abscissa that is a
+ * multiple of `step`, and its joints lie on the curve to the millimetre, off the grid. Flatter than
+ * one in one from end to end, it is never steeper than two in one anywhere.
+ */
+function curveLine(
+  mat: MaterialId,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  step: number,
+  levelAt: 'low' | 'high',
+  hasNode?: (x: number, y: number) => boolean,
+): DesignMember[] {
+  const firstIsLevel = levelAt === 'low' ? y1 < y2 : y1 > y2;
+  const levelX = firstIsLevel ? x1 : x2;
+  const levelY = firstIsLevel ? y1 : y2;
+  const run = (firstIsLevel ? x2 : x1) - levelX;
+  const rise = (levelAt === 'low' ? 1 : -1) * Math.abs(y2 - y1);
+  const dir = x2 > x1 ? 1 : -1;
+  const xs = [x1];
+  for (let x = (dir > 0 ? Math.floor(x1 / step) + 1 : Math.ceil(x1 / step) - 1) * step; (x2 - x) * dir > 0.5; x += dir * step) {
+    if ((x - x1) * dir > 0.5) xs.push(x);
+  }
+  xs.push(x2);
+  const ys = xs.map((x, i) => {
+    if (i === 0) return y1;
+    if (i === xs.length - 1) return y2;
+    const y = mm(levelY + rise * ((x - levelX) / run) ** 2);
+    // Where the curve passes a hand's breadth from a joint that is already there, it goes through it:
+    // a rib that comes up under a deck touches it before its end, and runs along it.
+    const near = Math.round(y) + 0;
+    return hasNode && Math.abs(y - near) <= TOUCH && hasNode(x, near) ? near : y;
+  });
+  const out: DesignMember[] = [];
+  for (let i = 0; i + 1 < xs.length; i++) out.push({ x1: xs[i], y1: ys[i], x2: xs[i + 1], y2: ys[i + 1], mat });
+  return out;
+}
+
 /**
  * Splits the straight line between two joints into members no longer than the material allows.
  *
@@ -35,7 +86,16 @@ const mm = (v: number): number => Math.round(v * 1000) / 1000;
  *
  * A deck goes further: it runs straight from joint to joint whatever its slope. Where the grid
  * has no step for its direction, it is cut into equal pieces, whose joints are then off the grid:
- * a bridge may climb from one bank to a higher one in a single line.
+ * a bridge may climb from one bank to a higher one in a single line. So does a cable, which only
+ * pulls and needs no joint in particular on its way: a stay reaches any joint from any other,
+ * however far and whatever the direction, a deck that slopes included. And so does a girder, which
+ * is one piece from end to end.
+ *
+ * A material that hangs (the main cable) is not pulled straight between two joints at different
+ * heights: it hangs from the higher to the lower, where it arrives level (see `curveLine`). A
+ * material that vaults (the rib of an arch) rises from the lower to the higher, where it arrives
+ * level. Between two joints at the same height, or steeper than one in one, either is a straight
+ * line like any other.
  *
  * Returns null when the line cannot be built.
  */
@@ -54,6 +114,10 @@ export function splitLine(
   const max = MATERIALS[mat].maxLength;
   // Stone laid along a slope, for longer than one block, is half an arch: see `archLine`.
   if (MATERIALS[mat].pressOnly && dx !== 0 && dy !== 0 && length > max) return archLine(mat, x1, y1, x2, y2);
+  if (dy !== 0 && Math.abs(dx) >= Math.abs(dy)) {
+    if (MATERIALS[mat].hangs) return curveLine(mat, x1, y1, x2, y2, HANG_STEP, 'low');
+    if (MATERIALS[mat].vaults) return curveLine(mat, x1, y1, x2, y2, VAULT_STEP, 'high', hasNode);
+  }
   if (Number.isInteger(x1) && Number.isInteger(y1) && Number.isInteger(x2) && Number.isInteger(y2)) {
     const g = gcd(dx, dy);
     const sx = dx / g;
@@ -73,12 +137,12 @@ export function splitLine(
   }
   // One end is off the grid, or the grid has no step short enough in this direction.
   if (length <= max) return [{ x1, y1, x2, y2, mat }];
-  // A course of stone, like a deck, is cut into equal blocks wherever it starts: a post stands on a joint of an arch, which is off the grid.
-  if (!MATERIALS[mat].deck && !MATERIALS[mat].pressOnly) return null;
+  // (Stone is among those that reach anywhere: a post stands on a joint of an arch, which is off the grid, and is cut into equal blocks.)
+  if (!MATERIALS[mat].deck && !reachesAnywhere(MATERIALS[mat])) return null;
   let pieces = Math.ceil(length / max - 1e-9);
   // Two metres of ground per piece, as on the flat, wherever the slope leaves them short enough.
   const flat = Math.abs(dx) / 2;
-  if (Number.isInteger(flat) && flat >= pieces && length / flat <= max) pieces = flat;
+  if (MATERIALS[mat].deck && Number.isInteger(flat) && flat >= pieces && length / flat <= max) pieces = flat;
   const out: DesignMember[] = [];
   for (let i = 0; i < pieces; i++) {
     const a = i / pieces;

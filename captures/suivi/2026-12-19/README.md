@@ -208,6 +208,56 @@ Les figures des quatre leçons du chapitre : le choc, arrêter en douceur, la re
 
 Aux dimensions d’un iPhone tenu en largeur, « La route des crêtes » en entier ne laissait à l’autocar qu’une douzaine de points de long. Quand un long parcours est à l’écran en entier, le test se regarde désormais de près : la vue se rapproche du convoi au départ, le suit en montée comme en descente, et revient au parcours entier quand le test s’arrête. Le bouton de recentrage rend la vue d’ensemble pendant le test.
 
+## 40 à 47 : le canyon, huit grands ouvrages
+
+Le deuxième monde a été refait en entier. Chacun de ses huit niveaux est maintenant une famille de ponts, en grand, et plus aucun ne ressemble au précédent. Les huit images montrent le pont de référence, celui qui vaut trois étoiles, sur le chantier vu en entier (dimensions d’un iPad Pro 13 pouces, dans un navigateur).
+
+![Poids lourd : un treillis de 80 m sur quatre aiguilles de roche](40-canyon-poids-lourd-un-treillis-de-80-m.jpg)
+
+« Poids lourd » : 80 m d’un seul tenant sur quatre aiguilles de roche, un treillis au-dessus de la route. L’acier est compté, 190 m : l’étiquette sur son bouton dit ce qu’il en reste.
+
+![Le vieux pont : 52 m de bois sur trois piles de pierre](41-canyon-le-vieux-pont-52-m-a-renforcer.jpg)
+
+« Le vieux pont » : 52 m de bois sur trois piles de pierre. Il est classé : défense d’en retirer une pièce, défense de bâtir dans la zone hachurée au-dessus de sa route. Dix barres d’acier, pas une de plus, à poser là où le test a montré du rouge.
+
+![Les falaises : 60 m de route suspendus à une paroi](42-canyon-les-falaises-une-route-accrochee-a-la-paroi.jpg)
+
+« Les falaises » : la route en corniche est tombée sur 60 m. Rien où s’appuyer : vingt-neuf câbles, pas un de plus, tirés des anneaux scellés dans la paroi, portent une route qui descend de douze mètres.
+
+![Le mât : un mât d’acier sur une aiguille, et son éventail de haubans](43-canyon-le-mat-et-son-eventail-de-haubans.jpg)
+
+« Le mât » : 60 m de vide et une seule aiguille au milieu. Un mât d’acier dessus, un éventail de haubans de chaque côté, et deux haubans de retenue jusqu’aux rives.
+
+![Le pont suspendu : 100 m entre deux aiguilles de roche](44-canyon-le-pont-suspendu-de-100-m.jpg)
+
+« Le pont suspendu » : 100 m d’une aiguille à l’autre. Le câble porteur, nouveau matériau, ne se dessine pas point par point : tiré du sommet d’une aiguille vers le milieu du tablier, il pend de lui-même en parabole, avec un joint tous les quatre mètres où accrocher une suspente.
+
+![L’arche : un arc de 56 m, le tablier pendu à un filet de suspentes croisées](45-canyon-l-arche-et-son-filet-de-suspentes.jpg)
+
+« L’arche » : 56 m. La poutre d’acier, autre nouveau matériau, se cintre quand on la tire d’un pied vers le ciel. Le tablier pend à l’arc par un filet de câbles croisés : des suspentes droites laissent l’arc se déformer sous le camion, des suspentes croisées le tiennent.
+
+![Le porte-à-faux : deux consoles sur deux aiguilles, une travée entre elles](46-canyon-le-porte-a-faux-deux-consoles.jpg)
+
+« Le porte-à-faux » : 68 m, deux aiguilles qui s’arrêtent dix mètres sous la route, et le câble de la mine qui interdit de monter. De chaque aiguille partent deux bras, l’un vers la rive, l’autre vers le vide ; une courte travée est posée entre les deux bras du milieu, comme au pont du Forth.
+
+![La traversée du canyon : 222 m, trois brèches, trois ouvrages](47-canyon-la-traversee-222-m-trois-ouvrages.jpg)
+
+« La traversée du canyon » : 222 m de piste, douze mètres à descendre puis à remonter, et trois brèches. Une poutre franchit chacune, mais aucune ne tient seule sous le camion : la première est sous-tendue par un câble porteur et des poteaux, la deuxième haubanée depuis deux aiguilles de roche, la troisième portée par deux jambes de force parties d’une aiguille.
+
+## 48 à 50 : les mêmes à l’essai
+
+![Le pont suspendu à l’essai, vu de près](48-canyon-le-pont-suspendu-a-l-essai.jpg)
+
+Le pont suspendu pendant le test, vu de près : deux fourgons et deux voitures, la charge de chaque pièce en couleur, 45 % au plus fort.
+
+![Les falaises à l’essai : l’autocar descend](49-canyon-les-falaises-l-autocar-descend.jpg)
+
+L’autocar de 12,9 tonnes arrive au bas de la route suspendue.
+
+![L’arche à l’essai](50-canyon-l-arche-a-l-essai.jpg)
+
+Le camion et le fourgon sortent de l’arche : 46 % au plus fort.
+
 ## Les films du jour
 
 [La ville, de jour et de nuit, puis le col](../../videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) (99 s) : « Le canal », « Le métro aérien », « Deux étages » et « Le col », chacun testé avec son pont de référence.
