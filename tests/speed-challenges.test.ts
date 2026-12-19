@@ -232,22 +232,37 @@ describe('the lunar road', () => {
   const site = level('mission-lune');
   const MOON = 1.62;
   const LIP = 78;
+  /** The great crater, from rim to rim. */
+  const RIMS: [number, number] = [-4, 56];
   const landing = (m: DesignMember) => Math.min(m.x1, m.x2) >= 90;
+  const overCrater = (m: DesignMember) => Math.max(m.x1, m.x2) <= RIMS[1];
 
-  /** Drives a bridge under a gravity and says what the lorry weighed, how it flew, and what gave way. */
+  /** Drives a bridge under a gravity and says what the lorry weighed, how it flew, how hard the deck was pulled and what gave way. */
   function drive(on: LevelDef, design: Design, options: { unbreakable?: boolean } = {}) {
     const world = new World(on, design, options);
     const lorry = world.vehicles[0];
     const weight = lorry ? vehicleMass(lorry.spec) * world.gravity : 0;
+    const deck: number[] = [];
+    for (let m = 0; m < world.nMembers; m++) {
+      const source = design.members[world.mSource[m]];
+      if (source.mat === 'road' && overCrater(source)) deck.push(m);
+    }
+    const pull = () => deck.reduce((most, m) => Math.max(most, world.mForce[m]), 0);
     let airborne = 0;
     let from = NaN;
     let to = NaN;
     let landedAt = NaN;
     let blow = 0;
     let rolling = 0;
+    let atRest = 0;
+    let pulled = 0;
+    let brokeAt = NaN;
     while (world.status === 'running' && world.time < 90 && (lorry || world.time < 12)) {
       world.step();
       world.events.length = 0;
+      if (lorry && world.breaks.length && Number.isNaN(brokeAt)) brokeAt = lorry.x;
+      if (world.time < 1.4) atRest = pull();
+      pulled = Math.max(pulled, pull());
       if (!lorry) continue;
       const load = lorry.wLoad.reduce((sum, l) => sum + l, 0) / weight;
       if (lorry.x > 70 && Number.isNaN(to)) {
@@ -260,30 +275,59 @@ describe('the lunar road', () => {
         }
       }
       if (world.time < landedAt + 0.6) blow = Math.max(blow, load);
-      if (lorry.x > 22 && lorry.x < 54) rolling = Math.max(rolling, load);
+      if (lorry.x > RIMS[0] + 2 && lorry.x < RIMS[1] - 2) rolling = Math.max(rolling, load);
     }
     const peak = (which: (m: DesignMember) => boolean) => {
       let most = 0;
       for (let m = 0; m < world.nMembers; m++) if (which(design.members[world.mSource[m]])) most = Math.max(most, world.mPeak[m]);
       return most;
     };
-    return { world, lorry, weight, status: world.status, reason: world.failReason, airborne, from, to, landedAt, blow, rolling, peak };
+    const first = world.breaks[0];
+    return { world, lorry, weight, status: world.status, reason: world.failReason, airborne, from, to, landedAt, blow, rolling, atRest, pulled, peak, first, broken: first ? design.members[first.source] : null, brokeAt };
   }
 
-  it('is 154 m of track under a sixth of our gravity: a crater of 36 m, a rim 2 m high, a rille nothing may span, a hollow to land over', () => {
+  /**
+   * A deck from rim to rim that is 1, 2, 3 m down… at so many metres from either rim (straight when none are given),
+   * under a truss of wood so high over it (under it when negative, none when 0); the landing of the reference after it.
+   */
+  function across(drops: number[], over: number, extra?: (b: Blueprint) => void): Design {
+    const [near, far] = RIMS;
+    const line: [number, number][] = [[near, 0], ...drops.map((x, i): [number, number] => [near + x, -(i + 1)]), ...drops.map((x, i): [number, number] => [far - x, -(i + 1)]).reverse(), [far, 0]];
+    const b = new Blueprint(site.anchors);
+    for (let i = 1; i < line.length; i++) {
+      if (over) deckOnTruss(b, ...line[i - 1], ...line[i], { web: () => 'wood', chord: 'wood', depth: -over });
+      else b.road(...line[i - 1], ...line[i]);
+    }
+    if (over)
+      for (let i = 1; i + 1 < line.length; i++) {
+        const last = (line[i][0] - line[i - 1][0]) / 2 - 1;
+        b.wood(trussPoint(...line[i - 1], ...line[i], last, -over), trussPoint(...line[i], ...line[i + 1], 0, -over));
+      }
+    extra?.(b);
+    return { members: [...b.build().members, ...site.solution.members.filter(landing)], floats: [] };
+  }
+  const woodCost = (design: Design) => designCost({ members: design.members.filter((m) => overCrater(m) && m.mat === 'wood'), floats: [] });
+
+  it('is 150 m of track under a sixth of our gravity: down from the base at 1 in 6, a crater of 60 m with nothing to stand on, a rim 2 m high, a rille nothing may span, a hollow to land over', () => {
     const course = site.course!;
     const y = (x: number) => courseHeight(course, x);
     expect(site.gravity).toBe(MOON);
     expect(site.materials).toEqual(['road', 'wood']);
-    expect(site.vehicles).toEqual([{ type: 'truck', x: -8, goalX: 146, delay: 0, speed: undefined }]);
-    expect([-8, 20, 56, 66].map(y)).toEqual([4, 0, 0, 0]);
+    expect(site.vehicles).toEqual([{ type: 'truck', x: -36, goalX: 114, delay: 0, speed: undefined }]);
+    // The track comes down from the base at 1 in 6 and runs straight into the crater at that slope; it leaves it the same way.
+    expect([-36, -16, RIMS[0]].map(y)).toEqual([4, 2, 0]);
+    expect([2, 10, 20, 32, 42, 50, RIMS[1]].map(y)).toEqual([-1, -2, -3, -3, -2, -1, 0]);
+    expect(y(58) - y(RIMS[1])).toBeGreaterThan(0.25);
+    expect(y(60)).toBeLessThan(0.5);
+    // No anchor between the rims, nor under them but on the walls.
+    expect(site.anchors.filter((a) => a.x > RIMS[0] && a.x < RIMS[1])).toEqual([]);
     // The rim of the small crater climbs 1 m in 4 to its lip; the landing of the reference goes down 1 m in 3.
     expect(y(LIP)).toBe(2);
     expect(y(LIP) - y(74)).toBeCloseTo(1, 6);
     expect([90, 102].map(y)).toEqual([0, -4]);
     expect(site.flights).toEqual([[LIP, 89.5]]);
     expect(site.noBuild).toEqual([{ x1: 79, y1: -12, x2: 89, y2: 12, label: 'Faille instable' }]);
-    expect(y(146)).toBe(-3);
+    expect(y(114)).toBe(-6);
     // The lorry weighs 15.5 kN here, and 94 kN at home.
     const weight = vehicleMass(new World(site, site.solution).vehicles[0].spec);
     expect(weight).toBe(9590);
@@ -291,30 +335,96 @@ describe('the lunar road', () => {
     expect((weight * 9.81) / 1000).toBeCloseTo(94.1, 1);
   });
 
-  it('crosses 36 m on wood alone, which on Earth would break under its own weight before the lorry came', () => {
-    const wood = site.solution.members.filter((m) => m.x2 <= 56 && m.mat !== 'road');
-    expect(wood.length).toBe(36 + 17);
+  it('crosses 60 m on a deck that hangs from rim to rim and is pulled like a rope: 110 kN where it can take 150; on Earth it would tear under its own weight', () => {
+    const crater = site.solution.members.filter(overCrater);
+    expect(crater.filter((m) => m.mat === 'road').length).toBe(30);
+    // A V turned over on each piece of deck, and a chord from point to point.
+    expect(crater.filter((m) => m.mat === 'wood').length).toBe(60 + 29);
+    expect(across([6, 14, 24], 2).members).toEqual(site.solution.members);
     const here = drive(site, site.solution);
     expect(here.status).toBe('success');
     expect(here.world.breaks.length).toBe(0);
-    expect(here.peak((m) => m.x2 <= 56)).toBeGreaterThan(0.7);
-    expect(here.peak((m) => m.x2 <= 56)).toBeLessThan(0.9);
-    // On the bridge the lorry weighs its weight and a quarter, no more.
-    expect(here.rolling).toBeLessThan(1.4);
-    // The same bridge under our gravity, with nothing on it: it gives way within two seconds.
+    expect(here.peak(overCrater)).toBeGreaterThan(0.65);
+    expect(here.peak(overCrater)).toBeLessThan(0.82);
+    // The deck carries by being pulled: a little by its own weight, seven times more as the lorry crosses.
+    expect(MATERIALS.road.tensionMax).toBe(150e3);
+    expect(here.atRest / 1000).toBeGreaterThan(11);
+    expect(here.atRest / 1000).toBeLessThan(17);
+    expect(here.pulled / 1000).toBeGreaterThan(102);
+    expect(here.pulled / 1000).toBeLessThan(118);
+    // The same bridge under our gravity, with nothing on it: the deck is torn from both rims within two seconds.
     const home = drive({ ...site, gravity: 9.81, vehicles: [] }, site.solution);
     expect(home.world.breaks.length).toBeGreaterThan(0);
-    expect(home.world.breaks[0].t).toBeLessThan(2);
-    expect(site.solution.members[home.world.breaks[0].source].x2).toBeLessThanOrEqual(56);
-    // And with a truss only 2 m high, as on a span of 24 m, it gives way here too, under the lorry.
-    const low: Design = {
-      members: site.solution.members.map((m) => (m.x2 <= 56 && m.mat !== 'road' ? { ...m, y1: m.y1 === 3 ? 2 : m.y1, y2: m.y2 === 3 ? 2 : m.y2 } : m)),
-      floats: [],
-    };
-    const shallow = drive(site, low);
-    expect(shallow.status).toBe('failed');
-    expect(shallow.lorry.x).toBeGreaterThan(20);
-    expect(shallow.lorry.x).toBeLessThan(56);
+    expect(home.first.t).toBeLessThan(2);
+    expect(home.first.mode).toBe('tension');
+    expect(home.broken!.mat).toBe('road');
+    expect(home.broken!.x1 === RIMS[0] || home.broken!.x2 === RIMS[1]).toBe(true);
+  });
+
+  it('cannot cross on a straight truss of wood 2 or 3 m high, which breaks before the lorry is a third of the way; a beam 5 m deep holds, with more than twice the wood', () => {
+    const third = RIMS[0] + 20;
+    // 2 m over the deck: the deck, lower chord of the beam, is torn.
+    const two = drive(site, across([], 2));
+    expect(two.status).toBe('failed');
+    expect(two.first.mode).toBe('tension');
+    expect(two.broken!.mat).toBe('road');
+    // 3 m over the deck: its upper chord is crushed.
+    const three = drive(site, across([], 3));
+    expect(three.status).toBe('failed');
+    expect(three.first.mode).toBe('compression');
+    expect(three.broken!).toMatchObject({ mat: 'wood', y1: 3, y2: 3 });
+    for (const run of [two, three]) {
+      expect(run.brokeAt).toBeGreaterThan(RIMS[0] + 10);
+      expect(run.brokeAt).toBeLessThan(third);
+    }
+    // 3 m over it and 2 m under it: it holds, close to its limit.
+    const deep = across([], 3, (b) => {
+      for (let k = 0; k < 30; k++) {
+        const point = trussPoint(RIMS[0], 0, RIMS[1], 0, k, 2);
+        b.wood([RIMS[0] + 2 * k, 0], point, [RIMS[0] + 2 * k + 2, 0]);
+        if (k) b.wood(trussPoint(RIMS[0], 0, RIMS[1], 0, k - 1, 2), point);
+      }
+    });
+    const beam = drive(site, deep);
+    expect(beam.status).toBe('success');
+    expect(beam.world.breaks.length).toBe(0);
+    expect(beam.peak(overCrater)).toBeGreaterThan(0.9);
+    expect(woodCost(deep)).toBeGreaterThan(2 * woodCost(site.solution));
+    expect(designCost(deep)).toBeGreaterThan(site.budget);
+  });
+
+  it('needs its truss, and over the deck rather than under it; and there is more than one way to hang it', () => {
+    // The bare deck, hanging as in the reference: it folds under the wheels as soon as the lorry is on it.
+    const bare = drive(site, across([6, 14, 24], 0));
+    expect(bare.status).toBe('failed');
+    expect(bare.first.mode).toBe('bending');
+    expect(bare.broken!.mat).toBe('road');
+    expect(Math.max(bare.broken!.x1, bare.broken!.x2)).toBeLessThan(RIMS[0] + 14);
+    // A truss 1 m high under it: its chord, pulled with the deck and bent by the lorry, is torn.
+    const under = drive(site, across([6, 14, 24], -1));
+    expect(under.status).toBe('failed');
+    expect(under.first.mode).toBe('tension');
+    expect(under.broken!.mat).toBe('wood');
+    // The same over it holds.
+    const low = drive(site, across([6, 14, 24], 1));
+    expect(low.status).toBe('success');
+    expect(low.world.breaks.length).toBe(0);
+    // Hanging 1 m, 2 m or 4 m instead of 3: each holds, and the deck is pulled about as hard in all of them.
+    for (const [drops, over] of [
+      [[12], 1],
+      [[6, 16], 1],
+      [[4, 10, 16, 24], 2],
+    ] as [number[], number][]) {
+      const label = `hanging ${drops.length} m under a truss of ${over} m`;
+      const way = drive(site, across(drops, over));
+      expect(way.status, label).toBe('success');
+      expect(way.world.breaks.length, label).toBe(0);
+      expect(way.peak(overCrater), label).toBeLessThan(0.9);
+      expect(way.pulled / 1000, label).toBeGreaterThan(100);
+      expect(way.pulled / 1000, label).toBeLessThan(122);
+    }
+    // The lightest of them costs 5 000 € less than the reference.
+    expect(designCost(across([6, 16], 1))).toBeLessThan(designCost(site.solution) - 4500);
   });
 
   it('flies 14 m in 2.6 s from a rim of 2 m at 20 km/h; on Earth the same lorry at the same speed ends in the rille', () => {
