@@ -24,6 +24,22 @@ function needle(x: number, top: number, floor: number): [number, number][] {
   ];
 }
 
+/**
+ * A pinnacle with a sheer face: its top, half a metre wide, ends at `x`, where the rock falls straight down to
+ * `foot`. What is built from the anchors of that face leaves the rock at once.
+ */
+function tooth(x: number, top: number, foot: number, floor: number): [number, number][] {
+  return [
+    [x - 4, floor],
+    [x - 2, mm(floor + 0.55 * (top - floor))],
+    [x - 0.5, top],
+    [x, top],
+    [x, foot],
+    [x + 0.8, mm(floor + 0.6 * (foot - floor))],
+    [x + 2.5, floor],
+  ];
+}
+
 function lePlanIncline(): LevelDef {
   // The hollow: seven strokes of 8 m whose slope goes from 3 in 8 down to 3 in 8 up, an eighth at a time.
   const dip: [number, number][] = [
@@ -234,13 +250,13 @@ function laReception(): LevelDef {
       ground(
         ...groundUnder(line, [
           { from: 5, to: 15, bed: [[5, 22], [6, 14], ...needle(9, 22, 14), [14, 13], [15, 17]] },
-          { from: 44, to: 67, bed: [[44, 12], [45, 1], ...needle(55, 17, 0), ...needle(61, 11, 0), [66, 0], [67, 7]] },
+          { from: 44, to: 67, bed: [[44, 12], [45, 1], ...tooth(55, 17, 10, 0), ...needle(61, 11, 0), [66, 0], [67, 7]] },
           { from: 107, to: 119, bed: [[107, 6], [108, -1], ...needle(113, 11, -1), [118, -1], [119, 11]] },
         ]),
       ),
     ],
     course: line,
-    flights: [[44, 55]],
+    flights: [[44, 54.5]],
     anchors,
     vehicles: [orecar(-3, 141)],
     bounds: { minX: -80, maxX: 220, minY: -50, maxY: 60 },
@@ -339,7 +355,7 @@ function laGrandeDescente(): LevelDef {
       ),
     ],
     course: line,
-    flights: [[44, 55]],
+    flights: [[44, 54.5]],
     anchors,
     vehicles: [tub(-3, 141), orecar(-7.5, 131, 5)],
     bounds: { minX: -80, maxX: 220, minY: -50, maxY: 60 },

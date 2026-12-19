@@ -404,7 +404,7 @@ describe('the landing', () => {
     const at = (x: number) => courseHeight(course, x);
     expect(at(44)).toBe(18.5);
     expect(at(67)).toBe(11);
-    expect(site.flights).toEqual([[44, 55]]);
+    expect(site.flights).toEqual([[44, 54.5]]);
     // The track climbs at 1 in 4 to the lip; the reference landing comes down at 1 in 2.
     expect(at(44) - at(40)).toBeCloseTo(1, 6);
     expect(at(55) - at(57)).toBeCloseTo(1, 6);
