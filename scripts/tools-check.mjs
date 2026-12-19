@@ -421,11 +421,12 @@ const scenarios = {
     }
     const palette = await t.game((g) => g.level.materials);
     const slot = (mat) => palette.indexOf(mat) + 1;
-    const scale = big ? 26 : 17;
+    // Half the span and room at both ends between the edges of the screen where the view starts to follow the finger.
+    const scale = big ? 24 : 13;
     const edge = t.device.width - (big ? 22 : 30);
     const near = big ? 22 : 30;
     // 1. The deck: a hundred metres in one stroke, the view following the finger.
-    await t.frame(scale, (0.42 * t.device.width) / scale - 2, big ? 4 : 5);
+    await t.show(scale, big ? 24 : 26, 3);
     await t.shot(`${shots}/suspension-0-site.png`);
     await t.down(...(await t.at(0, 0)));
     const [, y0] = await t.at(0, 0);
@@ -438,6 +439,7 @@ const scenarios = {
     // 2. The main cable, from the top of the far needle down to two metres over the middle: it hangs by itself, and the mirror lays the other half.
     await pick(t, slot('maincable'));
     await mirror(t, true);
+    await t.show(scale, 82, 6);
     await t.down(...(await t.at(100, 12)));
     const [, yc] = await t.at(75, 6);
     await t.move(near, yc);
@@ -455,7 +457,7 @@ const scenarios = {
     // 3. The hangers: a slide along half the deck, the mirror for the other half.
     await pick(t, slot('cable'));
     await series(t, true);
-    await t.frame(scale, 75 + (big ? 0 : 2), big ? 4 : 5);
+    await t.show(scale, 75, 4);
     await t.trace([[52, 0], [70, 0.2], [90, -0.1]]);
     await t.shot(`${shots}/suspension-3-hangers-finger-half-way.png`);
     await t.move(...(await t.at(96, 0)));
@@ -463,6 +465,7 @@ const scenarios = {
     same('a hanger under every joint of the cable: 24 in one stroke', (await count(t)).cable, 24);
     // 4. The girder: from the far end of the deck to the middle, two metres under; the mirror lays the other half, and the chord is whole.
     await pick(t, slot('wood'));
+    await t.show(scale, 75, 2);
     await t.trace([[100, 0], [98.6, -1.8], [80, -2]]);
     await t.shot(`${shots}/suspension-4-girder-finger-half-way.png`);
     await t.move(...(await t.at(50.4, -2)));
@@ -477,7 +480,7 @@ const scenarios = {
     await pick(t, slot('maincable'));
     await series(t, false);
     await mirror(t, false);
-    await t.frame(scale, (0.42 * t.device.width) / scale - 2, big ? 6 : 7);
+    await t.show(scale, 20, 7);
     await t.trace([[0, 12], [6, 12], [16, 12]]);
     await t.shot(`${shots}/suspension-6-ration-refused.png`);
     await t.up();
@@ -556,14 +559,16 @@ const scenarios = {
       console.log('  skipped: this site rations nothing yet');
       return;
     }
-    const scale = big ? 30 : 18;
+    const scale = big ? 26 : 15;
     const edge = t.device.width - (big ? 22 : 30);
-    await t.frame(scale, (0.42 * t.device.width) / scale - 2, big ? 2 : 2.5);
+    await t.show(scale, big ? 22 : 24, 1);
     await t.down(...(await t.at(0, 0)));
     const [, y0] = await t.at(0, 0);
     await t.move(edge, y0);
     await reachAfterScroll(t, 80, 0, edge);
     await t.up();
+    // Half the girder between the edges of the screen where the view would start to follow the finger.
+    await t.show(scale, 60, 1);
     same('the deck of the mine, eighty metres in one stroke', (await count(t)).road, 40);
     // The whole truss in wood, over the deck: half of it, and the mirror.
     await pick(t, 2);

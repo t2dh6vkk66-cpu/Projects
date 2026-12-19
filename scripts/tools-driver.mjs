@@ -122,6 +122,19 @@ export async function open({ device = 'ipad', engine = 'chromium', url = 'http:/
       }, [scale, cx, cy]);
       await page.waitForTimeout(120);
     },
+    /** Frames a part of the site so that a point of it is in the middle of what the bars of the interface leave free. */
+    async show(scale, wx, wy) {
+      await page.evaluate(([s, x, y]) => {
+        const g = window.__game;
+        const c = g.camera;
+        const free = g.insets;
+        c.hold();
+        c.scale = s;
+        c.cx = x - ((free.left + (c.width - free.right)) / 2 - c.width / 2) / s;
+        c.cy = y + ((free.top + (c.height - free.bottom)) / 2 - c.height / 2) / s;
+      }, [scale, wx, wy]);
+      await page.waitForTimeout(120);
+    },
     async down(x, y, id = 0) {
       fingers.set(id, { x, y });
       await send('down', id);
