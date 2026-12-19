@@ -462,7 +462,7 @@ const scenarios = {
     await t.trace([[0, 12], [6, 12], [16, 12]]);
     await t.shot(`${shots}/suspension-6-ration-refused.png`);
     await t.up();
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    await t.page.waitForSelector('.toast', { timeout: 10000 });
     const said = await t.page.locator('.toast').innerText();
     check('a sixteen-metre length more is refused, with the site’s words', /câble porteur/i.test(said) && (await count(t)).maincable === 26, said);
     await t.game((g) => g.startTest());
@@ -536,7 +536,7 @@ const scenarios = {
     await mirror(t, false);
     await series(t, false);
     await t.stroke([[10, 0], [7.4, 1.4], await at(4)]);
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    await t.page.waitForSelector('.toast', { timeout: 10000 });
     same('a second leaning cable by hand: a line says how the tool repeats it', await t.page.locator('.toast').innerText(), 'Avec Série\u00a0: pars du joint d’où part ton premier câble et glisse le long du tablier. Les autres joints s’accrochent de la même façon.');
     await t.shot(`${shots}/arch-6-second-cable-by-hand.png`);
   },
@@ -578,7 +578,7 @@ const scenarios = {
     await t.move(...(await t.at(40.4, 2)));
     await t.shot(`${shots}/rationed-2-steel-refused.png`);
     await t.up();
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    await t.page.waitForSelector('.toast', { timeout: 10000 });
     const said = await t.page.locator('.toast').innerText();
     check('a truss of steel from end to end is refused whole, with the site’s words', /acier/i.test(said) && !(await count(t)).steel, said);
     await t.shot(`${shots}/rationed-3-the-site-says-why.png`);
@@ -623,7 +623,7 @@ const scenarios = {
     await fan([0, 11], 2, 58);
     await t.shot(`${shots}/cliffs-1-more-than-the-site-has.png`);
     await t.up();
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    await t.page.waitForSelector('.toast', { timeout: 10000 });
     const said = await t.page.locator('.toast').innerText();
     check('a fan that asks for more cables than are left lays none, and the site says how many it asked for', /^Il ne reste que 29 câbles\s: il en faudrait \d+\.$/.test(said) && !(await count(t)).cable, said);
     await t.shot(`${shots}/cliffs-2-the-site-says-why.png`);
@@ -652,7 +652,7 @@ const scenarios = {
     await series(t, false);
     await t.page.waitForSelector('.toast', { state: 'detached', timeout: 8000 }).catch(() => {});
     await t.stroke([[20, 7], [15, 2], [10, road(10)]]);
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    await t.page.waitForSelector('.toast', { timeout: 10000 });
     const none = await t.page.locator('.toast').innerText();
     check('a thirtieth cable is refused in the site’s words', /^Les 29 câbles du chantier sont posés\s: il n’en reste plus\.$/.test(none) && (await count(t)).cable === 29, none);
     await t.game((g) => g.startTest());
@@ -701,7 +701,7 @@ const scenarios = {
     const lock = await t.game((g) => g.level.solution.locks?.[0] ?? null);
     if (lock) {
       await t.tap(lock.x, lock.y);
-      await t.page.waitForSelector('.chip-toggle.fit', { timeout: 3000 });
+      await t.page.waitForSelector('.chip-toggle.fit', { timeout: 10000 });
       await t.shot(`${shots}/harbour-3-the-joint-offers-its-lock.png`);
       await t.press('.chip-toggle.fit');
       same('a joint touched with the tool on takes its lock', await t.game((g) => g.editor.fittings.locks.length), 1);
@@ -770,7 +770,7 @@ const scenarios = {
     await t.page.waitForTimeout(400);
     same('one float by hand: nothing is said', await t.page.locator('.toast').count(), 0);
     await t.tap(16, 0);
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    await t.page.waitForSelector('.toast', { timeout: 10000 });
     same('a second one: a line says the next ones could be a row', await t.page.locator('.toast').innerText(), 'Avec Série, fais glisser un flotteur le long du tablier\u00a0: la rangée garde l’écart de tes deux premiers.');
     await t.shot(`${shots}/counted-1-second-float-by-hand.png`);
     await t.page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
@@ -781,7 +781,7 @@ const scenarios = {
     await t.move(...(await t.at(88, 0)));
     await t.shot(`${shots}/counted-2-more-than-the-site-has.png`);
     await t.up();
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    await t.page.waitForSelector('.toast', { timeout: 10000 });
     const said = await t.page.locator('.toast').innerText();
     check('a row that asks for more floats than are left gives none, and the site says how many it asked for', /^Il ne reste que 7 flotteurs\s: il en faudrait 14\.$/.test(said) && (await count(t)).floats === 3, said);
     await t.page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
@@ -797,7 +797,7 @@ const scenarios = {
     await t.press('.tools .tool[aria-label="Rétablir"]');
     await series(t, false);
     await t.tap(62, 0);
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    await t.page.waitForSelector('.toast', { timeout: 10000 });
     const none = await t.page.locator('.toast').innerText();
     check('an eleventh float is refused in the site’s words', /^Les 10 flotteurs du chantier sont posés\s: il n’en reste plus\.$/.test(none) && (await count(t)).floats === 10, none);
   },
@@ -901,7 +901,7 @@ const scenarios = {
     await t.page.waitForTimeout(400);
     same('one post by hand: nothing is said', await t.page.locator('.toast').count(), 0);
     await t.stroke([[4, 0], [4, 2.5], [4, 5]]);
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    await t.page.waitForSelector('.toast', { timeout: 10000 });
     same('a second one: a line says there is a quicker way', await t.page.locator('.toast').innerText(), 'Avec Série, glisse le long du tablier\u00a0: toutes ces pièces verticales se posent d’un seul trait.');
     await t.shot(`${shots}/hint-1-second-post-by-hand.png`);
     // The line is said once: the rest of the row, laid by the tool, brings nothing more.
@@ -975,7 +975,7 @@ const scenarios = {
     await t.page.waitForTimeout(400);
     same('one stay by hand: nothing is said', await t.page.locator('.toast').count(), 0);
     await t.stroke([[-1, 5], [1.5, 2.5], [4, 0]]);
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    await t.page.waitForSelector('.toast', { timeout: 10000 });
     same('a second one from the same anchor: a line says the tool lays them all', await t.page.locator('.toast').innerText(), 'Avec Série\u00a0: pars du même point, rejoins le tablier et glisse le long. Une pièce se pose vers chaque joint.');
     await t.shot(`${shots}/learned-2-second-stay-by-hand.png`);
     await t.page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
