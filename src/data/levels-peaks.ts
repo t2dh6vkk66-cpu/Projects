@@ -2,7 +2,7 @@ import { Blueprint } from '../sim/design';
 import type { Design } from '../sim/types';
 import { bus, car, scooter, truck, van } from './level-kit';
 import { ground, points, viewBox, type LevelDef } from './level-types';
-import { deckOnTruss, trussPoint } from './trusses';
+import { deckOnTruss } from './trusses';
 import { sky } from './weather';
 
 // ───────────────────────────── 4. Les sommets ─────────────────────────────
@@ -566,155 +566,159 @@ function leCol(): LevelDef {
   };
 }
 
-/** A rock pinnacle standing behind the road, its top at (x, 16.2): the mast nature left for a hanging bridge. */
-function pinnacle(x: number, side: 1 | -1): { x: number; y: number }[] {
-  const shape: [number, number][] = [
-    [-7.2, 1],
-    [-7, 5],
-    [-5.6, 8.2],
-    [-4, 9.5],
-    [-3, 12],
-    [-1.6, 13],
-    [-0.8, 15.8],
-    [0.3, 16.2],
-    [0.8, 14],
-    [0.9, 10],
-    [0.7, 6.5],
-    [0.7, 1],
-  ];
-  return shape.map(([dx, y]) => ({ x: x + side * dx, y }));
+/**
+ * The ridge road: a ramp at one in four, a level span of seventy-two metres between two tall piers,
+ * and a second ramp up to the crest. The piers are girders that stand on one foot: they carry, and
+ * hold nothing sideways. An arch above the road pushes their heads apart; a chain below it pulls
+ * them together; on the same two heads, the one cancels the other.
+ */
+export const RIDGE = { span: 72, ramp: 16, climb: 4, pier: 20, rise: 7, sag: 5 };
+/** Height of the road, from the foot of the first ramp (x = -16) to the top of the second (x = 88). */
+export const ridgeRoad = (x: number): number => (x <= 0 ? x / 4 : x <= RIDGE.span ? 0 : (x - RIDGE.span) / 4);
+/** The two banks, and the two needles of rock the piers stand on. */
+const RIDGE_ANCHORS: [number, number][] = [
+  [-RIDGE.ramp, -RIDGE.climb],
+  [RIDGE.span + RIDGE.ramp, RIDGE.climb],
+  [0, -RIDGE.pier],
+  [RIDGE.span, -RIDGE.pier],
+];
+
+/** The two piers the site came with: a girder each, from its needle of rock up to the road. */
+export function ridgePiers(): Blueprint {
+  const { span, pier } = RIDGE;
+  return new Blueprint(points(...RIDGE_ANCHORS)).add('girder', 0, -pier, 0, 0).add('girder', span, -pier, span, 0);
+}
+
+/** Height of the rib of an arch that rises `rise` above the road at mid-span, above the joint of the road at x. */
+export const ridgeArch = (x: number, rise: number = RIDGE.rise): number => Math.round((rise - rise * ((x - RIDGE.span / 2) / (RIDGE.span / 2)) ** 2) * 1000) / 1000;
+/** Height of a chain that hangs `sag` under the road at mid-span, under the joint of the road at x. */
+export const ridgeChain = (x: number, sag: number = RIDGE.sag): number => Math.round((-sag + sag * ((x - RIDGE.span / 2) / (RIDGE.span / 2)) ** 2) * 1000) / 1000;
+
+/** What is built between the two piers; the ramps are the same for all. */
+export interface RidgeOptions {
+  /** Rise of the arch above the road, m: 7 unless said; 0 for no arch. */
+  rise?: number;
+  /** Sag of the chain under the road, m: 5 unless said; 0 for no chain. */
+  sag?: number;
+  /** A hanger from the arch to the road every so many metres: 2 unless said; 0 for none. */
+  hangers?: number;
+  /** A post of steel from the road down to every joint of the chain: yes unless said. */
+  posts?: boolean;
+  /** The stiffening truss along the span, over the road unless said, or none; and its depth, 4 m unless said. */
+  truss?: 'over' | 'under' | null;
+  depth?: number;
+  /** The main cable pulled straight from one pier to the other, along the road. */
+  tie?: boolean;
+}
+
+export function ridgeBridge(o: RidgeOptions = {}): Design {
+  const { span, ramp, climb } = RIDGE;
+  const { rise = RIDGE.rise, sag = RIDGE.sag, hangers = 2, posts = true, truss = 'over', depth = 4, tie = false } = o;
+  const half = span / 2;
+  // The heads of the piers are joints already.
+  const b = new Blueprint(points(...RIDGE_ANCHORS, [0, 0], [span, 0]));
+  const steel = { web: (): 'steel' => 'steel', chord: 'steel' as const };
+  deckOnTruss(b, -ramp, -climb, 0, 0, steel);
+  b.road(0, 0, span, 0);
+  deckOnTruss(b, span, 0, span + ramp, climb, steel);
+  if (rise > 0) {
+    b.add('girder', 0, 0, half, rise).add('girder', span, 0, half, rise);
+    if (hangers > 0) for (let x = hangers; x < span; x += hangers) b.cable([x, ridgeArch(x, rise)], [x, 0]);
+  }
+  if (sag > 0) {
+    b.add('maincable', 0, 0, half, -sag).add('maincable', span, 0, half, -sag);
+    // A bar of steel goes no further than five metres: where the chain hangs lower, no post.
+    if (posts) for (let x = 4; x < span; x += 4) if (-ridgeChain(x, sag) <= 5.01) b.add('steel', x, 0, x, ridgeChain(x, sag));
+  }
+  if (truss) {
+    const y = truss === 'over' ? depth : -depth;
+    for (let x = 0; x < span; x += 2) b.add('steel', x, 0, x + 1, y).add('steel', x + 1, y, x + 2, 0);
+    for (let x = 1; x + 2 < span; x += 2) b.add('steel', x, y, x + 2, y);
+  }
+  if (tie) b.add('maincable', 0, 0, span, 0);
+  return b.build();
 }
 
 function laRouteDesCretes(): LevelDef {
-  const anchors = points(
-    // The climb, and the rock half-way up it.
-    [0, 0],
-    [16, 4],
-    [0, -3],
-    [16, 1],
-    [8, -1],
-    // The summit, between two pinnacles.
-    [28, 7],
-    [48, 7],
-    [28, 4],
-    [48, 4],
-    [28, 15],
-    [48, 15],
-    // The way down, and its rock.
-    [56, 7],
-    [72, 3],
-    [56, 4],
-    [72, 0],
-    [64, 2],
-    // The foot of the descent.
-    [80, 1],
-    [94, 1],
-    [80, -2],
-    [94, -2],
-  );
-  const b = new Blueprint(anchors);
-  // Steel in the V's that stand next to a support, wood in the others; for the last bridge, which has no rock, the two V's of each end.
-  const bySupports = (k: number, n: number): 'steel' | 'wood' => (k === 0 || k === n - 1 || k === 3 || k === 4 ? 'steel' : 'wood');
-  const twoEnds = (k: number, n: number): 'steel' | 'wood' => (k <= 1 || k >= n - 2 ? 'steel' : 'wood');
-  deckOnTruss(b, 0, 0, 16, 4, { web: bySupports, chord: 'wood' });
-  const up = (k: number) => trussPoint(0, 0, 16, 4, k);
-  b.steel([0, -3], up(0)).steel([8, -1], up(3)).steel([8, -1], up(4)).steel(up(7), [16, 1]);
-  b.road(28, 7, 48, 7);
-  for (const x of [30, 32, 34, 36, 38]) b.cable([28, 15], [x, 7]);
-  for (const x of [38, 40, 42, 44, 46]) b.cable([48, 15], [x, 7]);
-  deckOnTruss(b, 56, 7, 72, 3, { web: bySupports, chord: 'wood' });
-  const down = (k: number) => trussPoint(56, 7, 72, 3, k);
-  b.steel([56, 4], down(0)).steel([64, 2], down(3)).steel([64, 2], down(4)).steel(down(7), [72, 0]);
-  deckOnTruss(b, 80, 1, 94, 1, { web: twoEnds, chord: 'wood' });
-  const foot = (k: number) => trussPoint(80, 1, 94, 1, k);
-  b.steel([80, -2], foot(0)).steel(foot(6), [94, -2]);
+  const { span, ramp, climb, pier } = RIDGE;
+  const [left, right] = [-ramp, span + ramp];
   return {
     id: 'la-route-des-cretes',
+    rev: 2,
     world: 4,
     name: 'La route des crêtes',
-    concept: 'Quatre ponts, une seule route',
+    concept: 'L’arc et la chaîne',
     brief:
-      'Quatre-vingt-quatorze mètres de route de montagne, et quatre brèches. La route grimpe de sept mètres, passe au sommet, puis redescend. À chaque brèche son pont : une rampe posée sur un rocher, une travée suspendue entre deux aiguilles, une descente, et un dernier pont au pied de la pente. Un autocar attend en bas. Prends ton temps : zoome sur chaque brèche, l’une après l’autre.',
+      'La route des crêtes saute d’une crête à l’autre : une rampe, soixante-douze mètres de vide, une autre rampe. Pour tout appui, deux piles d’acier dressées sur des aiguilles de roche : hautes et fines, elles portent, mais ne retiennent rien. Qu’on pousse ou qu’on tire sur leur tête, elles basculent. Le chantier a reçu de la poutre, de quoi cintrer un arc très plat, et du câble porteur. L’arc, tu le sais, pousse sur ses pieds. Le câble tire sur les siens. Un autocar de 12,5 tonnes monte vers le refuge.',
     terrain: [
       ground(
-        [0, 0],
-        [0, -5],
-        [0.6, -11],
-        [0, -34],
-        [5, -34],
-        [6.6, -12],
-        [7, -1],
-        [9, -1],
-        [9.4, -12],
-        [11, -34],
-        [16, -34],
-        [15.4, -9],
-        [16, -1],
-        [16, 4],
-        [28, 7],
-        [28, 1],
-        [27.4, -8],
-        [28, -34],
-        [48, -34],
-        [48.6, -8],
-        [48, 1],
-        [48, 7],
-        [56, 7],
-        [56, 1],
-        [55.4, -9],
-        [56, -34],
-        [61, -34],
-        [62.6, -10],
-        [63, 2],
-        [65, 2],
-        [65.4, -10],
-        [67, -34],
-        [72, -34],
-        [72.6, -9],
-        [72, -2],
-        [72, 3],
-        [80, 1],
-        [80, -4],
-        [79.4, -10],
-        [80, -34],
-        [94, -34],
-        [94.6, -10],
-        [94, -4],
-        [94, 1],
+        [left, -climb],
+        [left, -9],
+        [left + 0.8, -17],
+        [left + 2, -30],
+        [-8, -46],
+        [-5, -31],
+        [-2, -21.5],
+        [-1.2, -pier],
+        [1.2, -pier],
+        [2, -21.5],
+        [5, -33],
+        [9, -50],
+        [14, -62],
+        [span - 14, -62],
+        [span - 9, -50],
+        [span - 5, -33],
+        [span - 2, -21.5],
+        [span - 1.2, -pier],
+        [span + 1.2, -pier],
+        [span + 2, -21.5],
+        [span + 5, -31],
+        [span + 8, -44],
+        [right - 3, -26],
+        [right - 1, -10],
+        [right, -2],
+        [right, climb],
       ),
     ],
-    backdrop: [pinnacle(28, 1), pinnacle(48, -1)],
     course: [
-      [-60, 0],
+      [-200, -climb],
+      [left, -climb],
       [0, 0],
-      [16, 4],
-      [28, 7],
-      [48, 7],
-      [56, 7],
-      [72, 3],
-      [80, 1],
-      [94, 1],
-      [160, 1],
+      [span, 0],
+      [right, climb],
+      [300, climb],
     ],
-    anchors,
-    vehicles: [bus(-8, 113), car(-19, 104)],
-    bounds: { minX: -80, maxX: 180, minY: -50, maxY: 50 },
-    view: viewBox(-10, 104, -7, 18),
-    axis: 38,
-    materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 64000,
-    expertBudget: 50000,
+    anchors: points(...RIDGE_ANCHORS),
+    preset: ridgePiers().build().members,
+    presetWords: { label: 'pile', refusal: 'Cette pièce fait partie d’une pile : on n’y touche pas.' },
+    vehicles: [bus(left - 8, right + 16), car(left - 19, right + 7)],
+    bounds: { minX: -120, maxX: 220, minY: -70, maxY: 60 },
+    view: viewBox(left - 4, right + 4, -pier - 4, 13),
+    axis: span / 2,
+    materials: ['road', 'wood', 'steel', 'cable', 'maincable', 'girder'],
+    // Girder for an arch that rises seven metres and no more, and none to lay along the road; main cable for
+    // one line from pier to pier, hanging or straight.
+    limits: { girder: { metres: 74 }, maincable: { metres: 74 } },
+    budget: 345000,
+    expertBudget: 307500,
     hints: [
-      'Commence par la route : un trait de tablier d’un ancrage à l’autre au-dessus de chaque brèche, même là où elle monte ou descend. Puis teste : l’autocar te montre laquelle cède la première.',
-      'Première et troisième brèches : un rocher au milieu, donc un treillis sous le tablier, posé sur les deux rives et sur le rocher. Au sommet, pas de rocher mais deux aiguilles : un câble de chaque aiguille vers chaque joint du tablier à sa portée. Dernière brèche : un treillis d’une paroi à l’autre.',
-      'Sous les trois ponts en treillis : des V dont les pointes restent à 2 m environ sous la route, une membrure de bois de pointe en pointe, et des jambes d’acier depuis chaque ancrage (parois, rochers) vers les pointes voisines. En acier, les V qui touchent un appui, et les deux de chaque bout pour le dernier pont ; en bois, les autres. Au sommet, cinq câbles par aiguille : un par joint, jusqu’au milieu.',
+      'Trace la route : une rampe, la travée entre les deux piles, l’autre rampe, et un treillis d’acier sous chaque rampe. Puis essaie l’arc du canyon : la poutre, de la tête d’une pile jusqu’à 7 m au-dessus du milieu de la travée, et des suspentes. Teste. Essaie ensuite le câble porteur seul : de la tête d’une pile jusqu’à 5 m sous le milieu, avec des poteaux d’acier entre ses joints et la route. Regarde chaque fois où vont les têtes des piles.',
+      'L’arc pousse ses pieds vers l’extérieur : les piles s’écartent, et il s’affaisse. Le câble tire les siens vers l’intérieur : les piles se rapprochent. Mets les deux sur les mêmes têtes de piles : la poussée de l’un rencontre la traction de l’autre, et les piles n’ont plus qu’à porter. Il reste le poids qui se promène : sous l’autocar, l’arc plie. Comme au pont suspendu, il faut à la route un treillis de rigidité, d’une pile à l’autre, et il le faut haut.',
+      'L’arc : de chaque tête de pile jusqu’à 7 m au-dessus du milieu de la travée ; sous chacun de ses joints, une suspente de câble jusqu’au tablier. La chaîne : le câble porteur, de chaque tête de pile jusqu’à 5 m sous le milieu ; sur chacun de ses joints, un poteau d’acier jusqu’au tablier. Au-dessus du tablier, d’une pile à l’autre, un treillis d’acier haut de 4 m. Sous chaque rampe, un treillis d’acier de 2 m. Pour l’étoile d’économie : le treillis tient maintenant chaque joint du tablier. Faut-il encore une suspente à chacun ?',
     ],
-    solution: b.build(),
-    lesson: 'profil',
+    solution: ridgeBridge(),
+    failTips: {
+      bending:
+        'Si le tablier a plié près d’une pile, dès le départ : les têtes des piles ont bougé. Un arc seul les écarte. Un câble tendu tout droit d’une tête à l’autre le retient mal : il s’allonge, et l’arc s’aplatit. Fais pendre le câble sous la route, et pose la route dessus par des poteaux : il porte alors sa part, et tire autant que l’arc pousse. Si c’est l’arc ou le tablier qui a plié sous l’autocar : il manque un treillis de rigidité, d’une pile à l’autre, haut de 4 m.',
+      tension:
+        'Le tablier a été déchiré : les têtes des piles se sont écartées, ou rapprochées. Un arc seul les pousse vers l’extérieur ; un câble seul les tire vers l’intérieur, et ce sont les rampes qui s’étirent. L’arc et le câble ensemble, sur les mêmes têtes, s’équilibrent : encore faut-il que chacun porte, l’arc par ses suspentes, le câble par ses poteaux.',
+      compression:
+        'Le tablier a été écrasé entre les deux piles : le câble qui pend sous la route tire leurs têtes l’une vers l’autre. Il lui manque quelqu’un qui pousse en sens inverse : un arc, au-dessus de la route, chargé par des suspentes.',
+    },
+    lesson: 'lentille',
     ...sky.clear(),
     theme: 'peaks',
   };
 }
 
-/** The levels of this world, in the order the player meets them. */
 export const PEAKS_LEVELS = [laPasserelle, premiereNeige, coupDeVent, leCol, laRouteDesCretes];
