@@ -46,6 +46,8 @@ export interface ThemeDecor {
   lights?(ctx: Ctx, cam: Camera, scene: Scene): void;
   /** The lamps of the place, when they are lit: they fall on the bars of the bridge and shine in the water. */
   lamps?(scene: Scene): readonly Light[];
+  /** Gives back the pictures the decor keeps from one frame to the next: the site is being left. */
+  release?(): void;
 }
 
 /** The decor of each theme that has one. A theme's decor lives in its own file, `decor-<theme>.ts`. */

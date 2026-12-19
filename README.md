@@ -9,7 +9,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   <img src="captures/jeu/charge-du-vert-au-rouge-ipad.png" alt="Un vieux pont sous un camion : la charge de chaque pièce, du vert au rouge" width="49%">
 </p>
 
-À droite, le niveau « Le vieux pont » un instant avant la rupture : le tablier et la plupart des diagonales du vieux pont sont verts, sa membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. D’autres captures et sept vidéos sont dans [`captures/`](captures/README.md). Pour y jouer sur un iPad, avec ou sans ordinateur : [Y jouer sur un iPad](#y-jouer-sur-un-ipad).
+À droite, le niveau « Le vieux pont » un instant avant la rupture : le camion s’engage sur la première travée d’un pont de bois de 52 m, testé tel qu’on l’a trouvé. Presque tout est vert ; près de la première pile, une diagonale et la membrure basse passent au jaune, à l’orange, puis au rouge. La jauge suit la pièce la plus chargée : 95 %. D’autres captures et huit vidéos sont dans [`captures/`](captures/README.md). Pour y jouer sur un iPad, avec ou sans ordinateur : [Y jouer sur un iPad](#y-jouer-sur-un-ipad).
 
 ## Ce qu’il contient
 
@@ -44,6 +44,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 - **3 indices progressifs par niveau**, le dernier pouvant afficher le plan d’un pont qui marche.
 - **Une progression ouverte** : réussir la moitié des niveaux d’un monde ouvre le suivant, et dans un monde on peut passer un niveau qui résiste : de deux niveaux qui se suivent, réussir l’un ou l’autre ouvre celui d’après. La liste des niveaux dit ce qu’il manque pour ouvrir un monde fermé.
 - **Un carnet de l’ingénieur** : 45 leçons illustrées, débloquées au fil des niveaux.
+- **Une progression qui se transporte** : dans les Réglages, « Exporter » donne la progression — étoiles, meilleurs coûts, ponts laissés sur les chantiers — sous la forme d’un code à copier ; « Importer », là où le jeu tourne ailleurs (un autre appareil, une autre adresse, l’application), l’ajoute à ce qui s’y trouve déjà. Rien de gagné n’est jamais perdu : les étoiles s’additionnent, le meilleur coût est le plus bas, et un pont déjà posé sur un chantier y reste.
 - **Une lumière calculée** à partir de la scène, dans le plan de l’image :
   - de jour, l’ombre du pont et des véhicules sur la paroi du ravin ou sur la falaise, derrière eux ;
   - sur l’eau, leur reflet, qui ondule et s’efface avec la profondeur, le scintillement du soleil et les traînées des réverbères ;
@@ -67,9 +68,23 @@ Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://
 
 | Façon | Ce qu’il faut | Ce qu’on obtient |
 | --- | --- | --- |
-| Dans Safari, sans ordinateur | Rien à installer : la version d’essai privée, publiée depuis Cursor par le bouton *Publish* de la conversation ; son adresse s’affiche une fois la publication confirmée | Le même jeu dans un onglet de Safari. Par *Partager* → *Sur l’écran d’accueil*, Safari l’installe ensuite comme une application : une icône « Ponts », le plein écran, et le jeu sans connexion. Sa sauvegarde n’est pas celle de l’application |
+| Dans Safari, sans ordinateur : [une adresse GitHub](#dans-safari-une-adresse-qui-dure) | Deux réglages dans GitHub, une fois ; le site est public | Le jeu à une adresse qui dure. Par *Partager* → *Sur l’écran d’accueil*, Safari l’installe comme une application : une icône « Ponts », le plein écran, et le jeu sans connexion. Sa sauvegarde n’est pas celle de l’application |
+| Dans Safari, sans ordinateur : la version privée de Cursor | Le bouton *Publish* de la conversation Cursor, s’il s’affiche ; l’adresse apparaît une fois la publication confirmée | Le même jeu, ouvert à son seul propriétaire |
 | [Par TestFlight, sans Mac](#linstaller-sans-mac-par-testflight) | Le programme pour développeurs d’Apple (99 € par an) | L’application, installée par l’application TestFlight ; chaque version reste valable 90 jours |
 | [Depuis un Mac](#linstaller-sur-un-ipad-depuis-un-mac) | Un Mac avec Xcode, et un câble | L’application ; avec un identifiant Apple gratuit, elle fonctionne sept jours |
+
+### Dans Safari : une adresse qui dure
+
+La branche [`cursor/play-online-0bee`](https://github.com/t2dh6vkk66-cpu/Projects/tree/cursor/play-online-0bee) ne contient que le jeu construit, prêt à être servi tel quel. Elle est réécrite à chaque version vérifiée (`scripts/publish-play-branch.sh`). GitHub peut en faire un site, GitHub Pages, à deux conditions que seul le propriétaire du dépôt peut remplir :
+
+1. GitHub ne sert un site depuis un dépôt privé qu’avec un abonnement payant. Avec un compte gratuit, il faut rendre le dépôt public : *Settings* → tout en bas, *Danger Zone* → *Change repository visibility* → *Public*. Le code devient alors lisible par tous ; il ne contient ni mot de passe ni clé.
+2. *Settings* → *Pages* → *Build and deployment* : *Source* « Deploy from a branch », *Branch* `cursor/play-online-0bee`, dossier `/ (root)`, puis *Save*.
+
+Une minute plus tard, le jeu est à l’adresse `https://t2dh6vkk66-cpu.github.io/Projects/`. Le jeu fonctionne servi depuis un sous-dossier comme celui-là : c’est vérifié ici (chargement, jeu sans connexion, progression). Le site GitHub lui-même n’a pas pu l’être tant qu’il n’est pas activé.
+
+Pour garder le code privé, la même branche peut être poussée dans un second dépôt, public, qui ne contiendrait que le jeu construit.
+
+Chaque adresse garde sa propre progression. Pour l’emporter d’une adresse à une autre, ou vers l’application : *Réglages* → *Exporter*, puis *Importer* là-bas.
 
 ### Ce qui a été vérifié, et ce qui ne l’a pas été
 
@@ -100,6 +115,7 @@ Le reste est vérifié dans des navigateurs, par des outils qui se relancent à 
 
 - les 47 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
 - la progression est jouée comme par un nouveau joueur, sans rien débloquer à la main, dans Chromium et dans WebKit : ce que la liste des niveaux ouvre et ferme à mesure que des niveaux sont réussis, un niveau laissé de côté, la moitié d’un monde qui ouvre le suivant, le bouton « Continuer » et le bouton « Niveau suivant » devant un monde encore fermé ;
+- une progression est exportée d’une tablette puis importée sur un téléphone qui n’a rien, à travers les Réglages, dans Chromium et dans WebKit : le téléphone compte ensuite les mêmes étoiles, retrouve les ponts sur leurs chantiers et ouvre les mêmes niveaux ; ce qui n’est pas un code est refusé, et le même code une seconde fois n’apporte rien ;
 - chaque écran, chaque panneau et chaque niveau (1 992 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ; au retour d’un test, le chantier doit aussi se retrouver au point près là où il était ;
 - la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, écran de lancement levé une seule fois et sur un écran déjà dessiné, démarrage même si le système ne répond pas.
 
@@ -206,7 +222,7 @@ npm run ios:sync       # build, puis copie dans le projet iOS (Node 24 ou plus r
 npm run ios:testflight # sur un Mac : compile, fait signer par Apple et envoie à TestFlight (voir plus haut)
 ```
 
-Cinq vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
+Six vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
 
 ```bash
 npm run check:play     # joue les 47 niveaux à travers l'interface
@@ -214,9 +230,10 @@ npm run check:layout   # parcourt tous les écrans à six tailles (ajouter -- --
 npm run check:native   # fait tourner le jeu comme dans l'application iOS, face à une doublure du système
 npm run check:turn     # tourne l'écran d'un téléphone six fois de suite : le chantier doit chaque fois retrouver son cadrage
 npm run check:progress # joue comme un nouveau joueur : ce qui s'ouvre et se ferme à mesure que des niveaux sont réussis
+npm run check:transfer # exporte une progression d'une tablette et l'importe sur un téléphone qui n'a rien
 ```
 
-Une sixième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
+Une septième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
 
 ```bash
 npm run check:ios      # compile l'application, l'installe dans les simulateurs d'un iPad et d'un iPhone, et y joue le premier niveau

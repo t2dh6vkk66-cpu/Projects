@@ -3,6 +3,7 @@ import { cleanConfig, type SandboxConfig } from '../data/sandbox';
 import type { LoadView } from '../game/themes';
 import { backup, restoreBackup, setHaptics } from '../native';
 import type { Design } from '../sim/types';
+import { decodeProgress, encodeProgress, mergeCarried, type Carried } from './transfer';
 
 export interface Stars {
   /** The vehicles crossed within budget. */
@@ -183,6 +184,31 @@ export function firstTime(tip: string): boolean {
 export function markLessonSeen(id: string): void {
   if (store.settings.seenLessons.includes(id)) return;
   updateSettings({ seenLessons: [...store.settings.seenLessons, id] });
+}
+
+const carried = (): Carried => ({ levels: store.levels, designs: store.designs, seenLessons: store.settings.seenLessons });
+
+/** The progression kept here, as a code to carry to another place where the game runs. */
+export function exportProgress(): Promise<string> {
+  return encodeProgress(carried());
+}
+
+/**
+ * Adds to the progression kept here what a code brings (see `mergeCarried`: nothing won is lost).
+ * Returns how many stars the levels named have gained; throws a `CodeError` for a code that cannot be read.
+ */
+export async function importProgress(code: string, keys: readonly string[]): Promise<{ stars: number; bridges: number }> {
+  const brought = await decodeProgress(code);
+  const before = totalStars(keys);
+  const had = Object.keys(store.designs).length;
+  const merged = mergeCarried(carried(), brought);
+  store.levels = merged.levels;
+  store.designs = merged.designs;
+  store.settings = { ...store.settings, seenLessons: merged.seenLessons };
+  settings.value = store.settings;
+  write();
+  progressVersion.value++;
+  return { stars: totalStars(keys) - before, bridges: Object.keys(store.designs).length - had };
 }
 
 export function resetProgress(): void {

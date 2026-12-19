@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LEVELS } from '../src/data/levels';
+import { LEVELS, WORLDS } from '../src/data/levels';
 import { levelKey, openingView, type LevelDef } from '../src/data/level-types';
 import { deckOnTruss, trussPoint } from '../src/data/trusses';
 import { SwingMeter } from '../src/game/swing';
@@ -20,7 +20,9 @@ describe('the challenges rebuilt as long courses', () => {
   it('keep their ids, and say they are no longer the levels a player may have saved a bridge for', () => {
     for (const id of ['le-saut', 'la-secousse', 'mission-lune', 'le-grand-pont']) {
       const l = level(id);
-      expect(l.world).toBe(7);
+      // Still the challenges, the last world of the campaign, whatever its number has become.
+      expect(l.world).toBe(WORLDS[WORLDS.length - 1].id);
+      expect(WORLDS[WORLDS.length - 1].name).toBe('Défis d’ingénieur');
       expect(l.rev).toBe(2);
       expect(levelKey(l)).toBe(id + '@2');
       expect(l.course, id).toBeDefined();

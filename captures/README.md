@@ -2,14 +2,14 @@
 
 Les images et les vidéos du jeu prises pendant son développement. Elles viennent de deux endroits, et **aucune d’un vrai iPad ou iPhone** :
 
-- `jeu/` et les six premières vidéos : le jeu piloté dans un navigateur, aux dimensions d’un iPad Pro 13 pouces et d’un iPhone ;
+- `jeu/` et les sept premières vidéos : le jeu piloté dans un navigateur, aux dimensions d’un iPad Pro 13 pouces et d’un iPhone ;
 - `application-ios/` et la dernière vidéo : l’application elle-même, dans les simulateurs iOS d’Apple (iPad Pro 13 pouces et iPhone 18 Pro, iOS 27.2), sur un Mac distant.
 
 La plupart montrent un pont qui marche : pour chercher par soi-même, mieux vaut ne pas les regarder de trop près.
 
 Les numéros de niveau cités ici, et ceux qu’on lit sur les images et dans les vidéos, sont ceux que portaient les niveaux le jour de la prise. Des niveaux ont été ajoutés depuis, et les numéros des suivants ont glissé : « Le vieux pont », numéro 8 sur ces images, est aujourd’hui le 9. Les noms, eux, n’ont pas changé.
 
-Des niveaux ont aussi été refaits en bien plus grand sous le même nom. Tout le canyon l’a été : « Le vieux pont » de la première vidéo, des deux premières images et des prises dans les simulateurs iOS est l’ancien, une douzaine de mètres de bois ; celui d’aujourd’hui en fait 52, sur trois piles de pierre (voir [Le canyon : huit grands ouvrages](#le-canyon--huit-grands-ouvrages)). Ces prises restent pour ce qu’elles montrent du jeu, la charge de chaque pièce qui passe du vert au rouge jusqu’à la rupture, en attendant d’être refaites.
+Des niveaux ont aussi été refaits en bien plus grand sous le même nom. Tout le canyon l’a été : « Le vieux pont » de la vidéo « La charge, du vert au rouge », des images prises sur un écran d’iPhone et des prises dans les simulateurs iOS est l’ancien, une douzaine de mètres de bois ; celui d’aujourd’hui en fait 52, sur trois piles de pierre (voir [Le canyon : huit grands ouvrages](#le-canyon--huit-grands-ouvrages)). Ces prises restent pour ce qu’elles montrent du jeu, la charge de chaque pièce qui passe du vert au rouge jusqu’à la rupture, en attendant d’être refaites.
 
 Les images de travail, prises au fil des changements pour juger de chacun, sont rangées par jour dans [`suivi/`](suivi/) : journaux du [18 décembre](suivi/2026-12-18/README.md) et du [19 décembre 2026](suivi/2026-12-19/README.md).
 
@@ -21,6 +21,7 @@ Les images de travail, prises au fil des changements pour juger de chacun, sont 
 | [Construction et test d’un pont](videos/construction-et-test-d-un-pont.mp4) | 29 s | Niveau 4, « Par-dessus » : le tablier posé en glissant le doigt, des barres de bois ajoutées au-dessus pour former un treillis, puis le test, la charge de chaque barre en couleurs, la sonde sur une barre et la nouvelle page du carnet. |
 | [Neige, orage et effondrement](videos/meteo-neige-orage-et-effondrement.mp4) | 58 s | Le niveau 19 sous la neige, le niveau 20 sous l’orage, puis un tablier seul qui cède. |
 | [Pont flottant sous la pluie, puis atelier libre](videos/pont-flottant-sous-la-pluie-puis-atelier-libre.mp4) | 32 s | Niveau 15, « La houle » : un pont sur flotteurs traversé sous la pluie, avec les flèches des forces. Puis la liste des niveaux et l’atelier libre, réglé sur le fleuve sous la neige. |
+| [Le pont suspendu de 100 m](videos/le-pont-suspendu-de-100-m.mp4) | 73 s | « Le pont suspendu », dans le canyon refait. Le tablier d’un seul trait ; le câble porteur tiré du sommet d’une aiguille de roche jusqu’au-dessus du milieu, qui pend de lui-même pendant que le miroir pose l’autre moitié. Puis, les suspentes posées, un premier test : le tablier, tenu seulement tous les quatre mètres, plie sous la première camionnette et le pont tombe ; la fiche dit pourquoi. Enfin le même pont avec son treillis de rigidité, que le convoi traverse. Entre les trois prises, un fondu : la pose des suspentes et du treillis n’est pas montrée. |
 | [Les longs parcours](videos/les-longs-parcours.mp4) | 98 s | Trois des cinq longs niveaux, testés avec leur pont de référence. « La route des crêtes » vue en entier : 94 m, quatre ponts, l’autocar monte de sept mètres, passe la travée suspendue du sommet et redescend. « La descente au lac » vue de près, après un zoom à deux doigts : la vue suit le convoi dans la descente, sur le pont flottant, puis dans la remontée. « La route des collines » : trois ponts de bois. |
 | [La ville, de jour et de nuit, puis le col](videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) | 99 s | Quatre des nouveaux niveaux, testés avec leur pont de référence. « Le canal » : un autobus monte un pont en pente ; dans l’eau, le reflet du pont, une barque, des canards. « Le métro aérien », de nuit : une rame de trois voitures, le faisceau de son phare, la circulation sur le boulevard. « Deux étages » : le métro au-dessus des voitures. « Le col » : la route monte sur un rocher et redescend, l’ombre du pont sur la paroi. |
 | [L’application iOS : le premier niveau sur iPad](videos/application-ios-premier-niveau-sur-ipad.mp4) | 77 s | Dans le simulateur d’un iPad Pro 13 pouces : ouverture, premier niveau joué au doigt, appareil tourné dans les deux sens, passage par l’écran d’accueil de l’iPad en plein test, trois étoiles, puis fermeture et réouverture avec la progression intacte. C’est le parcours que rejoue `npm run check:ios`. |
@@ -31,8 +32,8 @@ Une précision sur la dernière vidéo : l’image y est enregistrée dans le se
 
 <table>
   <tr>
-    <td width="50%"><img src="jeu/charge-du-vert-au-rouge-ipad.png" alt="Le vieux pont sous le camion, à l’instant d’avant la rupture"><br>Niveau 8, « Le vieux pont », à l’instant d’avant la rupture : chaque pièce a la couleur de sa charge. Le tablier et la plupart des diagonales sont verts ; la membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. La jauge suit la pièce la plus chargée : 100 %.</td>
-    <td width="50%"><img src="jeu/le-vieux-pont-renforce-ipad.png" alt="Le vieux pont renforcé par deux jambes de force"><br>Le même instant une fois le pont renforcé : deux jambes de force en acier, et plus rien de rouge.</td>
+    <td width="50%"><img src="jeu/charge-du-vert-au-rouge-ipad.png" alt="Le vieux pont sous le camion, à l’instant d’avant la rupture"><br>« Le vieux pont », 52 m de bois sur trois piles de pierre, testé tel qu’on l’a trouvé, à l’instant d’avant la rupture : chaque pièce a la couleur de sa charge. Presque tout est vert ; près de la première pile, une diagonale et la membrure basse passent au jaune, à l’orange, puis au rouge. La jauge suit la pièce la plus chargée : 95 %.</td>
+    <td width="50%"><img src="jeu/le-vieux-pont-renforce-ipad.png" alt="Le vieux pont renforcé par deux jambes de force"><br>Le même instant une fois le pont renforcé, avec les dix barres d’acier que le chantier accorde : des jambes de force parties des piles et de la paroi, 56 % au plus, et plus rien de rouge.</td>
   </tr>
   <tr>
     <td><img src="jeu/le-croisement-ipad.png" alt="Deux camions se croisent au milieu du pont"><br>Niveau 17, « Le croisement » : deux camions partis de chaque rive se croisent au milieu. Celui qui vient d’en face roule sur l’autre voie, plus loin de nous.</td>
@@ -44,7 +45,7 @@ Une précision sur la dernière vidéo : l’image y est enregistrée dans le se
   </tr>
   <tr>
     <td><img src="jeu/accueil-ipad.png" alt="L’écran d’accueil sur iPad"><br>L’écran d’accueil, sur iPad.</td>
-    <td><img src="jeu/niveaux-ipad.png" alt="La liste des niveaux sur iPad"><br>Les niveaux, monde par monde.</td>
+    <td><img src="jeu/niveaux-ipad.png" alt="La liste des niveaux sur iPad"><br>Les niveaux, monde par monde. Les neuf mondes et leurs 47 niveaux tiennent sur <a href="jeu/niveaux-les-neuf-mondes.jpg">une seule image</a>.</td>
   </tr>
   <tr>
     <td><img src="jeu/treillis-au-dessus-du-chenal-iphone.png" alt="Le niveau 16 sur un iPhone tenu en largeur"><br>Niveau 16, « Le chenal », sur un iPhone tenu en largeur.</td>
