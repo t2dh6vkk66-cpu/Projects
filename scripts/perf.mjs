@@ -1,6 +1,7 @@
 /**
  * Measures how long the game takes to draw a frame, level by level.
  *   node scripts/perf.mjs [level-id …]
+ *   GAME_URL=http://127.0.0.1:5223/ node scripts/perf.mjs [level-id …]   against another dev server
  * Headless Chrome rasterises on the CPU, so the figures are far above those of a
  * tablet's GPU; they are useful to compare scenes and to spot a costly effect.
  */
@@ -34,7 +35,7 @@ const measure = () =>
     return Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, +(v / frames).toFixed(2)]).concat([['frames', frames]]));
   });
 for (const id of levels) {
-  await page.goto('http://127.0.0.1:5173/#/jouer/' + id);
+  await page.goto((process.env.GAME_URL ?? 'http://127.0.0.1:5173/') + '#/jouer/' + id);
   await page.reload();
   await page.waitForTimeout(600);
   await page.click('.btn.primary.wide');

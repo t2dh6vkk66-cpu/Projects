@@ -17,6 +17,7 @@ import type { Refusal } from '../data/limits';
 import { EditorModel, type Plan, type PlanIssue } from './editor';
 import { Effects } from './effects';
 import { governor } from './governor';
+import { meetingFraming } from './meeting';
 import { Scenery } from './scenery';
 import { Siege } from './siege';
 import { THEMES, type LoadView } from './themes';
@@ -172,6 +173,8 @@ export class Game {
   private follow: { home: number; lead: number; scale?: number } | null = null;
   /** A sheet (brief, hints, result) is shown over the picture. */
   private covered = false;
+  /** A long road driven both ways: during a test the view holds both convoys, and draws in on their meeting. */
+  private readonly meeting: boolean;
   /** Set once the camera has left its framing to go with the last vehicle: where to come back to. */
   private chase: { home: number; homeY: number; homeScale: number } | null = null;
   /** The player has moved the view during this test: the camera no longer moves by itself. */
@@ -210,6 +213,7 @@ export class Game {
     sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river' || level.theme === 'castle'), water: !!level.water });
     this.preview = new World(level, { members: [], floats: [] });
     this.siege = level.attacks?.length ? new Siege(level, this.preview.terrain, this.effects) : null;
+    this.meeting = !!level.course && level.vehicles.some((v) => v.dir === -1);
     this.pick.value = level.materials[0];
     this.symmetry.value = false;
 
@@ -367,7 +371,8 @@ export class Game {
     });
     const first = this.world.vehicles[lead];
     const closer = first && first.dir === 1 ? this.closeUpScale() : 0;
-    if (first && first.dir === 1 && (closer > 0 || this.camera.sx(first.x) < 40)) {
+    // (Not on a long road driven both ways: there the view holds both convoys, see `chaseLast`.)
+    if (first && !this.meeting && first.dir === 1 && (closer > 0 || this.camera.sx(first.x) < 40)) {
       // The convoy waits out of the picture, or is too small to read on a long course seen whole:
       // the view goes to it (in a glide, in height too, and closing in: see `stepSim`), goes with
       // it, and is put back where it was when the test stops.
@@ -745,7 +750,7 @@ export class Game {
       // Said once per stroke of the eraser, not at every point of it.
       const told = g?.kind === 'erase' && g.told;
       if (!told && this.oldNear(wx, wy, reach * 0.6) >= 0) {
-        this.say('Cette pièce fait partie du vieux pont : on n’y touche pas.');
+        this.say(this.level.presetWords?.refusal ?? 'Cette pièce fait partie du vieux pont : on n’y touche pas.');
         if (g?.kind === 'erase') g.told = true;
       }
       return;
@@ -961,12 +966,26 @@ export class Game {
    */
   private chaseLast(world: World, dt: number): void {
     const cam = this.camera;
+    // Where vehicles cross both ways, the picture is their meeting: the view draws in on it, then opens again.
+    if (this.meeting) {
+      const to = meetingFraming(cam, this.insets, world.vehicles, this.homeFraming());
+      if (!this.chase) this.chase = { home: cam.cx, homeY: cam.cy, homeScale: cam.scale };
+      // Eased: a fourteenth of the way each sixtieth of a second.
+      const share = eased(0.07, dt);
+      cam.scale *= Math.pow(to.scale / cam.scale, share);
+      cam.cx += (to.cx - cam.cx) * share;
+      cam.cy += (to.cy - cam.cy) * share;
+      return;
+    }
     let last: Vehicle | null = null;
     let lead: Vehicle | null = null;
     let highest = -Infinity;
     let lowest = Infinity;
+    // How far those on the road have got: one that waits further along it joins the picture when it sets off.
+    let front = -Infinity;
+    for (const v of world.vehicles) if (v.state === 'driving' && v.dir === 1) front = Math.max(front, v.x);
     for (const v of world.vehicles) {
-      if (v.state === 'arrived') continue;
+      if (v.state === 'arrived' || (v.state === 'waiting' && v.dir === 1 && v.x > front)) continue;
       // Someone has yet to set off, or drives the other way: the view stays on the bridge.
       if (v.state !== 'driving' || v.dir !== 1) return;
       if (!last || v.x < last.x) last = v;

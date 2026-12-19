@@ -60,6 +60,11 @@ export interface LevelDef extends LevelSim {
   groundStyles?: GroundStyle[];
   /** Between the banks the view is open: no far wall of a ravine behind the gap (a street under a viaduct). */
   openGap?: boolean;
+  /**
+   * How the game names the pieces the site came with (`preset`): on the label of one of them, and
+   * where it refuses to erase one. By default they are an old bridge's.
+   */
+  presetWords?: { label: string; refusal: string };
   /** Where the finish flag stands; by default, at the nearest vehicle goal. */
   finish?: number;
   /** Where the flag of the vehicles that cross from right to left stands; by default, at the nearest of their goals. */

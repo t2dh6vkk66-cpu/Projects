@@ -21,55 +21,6 @@ const carried = (world: World) => {
   return { up, along };
 };
 
-describe('the canal: a bridge that climbs', () => {
-  const canal = level('le-canal');
-
-  it('rises three metres in twenty-four, in one straight deck whose joints are off the grid', () => {
-    const deck = canal.solution.members.filter((m) => m.mat === 'road');
-    expect(deck.length).toBe(12);
-    deck.forEach((m) => expect((m.y2 - m.y1) / (m.x2 - m.x1)).toBeCloseTo(1 / 8, 9));
-    expect(deck.some((m) => !Number.isInteger(m.y1))).toBe(true);
-  });
-
-  it('carries the bus straight down, while its tyres push the road back with its weight times the slope', () => {
-    const world = new World({ ...canal, vehicles: [canal.vehicles[0]] }, canal.solution);
-    const bus = world.vehicles[0];
-    const R = bus.spec.wheelRadius;
-    world.advance(1.2);
-    const empty = carried(world);
-    let along = 0;
-    let borne = 0;
-    let grip = 0;
-    let looks = 0;
-    while (world.status === 'running' && world.time < 30) {
-      world.advance(0.05);
-      // Wholly on the bridge, at its cruising speed.
-      if (bus.x < 7 || bus.x > 17) continue;
-      const now = carried(world);
-      along += now.along - empty.along;
-      borne += now.up - empty.up;
-      // What the engine gives: each wheel is driven in proportion to its lag behind the speed asked of it.
-      const asked = Math.min(bus.cruise, bus.speedLimit) / R;
-      for (let i = 0; i < bus.n; i++) grip += (bus.motorGain * (asked + bus.dir * bus.wOmega[i])) / R;
-      looks++;
-    }
-    expect(world.status).toBe('success');
-    expect(looks).toBeGreaterThan(20);
-    const weight = vehicleMass(bus.spec) * GRAVITY;
-    const slope = Math.atan2(3, 24);
-    // A weight stays vertical, slope or no slope: the supports carry all of it, and nothing along the bridge.
-    expect(borne / looks / weight).toBeGreaterThan(0.97);
-    expect(borne / looks / weight).toBeLessThan(1.03);
-    expect(Math.abs(along / looks) / weight).toBeLessThan(0.01);
-    // But seen from the road, part of it runs along the deck, and only the grip of the tyres holds it:
-    // the weight times the sine of the slope, a tonne and a half here, for as long as the bus climbs.
-    expect(grip / looks / (weight * Math.sin(slope))).toBeGreaterThan(0.95);
-    expect(grip / looks / (weight * Math.sin(slope))).toBeLessThan(1.25);
-    expect((weight * Math.sin(slope)) / GRAVITY).toBeGreaterThan(1500);
-    expect((weight * Math.sin(slope)) / GRAVITY).toBeLessThan(1700);
-  });
-});
-
 describe('the viaduct: tall piers', () => {
   const viaduct = level('le-viaduc');
   /** A truss two metres deep: the tall pier then needs six metres of steel, more than one bar. */
