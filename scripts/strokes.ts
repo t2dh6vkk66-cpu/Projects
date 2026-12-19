@@ -191,8 +191,12 @@ function curvedChains(members: DesignMember[]): { mat: MaterialId; turns: Vec2[]
   return out;
 }
 
-/** Builds the reference bridge of a level gesture by gesture, and counts them. */
-export function countStrokes(level: LevelDef, tools: Tools): Count {
+/**
+ * Builds the reference bridge of a level gesture by gesture, and counts them. `decksFirst`: the
+ * decks are laid before anything else, as every site's first hint has it; a truss is then one
+ * stroke along a road that was laid in several.
+ */
+function build(level: LevelDef, tools: Tools, decksFirst: boolean): Count {
   const editor = new EditorModel(level);
   const goal = new Map<string, MaterialId>();
   for (const m of level.solution.members) goal.set(slotOf(m), m.mat);
@@ -574,6 +578,11 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
   const made = (label: string, finger: Finger): void => void done.push({ label, finger, pieces: editor.members.length, floats: editor.floats.length });
   for (let step = 0; step < 2000 && distance() > 0; step++) {
     propose();
+    // The road first, where that is the order: while a piece of deck is missing, only decks are laid.
+    if (decksFirst) {
+      const roads = gestures.filter((g) => g.finger.pick !== 'float' && g.finger.pick !== 'move' && g.finger.pick !== 'erase' && MATERIALS[g.finger.pick].deck);
+      if (roads.length) gestures.splice(0, gestures.length, ...roads);
+    }
     // The most promising are tried for good, and the best of them is kept.
     gestures.sort((a, b) => b.hope - a.hope);
     const before = distance();
@@ -605,6 +614,13 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
     made(best.gesture.label, best.gesture.finger);
   }
   return { gestures: done.map((d) => d.label), steps: done, exact: distance() === 0, left: distance() };
+}
+
+/** The fewer gestures of two sensible orders: the most useful gesture first, or the road first. */
+export function countStrokes(level: LevelDef, tools: Tools): Count {
+  const greedy = build(level, tools, false);
+  const road = build(level, tools, true);
+  return road.exact && (!greedy.exact || road.gestures.length < greedy.gestures.length) ? road : greedy;
 }
 
 /** The long levels the tools were made for. */

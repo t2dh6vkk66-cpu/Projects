@@ -20,8 +20,9 @@ import { levelOpen } from './unlock';
  * The first stays are drawn by hand all the same: the tool is off when a site opens, and says
  * what it can do when a second stay leaves the same ring (see `ToolsHud.tsx`).
  *
- * Its rows of floats wait until a level that teaches floats has been crossed: there, how many
- * floats a deck needs is the lesson itself.
+ * So do its rows of floats, from the level that teaches floats: a row keeps the spacing the
+ * player has shown with two floats laid by hand, and where the site counts its floats, how many
+ * a deck needs is still the player's to find.
  *
  * Levels may be stepped over, and a world opens before the one before it is finished: what is
  * offered on a site goes by the place of the site in the campaign, not by what was crossed on
@@ -30,12 +31,10 @@ import { levelOpen } from './unlock';
 export const SERIES_FROM_WORLD = 2;
 /** The notebook page of the level that teaches stays: the fan is offered from that level on. */
 export const FAN_FROM_LESSON = 'cables';
-/** The notebook page of the levels that teach floats: a row of them is offered once one such level is crossed. */
-export const FLOATS_AFTER_LESSON = 'archimede';
+/** The notebook page of the level that teaches floats: a row of them is offered from that level on. */
+export const FLOATS_FROM_LESSON = 'archimede';
 
 const crossed = (level: LevelDef): boolean => levelProgress(levelKey(level)).stars.crossed;
-
-const passed = (lesson: string): boolean => LEVELS.some((l) => l.lesson === lesson && crossed(l));
 
 /** Has the player got as far as a level? It is open to them in the list of levels. */
 const reached = (level: LevelDef): boolean => crossed(level) || levelOpen(level, WORLDS, LEVELS, crossed);
@@ -61,7 +60,7 @@ export function aidsFor(level: LevelDef): Aids {
     truss: here && bars,
     posts: here && bars,
     fan: here && bars && (all || from(level, LEVELS.findIndex((l) => l.lesson === FAN_FROM_LESSON))),
-    floats: here && !!level.floats && (all || passed(FLOATS_AFTER_LESSON)),
+    floats: here && !!level.floats && (all || from(level, LEVELS.findIndex((l) => l.lesson === FLOATS_FROM_LESSON))),
   };
 }
 
