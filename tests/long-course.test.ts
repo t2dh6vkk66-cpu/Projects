@@ -142,8 +142,10 @@ describe('every long course', () => {
     expect(asked).toBeGreaterThan(0);
   });
 
-  it('judges a fall against the road where the vehicle is, not against where it set off from', () => {
-    for (const level of long) {
+  // One course to a test: there are some forty of them, and all of them in one test took seven minutes
+  // on a busy machine, against the four it is given.
+  for (const level of long) {
+    it(`judges a fall against the road where the vehicle is, not against where it set off from: ${level.id}`, () => {
       const world = new World(level, level.solution);
       const lead = world.vehicles[0];
       expect(lead.onCourse, level.id).toBe(true);
@@ -164,8 +166,8 @@ describe('every long course', () => {
       expect(world.breaks.length, level.id).toBe(0);
       // It has been well above or well below where it set off from, and nobody called that a fall.
       expect(Math.max(highest - start, start - lowest), level.id).toBeGreaterThan(1.5);
-    }
-  });
+    });
+  }
 });
 
 describe('a course of its own', () => {
