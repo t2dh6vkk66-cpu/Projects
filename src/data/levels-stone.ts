@@ -98,7 +98,7 @@ function lePontDePierre(): LevelDef {
     budget: 37500,
     expertBudget: 32000,
     hints: [
-      'Trace la route d’une rive à l’autre. Puis, avec la pierre, un trait depuis le pied de la falaise jusqu’à un point situé 1 m sous la route, à mi-chemin du premier rocher : une demi-voûte se dessine toute seule. Un second trait, de ce sommet au rocher, la referme. Trois voûtes ainsi ; puis, sous chaque joint de la route, un poteau de pierre posé sur la voûte.',
+      'Trace la route d’une rive à l’autre. Puis, avec la pierre, un trait depuis le pied de la falaise jusqu’à un point situé 1 m sous la route, à mi-chemin du premier rocher : une demi-voûte se dessine toute seule. Un second trait, de ce sommet au rocher, la referme. Trois voûtes ainsi ; puis, sous chaque joint de la route, un poteau de pierre posé sur la voûte : avec l’outil Série, un seul trait de pierre le long de la route les pose tous.',
       'Une voûte mince tient debout toute seule, mais elle s’ouvre comme une charnière dès qu’une charge roule dessus, sans qu’aucune pierre ne casse. Pendant l’essai, la vue « Efforts » trace en blanc le chemin de la poussée : tant qu’il reste dans la pierre, le joint tient. Les blocs, deux fois plus épais, lui laissent deux fois plus de place.',
       'Trois voûtes en blocs, de 28 m chacune : du pied de chaque falaise et de chaque rocher, 8 m sous la route, jusqu’à un sommet à 1 m sous la route, au milieu de la travée. Puis un poteau de pierre simple tous les 2 m, de la voûte à la route, et une colonne au-dessus de chaque rocher.',
     ],

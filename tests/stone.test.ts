@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import type { LevelDef } from '../src/data/level-types';
 import { LESSONS } from '../src/data/lessons';
 import { STONE_LESSONS } from '../src/data/lessons-stone';
 import { levelById } from '../src/data/levels';
 import { ringAt } from '../src/data/levels-stone';
 import { EditorModel } from '../src/game/editor';
 import { openedJoint } from '../src/game/stone-report';
-import { Blueprint, designCost } from '../src/sim/design';
+import { EVERY_SERIES, planSeries, seriesMemory, type SeriesPlan } from '../src/game/tools-series';
+import { Blueprint, designCost, sameSlot } from '../src/sim/design';
 import { OPEN_ANGLE } from '../src/sim/masonry';
 import { MATERIAL_LIST, type MaterialId } from '../src/sim/materials';
-import type { Design, LevelSim } from '../src/sim/types';
+import type { Design, DesignMember, LevelSim } from '../src/sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
 import { F_PRESS_ONLY, SETTLE_TIME, World } from '../src/sim/world';
 import { STONE_FIGURES } from '../src/ui/figures-stone';
@@ -74,6 +76,48 @@ function thinnerStones(level: { solution: Design }, expert: Design, spans: [numb
     thinner.push({ span: span!, from: Math.min(mid - span![0], span![1] - mid) });
   });
   return thinner;
+}
+
+/**
+ * What a player draws, stroke by stroke. Where the site has an axis the mirror is on: each stroke
+ * is laid with its image, where the image can be.
+ */
+function drawing(level: LevelDef) {
+  const editor = new EditorModel(level);
+  const axis = level.axis;
+  let strokes = 0;
+  return {
+    editor,
+    get strokes(): number {
+      return strokes;
+    },
+    /** A stroke of the finger from one point to another. */
+    stroke(mat: MaterialId, x1: number, y1: number, x2: number, y2: number): void {
+      const plan = editor.plan(mat, x1, y1, x2, y2);
+      expect(plan.ok, `${mat} ${x1},${y1} → ${x2},${y2}: ${plan.issue}`).toBe(true);
+      const mirrored = axis === undefined ? null : editor.plan(mat, 2 * axis - x1, y1, 2 * axis - x2, y2);
+      editor.commit(mirrored?.ok ? [plan, mirrored] : [plan]);
+      strokes++;
+    },
+    /** A slide of the Série tool along the road, from one of its joints to another: what it lays. */
+    slide(mat: MaterialId, x1: number, x2: number): SeriesPlan {
+      const memory = seriesMemory();
+      let plan: SeriesPlan | null = null;
+      for (let i = 1; i <= 6; i++) plan = planSeries(editor, mat, { x: x1, y: 0 }, { x: x1 + ((x2 - x1) * i) / 6, y: 0.1 }, memory, EVERY_SERIES, undefined, axis);
+      expect(plan?.ok, `a slide of ${mat} along the road from ${x1} to ${x2}: ${plan ? plan.issue : 'not a series'}`).toBe(true);
+      editor.commit(memory.mirror ? [plan!, memory.mirror] : [plan!]);
+      strokes++;
+      return plan!;
+    },
+  };
+}
+
+/** The same bridge: the same pieces of the same materials between the same joints, whatever their order and whichever end they were laid from. */
+function expectSameBridge(built: DesignMember[], wanted: DesignMember[]): void {
+  const has = (list: DesignMember[], w: DesignMember): boolean => list.some((m) => m.mat === w.mat && sameSlot(m, w));
+  expect(wanted.filter((w) => !has(built, w))).toEqual([]);
+  expect(built.filter((b) => !has(wanted, b))).toEqual([]);
+  expect(built.length).toBe(wanted.length);
 }
 
 describe('le pont de pierre', () => {
@@ -196,26 +240,25 @@ describe('le pont de pierre', () => {
     expect(Math.abs(cliff.rx)).toBeGreaterThan(0.6 * cliff.ry);
   });
 
-  it('is drawn in 25 strokes with the mirror: the road, three half rings, a column and twenty posts', () => {
-    const editor = new EditorModel(level);
-    const axis = level.axis!;
-    let strokes = 0;
-    const stroke = (mat: MaterialId, x1: number, y1: number, x2: number, y2: number) => {
-      const plan = editor.plan(mat, x1, y1, x2, y2);
-      expect(plan.ok, `${mat} ${x1},${y1} → ${x2},${y2}: ${plan.issue}`).toBe(true);
-      const mirrored = editor.plan(mat, 2 * axis - x1, y1, 2 * axis - x2, y2);
-      editor.commit(mirrored.ok ? [plan, mirrored] : [plan]);
-      strokes++;
-    };
-    stroke('road', 0, 0, 84, 0);
-    stroke('ashlar', 0, S, 14, -1);
-    stroke('ashlar', 28, S, 14, -1);
-    stroke('ashlar', 28, S, 42, -1);
-    stroke('stone', 28, S, 28, 0);
-    for (const x1 of [0, 28]) for (let x = x1 + 2; x < x1 + 28 && x <= axis; x += 2) stroke('stone', x, ringAt(x, x1, x1 + 28, S, -1), x, 0);
-    expect(strokes).toBe(25);
-    expect(editor.members.length).toBe(level.solution.members.length);
-    expect(editor.cost).toBe(designCost(level.solution));
+  it('is drawn in 5 strokes with the mirror and the Série tool: the road, three half rings, and one slide of stone along the road for its 39 posts and 2 columns', () => {
+    const d = drawing(level);
+    d.stroke('road', 0, 0, 84, 0);
+    d.stroke('ashlar', 0, S, 14, -1);
+    d.stroke('ashlar', 28, S, 14, -1);
+    d.stroke('ashlar', 28, S, 42, -1);
+    // One slide of plain stone along the road: from each of its joints, a post down to the joint of the ring, or to the rock, right under it.
+    const posts = d.slide('stone', 0, 84);
+    expect(posts.series).toBe('posts');
+    expect(posts.count).toBe(41);
+    expect(d.strokes).toBe(5);
+    expectSameBridge(d.editor.members, level.solution.members);
+    expect(d.editor.cost).toBe(designCost(level.solution));
+    // Laid from the road down, and not from the ring up, they are the same posts: the bridge crosses as the reference does.
+    const r = cross(level, { members: d.editor.members.slice(), floats: [] });
+    expect(r.world.status).toBe('success');
+    expect(r.world.breaks.length).toBe(0);
+    expect(r.world.masonry!.gaped).toBe(false);
+    expect(Math.abs(r.lean - reference().lean)).toBeLessThan(0.02);
   });
 
   it('gives its third star to whoever finds where the ring can be thinner: plain stone within 3 m of each springing', () => {
@@ -378,34 +421,21 @@ describe('les cinq voûtes', () => {
     expect(r.lean).toBeLessThan(0.9);
   });
 
-  it('is drawn in 34 strokes with the mirror', () => {
-    const editor = new EditorModel(level);
-    const axis = level.axis!;
-    let strokes = 0;
-    const stroke = (mat: MaterialId, x1: number, y1: number, x2: number, y2: number) => {
-      const plan = editor.plan(mat, x1, y1, x2, y2);
-      expect(plan.ok, `${mat} ${x1},${y1} → ${x2},${y2}: ${plan.issue}`).toBe(true);
-      const mirrored = editor.plan(mat, 2 * axis - x1, y1, 2 * axis - x2, y2);
-      editor.commit(mirrored.ok ? [plan, mirrored] : [plan]);
-      strokes++;
-    };
-    stroke('road', 0, 0, 104, 0);
-    for (const foot of feet.slice(0, 2)) {
-      stroke('ashlar', foot.x, foot.y, foot.x, S);
-      stroke('stone', foot.x, S, foot.x, 0);
-    }
-    stroke('ashlar', 0, S, 12, -1);
-    stroke('ashlar', 24, S, 12, -1);
-    stroke('ashlar', 24, S, 32, -5);
-    stroke('ashlar', 40, S, 32, -5);
-    stroke('ashlar', 40, S, 52, -1);
-    for (const [x1, x2] of spans.slice(0, 3)) {
-      const crown = x2 - x1 === 24 ? -1 : -5;
-      for (let x = x1 + 2; x < x2 && x <= axis; x += 2) stroke('stone', x, ringAt(x, x1, x2, S, crown), x, 0);
-    }
-    expect(strokes).toBe(34);
-    expect(editor.members.length).toBe(level.solution.members.length);
-    expect(editor.cost).toBe(designCost(level.solution));
+  it('is drawn in 9 strokes with the mirror and the Série tool: the road, two piers, five half rings, and one slide of stone along the road for its 47 posts and 4 columns', () => {
+    const d = drawing(level);
+    d.stroke('road', 0, 0, 104, 0);
+    for (const foot of feet.slice(0, 2)) d.stroke('ashlar', foot.x, foot.y, foot.x, S);
+    d.stroke('ashlar', 0, S, 12, -1);
+    d.stroke('ashlar', 24, S, 12, -1);
+    d.stroke('ashlar', 24, S, 32, -5);
+    d.stroke('ashlar', 40, S, 32, -5);
+    d.stroke('ashlar', 40, S, 52, -1);
+    const posts = d.slide('stone', 0, 104);
+    expect(posts.series).toBe('posts');
+    expect(posts.count).toBe(51);
+    expect(d.strokes).toBe(9);
+    expectSameBridge(d.editor.members, level.solution.members);
+    expect(d.editor.cost).toBe(designCost(level.solution));
   });
 
   it('tells the same story at twice the rate', () => {
@@ -536,32 +566,23 @@ describe('la culée', () => {
     expect(r.lean).toBeLessThan(0.9);
   });
 
-  it('is drawn in 51 strokes: there is no mirror for a bridge whose two ends differ', () => {
+  it('is drawn in 12 strokes with the Série tool, and no mirror for a bridge whose two ends differ: the road, three piers, six half rings, the half arch, and one slide of stone for its 36 posts and 4 columns', () => {
     expect(level.axis).toBeUndefined();
-    const editor = new EditorModel(level);
-    let strokes = 0;
-    const stroke = (mat: MaterialId, x1: number, y1: number, x2: number, y2: number) => {
-      const plan = editor.plan(mat, x1, y1, x2, y2);
-      expect(plan.ok, `${mat} ${x1},${y1} → ${x2},${y2}: ${plan.issue}`).toBe(true);
-      editor.commit([plan]);
-      strokes++;
-    };
-    stroke('road', 0, 0, 82, 0);
-    for (const x of [24, 48, 72]) {
-      stroke('ashlar', x, FLOOR, x, S);
-      stroke('stone', x, S, x, 0);
-    }
+    const d = drawing(level);
+    d.stroke('road', 0, 0, 82, 0);
+    for (const x of [24, 48, 72]) d.stroke('ashlar', x, FLOOR, x, S);
     for (const x1 of [0, 24, 48]) {
-      stroke('ashlar', x1, S, x1 + 12, -1);
-      stroke('ashlar', x1 + 24, S, x1 + 12, -1);
-      for (let x = x1 + 2; x < x1 + 24; x += 2) stroke('stone', x, ringAt(x, x1, x1 + 24, S, -1), x, 0);
+      d.stroke('ashlar', x1, S, x1 + 12, -1);
+      d.stroke('ashlar', x1 + 24, S, x1 + 12, -1);
     }
-    stroke('ashlar', 80, -13, 72, S);
-    for (const x of [74, 76, 78]) stroke('stone', x, ringAt(x, 64, 80, -13, S), x, 0);
-    stroke('stone', 80, -13, 80, 0);
-    expect(strokes).toBe(51);
-    expect(editor.members.length).toBe(level.solution.members.length);
-    expect(editor.cost).toBe(designCost(level.solution));
+    d.stroke('ashlar', 80, -13, 72, S);
+    // The posts of the three arches and of the half arch, the columns on the piers and the one on the rock at the foot of the far cliff.
+    const posts = d.slide('stone', 0, 82);
+    expect(posts.series).toBe('posts');
+    expect(posts.count).toBe(40);
+    expect(d.strokes).toBe(12);
+    expectSameBridge(d.editor.members, level.solution.members);
+    expect(d.editor.cost).toBe(designCost(level.solution));
   });
 
   it('tells the same story at twice the rate', () => {
@@ -703,37 +724,22 @@ describe('le pont aux sept arches', () => {
     expect(r.lean).toBeLessThan(0.9);
   });
 
-  it('is drawn in 41 strokes with the mirror', () => {
-    const editor = new EditorModel(level);
-    const axis = level.axis!;
-    let strokes = 0;
-    const stroke = (mat: MaterialId, x1: number, y1: number, x2: number, y2: number) => {
-      const plan = editor.plan(mat, x1, y1, x2, y2);
-      expect(plan.ok, `${mat} ${x1},${y1} → ${x2},${y2}: ${plan.issue}`).toBe(true);
-      const mirrored = editor.plan(mat, 2 * axis - x1, y1, 2 * axis - x2, y2);
-      editor.commit(mirrored.ok ? [plan, mirrored] : [plan]);
-      strokes++;
-    };
-    stroke('road', 0, 0, 124, 0);
-    for (const x of piers.slice(0, 3)) {
-      stroke('ashlar', x, FLOOR, x, S);
-      stroke('stone', x, S, x, 0);
-    }
-    stroke('stone', 2, LEDGE, 2, 0);
-    stroke('ashlar', 2, LEDGE, 10, S);
-    stroke('ashlar', 10, S, 22, -1);
-    stroke('ashlar', 34, S, 22, -1);
-    stroke('ashlar', 34, S, 42, -4);
-    stroke('ashlar', 50, S, 42, -4);
-    stroke('ashlar', 50, S, 62, -1);
-    for (const x of [4, 6, 8]) stroke('stone', x, ringAt(x, 2, 18, LEDGE, S), x, 0);
-    for (const [x1, x2] of spans.slice(0, 3)) {
-      const crown = x2 - x1 === 24 ? -1 : -4;
-      for (let x = x1 + 2; x < x2 && x <= axis; x += 2) stroke('stone', x, ringAt(x, x1, x2, S, crown), x, 0);
-    }
-    expect(strokes).toBe(41);
-    expect(editor.members.length).toBe(level.solution.members.length);
-    expect(editor.cost).toBe(designCost(level.solution));
+  it('is drawn in 11 strokes with the mirror and the Série tool: the road, three piers, a half arch, five half rings, and one slide of stone for its 53 posts and 8 columns', () => {
+    const d = drawing(level);
+    d.stroke('road', 0, 0, 124, 0);
+    for (const x of piers.slice(0, 3)) d.stroke('ashlar', x, FLOOR, x, S);
+    d.stroke('ashlar', 2, LEDGE, 10, S);
+    d.stroke('ashlar', 10, S, 22, -1);
+    d.stroke('ashlar', 34, S, 22, -1);
+    d.stroke('ashlar', 34, S, 42, -4);
+    d.stroke('ashlar', 50, S, 42, -4);
+    d.stroke('ashlar', 50, S, 62, -1);
+    const posts = d.slide('stone', 0, 124);
+    expect(posts.series).toBe('posts');
+    expect(posts.count).toBe(61);
+    expect(d.strokes).toBe(11);
+    expectSameBridge(d.editor.members, level.solution.members);
+    expect(d.editor.cost).toBe(designCost(level.solution));
   });
 
   it('tells the same story at twice the rate', () => {
