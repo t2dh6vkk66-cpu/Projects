@@ -1,6 +1,8 @@
+
 import { archLine } from './arch';
+import { clampStroke, clampWeight, fittingsCost } from './fittings';
 import { FLOAT_COST, MATERIALS, reachesAnywhere, type MaterialId } from './materials';
-import type { Design, DesignMember, Vec2 } from './types';
+import type { Counterweight, Design, DesignMember, Vec2 } from './types';
 
 export function memberLength(m: DesignMember): number {
   return Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
@@ -11,7 +13,7 @@ export function memberCost(m: DesignMember): number {
 }
 
 export function designCost(d: Design): number {
-  let sum = d.floats.length * FLOAT_COST;
+  let sum = d.floats.length * FLOAT_COST + fittingsCost(d);
   for (const m of d.members) sum += memberCost(m);
   return sum;
 }
@@ -171,6 +173,9 @@ export function sameSlot(a: DesignMember, b: DesignMember): boolean {
 export class Blueprint {
   readonly members: DesignMember[] = [];
   readonly floats: Vec2[] = [];
+  readonly weights: Counterweight[] = [];
+  readonly hinges: Vec2[] = [];
+  readonly locks: Vec2[] = [];
   private readonly nodes = new Set<string>();
 
   /** Declares joints that exist before anything is built (the level's anchors). */
@@ -217,10 +222,39 @@ export class Blueprint {
     return this;
   }
 
+  /** A piston from one joint to another, which changes length by `stroke` metres when the bridge opens (negative: it shortens). */
+  piston(x1: number, y1: number, x2: number, y2: number, stroke: number): this {
+    const before = this.members.length;
+    this.add('piston', x1, y1, x2, y2);
+    if (this.members.length !== before + 1) throw new Error(`a piston runs from one joint to the next, with none on its way: ${x1},${y1} to ${x2},${y2}`);
+    const piston = this.members[before];
+    piston.stroke = clampStroke(memberLength(piston), stroke);
+    return this;
+  }
+
+  /** A counterweight of `mass` kg hung on a joint. */
+  weight(x: number, y: number, mass: number): this {
+    this.weights.push({ x, y, mass: clampWeight(mass) });
+    return this;
+  }
+
+  /** The deck folds freely at this joint. */
+  hinge(x: number, y: number): this {
+    this.hinges.push({ x, y });
+    return this;
+  }
+
+  /** The bridge parts at this joint when it opens. */
+  lock(x: number, y: number): this {
+    this.locks.push({ x, y });
+    return this;
+  }
+
   /** Adds the mirror image of everything built so far about the vertical line x = axis. */
   mirror(axis: number): this {
     for (const m of this.members.slice()) {
       const p: DesignMember = { x1: 2 * axis - m.x1, y1: m.y1, x2: 2 * axis - m.x2, y2: m.y2, mat: m.mat };
+      if (m.stroke !== undefined) p.stroke = m.stroke;
       if (this.members.some((q) => sameSlot(q, p))) continue;
       this.members.push(p);
       this.nodes.add(p.x1 + ',' + p.y1);
@@ -230,10 +264,21 @@ export class Blueprint {
       const x = 2 * axis - f.x;
       if (!this.floats.some((q) => q.x === x && q.y === f.y)) this.floats.push({ x, y: f.y });
     }
+    for (const list of [this.weights, this.hinges, this.locks] as Vec2[][]) {
+      for (const f of list.slice()) {
+        const x = 2 * axis - f.x;
+        if (!list.some((q) => q.x === x && q.y === f.y)) list.push({ ...f, x });
+      }
+    }
     return this;
   }
 
   build(): Design {
-    return { members: this.members.slice(), floats: this.floats.slice() };
+    const design: Design = { members: this.members.slice(), floats: this.floats.slice() };
+    // A bridge that does not move says nothing of what it is not fitted with.
+    if (this.weights.length) design.weights = this.weights.slice();
+    if (this.hinges.length) design.hinges = this.hinges.slice();
+    if (this.locks.length) design.locks = this.locks.slice();
+    return design;
   }
 }

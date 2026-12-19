@@ -8,8 +8,11 @@ import { sky } from './weather';
 /**
  * The builders in stone. Stone bears an enormous weight and parts at the slightest pull: nothing
  * in this world hangs, nothing is tied; everything stands by pushing, down to the rock.
+ *
+ * No number is written here: the world takes its own from its place in the campaign (`levels.ts`),
+ * and its levels take it with them.
  */
-export const STONE: WorldDef = { id: 10, name: 'Les bâtisseurs', subtitle: 'La pierre ne sait que pousser', theme: 'quarry' };
+export const STONE: WorldDef = { id: 0, name: 'Les bâtisseurs', subtitle: 'La pierre ne sait que pousser', theme: 'quarry' };
 
 const rider = spawn('rider');
 const cart = spawn('cart');
@@ -66,7 +69,7 @@ function lePontDePierre(): LevelDef {
   for (const x of [28, 56]) b.add('stone', x, S, x, 0);
   return {
     id: 'le-pont-de-pierre',
-    world: 10,
+    world: STONE.id,
     name: 'Le pont de pierre',
     concept: 'La voûte',
     lesson: 'voute',
@@ -132,7 +135,7 @@ function lesCinqVoutes(): LevelDef {
   ]) archUnderRoad(b, x1, x2, S, x2 - x1 === 24 ? -1 : -5, 0, 'ashlar');
   return {
     id: 'les-cinq-voutes',
-    world: 10,
+    world: STONE.id,
     name: 'Les cinq voûtes',
     concept: 'L’équilibre des poussées',
     lesson: 'poussee',
@@ -214,7 +217,7 @@ function laCulee(): LevelDef {
   b.add('stone', 80, -13, 80, 0);
   return {
     id: 'la-culee',
-    world: 10,
+    world: STONE.id,
     name: 'La culée',
     concept: 'La poussée va au rocher',
     lesson: 'culee',
@@ -292,7 +295,7 @@ function lePontAuxSeptArches(): LevelDef {
   }
   return {
     id: 'le-pont-aux-sept-arches',
-    world: 10,
+    world: STONE.id,
     name: 'Le pont aux sept arches',
     concept: 'Épaisseur, équilibre, culées',
     brief:

@@ -1,5 +1,6 @@
 import type { VehicleId } from './types';
 import { MEDIEVAL_SPECS } from './vehicles-medieval';
+import { COASTING_SPECS } from './vehicles-coasting';
 
 /** The step of the game, s: the tyre model is tuned for it (see `slipC`). */
 const SLIP_STEP = 1 / 2400;
@@ -32,6 +33,11 @@ export interface VehicleSpec {
   shape?: number[][];
   /** Axles that are not wheels and are not drawn as such: the feet of a horse, which follow the ground as a wheel would. */
   hidden?: number[];
+  /**
+   * With no engine, as the share of their load that its wheels lose to rolling: the vehicle coasts.
+   * Only the slope, the air and that resistance act on its speed (see `coasting.ts`).
+   */
+  coasts?: number;
 }
 
 export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
@@ -122,6 +128,7 @@ export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
     width: 2.5,
   },
   ...MEDIEVAL_SPECS,
+  ...COASTING_SPECS,
 };
 
 /** Gap between the ends of two coupled cars, m. */
@@ -197,6 +204,10 @@ export class Vehicle {
   wetTime = 0;
   /** When its body last hit something hard, s. */
   knockTime = -1;
+  /** How long a vehicle with no engine has been rolling back the way it came, s. */
+  backTime = 0;
+  /** Where each wheel of a vehicle with no engine is chocked until it is let go: their abscissas, then the cosine and sine of the slope. */
+  chocks: Float64Array | null = null;
   /** Speed the driver allows himself, m/s: lower than the cruise speed when close behind another vehicle. */
   speedLimit = Infinity;
   /** Where the vehicle pulls over once it has arrived. */
@@ -254,7 +265,8 @@ export class Vehicle {
     // wheel needs to pull, hence the speed of a heavy vehicle on a climb, does not hang on the step.
     const slipMass = 1 / (1 / spec.wheelMass + (spec.wheelRadius * spec.wheelRadius) / this.wInertia);
     this.slipC = (0.5 * slipMass) / Math.max(dt, SLIP_STEP);
-    this.motorMax = 0.55 * axleWeight * spec.wheelRadius;
+    // What has no engine has no drive torque either: its wheels turn as the road turns them.
+    this.motorMax = spec.coasts === undefined ? 0.55 * axleWeight * spec.wheelRadius : 0;
     this.motorGain = this.motorMax / (0.4 / spec.wheelRadius);
 
     const pts: number[] = [];

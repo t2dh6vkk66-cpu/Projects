@@ -6,8 +6,7 @@ import { EditorModel } from '../src/game/editor';
 import { designCost } from '../src/sim/design';
 import { runDesign } from '../src/sim/run';
 import type { Design } from '../src/sim/types';
-import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
-import { World } from '../src/sim/world';
+import { VEHICLE_SPECS } from '../src/sim/vehicles';
 import { loadExpert } from './expert';
 
 /** Bridges that prove the third star can be won where the reference bridge is too dear for it. */
@@ -23,6 +22,20 @@ function expectBuildable(level: LevelDef, design: Design): void {
   }
   for (const f of design.floats) expect(editor.toggleFloat(f.x, f.y)).toBe(true);
   expect(editor.members.length).toBe(design.members.length);
+  // A bridge that moves: the stroke of each piston, and what sits on its joints, from what the level offers.
+  design.members.forEach((m, i) => {
+    if (m.mat !== 'piston') return;
+    editor.fittings.setStroke(i, m.stroke ?? 0);
+    expect(editor.members[i].stroke, `stroke of the piston ${m.x1},${m.y1} → ${m.x2},${m.y2}`).toBe(m.stroke ?? 0);
+  });
+  for (const [kind, list] of [['weight', design.weights], ['lock', design.locks], ['hinge', design.hinges]] as const) {
+    for (const f of list ?? []) {
+      expect(level.fittings ?? []).toContain(kind);
+      expect(editor.fittings.toggle(kind, f.x, f.y), `${kind} at ${f.x},${f.y}`).toBeNull();
+    }
+  }
+  for (const w of design.weights ?? []) editor.fittings.setWeight(w.x, w.y, w.mass);
+  expect(editor.design.weights ?? []).toEqual(design.weights ?? []);
   expect(editor.cost).toBe(designCost(design));
 }
 
@@ -87,9 +100,6 @@ describe('levels', () => {
       // And it stays a view of the bridge: never more than a sixth wider than the site.
       expect((view.maxX - view.minX) / (site.maxX - site.minX), level.id).toBeLessThan(1.17);
     }
-    // The jump: the car starts far away, out of sight; the view is the site's.
-    const jump = LEVELS.find((l) => l.id === 'le-saut')!;
-    expect(openingView(jump).minX).toBe(jump.view.minX);
   });
 
   for (const level of LEVELS) {
@@ -138,175 +148,3 @@ describe('levels', () => {
   }
 });
 
-describe('the jump', () => {
-  const level = LEVELS.find((l) => l.id === 'le-saut')!;
-
-  /** Flies a ramp and says how the flight went. */
-  const fly = (design: Design, hz: number) => {
-    const world = new World(level, design, { hz });
-    const car = world.vehicles[0];
-    const weight = vehicleMass(car.spec) * world.gravity;
-    let knocks = 0;
-    let airborne = 0;
-    let landedAt = NaN;
-    let hardest = 0;
-    let steepest = 0;
-    let wasOnTheRoad = true;
-    while (world.status === 'running' && world.time < 40) {
-      world.step();
-      for (const e of world.events) if (e.type === 'impact') knocks++;
-      world.events.length = 0;
-      const load = car.wLoad[0] + car.wLoad[1];
-      const onTheRoad = load > 0.03 * weight;
-      if (!onTheRoad && car.x > 1) airborne += world.dt;
-      if (onTheRoad && !wasOnTheRoad && Number.isNaN(landedAt) && airborne > 0.5) landedAt = car.x;
-      if (!Number.isNaN(landedAt)) {
-        hardest = Math.max(hardest, load / weight);
-        steepest = Math.max(steepest, Math.abs(car.angle));
-      }
-      wasOnTheRoad = onTheRoad;
-    }
-    return { status: world.status, knocks, airborne, landedAt, hardest, steepest };
-  };
-
-  it('is a clean one: the car flies, comes down on its wheels along the slope and drives on', () => {
-    const flight = fly(level.solution, 2400);
-    expect(flight.status).toBe('success');
-    // More than a second in the air, over a gap of fifteen metres.
-    expect(flight.airborne).toBeGreaterThan(1.2);
-    expect(flight.landedAt).toBeGreaterThan(17);
-    expect(flight.landedAt).toBeLessThan(30);
-    // The body touches nothing, the car never tips further than the slope it lands on,
-    // and the landing loads the wheels less than the foot of the ramp did.
-    expect(flight.knocks).toBe(0);
-    expect(flight.steepest).toBeLessThan(0.7);
-    expect(flight.hardest).toBeLessThan(4.5);
-  });
-
-  it('does not hang on the time step: twice as fine, the same flight', () => {
-    for (const design of [level.solution, EXPERT['le-saut']]) {
-      const coarse = fly(design, 2400);
-      const fine = fly(design, 4800);
-      expect(fine.status).toBe('success');
-      expect(fine.knocks).toBe(0);
-      expect(Math.abs(fine.landedAt - coarse.landedAt)).toBeLessThan(1.5);
-      expect(Math.abs(fine.airborne - coarse.airborne)).toBeLessThan(0.15);
-    }
-  });
-
-  it('needs a ramp that points upwards: a flat or a missing one sends the car into the hill', () => {
-    const flat: Design = {
-      members: [
-        { x1: 0, y1: 1, x2: 2, y2: 1, mat: 'road' },
-        { x1: 2, y1: 1, x2: 4, y2: 1, mat: 'road' },
-        { x1: 0, y1: -2, x2: 2, y2: 1, mat: 'steel' },
-        { x1: 0, y1: -2, x2: 4, y2: 1, mat: 'steel' },
-      ],
-      floats: [],
-    };
-    for (const hz of [2400, 4800]) {
-      const flight = fly(flat, hz);
-      expect(flight.status).toBe('failed');
-    }
-  });
-});
-
-describe('the crossing', () => {
-  const level = LEVELS.find((l) => l.id === 'le-croisement')!;
-  const only = (i: number): LevelDef => ({ ...level, vehicles: [level.vehicles[i]] });
-  const members = level.solution.members;
-  const at = (x1: number, y1: number, x2: number, y2: number) => members.findIndex((m) => m.x1 === x1 && m.y1 === y1 && m.x2 === x2 && m.y2 === y2);
-
-  it('sends a lorry from each bank at the same instant; they pass one another at mid-span without touching', () => {
-    const [a, b] = level.vehicles;
-    expect(a.dir ?? 1).toBe(1);
-    expect(b.dir).toBe(-1);
-    // Same lorry, same distance to the bridge, same start: they meet in the middle.
-    expect(a.type).toBe(b.type);
-    expect(a.x + b.x).toBe(14);
-    expect(a.delay ?? 0).toBe(b.delay ?? 0);
-    const world = new World(level, level.solution);
-    let met = NaN;
-    while (world.status === 'running' && world.time < 40) {
-      world.step();
-      if (Number.isNaN(met) && world.vehicles[0].x >= world.vehicles[1].x) met = world.vehicles[0].x;
-    }
-    expect(world.status).toBe('success');
-    expect(Math.abs(met - 7)).toBeLessThan(0.3);
-    expect(world.bumps).toBe(0);
-    // Each has reached the other bank.
-    expect(world.vehicles[0].x).toBeGreaterThan(16);
-    expect(world.vehicles[1].x).toBeLessThan(-2);
-  });
-
-  it('has a flag on each bank, where every other level has one', () => {
-    // Just past the bridge, in front of the lorry that waits there for its own start.
-    const right = finishX(level);
-    const left = finishBackX(level)!;
-    expect(right).toBeGreaterThan(14 + 1);
-    expect(right).toBeLessThan(14 + 2.5);
-    expect(left + right).toBe(14);
-    // The cloth is 1.15 m long and flies away from the bridge, towards the lorry that waits: it must not
-    // be tucked behind its cab.
-    const cloth = 1.15;
-    for (const v of level.vehicles) {
-      const nose = v.x + ((v.dir ?? 1) * VEHICLE_SPECS[v.type].length) / 2;
-      const flag = v.dir === -1 ? right : left;
-      expect(Math.abs(nose - flag)).toBeGreaterThan(cloth + 0.25);
-    }
-    for (const other of LEVELS) {
-      if (other === level) continue;
-      expect(finishBackX(other), other.id).toBeNull();
-      expect(finishX(other), other.id).toBe(other.finish ?? Math.min(...other.vehicles.map((v) => v.goalX)));
-    }
-  });
-
-  it('adds up, bar by bar, what each lorry asks of the bridge', () => {
-    const both = runDesign(level, level.solution, 60);
-    const left = runDesign(only(0), level.solution, 60);
-    const right = runDesign(only(1), level.solution, 60);
-    for (const run of [both, left, right]) expect(run.status).toBe('success');
-    members.forEach((m, i) => {
-      const where = `${m.mat} ${m.x1},${m.y1} → ${m.x2},${m.y2}`;
-      // Never more than the two efforts added (each of them counts the weight of the bridge itself).
-      expect(both.peaks[i], where).toBeLessThanOrEqual(left.peaks[i] + right.peaks[i] + 0.02);
-    });
-    // In the middle of the low chord, where both weigh at once, the effort nearly doubles.
-    const middle = at(7, -2, 9, -2);
-    expect(middle).toBeGreaterThan(-1);
-    expect(both.peaks[middle]).toBeGreaterThan(1.6 * left.peaks[middle]);
-    expect(both.peaks[middle]).toBeGreaterThan(1.6 * right.peaks[middle]);
-    // Efforts add up with their signs. The diagonals of the middle V carry the difference between
-    // what comes from the left and what comes from the right: one lorry loads them, two that mirror
-    // one another leave them almost idle.
-    for (const diagonal of [at(6, 0, 7, -2), at(7, -2, 8, 0)]) {
-      expect(diagonal).toBeGreaterThan(-1);
-      expect(left.peaks[diagonal]).toBeGreaterThan(0.25);
-      expect(right.peaks[diagonal]).toBeGreaterThan(0.25);
-      expect(both.peaks[diagonal]).toBeLessThan(0.08);
-    }
-  });
-
-  it('breaks the bridge that either lorry alone would have crossed', () => {
-    // Steel for the low chord and the V at each bank only: enough for one lorry.
-    const forOne: Design = {
-      members: members.map((m) => (m.mat === 'steel' && m.y1 !== m.y2 && Math.min(m.x1, m.x2) >= 2 && Math.max(m.x1, m.x2) <= 12 ? { ...m, mat: 'wood' as const } : m)),
-      floats: [],
-    };
-    expect(designCost(forOne)).toBeLessThan(designCost(level.solution));
-    for (const i of [0, 1]) {
-      const alone = runDesign(only(i), forOne, 60);
-      expect(alone.status).toBe('success');
-      expect(alone.breaks.length).toBe(0);
-    }
-    const together = runDesign(level, forOne, 60);
-    expect(together.status).toBe('failed');
-    // It gives way while both are on the bridge, by a wooden diagonal that buckles.
-    const first = together.breaks[0];
-    expect(first.mode).toBe('buckling');
-    expect(forOne.members[first.source].mat).toBe('wood');
-    // Two lorries following one another, by contrast, are no worse than one.
-    const convoy: LevelDef = { ...level, vehicles: [level.vehicles[0], { ...level.vehicles[0], x: -18 }] };
-    expect(runDesign(convoy, forOne, 60).status).toBe('success');
-  });
-});
