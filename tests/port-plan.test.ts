@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
 import { Port, opennessAt, type PortVerdict } from '../src/game/port';
-import { defaultStroke, travelTime } from '../src/sim/fittings';
+import { LOCK_TIME, defaultStroke, travelTime } from '../src/sim/fittings';
 import type { Design, DesignMember } from '../src/sim/types';
 import { World } from '../src/sim/world';
 import { portFailure } from '../src/ui/port-text';
@@ -38,21 +38,21 @@ describe('the plan of a manoeuvre', () => {
   it('puts the orders, the boat and the vehicles on one scale of time', () => {
     expect(plan.movers.length).toBe(1);
     const mover = plan.movers[0];
-    expect(mover.orders).toEqual([
-      { t: 5.9, open: true },
-      { t: 15.4, open: false },
-    ]);
+    expect(mover.orders.map((o) => o.open)).toEqual([true, false]);
+    expect(mover.orders[0].t).toBeCloseTo(5.9, 6);
+    expect(mover.orders[1].t).toBeCloseTo(17.6, 6);
     expect(mover.driven).toBe(true);
     expect(mover.stroke).toBe(2);
-    expect(mover.opens).toBeCloseTo(travelTime(2, true), 6);
+    // Its lock lets go, then its piston makes its stroke.
+    expect(mover.opens).toBeCloseTo(LOCK_TIME + travelTime(2, true), 6);
     expect(mover.closes).toBeCloseTo(travelTime(2, false), 6);
     expect(mover.jam).toBeNull();
     expect(plan.boats).toHaveLength(1);
-    expect(plan.boats[0].enter).toBeCloseTo(12.2, 6);
-    expect(plan.boats[0].leave).toBeCloseTo(12.2 + 11 / 3.5, 6);
+    expect(plan.boats[0].enter).toBeCloseTo(14.2, 6);
+    expect(plan.boats[0].leave).toBeCloseTo(14.2 + 11 / 3.5, 6);
     expect(plan.vehicles.map((v) => v.type)).toEqual(['car', 'van']);
     expect(plan.vehicles[0].depart).toBeCloseTo(1.4, 6);
-    expect(plan.vehicles[1].depart).toBeCloseTo(14.2, 6);
+    expect(plan.vehicles[1].depart).toBeCloseTo(17, 6);
     // The whole of it fits on the plan, with a second and a half to spare.
     for (const v of plan.vehicles) expect(plan.end).toBeGreaterThan(v.arrive + 1.4);
   });
@@ -60,11 +60,14 @@ describe('the plan of a manoeuvre', () => {
   it('shows the bridge closed, then opening, open, closing, and closed again', () => {
     const { spans, opens, closes } = plan.movers[0];
     expect(opennessAt(spans, 3)).toBe(0);
-    expect(opennessAt(spans, 5.9 + opens / 2)).toBeCloseTo(0.5, 2);
+    // While its lock lets go it does not move, and is no longer shut.
+    expect(opennessAt(spans, 5.9 + LOCK_TIME / 2)).toBeGreaterThan(0);
+    expect(opennessAt(spans, 5.9 + LOCK_TIME / 2)).toBeLessThan(0.01);
+    expect(opennessAt(spans, 5.9 + LOCK_TIME + (opens - LOCK_TIME) / 2)).toBeCloseTo(0.5, 2);
     expect(opennessAt(spans, 5.9 + opens + 0.01)).toBeCloseTo(1, 6);
-    expect(opennessAt(spans, 15)).toBeCloseTo(1, 6);
-    expect(opennessAt(spans, 15.4 + closes / 2)).toBeCloseTo(0.5, 2);
-    expect(opennessAt(spans, 15.4 + closes + 0.01)).toBeCloseTo(0, 6);
+    expect(opennessAt(spans, 17)).toBeCloseTo(1, 6);
+    expect(opennessAt(spans, 17.6 + closes / 2)).toBeCloseTo(0.5, 2);
+    expect(opennessAt(spans, 17.6 + closes + 0.01)).toBeCloseTo(0, 6);
     expect(opennessAt(spans, 30)).toBeCloseTo(0, 6);
   });
 
@@ -106,15 +109,15 @@ describe('the plan of a manoeuvre', () => {
     while (world.status === 'running' && world.time < 60) {
       world.step();
       if (out < 0 && pistons.movers[0].out) out = world.time;
-      if (out >= 0 && home < 0 && world.time > 16 && pistons.movers[0].home) home = world.time;
+      if (out >= 0 && home < 0 && world.time > 19 && pistons.movers[0].home) home = world.time;
     }
     const mover = plan.movers[0];
     expect(Math.abs(out - (5.9 + mover.opens))).toBeLessThan(0.1);
-    expect(Math.abs(home - (15.4 + mover.closes))).toBeLessThan(0.1);
+    expect(Math.abs(home - (17.6 + mover.closes))).toBeLessThan(0.1);
     // The lock has caught by the time the plan calls the bridge closed: never later.
     const closed = pistons.log.find((o) => !o.open)!;
-    expect(closed.done).toBeGreaterThan(15.4);
-    expect(closed.done).toBeLessThanOrEqual(15.4 + mover.closes + 0.05);
+    expect(closed.done).toBeGreaterThan(17.6);
+    expect(closed.done).toBeLessThanOrEqual(17.6 + mover.closes + 0.05);
   });
 });
 
@@ -242,10 +245,11 @@ describe('what the result sheet is told of a manoeuvre gone wrong', () => {
       verdict: { kind: 'crash', boat: 'yacht', bridge: 'opening', cause: 'held' },
     },
     {
+      // What is left of it has sunk by the time the yacht comes; the van then finds no road.
       name: 'no piston: the leaf drops when its lock lets go',
       change: (d) => (d.members = d.members.filter((m) => m.mat !== 'piston')),
-      fails: 'boat',
-      verdict: { kind: 'crash', bridge: 'closed', cause: 'dropped' },
+      fails: 'water',
+      verdict: { kind: 'gap', vehicle: 'van', cause: 'dropped' },
     },
     {
       name: 'neither piston nor lock: the bridge stays shut',
@@ -275,16 +279,17 @@ describe('what the result sheet is told of a manoeuvre gone wrong', () => {
       verdict: { kind: 'manoeuvre', cause: 'dead', during: 'opening' },
     },
     {
-      name: 'a stroke of 2.3 m: open at the very edge of the dead point, the leaf gives way where it stands',
+      // The plan says so: closing takes longer than the van leaves it. And so near its dead point the piston strains to start it back.
+      name: 'a stroke of 2.3 m: so far open that it is not back in time, and the van finds it on its way',
       change: (d) => (piston(d).stroke = 2.3),
-      fails: 'water',
-      verdict: { kind: 'manoeuvre', cause: 'dead', during: 'open' },
+      fails: 'stuck',
+      verdict: { kind: 'gap', vehicle: 'van', cause: 'stall' },
     },
     {
-      name: 'a piston that shortens: it pulls the leaf down onto the quay it rests on',
+      name: 'a piston that shortens: it pulls the leaf down towards the water, and the yacht finds it there',
       change: (d) => (piston(d).stroke = -1),
       fails: 'boat',
-      verdict: { kind: 'manoeuvre', cause: 'block', during: 'opening' },
+      verdict: { kind: 'crash', bridge: 'open', cause: 'down' },
     },
     {
       name: 'a leaf without its top chord: it gives way under the car, as any bridge would',
@@ -319,8 +324,8 @@ describe('what the result sheet is told of a manoeuvre gone wrong', () => {
   }
 
   it('a van that finds the bridge still coming down is told so', () => {
-    // The same site with the van sent off four seconds early.
-    const early: LevelDef = { ...level, vehicles: level.vehicles.map((v) => (v.type === 'van' ? { ...v, delay: (v.delay ?? 0) - 4 } : v)) };
+    // The same site with the van sent off six seconds early: it runs into a leaf that still stands at forty degrees.
+    const early: LevelDef = { ...level, vehicles: level.vehicles.map((v) => (v.type === 'van' ? { ...v, delay: (v.delay ?? 0) - 6 } : v)) };
     const port = new Port(early);
     port.setDesign(early.solution);
     const world = new World(early, early.solution);

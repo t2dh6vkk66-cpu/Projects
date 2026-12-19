@@ -93,6 +93,9 @@ export function portFailure(verdict: PortVerdict, level: LevelDef, reason: FailR
     if (verdict.cause === 'dropped') {
       return said('Quand son verrou s’est ouvert, plus rien ne retenait le pont : il est tombé au lieu de se lever.', 'Il lui faut un vérin, qui le porte et le lève : trace-le d’un ancrage jusqu’à un joint de la partie qui bouge.');
     }
+    if (verdict.cause === 'down') {
+      return said('Ouvert, ton pont est plus bas que fermé : son vérin l’a fait descendre vers l’eau au lieu de le lever.', 'Un vérin qui s’allonge pousse, un vérin qui se raccourcit tire : vérifie le sens de sa course. ' + LOOK);
+    }
     if (verdict.cause) {
       const { why, tip } = because(verdict.cause, level, verdict.progress);
       return said(why, tip);
@@ -112,6 +115,15 @@ export function portFailure(verdict: PortVerdict, level: LevelDef, reason: FailR
     const who = VEHICLE_THE[verdict.vehicle];
     const title = 'Le pont n’était pas fermé';
     const text = FAIL_TEXT[reason];
+    if (verdict.cause === 'dropped') {
+      return {
+        title,
+        text,
+        why: `Quand son verrou s’est ouvert, plus rien ne retenait le pont : il est tombé au lieu de se lever, et ${who} n’a plus trouvé de route.`,
+        tip: 'Il lui faut un vérin, qui le porte et le lève : trace-le d’un ancrage jusqu’à un joint de la partie qui bouge.',
+        blink: false,
+      };
+    }
     if (verdict.cause) {
       const { why, tip } = because(verdict.cause, level, 0);
       return { title, text, why: `${capital(who)} a trouvé le pont resté en chemin. ${verdict.cause === 'stall' ? 'Son vérin a calé : il lui aurait fallu forcer plus que ses ' + kilonewtons(PISTON_PUSH) + '.' : why}`, tip, blink: false };
@@ -121,7 +133,7 @@ export function portFailure(verdict: PortVerdict, level: LevelDef, reason: FailR
         title,
         text,
         why: `Le pont était redescendu, mais son verrou n’avait pas repris : ${who} a roulé sur un tablier qui ne tenait que par son vérin.`,
-        tip: 'Un verrou se referme quand ses deux côtés se retrouvent à moins de 15 cm l’un de l’autre. Si le pont plie ou pend trop, raidis-le.',
+        tip: 'Un verrou se referme quand ses deux côtés se retrouvent à moins de 30 cm l’un de l’autre. Si le pont plie ou pend trop, raidis-le.',
         blink: false,
       };
     }

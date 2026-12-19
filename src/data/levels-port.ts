@@ -72,14 +72,14 @@ function lePontLevis(): LevelDef {
     ],
     anchors,
     // The car leaves the harbour before the bridge opens; the van comes down from the cliff and gets there once it has closed again.
-    vehicles: [{ ...car(62, -14), dir: -1 }, van(-8, 66, 12.8)],
+    vehicles: [{ ...car(62, -14), dir: -1 }, van(-8, 66, 15.6)],
     finish: 55.6,
     finishBack: -1.6,
     stages: [
       { time: 4.5, open: true },
-      { time: 14, open: false },
+      { time: 16.2, open: false },
     ],
-    boats: [{ type: 'yacht', x: 50, time: 10.8 }],
+    boats: [{ type: 'yacht', x: 50, time: 12.8 }],
     movers: [{ x1: 40, x2: 54 }],
     bounds: { minX: -80, maxX: 140, minY: -50, maxY: 50 },
     view: viewBox(-12, 72, -8, 15),

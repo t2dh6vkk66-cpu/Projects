@@ -1375,9 +1375,12 @@ export class World {
     if (T.edgeCount === 0) return;
     const { x, y, vx, vy, fixed } = this;
     const n = this.nNodes;
+    const moving = this.hydraulics;
     for (let i = 0; i < n; i++) {
       if (fixed[i]) continue;
       if (!T.inside(x[i], y[i])) continue;
+      // The end of a moving bridge in the socket of its lock does not touch the ground there.
+      if (moving !== null && moving.seated(i)) continue;
       if (!T.nearest(x[i], y[i], 3)) continue;
       const e = T.nEdge;
       const nx = T.enx[e];

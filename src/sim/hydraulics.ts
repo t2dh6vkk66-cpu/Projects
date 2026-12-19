@@ -14,8 +14,9 @@ import { RHO_WATER, SETTLE_TIME, waterSurface, type World } from './world';
  *   for more, it stops where it is. The rest of the time it is a bar like any other, and breaks
  *   like one;
  * - a lock is a joint cut in two. While the bridge is closed a stiff link holds the two sides
- *   together, as a pin would; when the bridge opens the link lets go, and nothing holds them. It
- *   takes hold again when the bridge closes, as soon as the two sides have come back within its
+ *   together, as a pin would. When the bridge is told to open the link lets go first, easing what
+ *   it carried onto the rest of the bridge; then the pistons set off, and nothing holds the two
+ *   sides. It takes hold again when the bridge closes, as soon as they have come back within its
  *   reach;
  * - a hinge is a joint where the deck is not continuous: it folds there freely;
  * - a counterweight is a mass on a joint.
@@ -28,6 +29,13 @@ import { RHO_WATER, SETTLE_TIME, waterSurface, type World } from './world';
 /** Stiffness of the link a lock puts between its two sides, N/m: under the shear of a lorry's axle it gives two millimetres. */
 const LOCK_STIFFNESS = 2e7;
 const LOCK_DAMPING = 0.5;
+/**
+ * How fast a lock that is letting go lets its two sides part under the whole of what it carried,
+ * m/s: it eases its load down, as a jack would, and brakes in proportion to that load. Let go of
+ * freely, a counterweight of some tonnes drops onto its arm, and the whole bridge is swinging
+ * before a piston has moved.
+ */
+const LOCK_LOWERING = 0.6;
 /** Two sides nearer than this are together: the lock is a pin, m. */
 const SHUT = 0.002;
 /**
@@ -204,6 +212,10 @@ export interface Lock {
   holdX: Float64Array;
   holdY: Float64Array;
   damping: Float64Array;
+  /** What it opposes to each of its sides parting from the first while it lets go, N·s/m. */
+  ease: Float64Array;
+  /** The most that may be: what the lightest of the two joints can take in a step. */
+  most: Float64Array;
 }
 
 /** A counterweight of the bridge under test. */
@@ -228,6 +240,8 @@ export interface Mover {
   out: boolean;
   /** How far open it is, from 0 to 1: the least advanced of its pistons. */
   progress: number;
+  /** Told to open, its locks have not let go yet: its pistons wait for them. */
+  waiting: boolean;
 }
 
 /** An order as it was given to one moving bridge, and when that bridge had carried it out. */
@@ -262,6 +276,8 @@ export class Hydraulics {
   readonly hinged: Uint8Array;
   /** For each member of the world, the piston it is (its index + 1), or 0. */
   readonly pistonOf: Int32Array;
+  /** For each node that is the free side of a lock on an anchor, that anchor's node + 1; 0 for the others. */
+  private readonly socket: Int32Array;
   /** How many of the level's orders have been given. */
   given = 0;
   /** Every order given so far, bridge by bridge, in the order they were given. */
@@ -287,9 +303,10 @@ export class Hydraulics {
     const level = world.level;
     this.stages = level.stages ?? [];
     this.zones = level.movers?.length ? level.movers : [{ x1: -Infinity, x2: Infinity }];
-    this.movers = this.zones.map(() => ({ open: false, since: -1, rate: 0, home: true, out: false, progress: 0 }));
+    this.movers = this.zones.map(() => ({ open: false, since: -1, rate: 0, home: true, out: false, progress: 0, waiting: false }));
     this.hinged = new Uint8Array(world.x.length);
     this.pistonOf = new Int32Array(world.ma.length);
+    this.socket = new Int32Array(world.nNodes);
 
     const longest = this.movers.map(() => 0);
     for (let m = 0; m < world.nMembers; m++) {
@@ -328,7 +345,10 @@ export class Hydraulics {
       // A lock with a single side parts nothing: the joint is a joint.
       if (nodes.length < 2) return;
       sumK[nodes[0]] += LOCK_STIFFNESS * (nodes.length - 1);
-      for (let k = 1; k < nodes.length; k++) sumK[nodes[k]] += LOCK_STIFFNESS;
+      for (let k = 1; k < nodes.length; k++) {
+        sumK[nodes[k]] += LOCK_STIFFNESS;
+        if (world.fixed[nodes[0]]) this.socket[nodes[k]] = nodes[0] + 1;
+      }
       const n = nodes.length;
       this.locks.push({
         x: l.x,
@@ -346,12 +366,26 @@ export class Hydraulics {
         holdX: new Float64Array(n),
         holdY: new Float64Array(n),
         damping: new Float64Array(n),
+        ease: new Float64Array(n),
+        most: new Float64Array(n),
       });
     });
   }
 
   private moverAt(x: number): number {
     return moverOf(this.zones, x);
+  }
+
+  /**
+   * Is this node the free side of a lock, still in the socket the ground has for it? The edge of
+   * a quay is cut away where a lock sits: within the reach of the lock, the end of the bridge
+   * comes and goes without touching the stone, whichever side of the edge it was drawn a hair on.
+   */
+  seated(node: number): boolean {
+    const anchor = this.socket[node] - 1;
+    if (anchor < 0) return false;
+    const { x, y } = this.world;
+    return Math.hypot(x[node] - x[anchor], y[node] - y[anchor]) < LOCK_REACH;
   }
 
   /** The damping of each lock and of each piston, worked out once the world has settled the mass of its nodes. */
@@ -369,6 +403,7 @@ export class Hydraulics {
         const b = lock.nodes[k];
         const reduced = fixed[a] ? mass[b] : (mass[a] * mass[b]) / (mass[a] + mass[b]);
         lock.damping[k] = this.world.conservative ? 0 : 2 * LOCK_DAMPING * Math.sqrt(LOCK_STIFFNESS * reduced);
+        lock.most[k] = this.world.conservative ? 0 : (0.4 * reduced) / Math.max(this.world.dt, GAME_STEP);
       }
     }
     this.primed = true;
@@ -427,6 +462,11 @@ export class Hydraulics {
     }
 
     const { mL0, mLen, mK, mBroken, mPeak } = world;
+    for (const mover of this.movers) mover.waiting = false;
+    for (const lock of this.locks) {
+      const mover = this.movers[lock.mover];
+      if (mover.open && (lock.held || lock.grip > 0)) mover.waiting = true;
+    }
     for (const mover of this.movers) {
       mover.home = true;
       mover.out = true;
@@ -460,6 +500,16 @@ export class Hydraulics {
         continue;
       }
       const way = left > 0 ? 1 : -1;
+      if (way > 0 && mover.waiting) {
+        // Told to open, it waits for the locks of its bridge to have let go: it does not push against them.
+        p.rate = 0;
+        p.effort = 0;
+        p.moving = true;
+        if (p.u !== 0) mover.home = false;
+        mover.out = false;
+        mover.progress = Math.min(mover.progress, p.u);
+        continue;
+      }
       // Its force as the last step left it: negative when it is squeezed.
       const force = mK[m] * (mLen[m] - mL0[m]);
       // What it has to overcome: the squeeze when it lengthens, the pull when it shortens. A load that goes its way is held back, not fought.
@@ -525,6 +575,7 @@ export class Hydraulics {
             const pull = far > lock.play[k] && far > 0 ? (LOCK_STIFFNESS * (far - lock.play[k])) / far : 0;
             lock.holdX[k] = pull * (x[b] - x[a]);
             lock.holdY[k] = pull * (y[b] - y[a]);
+            lock.ease[k] = Math.min(Math.hypot(lock.holdX[k], lock.holdY[k]) / LOCK_LOWERING, lock.most[k]);
           }
           world.events.push({ type: 'lock', t, lock: index, x: x[a], y: y[a], locked: false });
         }
@@ -609,8 +660,10 @@ export class Hydraulics {
         if (!lock.held) {
           // Letting go: what it carried, less and less of it, with no jerk at the start nor at the end.
           const share = (1 - Math.cos(Math.PI * lock.grip)) / 2;
-          px = share * lock.holdX[k];
-          py = share * lock.holdY[k];
+          // ...and while it does, it brakes whatever parts its sides (see `LOCK_LOWERING`), fully for the first half of the way.
+          const ease = lock.ease[k] * Math.min(1, 2 * share);
+          px = share * lock.holdX[k] + ease * (vx[b] - vx[a]);
+          py = share * lock.holdY[k] + ease * (vy[b] - vy[a]);
         } else {
           // Holding: a stiff link that lets its sides come together, and never lets them part beyond the play it has left.
           const dx = x[b] - x[a];

@@ -13,11 +13,13 @@ export type Fitting = 'weight' | 'lock' | 'hinge';
 export const PISTON_SPEED = 0.5;
 /**
  * Time a piston takes to reach that speed, and to lose it again before its open mark, s: a valve
- * is opened and closed gently. A leaf of several tonnes swings on its piston like a diving board,
- * once or twice a second: started or stopped faster than it swings, it is left swinging hard.
+ * is opened and closed gently. A leaf of a few tonnes swings on its piston like a diving board,
+ * twice a second; a bascule of twelve tonnes and twenty metres, less than once. Started or
+ * stopped faster than it swings, a bridge is left swinging hard; over two of its swings, it is
+ * left nearly still.
  */
-export const PISTON_RAMP = 1.2;
-export const PISTON_STOP = 1.6;
+export const PISTON_RAMP = 2.4;
+export const PISTON_STOP = 2.4;
 /**
  * What a piston can push or pull with while it moves, N: the pressure its pump can hold. Asked
  * for more, it stops where it is. At rest its valves are shut, and it is a bar with the strength
@@ -89,16 +91,18 @@ export const LOCK_COST = 400;
 export const HINGE_COST = 200;
 
 /**
- * How near the two sides of a lock must come for its bar to find its socket, m: half the
- * thickness of the deck. A leaf that holds itself up sags by a few centimetres at its tip once
- * nothing carries it there; one that comes back further off than this has not come back.
+ * How near the two sides of a lock must come for its bar to find its socket, m: the thickness of
+ * the deck. A leaf that holds itself up sags at its tip once nothing carries it there, by a few
+ * centimetres if it is short and stiff, by twenty if it is twenty metres long; one that comes
+ * back further off than this has not come back.
  */
-export const LOCK_REACH = 0.15;
+export const LOCK_REACH = 0.3;
 /** How fast a lock that has caught draws the two sides level, m/s. */
 export const LOCK_DRAW = 0.1;
 /**
  * Time a lock takes to let go, s: what it carried passes to the rest of the bridge over that
- * time, while the pistons are getting going. Drawn at once, it would drop the leaf on its piston.
+ * time, and the pistons of that bridge wait for it. Drawn at once, it would drop the leaf on its
+ * piston; drawn while the piston pushes, it would have the piston push against it.
  */
 export const LOCK_TIME = 1;
 
@@ -160,6 +164,7 @@ export function pistonPace(full: number, clock: number, left: number, opening: b
 /**
  * How long the pistons of a bridge take over their stroke if nothing holds them back, s, `stroke`
  * being the longest among them: the time to get going, the run at full speed, the time to stop.
+ * A bridge that has locks takes `LOCK_TIME` more to open: they let go first.
  */
 export function travelTime(stroke: number, opening: boolean): number {
   const d = Math.abs(stroke);

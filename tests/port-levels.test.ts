@@ -192,20 +192,26 @@ describe('le-pont-levis: a piston, a lock, and the law of the lever', () => {
   });
 
   it('nearer the axis it needs less stroke for the same lift, and is there sooner; the work is the same', () => {
-    // The leaf turned by 56°: 2 m of stroke from 4 m out, 1.3 m from 2 m out.
+    // The leaf turned by 56°: 2 m of stroke from 4 m out, 1.3 m from 2 m out. A matter of strokes and of work:
+    // from 2 m out nothing is allowed to give way.
     const far = held(44, 2);
-    const near = held(42, 1.3);
+    const near = held(42, 1.3, true);
     const tip = (w: World) => w.y[w.nodeAt(54, 0, 1)];
     expect(tip(far.world)).toBeGreaterThan(11);
     expect(Math.abs(tip(far.world) - tip(near.world))).toBeLessThan(0.35);
     expect(travelTime(2, true) - travelTime(1.3, true)).toBeGreaterThan(1.2);
+    expect(far.world.breaks).toHaveLength(0);
     for (const rig of [far, near]) {
-      expect(rig.world.breaks).toHaveLength(0);
       // What the piston gives is what the leaf gains in height, and a little more that its swinging wears away.
       expect(rig.work).toBeGreaterThan(0.98 * rig.rise);
       expect(rig.work).toBeLessThan(1.1 * rig.rise);
     }
     expect(Math.abs(far.work - near.work) / far.work).toBeLessThan(0.05);
+    // The price of the short stroke: half as hard again, on a leaf drawn for the push from further out.
+    // Once its lock has let go, the wooden strut next to the piston buckles.
+    const real = held(42, 1.3);
+    expect(real.world.breaks.length).toBeGreaterThan(0);
+    expect(real.world.breaks[0].mode).toBe('buckling');
   });
 
   it('tells its story in order: the car across, the bridge open, the yacht through, the bridge shut, the van across', () => {

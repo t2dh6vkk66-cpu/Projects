@@ -213,18 +213,18 @@ describe('a piston', () => {
       if (Number.isNaN(started) && p.u > 0) started = world.time;
       if (Number.isNaN(arrived) && p.u === 1) arrived = world.time;
     });
-    // It starts as the order is given; it gets going and stops gently, and runs at full speed in between.
-    expect(started - order).toBeGreaterThanOrEqual(0);
-    expect(started - order).toBeLessThan(0.01);
+    // It waits for the lock of its bridge to have let go, then starts; it gets going and stops gently, and runs at full speed in between.
+    expect(started - order).toBeGreaterThanOrEqual(LOCK_TIME);
+    expect(started - order).toBeLessThan(LOCK_TIME + 0.01);
     expect(fastest).toBeGreaterThan(0.999 * PISTON_SPEED);
     expect(fastest).toBeLessThan(1.001 * PISTON_SPEED);
-    expect(arrived - order).toBeCloseTo(travelTime(2, true), 1);
+    expect(arrived - order).toBeCloseTo(LOCK_TIME + travelTime(2, true), 1);
     expect(world.mL0[p.member]).toBeCloseTo(p.closed + 2, 9);
-    // Two metres at half a metre a second, and the time to get going and to stop: a second and a half more.
-    expect(travelTime(2, true)).toBeGreaterThan(2 / PISTON_SPEED + 1.2);
-    expect(travelTime(2, true)).toBeLessThan(2 / PISTON_SPEED + 1.6);
+    // Two metres at half a metre a second, and the time to get going and to stop: two seconds and a half more.
+    expect(travelTime(2, true)).toBeGreaterThan(2 / PISTON_SPEED + 2.2);
+    expect(travelTime(2, true)).toBeLessThan(2 / PISTON_SPEED + 2.6);
     // Coming home takes a little longer: the leaf is set down, not dropped.
-    expect(travelTime(2, false)).toBeGreaterThan(travelTime(2, true) + 0.5);
+    expect(travelTime(2, false)).toBeGreaterThan(travelTime(2, true) + 0.2);
     expect(travelTime(2, false)).toBeLessThan(travelTime(2, true) + 1);
     // A stroke twice as long takes four seconds more, not twice the time.
     expect(travelTime(4, true) - travelTime(2, true)).toBeCloseTo(2 / PISTON_SPEED, 1);
@@ -358,10 +358,10 @@ describe('a piston', () => {
     expect(near.mean / far.mean).toBeLessThan(2.2);
     expect(far.stroke / near.stroke).toBeGreaterThan(1.9);
     expect(far.stroke / near.stroke).toBeLessThan(2.3);
-    // To within the little that the strain of the leaf itself takes or gives back.
+    // To within the little that the strain of the leaf itself takes or gives back, and what the leaf came down by when its lock let go.
     for (const run of [near, far]) {
       expect(run.work / run.lift).toBeGreaterThan(0.98);
-      expect(run.work / run.lift).toBeLessThan(1.03);
+      expect(run.work / run.lift).toBeLessThan(1.06);
     }
     // (To the decimetre of stroke the two leaves do not turn by quite the same angle: 24° and 25°.)
     expect(near.work / far.work).toBeGreaterThan(0.88);
@@ -401,7 +401,7 @@ describe('a piston', () => {
     expect(world.memberLoads(loads)).toBeGreaterThan(0.99);
     expect(loads[p.member]).toBeGreaterThan(0.99);
     // Told to close, it comes back, and the bridge is whole and shut.
-    until(world, 16);
+    until(world, 18);
     expect(p.stalled).toBe(false);
     expect(world.hydraulics!.shut).toBe(true);
     expect(world.breaks.length).toBe(0);
@@ -434,8 +434,8 @@ describe('a piston', () => {
       const { anchors, design: d } = span === 10 ? leaf(2) : bascule(span, weight);
       const world = new World(site(anchors, [{ time: 1, open: true }]), d);
       const p = world.hydraulics!.pistons[0];
-      // It gets to its mark when its stroke says (to a step or two of the engine).
-      until(world, SETTLE_TIME + 1 + travelTime(2, true) + 0.05);
+      // It gets to its mark when its stroke says, once the lock has let go (the heavy one a few tenths of a second later: its pump gave all it had to set it moving).
+      until(world, SETTLE_TIME + 1 + LOCK_TIME + travelTime(2, true) + 0.4);
       expect(p.u).toBe(1);
       const range = (seconds: number) => {
         let lo = Infinity;
@@ -453,8 +453,8 @@ describe('a piston', () => {
     const light = swing(10, 0);
     const heavy = swing(16, 4000);
     expect(light.breaks + heavy.breaks).toBe(0);
-    // A tonne and a quarter of wooden leaf: a tremor of a few hundred newtons, which dies away.
-    expect(light.first).toBeGreaterThan(150);
+    // A tonne and a quarter of wooden leaf: a tremor of a hundred newtons or so, which dies away.
+    expect(light.first).toBeGreaterThan(50);
     expect(light.first).toBeLessThan(5e3);
     expect(light.later).toBeLessThan(0.7 * light.first);
     // Eight and a half tonnes of steel leaf and counterweight: tens of kilonewtons, though it was stopped as gently.
@@ -594,7 +594,7 @@ describe('a counterweight', () => {
       );
       const events = until(world, 10);
       const u = world.hydraulics!.pistons[0].u;
-      until(world, 20);
+      until(world, 24);
       return { u, stalled: events.some((e) => e.type === 'stall'), breaks: world.breaks.length, shut: world.hydraulics!.shut };
     };
     const alone = open(0);
@@ -835,7 +835,7 @@ describe('a lock', () => {
     expect(p.u).toBe(0);
   });
 
-  it('does not catch a leaf that has not come back: its reach is fifteen centimetres', () => {
+  it('does not catch a leaf that has not come back: its reach is thirty centimetres', () => {
     // A bascule whose tail is far too heavy: the piston has to pull the leaf down, and cannot.
     const { anchors, design: d } = bascule(12, 8000);
     d.weights!.push({ x: -2, y: 0, mass: 8000 }, { x: -1, y: -2, mass: 8000 });
@@ -859,7 +859,7 @@ describe('a lock', () => {
       expect(lock.shut).toBe(false);
     }
     expect(hyd.shut).toBe(false);
-    expect(LOCK_REACH).toBe(0.15);
+    expect(LOCK_REACH).toBe(0.3);
   });
 
   it('is crossed without a jolt: a wheel weighs on it what it weighs on any other joint', () => {
@@ -1265,7 +1265,7 @@ describe('the stages of a test', () => {
     world.advance(2);
     expect(world.hydraulics!.movers[0].open).toBe(false);
     world.hydraulics!.command(true);
-    world.advance(travelTime(1.5, true) + 0.1);
+    world.advance(LOCK_TIME + travelTime(1.5, true) + 0.1);
     expect(world.hydraulics!.pistons[0].u).toBe(1);
     expect(world.hydraulics!.locks[0].held).toBe(false);
     world.hydraulics!.command(false);
@@ -1289,8 +1289,8 @@ describe('the stages of a test', () => {
       anchors,
       [
         { time: 1, open: true, bridge: 1 },
-        { time: 6, open: true, bridge: 0 },
-        { time: 7, open: false, bridge: 1 },
+        { time: 8, open: true, bridge: 0 },
+        { time: 9, open: false, bridge: 1 },
       ],
       {
         movers: [
@@ -1305,10 +1305,10 @@ describe('the stages of a test', () => {
     expect(hyd.locks.map((l) => l.mover)).toEqual([0, 1]);
     // Each bridge goes at the speed of its own longest stroke.
     expect(hyd.movers[1].rate / hyd.movers[0].rate).toBeCloseTo(2, 12);
-    until(world, SETTLE_TIME + 5.5);
+    until(world, SETTLE_TIME + 7.5);
     expect(hyd.pistons.map((p) => p.u)).toEqual([0, 1]);
     expect(hyd.locks.map((l) => l.held)).toEqual([true, false]);
-    until(world, SETTLE_TIME + 13.5);
+    until(world, SETTLE_TIME + 16);
     expect(hyd.pistons.map((p) => p.u)).toEqual([1, 0]);
     expect(hyd.locks.map((l) => l.shut)).toEqual([false, true]);
     expect(world.breaks.length).toBe(0);

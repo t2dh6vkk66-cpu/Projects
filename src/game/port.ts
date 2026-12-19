@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import type { LevelDef } from '../data/level-types';
 import { BOAT_SPECS, clearance, standOutline, type BoatSpec, type BoatState } from '../sim/boats';
-import { strokeOf, travelTime } from '../sim/fittings';
+import { LOCK_TIME, strokeOf, travelTime } from '../sim/fittings';
 import { moverOf } from '../sim/hydraulics';
 import { MATERIAL_LIST, type MaterialId } from '../sim/materials';
 import type { BoatId, BoatPass, BreakMode, Design, DesignMember, LevelSim, Vec2, VehicleId, WaterDef } from '../sim/types';
@@ -136,7 +136,7 @@ export type PortVerdict =
        * hinge, a bridge held at both ends, one with nothing to move it, one that fell when its
        * lock let go of it, or nothing in particular.
        */
-      cause: Cause | 'idle' | 'dropped' | null;
+      cause: Cause | 'idle' | 'dropped' | 'down' | null;
       /** How far open it was, from 0 to 1. */
       progress: number;
     }
@@ -145,7 +145,8 @@ export type PortVerdict =
       vehicle: VehicleId;
       /** `unlocked`: back down, its pistons home, and its lock not holding. */
       bridge: 'opening' | 'open' | 'closing' | 'unlocked';
-      cause: Cause | null;
+      /** `dropped`: nothing drives it, and it fell when its lock let go. */
+      cause: Cause | 'dropped' | null;
     }
   | {
       kind: 'manoeuvre';
@@ -183,6 +184,9 @@ const LOOK_RATE = 5;
 
 const decimal = (n: number) => n.toFixed(1).replace('.', ',');
 export { decimal };
+
+/** How far open the plan shows a bridge whose locks are letting go: not at all to the eye, and enough for it to count as no longer shut. */
+const UNLOCKED = 0.002;
 
 /** How far open a bridge is at an instant, from the stretches of its plan. */
 export function opennessAt(spans: MoverPlan['spans'], t: number): number {
@@ -654,7 +658,10 @@ export class Port {
       }
       const driven = stroke > 0;
       const jam = this.jam && this.jam.mover === k ? this.jam : null;
-      const opens = driven ? travelTime(stroke, true) : 0;
+      // A bridge that has locks draws them before its pistons push.
+      const wait = driven && (this.design.locks ?? []).some((l) => moverOf(this.zones, l.x) === k) ? LOCK_TIME : 0;
+      const run = driven ? travelTime(stroke, true) : 0;
+      const opens = wait + run;
       const closes = driven ? travelTime(stroke, false) : 0;
       const orders = stages.filter((s) => s.bridge === undefined || s.bridge === k).map((s) => ({ t: SETTLE_TIME + s.time, open: s.open }));
       const spans: MoverPlan['spans'] = [];
@@ -662,11 +669,20 @@ export class Port {
       orders.forEach((order, i) => {
         if (!driven) return;
         const target = order.open ? (jam ? jam.u : 1) : 0;
-        const whole = (order.open ? opens : closes) * Math.abs(target - value);
         const next = orders[i + 1]?.t ?? Infinity;
-        const t1 = Math.min(order.t + whole, next);
-        const reached = whole > 0 ? value + ((target - value) * (t1 - order.t)) / whole : target;
-        spans.push({ t0: order.t, t1, from: value, to: reached });
+        let t0 = order.t;
+        if (order.open && value === 0 && wait > 0 && target > UNLOCKED) {
+          // While its locks let go the bridge does not move, and is no longer a road: the plan shows it a hair open.
+          const freed = Math.min(t0 + wait, next);
+          spans.push({ t0, t1: freed, from: 0, to: UNLOCKED });
+          value = UNLOCKED;
+          t0 = freed;
+          if (t0 >= next) return;
+        }
+        const whole = (order.open ? run : closes) * Math.abs(target - value);
+        const t1 = Math.min(t0 + whole, next);
+        const reached = whole > 0 ? value + ((target - value) * (t1 - t0)) / whole : target;
+        spans.push({ t0, t1, from: value, to: reached });
         value = reached;
       });
       return { orders, spans, driven, stroke, opens, closes, jam };
@@ -776,20 +792,40 @@ export class Port {
         return { kind: 'crash', boat: wreck.spec.id, into, bridge: 'closed', cause: freed ? 'dropped' : 'idle', progress: 0 };
       }
       const bridge = doing(passage.mover);
-      return { kind: 'crash', boat: wreck.spec.id, into, bridge, cause: bridge === 'open' ? null : cause(passage.mover), progress: mover.progress };
+      if (bridge === 'open') {
+        // Open on its marks and still in the way. Hit lower than anything of it stood when it was shut, it has opened downwards.
+        let lowest = Infinity;
+        for (const m of [...(this.level.preset ?? []), ...members]) {
+          if (m.mat !== 'piston' && moverOf(this.zones, 0.5 * (m.x1 + m.x2)) === passage.mover) lowest = Math.min(lowest, m.y1, m.y2);
+        }
+        return { kind: 'crash', boat: wreck.spec.id, into, bridge, cause: wreck.hitY < lowest - 0.5 ? 'down' : null, progress: mover.progress };
+      }
+      return { kind: 'crash', boat: wreck.spec.id, into, bridge, cause: cause(passage.mover), progress: mover.progress };
     }
 
     // A vehicle lost on a stretch that was not closed under it.
     if (pistons && (world.failReason === 'water' || world.failReason === 'fall' || world.failReason === 'stuck' || world.failReason === 'flipped')) {
-      const lost = world.vehicles.find((v) => v.state === 'failed');
+      const index = world.vehicles.findIndex((v) => v.state === 'failed');
+      const lost = world.vehicles[index];
       if (lost) {
+        while (this.road) this.thinkRoad(performance.now(), 1e9);
         for (let k = 0; k < this.zones.length; k++) {
           const zone = this.zones[k];
           if (lost.x < zone.x1 - 6 || lost.x > zone.x2 + 6) continue;
-          const bridge = doing(k);
+          // What the bridge was doing when the vehicle got to it: by the time the test is called lost, it may well have closed.
+          const due = this.drives[index]?.on.find((w) => w.mover === k);
+          const met = due ? pistons.stateAt(k, due.t0) : 'closed';
+          const bridge = met !== 'closed' ? met : doing(k);
           if (bridge === 'closed') continue;
-          const down = bridge === 'closing' && pistons.movers[k].home;
-          return { kind: 'gap', vehicle: lost.spec.id, bridge: down ? 'unlocked' : bridge, cause: cause(k) };
+          // Down on its marks and not yet locked: by then if the vehicle met it on its way, at the end of the test if not.
+          let down = bridge === 'closing' && pistons.movers[k].home;
+          if (met === 'closing') {
+            const told = pistons.log.filter((o) => o.mover === k && !o.open && o.t <= due!.t0).pop();
+            const stalled = pistons.pistons.some((p) => p.mover === k && p.stalledAt >= 0);
+            down = !!told && !stalled && due!.t0 >= told.t + (this.plan.value.movers[k]?.closes ?? 0);
+          }
+          // With nothing to drive it, it has been where its lock dropped it ever since it was told to open.
+          return { kind: 'gap', vehicle: lost.spec.id, bridge: down ? 'unlocked' : bridge, cause: pistons.movers[k].rate === 0 ? 'dropped' : cause(k) };
         }
       }
     }
