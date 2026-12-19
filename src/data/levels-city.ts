@@ -6,7 +6,7 @@ import { sky } from './weather';
 // ───────────────────────────── 5. La ville ─────────────────────────────
 
 /** A quay: dressed stone from its edge to far beyond the view, and down to far below the water. */
-const quay = (edge: number, top: number, side: 'left' | 'right'): { x: number; y: number }[] =>
+export const quay = (edge: number, top: number, side: 'left' | 'right'): { x: number; y: number }[] =>
   side === 'left' ? points([edge - 120, top], [edge, top], [edge, -80], [edge - 120, -80]) : points([edge, top], [edge + 120, top], [edge + 120, -80], [edge, -80]);
 
 function leCanal(): LevelDef {
@@ -55,7 +55,7 @@ const slab = (edge: number, top: number, side: 'left' | 'right'): { x: number; y
   side === 'left' ? points([edge - 120, top], [edge, top], [edge, top - 1], [edge - 120, top - 1]) : points([edge, top], [edge + 120, top], [edge + 120, top - 1], [edge, top - 1]);
 
 /** A stone pier from its top down into the ground, a little wider at its foot. */
-const pier = (x1: number, x2: number, top: number, foot: number): { x: number; y: number }[] => points([x1, top], [x2, top], [x2 + 0.5, foot], [x1 - 0.5, foot]);
+export const pier = (x1: number, x2: number, top: number, foot: number): { x: number; y: number }[] => points([x1, top], [x2, top], [x2 + 0.5, foot], [x1 - 0.5, foot]);
 
 function leViaduc(): LevelDef {
   const foundations: [number, number][] = [

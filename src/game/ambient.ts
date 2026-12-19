@@ -1,4 +1,5 @@
 import type { Camera } from './camera';
+import { drawDucks } from './city-life';
 import type { Scene } from './decor';
 import { hashString, seeded } from './scenery';
 
@@ -64,4 +65,15 @@ export function drawBirds(ctx: Ctx, cam: Camera, scene: Scene): void {
   }
   ctx.stroke();
   ctx.restore();
+}
+
+/**
+ * What lives on the water, where there is some: a duck and her brood, from one bank to the other
+ * and back, by day and in fair weather. Drawn before the banks and the bridge, which pass in front.
+ */
+export function drawWaterLife(ctx: Ctx, cam: Camera, scene: Scene): void {
+  const { level, scenery } = scene;
+  if (scene.lite || !level.water || !hasBirds(scene)) return;
+  // Clear of the moored boat, where there is one (the city), and of the banks.
+  drawDucks(ctx, cam, scene, scenery.gapMin + (level.theme === 'city' ? 4.2 : 1.6), scenery.gapMax - 1.4);
 }

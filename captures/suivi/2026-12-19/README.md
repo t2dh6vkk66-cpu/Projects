@@ -88,6 +88,24 @@ La leçon que débloque « Le col » : une poutre ne travaille pas partout de la
 
 « Le métro aérien » aux dimensions d’un iPhone tenu en largeur : le viaduc, les deux stations et le boulevard tiennent entre les deux barres de l’interface.
 
+## 15
+
+![L’atelier libre : quatre sites, la portée et le dénivelé](15-atelier-libre-la-ville-et-le-denivele.jpg)
+
+L’atelier libre a un quatrième site, « La ville », une portée qui va maintenant jusqu’à 40 m, et un nouveau réglage : le dénivelé, jusqu’à 4 m, qui met la rive d’arrivée plus haut que celle de départ.
+
+## 16
+
+![Un chantier de l’atelier : la ville, 30 m, rive d’arrivée 3 m plus haut](16-atelier-libre-chantier-en-ville-30-m-plus-3-m.jpg)
+
+Le chantier que donnent ces réglages : deux quais de pierre, celui de droite trois mètres plus haut, deux piles de maçonnerie aux tiers de la portée, une rue en contrebas.
+
+## 17
+
+![Détail : « Le chenal », des canards et le reflet du pont](17-detail-le-chenal-canards-et-reflet.jpg)
+
+Les canards et les reflets ne sont pas réservés à la ville : ici « Le chenal », un niveau du fleuve, pendant la construction. Le treillis se reflète sous le tablier.
+
 ## Le film du jour
 
 [La ville, de jour et de nuit, puis le col](../../videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) (99 s) : « Le canal », « Le métro aérien », « Deux étages » et « Le col », chacun testé avec son pont de référence.

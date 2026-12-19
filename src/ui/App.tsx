@@ -4,7 +4,7 @@ import { sfx } from '../audio/sfx';
 import { LESSONS } from '../data/lessons';
 import type { LevelDef } from '../data/level-types';
 import { LEVELS, WORLDS, levelById } from '../data/levels';
-import { SANDBOX_VEHICLES, SANDBOX_WEATHERS, SITES, SPAN_MAX, SPAN_MIN, sandboxLevel, type SandboxConfig } from '../data/sandbox';
+import { SANDBOX_VEHICLES, SANDBOX_WEATHERS, SITES, SPAN_MAX, SPAN_MIN, cleanConfig, maxRise, sandboxLevel, type SandboxConfig } from '../data/sandbox';
 import { WEATHER_NAMES, weatherEffects, weatherMatters } from '../data/weather';
 import { Attract } from '../game/attract';
 import { drawThumbnail } from '../game/thumbnail';
@@ -337,7 +337,8 @@ function Sandbox({ go }: { go: Go }) {
   const [config, setConfig] = useState<SandboxConfig>(() => sandboxConfig());
   const change = (patch: Partial<SandboxConfig>) => {
     sfx.tap();
-    const next = { ...config, ...patch };
+    // A shorter span may not allow the far bank to stay as high: the settings are kept sound.
+    const next = cleanConfig({ ...config, ...patch });
     setConfig(next);
     updateSettings({ sandbox: next });
   };
@@ -378,6 +379,21 @@ function Sandbox({ go }: { go: Go }) {
               </button>
               <output>{config.span} m</output>
               <button disabled={config.span >= SPAN_MAX} onClick={() => change({ span: config.span + 2 })} aria-label="Augmenter la portée">
+                <IconPlus size={20} />
+              </button>
+            </div>
+          </div>
+          <div class="stepper-row">
+            <span>
+              <b>Dénivelé</b>
+              <small>La rive d’arrivée plus haute que celle de départ : le pont monte.</small>
+            </span>
+            <div class="stepper">
+              <button disabled={config.rise <= 0} onClick={() => change({ rise: config.rise - 1 })} aria-label="Réduire le dénivelé">
+                <IconMinus size={20} />
+              </button>
+              <output>{config.rise ? `+${config.rise} m` : 'À plat'}</output>
+              <button disabled={config.rise >= maxRise(config.span)} onClick={() => change({ rise: config.rise + 1 })} aria-label="Augmenter le dénivelé">
                 <IconPlus size={20} />
               </button>
             </div>

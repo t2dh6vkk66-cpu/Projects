@@ -1,7 +1,7 @@
 import type { LevelDef } from '../data/level-types';
 import type { Vec2 } from '../sim/types';
 import type { Camera } from './camera';
-import { drawDucks, drawMooredBoat, drawTraffic } from './city-life';
+import { drawMooredBoat, drawTraffic } from './city-life';
 import type { Scene, ThemeDecor } from './decor';
 import type { Light } from './lighting';
 import { hashString, seeded } from './scenery';
@@ -648,10 +648,7 @@ export const cityDecor: ThemeDecor = {
     }
     // What lives behind the site: the banks and the piers, drawn next, pass in front of it.
     if (city.boulevard !== null) drawTraffic(ctx, cam, scene, city.boulevard, city.night);
-    if (city.basin) {
-      if (!city.night) drawDucks(ctx, cam, scene, city.basin.x1 + 4.2, city.basin.x2 - 1.4);
-      drawMooredBoat(ctx, cam, scene, city.basin.x1, 1, city.basin.quay, city.night);
-    }
+    if (city.basin) drawMooredBoat(ctx, cam, scene, city.basin.x1, 1, city.basin.quay, city.night);
   },
 
   behind(ctx, cam, scene) {
