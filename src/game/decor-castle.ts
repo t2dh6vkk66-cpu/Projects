@@ -4,6 +4,7 @@ import { SETTLE_TIME } from '../sim/world';
 import type { Camera } from './camera';
 import type { Scene, ThemeDecor } from './decor';
 import type { Light } from './lighting';
+import { releaseCanvas } from './release';
 import { mixHex, seeded } from './scenery';
 import { drawBoulder } from './siege';
 import { MASONRY } from './themes';
@@ -98,11 +99,17 @@ let stillsOf = '';
 let stillScale = 0;
 let steady = 0;
 
+/** Gives the pictures back: their pixels at once, not when the collector comes round (see release.ts). */
+function dropStills(): void {
+  for (const kept of stills.values()) releaseCanvas(kept.canvas);
+  stills.clear();
+}
+
 /** To call once a frame, before the pieces: tells whether the pictures kept so far still hold. */
 function keepStills(level: string, scale: number, dpr: number): void {
   const of = `${level}@${dpr}`;
   if (of !== stillsOf || scale !== stillScale) {
-    stills.clear();
+    dropStills();
     stillsOf = of;
     stillScale = scale;
     steady = 0;
@@ -749,6 +756,25 @@ function halo(): HTMLCanvasElement | null {
 }
 
 export const castleDecor: ThemeDecor = {
+  release() {
+    dropStills();
+    stillsOf = '';
+  },
+
+  // The torches and the archway of the gate are what one looks at on these walls: no label over them.
+  keepClear(scene) {
+    const castle = plan(scene);
+    const boxes = castle.torches.map((t) => ({ x1: t.x - 0.45, x2: t.x + 0.45, y1: t.y - 0.35, y2: t.y + 1.1 }));
+    for (const t of castle.front) {
+      if (t.arch <= 0) continue;
+      const mid = (t.x1 + t.x2) / 2;
+      const ground = scene.scenery.groundAt(mid);
+      // The arch springs 2.7 m above the ground (see the gate, below).
+      boxes.push({ x1: mid - t.arch / 2, x2: mid + t.arch / 2, y1: ground, y2: ground + 2.7 + t.arch / 2 });
+    }
+    return boxes;
+  },
+
   far(ctx, cam, scene) {
     const castle = plan(scene);
     keep(ctx, cam, scene, castle, scene.scenery.theme.masonry ?? MASONRY);

@@ -7,6 +7,7 @@ import { LEVELS, WORLDS, levelById } from '../data/levels';
 import { SANDBOX_VEHICLES, SANDBOX_WEATHERS, SITES, SPAN_MAX, SPAN_MIN, cleanConfig, maxRise, sandboxLevel, type SandboxConfig } from '../data/sandbox';
 import { WEATHER_NAMES, weatherEffects, weatherMatters } from '../data/weather';
 import { Attract } from '../game/attract';
+import { releaseCanvas } from '../game/release';
 import { drawThumbnail } from '../game/thumbnail';
 import { hasHaptics, isNative } from '../native';
 import { levelProgress, markLessonSeen, progressVersion, resetProgress, sandboxConfig, settings, starCount, totalStars, updateSettings } from '../state/progress';
@@ -16,6 +17,7 @@ import { IconBack, IconBook, IconBoulder, IconCheck, IconFlask, IconGear, IconGr
 import { LessonCard } from './LessonCard';
 import { PlayScreen, VehicleBadge } from './PlayScreen';
 import { Sheet } from './Sheet';
+import { Transfer } from './Transfer';
 
 /** The names under which the stars of the levels that exist are kept. */
 const LEVEL_KEYS = LEVELS.map(levelKey);
@@ -266,7 +268,9 @@ function TopBar({ title, go, right }: { title: string; go: Go; right?: Component
 function LevelThumb({ level }: { level: LevelDef }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (ref.current) drawThumbnail(ref.current, level);
+    const canvas = ref.current;
+    if (canvas) drawThumbnail(canvas, level);
+    return () => releaseCanvas(canvas);
   }, [level]);
   return <canvas ref={ref} class="thumb" />;
 }
@@ -556,6 +560,7 @@ function Settings({ go }: { go: Go }) {
           <p>
             {totalStars(LEVEL_KEYS)} étoile{totalStars(LEVEL_KEYS) > 1 ? 's' : ''} sur {LEVELS.length * 3}. Tes ponts et tes étoiles sont enregistrés sur cet appareil.
           </p>
+          <Transfer keys={LEVEL_KEYS} />
           {confirming ? (
             <div class="row end">
               <button class="btn ghost" onClick={() => setConfirming(false)}>

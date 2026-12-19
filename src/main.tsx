@@ -11,7 +11,10 @@ import { installTypography } from './ui/typography';
 for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
   document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
 }
-document.addEventListener('contextmenu', (e) => e.preventDefault());
+// No menu on a long press, except where text is typed or pasted (the code of a progression, in the settings).
+document.addEventListener('contextmenu', (e) => {
+  if (!(e.target instanceof Element && e.target.closest('textarea, input'))) e.preventDefault();
+});
 
 installPressGuard();
 installTypography();

@@ -3,6 +3,7 @@ import type { LevelDef } from '../data/level-types';
 import { BOAT_NAMES, paintBoat } from '../game/draw-boats';
 import type { Game, Probe } from '../game/game';
 import type { PortPlan } from '../game/port';
+import { releaseCanvas } from '../game/release';
 import { BOAT_SPECS } from '../sim/boats';
 import { PISTON_EXTEND, PISTON_PUSH, PISTON_RETRACT, PISTON_SPEED, WEIGHT_MAX, WEIGHT_MIN, WEIGHT_STEP, weightCost, type Fitting } from '../sim/fittings';
 import { MATERIALS } from '../sim/materials';
@@ -87,6 +88,7 @@ export function BoatBadge({ type }: { type: BoatId }) {
     ctx.scale(k, -k);
     paintBoat(ctx, type, { stern: false, time: 0, night: false, wind: 3, still: true });
     ctx.restore();
+    return () => releaseCanvas(canvas);
   }, [type]);
   return (
     <div class="vehicle-badge boat-badge">

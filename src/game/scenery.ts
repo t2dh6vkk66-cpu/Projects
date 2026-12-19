@@ -1,3 +1,4 @@
+import { releaseCanvas } from './release';
 import { finishBackX, finishX, type LevelDef } from '../data/level-types';
 import { signedArea } from '../sim/terrain';
 import type { Vec2 } from '../sim/types';
@@ -186,6 +187,13 @@ export class Scenery {
   /** Abscissas between which the bridge is built. */
   readonly gapMin: number;
   readonly gapMax: number;
+
+  /** Gives back the pictures painted for this site: to call once it will not be drawn again. */
+  dispose(): void {
+    for (const sprite of this.sprites) releaseCanvas(sprite);
+    this.sprites.length = 0;
+    this.clouds.length = 0;
+  }
 
   constructor(level: LevelDef, theme: Theme, look: WeatherLook, lite = false) {
     this.level = level;

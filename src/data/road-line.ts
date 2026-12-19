@@ -62,6 +62,26 @@ export function roadLine(corners: readonly Corner[], step = 1): [number, number]
   return [...xs].sort((a, b) => a - b).map((x) => [x, mm(lineHeight(corners, x))]);
 }
 
+/**
+ * One corner of a road drawn by hand, rounded: the points of its arc, from where the road leaves the
+ * straight line that comes from `before` to where it joins the one that goes to `after`, `round`
+ * metres further. They take the place of the corner in the list of points of a course or of a
+ * ground; the rest of the list stays as it is written. `before` and `after` are the corners on
+ * either side, and must lie at least half of `round` away.
+ */
+export function roundedCorner(before: readonly [number, number], corner: readonly [number, number], after: readonly [number, number], round: number, step = 1): [number, number][] {
+  const [x] = corner;
+  if (x - before[0] < round / 2 - 1e-9 || after[0] - x < round / 2 - 1e-9) throw new Error(`no room to round the corner at ${x} over ${round} m`);
+  const corners: Corner[] = [
+    [before[0], before[1]],
+    [x, corner[1], round],
+    [after[0], after[1]],
+  ];
+  const out: [number, number][] = [];
+  for (let at = x - round / 2; at < x + round / 2 + 1e-9; at += step) out.push([mm(at), mm(lineHeight(corners, at))]);
+  return out;
+}
+
 /** A gap in the ground under the road: between two abscissas of the line, the bed from the foot of one wall to the foot of the other. */
 export interface Gap {
   from: number;
