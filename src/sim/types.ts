@@ -25,6 +25,11 @@ export interface VehicleSpawn {
   type: VehicleId;
   /** Position of the vehicle's centre at the start. */
   x: number;
+  /**
+   * Height near which the vehicle stands, for sites with several levels one above the other: it
+   * starts on the ground surface closest to that height. By default, on the highest ground at `x`.
+   */
+  y?: number;
   /** +1 drives towards +x, -1 towards -x. */
   dir?: 1 | -1;
   /** Seconds after the bridge has settled before this vehicle sets off. */

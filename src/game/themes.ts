@@ -28,7 +28,9 @@ export interface Theme {
   /** Tint of text and outlines drawn over the scene. */
   ink: string;
   /** What grows on the banks. */
-  flora: 'round' | 'pine' | 'cactus' | 'cypress' | 'rocks';
+  flora: 'round' | 'pine' | 'cactus' | 'cypress' | 'rocks' | 'none';
+  /** Dressed stone, for the ground a level declares as masonry: the wall from top to bottom, its joints, its coping. */
+  masonry?: { top: string; bottom: string; joint: string; coping: string; copingEdge: string };
   /** Foliage, from shade to highlight. */
   canopy: [string, string, string];
   trunk: string;
@@ -206,6 +208,9 @@ export const THEMES: Record<ThemeId, Theme> = {
     debris: null,
   },
 };
+
+/** Stone for the themes that do not say what theirs looks like. */
+export const MASONRY = { top: '#b9b2a6', bottom: '#6f6a64', joint: 'rgba(40, 34, 28, 0.3)', coping: '#d8d2c6', copingEdge: '#8d867b' };
 
 /** Colours of the building materials. */
 export const MATERIAL_STYLE = {

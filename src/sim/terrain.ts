@@ -162,6 +162,27 @@ export class Terrain {
     return true;
   }
 
+  /**
+   * Height of the ground surface at abscissa x that is closest to the height y, or -Infinity:
+   * which floor a vehicle stands on, where a road passes under a platform.
+   */
+  groundNear(x: number, y: number): number {
+    let best = -Infinity;
+    let gap = Infinity;
+    for (let i = 0; i < this.edgeCount; i++) {
+      const x1 = this.ex1[i];
+      const x2 = this.ex2[i];
+      // Only surfaces that face upwards: the underside of a platform is nobody's floor.
+      if (x1 === x2 || this.eny[i] <= 0 || x < Math.min(x1, x2) || x > Math.max(x1, x2)) continue;
+      const at = this.ey1[i] + ((x - x1) / (x2 - x1)) * (this.ey2[i] - this.ey1[i]);
+      if (Math.abs(at - y) < gap) {
+        gap = Math.abs(at - y);
+        best = at;
+      }
+    }
+    return best;
+  }
+
   /** Height of the highest ground surface at abscissa x, or -Infinity. */
   groundY(x: number): number {
     let best = -Infinity;

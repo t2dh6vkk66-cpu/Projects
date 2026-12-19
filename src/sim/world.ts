@@ -379,9 +379,13 @@ export class World {
     let spawnGround = Infinity;
     level.vehicles.forEach((s, i) => {
       const spec = VEHICLE_SPECS[s.type];
-      const ground = this.terrain.groundY(s.x);
-      spawnGround = Math.min(spawnGround, ground, this.terrain.groundY(s.goalX));
+      const ground = s.y === undefined ? this.terrain.groundY(s.x) : this.terrain.groundNear(s.x, s.y);
+      // Each vehicle falls from its own road: the lower of where it sets off and where it is bound for.
+      const road = Math.min(ground, this.terrain.groundNear(s.goalX, ground));
+      spawnGround = Math.min(spawnGround, road);
       const v = new Vehicle(spec, i, s.x, ground, s.dir ?? 1, s.goalX, SETTLE_TIME + (s.delay ?? 0), s.speed ?? spec.speed, this.dt);
+      v.failY = level.failY ?? (isFinite(road) ? road - 4.5 : level.bounds.minY - 5);
+      v.downY = level.failY ?? (isFinite(road) ? road - 1.5 : v.failY);
       this.vehicles.push(v);
     });
     this.failY = level.failY ?? (isFinite(spawnGround) ? spawnGround - 4.5 : level.bounds.minY - 5);
@@ -1426,7 +1430,7 @@ export class World {
         if (v.wetTime > 0.4) reason = 'water';
       }
       // Fallen: far below the road, or down in the gap and no longer getting anywhere.
-      if (!reason && (v.y < this.failY || (v.y < this.downY && stalled > 1.2))) reason = soaked ? 'water' : 'fall';
+      if (!reason && (v.y < v.failY || (v.y < v.downY && stalled > 1.2))) reason = soaked ? 'water' : 'fall';
       if (!reason && v.flippedTime > 1.5) reason = 'flipped';
       if (!reason && stalled > 5) reason = 'stuck';
       if (reason) {

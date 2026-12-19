@@ -168,6 +168,9 @@ export class Vehicle {
   speedLimit = Infinity;
   /** Where the vehicle pulls over once it has arrived. */
   parkX = 0;
+  /** Below this height the vehicle has fallen; below `downY` it has if it no longer gets anywhere. */
+  failY = -Infinity;
+  downY = -Infinity;
   /** 1 while dry, falls to 0 as the hull floods. */
   buoyancy = 1;
   submerged = 0;

@@ -3,7 +3,7 @@ import { signedArea } from '../sim/terrain';
 import type { Vec2 } from '../sim/types';
 import { waterSurface } from '../sim/world';
 import type { Camera } from './camera';
-import type { Theme } from './themes';
+import { MASONRY, type Theme } from './themes';
 import type { WeatherLook } from './weather-look';
 
 type RGB = [number, number, number];
@@ -108,6 +108,53 @@ function cloudSprite(rnd: () => number, top: string, bottom: string): HTMLCanvas
 }
 
 /** Everything about a level's scenery that is computed once. */
+/** Side of the stone tile, px, and what it shows: two courses of blocks, the second shifted by half a block. */
+const STONE_TILE = 256;
+const STONE_BLOCK = 1.4;
+const STONE_COURSE = 0.7;
+
+/** A tile of dressed stone: joints and slight differences between blocks, over whatever colour lies below. */
+function stoneTile(joint: string): HTMLCanvasElement {
+  const tile = document.createElement('canvas');
+  tile.width = STONE_TILE;
+  tile.height = STONE_TILE;
+  const ctx = tile.getContext('2d')!;
+  const rnd = seeded(7);
+  const half = STONE_TILE / 2;
+  // Four blocks: two on the upper course, two halves and a whole one below.
+  for (const [x, y, w] of [
+    [0, 0, half],
+    [half, 0, half],
+    [-half / 2, half, half],
+    [half / 2, half, half],
+    [half * 1.5, half, half],
+  ]) {
+    const tone = rnd();
+    ctx.fillStyle = tone > 0.5 ? `rgba(255, 255, 255, ${(tone - 0.5) * 0.16})` : `rgba(0, 0, 0, ${(0.5 - tone) * 0.14})`;
+    ctx.fillRect(x, y, w, half);
+    // The top of each block catches a little light.
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
+    ctx.fillRect(x, y + 3, w, 5);
+  }
+  ctx.strokeStyle = joint;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  for (const y of [0, half, STONE_TILE]) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(STONE_TILE, y);
+  }
+  for (const x of [0, half, STONE_TILE]) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, half);
+  }
+  for (const x of [half / 2, half * 1.5]) {
+    ctx.moveTo(x, half);
+    ctx.lineTo(x, STONE_TILE);
+  }
+  ctx.stroke();
+  return tile;
+}
+
 export class Scenery {
   readonly theme: Theme;
   readonly look: WeatherLook;
@@ -132,6 +179,8 @@ export class Scenery {
   private readonly turfDark: string;
   private readonly waterTop: string;
   private readonly waterBottom: string;
+  /** The joints of dressed stone, as a pattern laid over the walls the level declares as masonry. */
+  private stone: CanvasPattern | null = null;
   /** Height of the lower bank: below it, the far side of the gorge closes the view. */
   readonly rim: number;
   /** Abscissas between which the bridge is built. */
@@ -244,7 +293,7 @@ export class Scenery {
     });
 
     if (!lite) {
-      this.plant(rnd);
+      if (theme.flora !== 'none') this.plant(rnd);
       const wind = level.wind;
       if (wind && Math.abs(wind.speed) >= 8 && look.kind !== 'space') {
         // On the far bank, between the bridge and the finish flag: clear of the waiting vehicles.
@@ -256,17 +305,31 @@ export class Scenery {
   }
 
   /** Height of the ground surface at abscissa x. */
-  private groundAt(x: number): number {
+  groundAt(x: number): number {
     let best = -Infinity;
-    for (const poly of this.level.terrain) {
+    this.groundPoly = -1;
+    this.level.terrain.forEach((poly, pi) => {
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i];
         const b = poly[(i + 1) % poly.length];
         if (a.x === b.x || x < Math.min(a.x, b.x) || x > Math.max(a.x, b.x)) continue;
-        best = Math.max(best, a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y));
+        const y = a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y);
+        if (y > best) {
+          best = y;
+          this.groundPoly = pi;
+        }
       }
-    }
+    });
     return best;
+  }
+
+  /** Which polygon of the terrain the last `groundAt` found on top. */
+  private groundPoly = -1;
+
+  /** Is the ground at abscissa x dressed stone rather than earth? */
+  private paved(x: number): boolean {
+    this.groundAt(x);
+    return this.level.groundStyles?.[this.groundPoly] === 'masonry';
   }
 
   private behindBackdrop(x: number): boolean {
@@ -295,7 +358,7 @@ export class Scenery {
       while (x < to) {
         const y = this.groundAt(x);
         const flat = Math.abs(this.groundAt(x + 0.9) - this.groundAt(x - 0.9)) < 0.4;
-        const clear = keepOut.every((k) => Math.abs(k - x) > 2.6) && !this.behindBackdrop(x);
+        const clear = keepOut.every((k) => Math.abs(k - x) > 2.6) && !this.behindBackdrop(x) && !this.paved(x);
         const bush = rnd() < 0.35;
         if (isFinite(y) && flat && clear && Math.abs(y - this.rim) < 6) {
           this.plants.push({ x, y, height: bush ? 0.7 + rnd() * 0.6 : 2.6 + rnd() * 2.2, kind: bush ? 1 : 0, phase: rnd() * 6.28, tone: rnd() });
@@ -449,6 +512,8 @@ export class Scenery {
   drawGorge(ctx: Ctx, cam: Camera, time = 0, simTime = 0): void {
     const { theme } = this;
     const water = this.level.water;
+    // An open gap has no far wall: what lies behind shows between the banks.
+    if (this.level.openGap && !water) return;
     const top = cam.sy(water ? water.level + (water.waveAmp ?? 0) + 0.1 : this.rim - 0.15);
     if (top > cam.height) return;
     const fill = ctx.createLinearGradient(0, top, 0, top + cam.scale * 14);
@@ -546,6 +611,10 @@ export class Scenery {
     const { theme, level } = this;
     const s = cam.scale;
     level.terrain.forEach((poly, pi) => {
+      if (level.groundStyles?.[pi] === 'masonry') {
+        this.drawMasonry(ctx, cam, poly, this.topEdges[pi]);
+        return;
+      }
       let top = -Infinity;
       for (const p of poly) top = Math.max(top, p.y);
       ctx.save();
@@ -593,6 +662,48 @@ export class Scenery {
       ctx.stroke();
       ctx.restore();
     });
+  }
+
+  /** A quay, a wall, a pier: courses of dressed stone under a coping, where earth would have strata under its turf. */
+  private drawMasonry(ctx: Ctx, cam: Camera, poly: Vec2[], tops: number[]): void {
+    const stone = this.theme.masonry ?? MASONRY;
+    const s = cam.scale;
+    let top = -Infinity;
+    for (const p of poly) top = Math.max(top, p.y);
+    ctx.save();
+    this.tracePoly(ctx, cam, poly);
+    const fill = ctx.createLinearGradient(0, cam.sy(top), 0, cam.sy(top - 16));
+    fill.addColorStop(0, stone.top);
+    fill.addColorStop(1, stone.bottom);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    this.stone ??= ctx.createPattern(stoneTile(stone.joint), 'repeat');
+    if (this.stone) {
+      // The tile shows two courses and one block: it is laid to the scale of the view, from the origin of the site.
+      const k = (2 * STONE_COURSE * s) / STONE_TILE;
+      this.stone.setTransform(new DOMMatrix([(STONE_BLOCK * s) / STONE_TILE, 0, 0, k, cam.sx(0), cam.sy(0)]));
+      ctx.fillStyle = this.stone;
+      ctx.fill();
+    }
+    ctx.clip();
+    // The coping: a course of larger, lighter stones along every edge that faces the sky.
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'round';
+    const trace = () => {
+      ctx.beginPath();
+      for (let i = 0; i < tops.length; i += 4) {
+        ctx.moveTo(cam.sx(tops[i]), cam.sy(tops[i + 1]));
+        ctx.lineTo(cam.sx(tops[i + 2]), cam.sy(tops[i + 3]));
+      }
+      ctx.stroke();
+    };
+    ctx.strokeStyle = stone.copingEdge;
+    ctx.lineWidth = s * 0.86;
+    trace();
+    ctx.strokeStyle = this.look.snowCover ? SNOW : stone.coping;
+    ctx.lineWidth = s * 0.66;
+    trace();
+    ctx.restore();
   }
 
   /** Trees, bushes and the windsock: they stand behind the road, and the wind moves them. */

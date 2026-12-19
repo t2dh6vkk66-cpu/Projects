@@ -5,6 +5,9 @@ import type { WeatherKind } from './weather';
 
 export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon';
 
+/** How a piece of ground is drawn: bare earth under its turf, or the dressed stone of a quay, a wall, a pier. */
+export type GroundStyle = 'earth' | 'masonry';
+
 export interface Zone {
   x1: number;
   y1: number;
@@ -35,6 +38,10 @@ export interface LevelDef extends LevelSim {
   lesson?: string;
   /** Scenery standing behind the road (cliffs carrying high anchors); nothing collides with it. */
   backdrop?: Vec2[][];
+  /** How each polygon of `terrain` is drawn, in the same order; earth where nothing is said. */
+  groundStyles?: GroundStyle[];
+  /** Between the banks the view is open: no far wall of a ravine behind the gap (a street under a viaduct). */
+  openGap?: boolean;
   /** Where the finish flag stands; by default, at the nearest vehicle goal. */
   finish?: number;
   /** Where the flag of the vehicles that cross from right to left stands; by default, at the nearest of their goals. */

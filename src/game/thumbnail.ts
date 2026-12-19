@@ -1,5 +1,6 @@
 import type { LevelDef } from '../data/level-types';
 import { Camera } from './camera';
+import { DECOR, type Scene } from './decor';
 import { drawAnchors, drawDesign } from './draw-structure';
 import { Scenery } from './scenery';
 import { THEMES } from './themes';
@@ -32,15 +33,20 @@ export function drawThumbnail(canvas: HTMLCanvasElement, level: LevelDef): void 
   scale = Math.min(scale, (height * 0.58) / above, (height * 0.42) / below);
   cam.apply({ scale, cx: (scenery.gapMin + scenery.gapMax) / 2, cy: scenery.rim + (height * 0.08) / scale });
 
+  const decor = DECOR[level.theme];
+  const scene: Scene = { level, scenery, time: 0, simTime: 0, wind: 0, world: null, lite: true };
   scenery.drawSky(ctx, cam, 0, 0);
   scenery.drawHills(ctx, cam);
+  decor?.far?.(ctx, cam, scene);
   scenery.drawGorge(ctx, cam);
   scenery.drawBackdrop(ctx, cam);
   scenery.drawTerrain(ctx, cam);
   scenery.drawRoads(ctx, cam);
+  decor?.behind?.(ctx, cam, scene);
   // The bridge that is there already is part of the site.
   if (level.preset?.length) drawDesign(ctx, cam, level.preset, level.presetFloats ?? [], level.anchors, { old: true });
   drawAnchors(ctx, cam, level.anchors);
+  decor?.front?.(ctx, cam, scene);
   scenery.drawWater(ctx, cam, 0, 0);
   if (look.grade) {
     ctx.globalCompositeOperation = 'multiply';
@@ -48,6 +54,7 @@ export function drawThumbnail(canvas: HTMLCanvasElement, level: LevelDef): void 
     ctx.fillRect(0, 0, width, height);
     ctx.globalCompositeOperation = 'source-over';
   }
+  decor?.lights?.(ctx, cam, scene);
   // A hint of what is falling.
   const fall = look.rain > 0 ? look.rain : look.snow;
   if (fall > 0) {

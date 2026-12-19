@@ -9,6 +9,7 @@ import { vehicleMass } from '../sim/vehicles';
 import { F_DEBRIS, F_DECK, PHYSICS_HZ, World, waterSurface, windAt } from '../sim/world';
 import { Camera, type Framing, type Insets } from './camera';
 import { drawAnchors, drawDesign, drawFloat, drawMember, drawNode, drawWorld, pickWorldMember, snowDepth } from './draw-structure';
+import { DECOR, type Scene } from './decor';
 import { drawHeadlights, drawFarVehicle, drawVehicle } from './draw-vehicles';
 import { EditorModel, type Plan, type PlanIssue } from './editor';
 import { Effects } from './effects';
@@ -1065,14 +1066,20 @@ export class Game {
     }
     fx.update(lived, simTime, wind, cam);
 
+    // What the place itself adds to the picture, at four moments of the frame.
+    const decor = DECOR[level.theme];
+    const scene: Scene = { level, scenery, time: now, simTime, wind, world, lite: false };
+
     scenery.drawSky(ctx, cam, now, wind);
     fx.drawBolt(ctx, cam);
     scenery.drawHills(ctx, cam);
+    decor?.far?.(ctx, cam, scene);
     scenery.drawGorge(ctx, cam, now, simTime);
     scenery.drawBackdrop(ctx, cam);
     scenery.drawTerrain(ctx, cam);
     scenery.drawProps(ctx, cam, now, wind);
     scenery.drawRoads(ctx, cam);
+    decor?.behind?.(ctx, cam, scene);
     if (!world) this.drawZones(ctx);
     this.drawFlags(ctx, world, wind);
 
@@ -1096,12 +1103,14 @@ export class Game {
       this.drawGesture(ctx);
     }
 
+    decor?.front?.(ctx, cam, scene);
     scenery.drawWater(ctx, cam, now, simTime);
     fx.drawSplashes(ctx, cam, simTime);
     this.effects.draw(ctx, cam);
 
     // From here on, everything is drawn over the weather's light: lamps, rain, and the interface.
     fx.drawLight(ctx, cam);
+    decor?.lights?.(ctx, cam, scene);
     if (this.lights) {
       for (const v of world ? world.vehicles : this.preview.vehicles) {
         if (v.state !== 'failed' || v.submerged < 0.3) drawHeadlights(ctx, cam, v, this.look.kind !== 'space');
