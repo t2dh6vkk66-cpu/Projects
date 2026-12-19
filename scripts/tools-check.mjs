@@ -805,7 +805,8 @@ const scenarios = {
   /**
    * Sites that come with pieces of their own. A series along an old deck lays nothing where the
    * old bridge already has the piece, and the eraser that sweeps across it takes nothing of it.
-   * On the ridge in the wind, the stays come up from the low anchors, a fan from each.
+   * On the ridge in the wind, the stays come from the tops of the old masts and up from the low
+   * anchors: a fan for each stretch of deck that hangs from one of them.
    */
   async presets(t) {
     await t.go('#/jouer/premiere-neige');
@@ -853,10 +854,10 @@ const scenarios = {
       if ((await t.game((g, [x1, y1, x2, y2]) => g.level.solution.members.some((m) => m.mat === 'road' && Math.min(m.x1, m.x2) >= Math.min(x1, x2) && Math.max(m.x1, m.x2) <= Math.max(x1, x2)) && !(g.level.preset ?? []).some((m) => m.x1 === x1 && m.y1 === y1 && m.x2 === x2 && m.y2 === y2), [...tops[i], ...tops[i + 1]]))) await t.stroke([tops[i], tops[i + 1]]);
     }
     same('the deck of the ridge', (await count(t)).road, road.length);
-    await pick(t, slot('cable'));
+    await pick(t, (await t.game((g) => g.level.materials.indexOf('cable'))) + 1);
     await series(t, true);
-    // From each low anchor, a fan to the joints the reference ties to it.
-    const fans = await t.game((g) => {
+    // From the top of each old mast and from each low anchor, a fan to each run of joints the reference ties to it.
+    const tied = await t.game((g) => {
       const deck = new Set(g.level.solution.members.filter((m) => m.mat === 'road').flatMap((m) => [m.x1 + ',' + m.y1, m.x2 + ',' + m.y2]));
       const by = new Map();
       for (const m of g.level.solution.members) {
@@ -867,6 +868,16 @@ const scenarios = {
       }
       return [...by].map(([k, joints]) => ({ from: k.split(',').map(Number), joints: joints.sort((p, q) => p[0] - q[0]) }));
     });
+    const fans = [];
+    for (const { from, joints } of tied) {
+      let run = [];
+      for (const j of joints) {
+        // Two metres on along the deck: the same run. Further: another stretch, another stroke.
+        if (run.length && j[0] - run[run.length - 1][0] > 2.05) fans.push({ from, joints: run }), (run = []);
+        run.push(j);
+      }
+      fans.push({ from, joints: run });
+    }
     let strokes = 0;
     for (const fan of fans) {
       const [first, last] = [fan.joints[0], fan.joints[fan.joints.length - 1]];
@@ -876,7 +887,7 @@ const scenarios = {
       await t.up();
       strokes++;
     }
-    same(`the stays of the ridge, a fan from each low anchor: ${limit} cables in ${fans.length} strokes, the reference bridge`, [(await count(t)).cable, await isReference(t)], [limit, { missing: 0, extra: 0, floats: true }]);
+    same(`the stays of the ridge, a fan for each run of joints: ${limit} cables in ${fans.length} strokes, the reference bridge`, [(await count(t)).cable, await isReference(t)], [limit, { missing: 0, extra: 0, floats: true }]);
     await series(t, false);
   },
 
@@ -1000,6 +1011,7 @@ const STORES = {
   fan: storage({ sandbox: CANYON }),
   floats: storage({ sandbox: RIVER }),
   hint: storage({ tips: ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-floats'] }),
+  counted: storage({ tips: ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-posts', 'serie-ties'] }),
   arch: storage({ tips: ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-floats', 'serie-posts'] }),
   arrival: progress(VALLEY),
   gating: progress(VALLEY, { sandbox: CANYON }),
