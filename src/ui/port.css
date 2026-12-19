@@ -369,20 +369,21 @@
     order: 7;
     flex: 1 0 100%;
     max-width: none;
-    height: 2.5rem;
+    height: max(2.75rem, 44px);
   }
 
   .play:has(.plan) .toast,
   .play:has(.plan) .probe {
-    top: calc(var(--sat) + var(--bar) + 7.6rem);
+    top: calc(var(--sat) + var(--bar) + 7.85rem);
   }
 
   .segmented.look {
-    top: calc(var(--sat) + 2 * var(--bar) + 4.1rem);
+    top: calc(var(--sat) + 2 * var(--bar) + 4.35rem);
   }
 
+  .play:has(.segmented.look) .toast,
   .play:has(.segmented.look) .probe {
-    top: calc(var(--sat) + 2 * var(--bar) + 7.6rem);
+    top: calc(var(--sat) + 2 * var(--bar) + 7.85rem);
   }
 }
 

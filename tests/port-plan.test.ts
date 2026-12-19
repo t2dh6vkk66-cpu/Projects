@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
 import { Port, opennessAt, type PortVerdict } from '../src/game/port';
-import { travelTime } from '../src/sim/fittings';
+import { defaultStroke, travelTime } from '../src/sim/fittings';
 import type { Design, DesignMember } from '../src/sim/types';
 import { World } from '../src/sim/world';
 import { portFailure } from '../src/ui/port-text';
@@ -18,7 +18,7 @@ const piston = (d: Design): DesignMember => d.members.find((m) => m.mat === 'pis
 function planned(design: Design, on: LevelDef = level): Port {
   const port = new Port(on);
   port.setDesign(design);
-  for (let i = 0; i < 2000 && (port.busy || port.plan.value.vehicles.some((v) => v.arrive < 0)); i++) port.think(50, 0);
+  for (let i = 0; i < 2000 && !port.settled; i++) port.think(50, 0);
   return port;
 }
 
@@ -115,6 +115,24 @@ describe('the plan of a manoeuvre', () => {
     const closed = pistons.log.find((o) => !o.open)!;
     expect(closed.done).toBeGreaterThan(15.4);
     expect(closed.done).toBeLessThanOrEqual(15.4 + mover.closes + 0.05);
+  });
+});
+
+describe('the plan before anything has been worked out', () => {
+  it('already has its whole length, and every vehicle near its place', () => {
+    const fresh = new Port(level);
+    fresh.setDesign(level.solution);
+    const guess = fresh.plan.value;
+    const exact = planned(level.solution).plan.value;
+    expect(fresh.settled).toBe(false);
+    expect(Math.abs(guess.end - exact.end)).toBeLessThanOrEqual(2);
+    guess.vehicles.forEach((v, i) => {
+      expect(v.depart).toBeCloseTo(exact.vehicles[i].depart, 6);
+      expect(Math.abs(v.arrive - exact.vehicles[i].arrive)).toBeLessThan(2);
+      expect(v.on).toHaveLength(1);
+      expect(Math.abs(v.on[0].t0 - exact.vehicles[i].on[0].t0)).toBeLessThan(1.5);
+      expect(Math.abs(v.on[0].t1 - exact.vehicles[i].on[0].t1)).toBeLessThan(1.5);
+    });
   });
 });
 
@@ -237,6 +255,12 @@ describe('what the result sheet is told of a manoeuvre gone wrong', () => {
       },
       fails: 'boat',
       verdict: { kind: 'crash', bridge: 'closed', cause: 'idle', into: 'road' },
+    },
+    {
+      name: 'a piston left with the stroke it is drawn with: open, and still in the way',
+      change: (d) => (piston(d).stroke = defaultStroke(Math.hypot(4, 4))),
+      fails: 'boat',
+      verdict: { kind: 'crash', bridge: 'open', cause: null, progress: 1 },
     },
     {
       name: 'a stroke of 1 m: open, and still in the way',

@@ -130,7 +130,8 @@ describe('the fittings of a bridge that moves', () => {
     expect(clampStroke(3, -5)).toBe(-1.2);
     expect(clampStroke(3, 0.74)).toBe(0.7);
     expect(clampStroke(3, -0.04)).toBe(0);
-    expect(defaultStroke(3)).toBe(1.2);
+    expect(defaultStroke(3)).toBe(0.8);
+    expect(defaultStroke(Math.hypot(4, 4))).toBe(1.4);
   });
 
   it('casts counterweights by the half tonne, and draws them as big as they are heavy', () => {

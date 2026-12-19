@@ -43,9 +43,13 @@ export function clampStroke(length: number, stroke: number): number {
   return Math.max(min, Math.min(max, Math.round(stroke * 10) / 10)) || 0;
 }
 
-/** What a piston does when it has just been drawn: it lengthens by four tenths of its length. */
+/**
+ * What a piston does when it has just been drawn: it lengthens by a quarter of its length. A
+ * modest stroke on purpose: it moves what it pushes far enough to be seen, and stays well short
+ * of the dead point that a long stroke can drive a linkage to.
+ */
 export function defaultStroke(length: number): number {
-  return clampStroke(length, length * 0.4);
+  return clampStroke(length, length * 0.25);
 }
 
 /** The stroke of a piston as the design gives it, made sound: a piston with none does not move. */

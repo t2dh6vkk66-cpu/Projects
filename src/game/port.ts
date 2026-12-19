@@ -5,6 +5,7 @@ import { strokeOf, travelTime } from '../sim/fittings';
 import { moverOf } from '../sim/hydraulics';
 import { MATERIAL_LIST, type MaterialId } from '../sim/materials';
 import type { BoatId, BoatPass, BreakMode, Design, DesignMember, LevelSim, Vec2, VehicleId, WaterDef } from '../sim/types';
+import { VEHICLE_SPECS } from '../sim/vehicles';
 import { GRAVITY, PHYSICS_HZ, SETTLE_TIME, World } from '../sim/world';
 
 /**
@@ -76,7 +77,7 @@ export interface VehiclePlan {
   type: VehicleId;
   dir: 1 | -1;
   depart: number;
-  /** When it reaches its goal on a road without a gap; -1 if that has not been worked out yet. */
+  /** When it reaches its goal on a road without a gap. */
   arrive: number;
   /** When it is on each moving bridge; `clash`: that bridge is not closed for the whole of that time. */
   on: { mover: number; t0: number; t1: number; clash: boolean }[];
@@ -168,6 +169,13 @@ const STRAINED = 0.2;
 /** Steps of the mechanism between two looks at where its pistons' ends are: a twentieth of a second. */
 const WATCH = 120;
 
+/** When a vehicle sets off, when it gets there, and when it is on each moving bridge. */
+interface Drive {
+  depart: number;
+  arrive: number;
+  on: { mover: number; t0: number; t1: number }[];
+}
+
 /** Share of the site's gravity in which the mechanism is drawn open. */
 const LIGHT = 0.1;
 /** How many times faster than a test the mechanism is shown opening on the plan. */
@@ -240,9 +248,10 @@ export class Port {
   /** The moving bridges that end their stroke at the dead point of their pistons, or nearly: open, the least push on them strains everything. */
   private strained: boolean[] = [];
 
-  /** The vehicles driven along the road as if the bridge were the ground. */
+  /** The vehicles driven along the road as if the bridge were the ground: the drive under way, what it has found, and until then a guess. */
   private road: World | null = null;
-  private drives: { depart: number; arrive: number; on: { mover: number; t0: number; t1: number }[] }[] | null = null;
+  private found: Drive[] | null = null;
+  private drives: Drive[] = [];
 
   constructor(level: LevelDef) {
     this.level = level;
@@ -561,11 +570,23 @@ export class Port {
 
   private startRoad(): void {
     const { level } = this;
+    // A first guess, from distances and cruising speeds: the plan has its whole length from the start, and is set right within a second or two.
+    this.drives = level.vehicles.map((v) => {
+      const spec = VEHICLE_SPECS[v.type];
+      const speed = 0.88 * (v.speed ?? spec.speed);
+      const dir = v.dir ?? 1;
+      const depart = SETTLE_TIME + (v.delay ?? 0);
+      const at = (x: number) => depart + Math.max(0, (x - v.x) * dir) / speed + 0.6;
+      const on: Drive['on'] = [];
+      this.zones.forEach((z, mover) => {
+        const [near, far] = dir === 1 ? [z.x1, z.x2] : [z.x2, z.x1];
+        if ((near - v.x) * dir < 0 || (v.goalX - far) * dir < 0) return;
+        on.push({ mover, t0: at(near - (dir * spec.length) / 2), t1: at(far + (dir * spec.length) / 2) });
+      });
+      return { depart, arrive: at(v.goalX), on: on.sort((a, b) => a.t0 - b.t0) };
+    });
     const course = level.course;
-    if (!course || !level.vehicles.length) {
-      this.drives = level.vehicles.map((v) => ({ depart: SETTLE_TIME + (v.delay ?? 0), arrive: -1, on: [] }));
-      return;
-    }
+    if (!course || !level.vehicles.length) return;
     const first = course[0];
     const last = course[course.length - 1];
     const ground: Vec2[] = [{ x: first[0] - 400, y: first[1] }, ...course.map(([x, y]) => ({ x, y })), { x: last[0] + 400, y: last[1] }, { x: last[0] + 400, y: -500 }, { x: first[0] - 400, y: -500 }];
@@ -579,13 +600,13 @@ export class Port {
       course,
     };
     this.road = new World(site, { members: [], floats: [] });
-    this.drives = null;
+    this.found = this.road.vehicles.map((v) => ({ depart: v.startTime, arrive: -1, on: [] }));
   }
 
   private thinkRoad(start: number, budget: number): void {
     const road = this.road;
-    if (!road) return;
-    const drives = (this.drives ??= road.vehicles.map((v) => ({ depart: v.startTime, arrive: -1, on: [] })));
+    const drives = this.found;
+    if (!road || !drives) return;
     // Which moving bridge each vehicle is on right now, or -1.
     const onNow: number[] = ((road as unknown as { onNow?: number[] }).onNow ??= road.vehicles.map(() => -1));
     while (road.status === 'running' && road.time < 240) {
@@ -610,7 +631,14 @@ export class Port {
     }
     for (const e of road.events) if (e.type === 'arrive') drives[e.vehicle].arrive = e.t;
     this.road = null;
+    this.found = null;
+    this.drives = drives;
     this.replan();
+  }
+
+  /** Is everything behind the plan worked out: the drive along the road, and the bridge opened with nobody on it? */
+  get settled(): boolean {
+    return !this.road && !this.busy;
   }
 
   // ───────────────────────────── The plan ─────────────────────────────
@@ -653,13 +681,13 @@ export class Port {
       return { type: p.pass.type, dir: p.dir, enter: p.enter, leave: p.leave, mover: p.mover, clash };
     });
     const vehicles: VehiclePlan[] = level.vehicles.map((v, i) => {
-      const drive = this.drives?.[i];
+      const drive = this.drives[i];
       return {
         type: v.type,
         dir: v.dir ?? 1,
-        depart: drive?.depart ?? SETTLE_TIME + (v.delay ?? 0),
-        arrive: drive?.arrive ?? -1,
-        on: (drive?.on ?? []).map((w) => ({ ...w, clash: opennessBetween(movers[w.mover].spans, w.t0, w.t1).most > 0.001 })),
+        depart: drive.depart,
+        arrive: drive.arrive,
+        on: drive.on.map((w) => ({ ...w, clash: opennessBetween(movers[w.mover].spans, w.t0, w.t1).most > 0.001 })),
       };
     });
     let end = 6;
@@ -703,7 +731,7 @@ export class Port {
   /** Was a vehicle on a moving bridge at an instant of the test, had the road been whole? */
   private loadedAt(mover: number, t: number): boolean {
     while (this.road) this.thinkRoad(performance.now(), 1e9);
-    return (this.drives ?? []).some((d) => d.on.some((w) => w.mover === mover && t > w.t0 - 0.4 && t < w.t1 + 0.4));
+    return this.drives.some((d) => d.on.some((w) => w.mover === mover && t > w.t0 - 0.4 && t < w.t1 + 0.4));
   }
 
   /** Why the manoeuvre lost the test, if it did; null when the bridge failed the way any bridge does. */

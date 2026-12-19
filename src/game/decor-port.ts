@@ -3,7 +3,7 @@ import type { Vec2 } from '../sim/types';
 import type { Camera } from './camera';
 import type { Scene, ThemeDecor } from './decor';
 import type { Light } from './lighting';
-import { EYE } from './port-view';
+import { EYE, farScale, seaRise } from './port-view';
 import { hashString, mixHex, seeded } from './scenery';
 import { THEMES } from './themes';
 
@@ -47,8 +47,8 @@ interface Crane {
 }
 
 interface Gull {
-  /** Centre of its round, as a share of the width of the view and metres above the water. */
-  u: number;
+  /** Centre of its round: its abscissa on the site, and metres above the water. */
+  x: number;
   high: number;
   wide: number;
   tall: number;
@@ -77,7 +77,6 @@ interface HarbourPlan {
   mole: 1 | -1;
   docks: number | null;
   ship: number | null;
-  sparks: number[];
   lampLights?: Light[];
 }
 
@@ -203,14 +202,19 @@ function plan(scene: Scene): HarbourPlan {
     }
   }
 
+  // Gulls wheel over the quays and the open water, not over the channels: a boat's mast is no place for a white speck.
   const gulls: Gull[] = [];
-  for (let i = 0; i < 5; i++) gulls.push({ u: 0.12 + rnd() * 0.76, high: 7 + rnd() * 9, wide: 5 + rnd() * 9, tall: 1.2 + rnd() * 2.4, pace: 0.16 + rnd() * 0.14, phase: rnd() * 6.3 });
+  const lanes = (level.boats ?? []).map((b) => b.x);
+  for (let tries = 0; tries < 40 && gulls.length < 5; tries++) {
+    const wide = 4 + rnd() * 7;
+    const x = level.view.minX + rnd() * (level.view.maxX - level.view.minX);
+    if (lanes.some((l) => Math.abs(l - x) < wide + 6)) continue;
+    gulls.push({ x, high: 9 + rnd() * 9, wide, tall: 1.2 + rnd() * 2.4, pace: 0.16 + rnd() * 0.14, phase: rnd() * 6.3 });
+  }
   const perched: HarbourPlan['perched'] = [];
   bollards.forEach((_, at) => {
     if (rnd() < 0.45) perched.push({ at, dir: rnd() < 0.5 ? 1 : -1 });
   });
-  const sparks: number[] = [];
-  for (let i = 0; i < 70; i++) sparks.push(rnd(), rnd(), rnd());
   // Open water, seen from the site: where the ground lies under the surface, less the channels the boats come up.
   const open: [number, number][] = [];
   if (level.water) {
@@ -243,7 +247,6 @@ function plan(scene: Scene): HarbourPlan {
     // The gantries of the far docks stand off the middle of their quay: it is they that are put in the gap.
     docks: open[1] ? mid(open[1])! - 9.8 : null,
     ship: mid(open[2]),
-    sparks,
   };
   plans.set(level.id, made);
   return made;
@@ -253,52 +256,56 @@ const shade = (color: string, dusk: boolean, amount = 0.5): string => (dusk ? mi
 
 // ───────────────────────────── Beyond the bridge ─────────────────────────────
 
-/** Where a gull's round is centred on the screen: it slides a little as the view moves, as everything far off does. */
-function horizonX(cam: Camera, u: number): number {
-  return u * cam.width - cam.cx * cam.scale * 0.1 + cam.width * 0.05;
-}
-
 function drawSea(ctx: Ctx, cam: Camera, scene: Scene, p: HarbourPlan): void {
   const water = scene.level.water;
   if (!water) return;
-  const theme = THEMES[scene.level.theme];
   const w = cam.width;
   const horizon = cam.sy(water.level + EYE);
   const foot = cam.sy(water.level - (water.waveAmp ?? 0) - 0.6);
   if (horizon > cam.height || foot < 0) return;
-  const near = p.dusk ? '#4d62a6' : '#4aa6bb';
-  const far = p.dusk ? mixHex('#7d76b0', theme.skyBottom, 0.45) : mixHex('#8fcbd6', theme.skyBottom, 0.5);
+  // The sea is darker than the sky it meets: the horizon is a line, not a haze.
+  const near = p.dusk ? '#4d62a6' : '#46a3b9';
+  const far = p.dusk ? '#6d6aa8' : '#6cb6c8';
   const sea = ctx.createLinearGradient(0, horizon, 0, foot);
   sea.addColorStop(0, far);
-  sea.addColorStop(0.3, mixHex(far, near, 0.5));
   sea.addColorStop(1, near);
   ctx.fillStyle = sea;
   ctx.fillRect(0, horizon, w, foot - horizon);
-  // The line of the horizon, paler than the sea and than the sky.
-  ctx.fillStyle = p.dusk ? 'rgba(255, 214, 180, 0.35)' : 'rgba(255, 255, 255, 0.5)';
-  ctx.fillRect(0, horizon - 0.5, w, Math.max(1, cam.scale * 0.05));
+  ctx.fillStyle = p.dusk ? 'rgba(255, 214, 180, 0.4)' : 'rgba(255, 255, 255, 0.55)';
+  ctx.fillRect(0, horizon - Math.max(1, cam.scale * 0.04), w, Math.max(1, cam.scale * 0.04));
   if (scene.lite) return;
-  // Glints on the swell: short strokes of light that come and go, thicker towards the viewer, crowded under the sun.
+  // The swell, in rows that crowd together towards the horizon as the sea runs away from the viewer: each a line of
+  // short strokes of light that come and go, brightest under the sun.
   const sun = scene.scenery.sunOnScreen(cam);
-  const band = foot - horizon;
-  ctx.strokeStyle = p.dusk ? 'rgba(255, 206, 160, 0.8)' : 'rgba(255, 255, 255, 0.85)';
+  const left = cam.wx(0);
+  ctx.strokeStyle = p.dusk ? 'rgba(255, 206, 170, 0.9)' : 'rgba(255, 255, 255, 0.9)';
   ctx.lineCap = 'round';
-  for (let i = 0; i < p.sparks.length; i += 3) {
-    const depth = p.sparks[i + 1] ** 1.6;
-    const y = horizon + 2 + depth * (band - 3);
-    let x = p.sparks[i] * (w + 200) - 100 - ((cam.cx * cam.scale * (0.1 + 0.5 * depth)) % (w + 200));
-    x = ((x % (w + 200)) + (w + 200)) % (w + 200) - 100;
-    const glow = Math.sin(scene.time * (0.9 + p.sparks[i + 2]) + i) * 0.5 + 0.5;
-    const nearSun = Math.max(0, 1 - Math.abs(x - sun.x) / (w * 0.22));
-    const alpha = glow * (0.18 + 0.6 * nearSun * sun.strength);
-    if (alpha < 0.05) continue;
-    ctx.globalAlpha = alpha;
-    ctx.lineWidth = Math.max(1, cam.scale * (0.03 + 0.05 * depth));
-    const len = cam.scale * (0.25 + 0.9 * depth) * (0.6 + 0.4 * p.sparks[i + 2]);
-    ctx.beginPath();
-    ctx.moveTo(x - len, y);
-    ctx.lineTo(x + len, y);
-    ctx.stroke();
+  let row = 0;
+  for (let d = 2.2; d < 260; d *= 1.5, row++) {
+    const k = farScale(d);
+    const y = cam.sy(water.level + seaRise(d));
+    if (y > cam.height + 2) continue;
+    const pitch = 7.5 * k + 1.1;
+    const len = (0.55 + 1.5 * k) * cam.scale * 0.5;
+    ctx.lineWidth = Math.max(1, cam.scale * 0.075 * k);
+    const drift = scene.time * (0.25 + 0.5 * k) + row * 2.7;
+    const start = Math.floor((left - drift) / pitch) - 1;
+    const count = Math.ceil(w / (pitch * cam.scale)) + 3;
+    for (let i = 0; i < count; i++) {
+      const n = start + i;
+      const seed = Math.sin(n * 12.9898 + row * 78.233) * 43758.5453;
+      const r = seed - Math.floor(seed);
+      const x = cam.sx(n * pitch + drift + (r - 0.5) * pitch * 0.7);
+      const glow = 0.5 + 0.5 * Math.sin(scene.time * (0.8 + r) + n * 1.7 + row);
+      const nearSun = Math.max(0, 1 - Math.abs(x - sun.x) / (w * 0.2)) * sun.strength;
+      const alpha = (0.1 + 0.34 * glow) * (0.45 + 0.55 * k) + 0.45 * nearSun * glow;
+      if (alpha < 0.06 || r < 0.22) continue;
+      ctx.globalAlpha = Math.min(1, alpha);
+      ctx.beginPath();
+      ctx.moveTo(x - len * (0.5 + r), y);
+      ctx.lineTo(x + len * (0.5 + r), y);
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -415,7 +422,7 @@ function drawGulls(ctx: Ctx, cam: Camera, scene: Scene, p: HarbourPlan): void {
   for (const g of p.gulls) {
     const a = t * g.pace * 2 + g.phase;
     const depth = 0.5 + 0.5 * Math.sin(a);
-    const x = horizonX(cam, g.u) + Math.cos(a) * g.wide * s;
+    const x = cam.sx(g.x) + Math.cos(a) * g.wide * s;
     const y = cam.sy(level + g.high + Math.sin(a * 2 + 1) * g.tall);
     if (x < -30 || x > cam.width + 30) continue;
     const span = (0.75 + 0.5 * depth) * Math.max(4, s * 0.62);

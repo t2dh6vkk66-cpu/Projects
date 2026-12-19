@@ -1105,7 +1105,7 @@ export class Game {
       if (this.siege.event(e, world, this.dustColor()) && this.slowMotion && world.status === 'running') this.slowLeft = Math.max(this.slowLeft, 0.9);
     } else if (this.portView && (e.type === 'stage' || e.type === 'lock' || e.type === 'stall' || e.type === 'crash')) {
       // A boat that runs into the bridge is worth seeing, even though the test is over by then.
-      if (this.portView.event(e, world, this.clock) && this.slowMotion) this.slowLeft = Math.max(this.slowLeft, 0.9);
+      if (this.portView.event(e, world) && this.slowMotion) this.slowLeft = Math.max(this.slowLeft, 0.9);
     }
   }
 
@@ -1375,7 +1375,7 @@ export class Game {
     }
     fx.drawSplashes(ctx, cam, simTime);
     this.effects.draw(ctx, cam);
-    this.portView?.drawFront(ctx, cam, world, now, this.clock, wind, this.ui);
+    this.portView?.drawFront(ctx, cam, world, now, this.clock, wind);
 
     // From here on, everything is drawn over the weather's light: lamps, rain, and the interface.
     fx.drawLight(ctx, cam);

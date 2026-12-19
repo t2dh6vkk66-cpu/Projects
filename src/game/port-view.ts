@@ -2,9 +2,9 @@ import { sfx } from '../audio/sfx';
 import { haptic } from '../native';
 import { clearance, ride, standOutline, type BoatState } from '../sim/boats';
 import type { SimEvent } from '../sim/types';
-import type { World } from '../sim/world';
+import { waterSurface, type World } from '../sim/world';
 import type { Camera } from './camera';
-import { BOAT_NAMES, FUNNEL, paintBoat, type BoatLook } from './draw-boats';
+import { BOAT_NAMES, FUNNEL, boatParts, type BoatLook } from './draw-boats';
 import type { Effects } from './effects';
 import type { Light, Mirror } from './lighting';
 import { decimal, type Lane, type Passage, type Port } from './port';
@@ -19,19 +19,26 @@ type Pill = (text: string, x: number, y: number, bg: string, fg: string, size?: 
  *
  * The site is drawn in section, and the boats sail through the picture, not along it. What shows
  * that is a cheap perspective of their own: beyond the line of the bridge the sea rises towards a
- * horizon a little above the water, and a boat on it is smaller and higher the further off it is,
- * straight behind its lane. It is drawn behind the banks and the bridge while it is beyond them,
- * full size in the plane of the bridge while it goes through (that is the outline the engine
- * tests), and, once through, larger and fainter in front of everything as it passes the viewer.
- * A boat that sails away does the same backwards.
+ * horizon a little above the water, and what floats on it is smaller and higher the further off
+ * it is, straight behind its lane. A boat is drawn slice by slice along its length, each at its
+ * own distance: while it comes on, its stern is further than its bow, and still growing when the
+ * bow has arrived. Nothing on the viewer's side of the bridge is drawn larger than life: the
+ * slices that have come through stand full size in the plane of the bridge, inside the outline
+ * the engine tests, until the last of them is through. Then the boat swells, fades, and is gone
+ * past the viewer. A boat that sails away does the same backwards.
+ *
+ * It is drawn behind the banks and the bridge while the whole of it is beyond them, and in front
+ * of them from the instant its nearest end reaches them.
  */
 
 /** Height of the viewer's eye above the water, m: the sea beyond the bridge rises that much on the picture, up to the horizon. */
 export const EYE = 2.8;
 /** Distance from the viewer's eye to the line of the bridge, m. */
-export const FOCAL = 20;
-/** Seconds a boat takes to leave the picture once its stern has passed the bridge, or to come into it. */
-const FADE = 1.6;
+export const FOCAL = 24;
+/** Seconds a boat takes to leave the picture once it is wholly past the bridge, or to come into it. */
+const FADE = 1.1;
+/** Seconds the water of the site stays ruffled where a boat has just gone through. */
+const RIPPLES = 3.2;
 /** How far beyond the bridge the channel is buoyed, m. */
 const BUOYS = [5, 18];
 /** How far outside the widest hull the buoys stand, m, and how big a buoy is next to the one drawn. */
@@ -49,22 +56,38 @@ export const farScale = (d: number): number => FOCAL / (FOCAL + Math.max(0, d));
 /** How far above the water of the site the sea `d` metres beyond the bridge is drawn, m. */
 export const seaRise = (d: number): number => EYE * (1 - farScale(d));
 
-/** Where a boat is drawn, and how. */
+/** Where a boat is, and how it is to be drawn. */
 interface Sight {
-  /** 0: beyond the bridge; 1: in its plane; 2: on the viewer's side of it; -1: out of the picture. */
+  /** 0: the whole of it beyond the bridge; 1: across its line; 2: the whole of it on the viewer's side; -1: out of the picture. */
   layer: -1 | 0 | 1 | 2;
-  /** Metres beyond the bridge (layer 0). */
+  /** How far beyond the bridge its nearest end is, m: negative once that end has come through. */
   d: number;
+  /** How big its nearest end looks (layer 0), 1 otherwise. */
   scale: number;
+  /** On the viewer's side: how much larger than life it has grown, and how much of it is left to see. */
+  zoom: number;
   alpha: number;
   x: number;
-  y: number;
-  roll: number;
+  /** The water of the site in its lane, and how it would ride it there. */
+  still: number;
+  restY: number;
+  restRoll: number;
+  /** The swell it rides far off: a height and a lean of its own. */
+  bob: number;
+  lean: number;
   /** How much of the horizon's colour lies over it, 0 to 1. */
   haze: number;
 }
 
+/** Where a slice of a boat is drawn. */
+interface Slice {
+  k: number;
+  y: number;
+  roll: number;
+}
+
 let layer: HTMLCanvasElement | null = null;
+const IDENTITY = typeof DOMMatrix === 'undefined' ? null : new DOMMatrix();
 
 export class PortView {
   private readonly port: Port;
@@ -73,10 +96,12 @@ export class PortView {
   private readonly haze: string;
   private readonly sights: Sight[];
   private readonly rest = { y: 0, roll: 0 };
+  private readonly slice: Slice = { k: 1, y: 0, roll: 0 };
   /** Where a boat has run into the bridge in the test under way. */
-  private crash: { x: number; y: number; boat: number; at: number } | null = null;
-  /** How far the boat that has struck has heeled over, radians. */
+  private crash: { x: number; y: number; boat: number } | null = null;
+  /** How far the boat that has struck has heeled over, radians, and how much of its way to the bridge it has made up, 0 to 1. */
   private heel = 0;
+  private surge = 0;
   private horned: boolean[] = [];
   private readonly live: { gap: number; x: number; y: number; frame: number }[];
   private frame = 0;
@@ -88,7 +113,7 @@ export class PortView {
     const theme = THEMES[port.level.theme];
     this.night = theme.stars;
     this.haze = mixHex(theme.skyBottom, theme.stars ? '#6f6aa6' : '#8fc3d2', 0.45);
-    this.sights = port.passages.map(() => ({ layer: -1, d: 0, scale: 1, alpha: 1, x: 0, y: 0, roll: 0, haze: 0 }));
+    this.sights = port.passages.map(() => ({ layer: -1, d: 0, scale: 1, zoom: 1, alpha: 1, x: 0, still: 0, restY: 0, restRoll: 0, bob: 0, lean: 0, haze: 0 }));
     this.live = port.passages.map(() => ({ gap: 1, x: 0, y: 0, frame: -99 }));
   }
 
@@ -97,11 +122,12 @@ export class PortView {
   begin(): void {
     this.crash = null;
     this.heel = 0;
+    this.surge = 0;
     this.horned = this.port.passages.map(() => false);
   }
 
   /** Something has happened to the moving parts or to a boat: it is heard and seen. True for what is worth a moment of slow motion. */
-  event(e: SimEvent, world: World, clock: number): boolean {
+  event(e: SimEvent, world: World): boolean {
     if (e.type === 'stage') {
       sfx.bell(e.open);
       return false;
@@ -117,11 +143,10 @@ export class PortView {
       return false;
     }
     if (e.type === 'crash') {
-      this.crash = { x: e.x, y: e.y, boat: e.boat, at: clock };
+      this.crash = { x: e.x, y: e.y, boat: e.boat };
       this.effects.breakAt(e.x, e.y, e.member >= 0 ? 'wood' : 'steel');
-      const water = this.port.water;
       const boat = world.boats?.list[e.boat];
-      if (water && boat) this.effects.splash(boat.x, boat.y, 2.5);
+      if (this.port.water && boat) this.effects.splash(boat.x, boat.y, 2.5);
       sfx.crunch();
       haptic.heavy();
       return true;
@@ -140,7 +165,11 @@ export class PortView {
     let pace = 0;
     for (const p of world.hydraulics?.pistons ?? []) if (p.moving && !p.stalled) pace = Math.max(pace, Math.abs(p.speed));
     sfx.setPump(lived > 0 && world.status === 'running' ? Math.min(1, pace / 0.5) : 0);
-    if (this.crash) this.heel += (0.1 - this.heel) * Math.min(1, lived * 3);
+    if (this.crash) {
+      // The boat that has struck carries on for what is left of its way to the bridge, and heels over.
+      this.heel += (0.1 - this.heel) * Math.min(1, lived * 3);
+      this.surge = Math.min(1, this.surge + lived * 4);
+    }
   }
 
   end(): void {
@@ -150,7 +179,7 @@ export class PortView {
 
   // ───────────────────────────── Where each boat is ─────────────────────────────
 
-  /** Where every boat is drawn at an instant of the test (0 on the plan). */
+  /** Where every boat is at an instant of the test (0 on the plan). */
   private place(world: World | null, time: number): void {
     const { port } = this;
     const t = world ? world.time : 0;
@@ -158,64 +187,97 @@ export class PortView {
     const still = water?.level ?? 0;
     port.passages.forEach((p, i) => {
       const s = this.sights[i];
-      const state: BoatState | null = world?.boats?.list[i]?.state ?? null;
+      const boat = world?.boats?.list[i];
+      const wrecked = boat?.state === 'wrecked';
       if (water) ride(water, p.pass.x, p.spec.beam, t, this.rest);
       else {
         this.rest.y = still;
         this.rest.roll = 0;
       }
+      const run = wrecked ? boat!.run : p.speed * (t - p.enter);
       s.x = p.pass.x;
-      s.d = 0;
-      s.haze = 0;
-      const run = state === 'wrecked' ? world!.boats!.list[i].run : p.speed * (t - p.enter);
-      const ahead = run < 0 ? -run : 0;
-      const past = run > p.spec.length ? run - p.spec.length : 0;
-      if (state === 'wrecked' || (ahead === 0 && past === 0)) {
+      s.still = still;
+      s.restY = this.rest.y;
+      s.restRoll = this.rest.roll + (wrecked ? this.heel * (this.crash && this.crash.x < p.pass.x ? 1 : -1) : 0);
+      s.bob = 0.07 * Math.sin(time * 1.1 + i * 2.3);
+      s.lean = 0.025 * Math.sin(time * 0.8 + i * 1.7);
+      s.zoom = 1;
+      s.alpha = 1;
+      // Its nearest end is its bow if it comes, its stern if it goes.
+      s.d = p.dir === 1 ? -run : run - p.spec.length;
+      s.scale = farScale(s.d);
+      s.haze = 0.34 * (1 - s.scale);
+      if (wrecked || (s.d <= 0 && s.d + p.spec.length >= 0)) {
         s.layer = 1;
-        s.scale = 1;
-        s.alpha = 1;
-        s.y = this.rest.y;
-        s.roll = this.rest.roll + (state === 'wrecked' ? this.heel * (this.crash && this.crash.x < p.pass.x ? 1 : -1) : 0);
         return;
       }
-      // Beyond the bridge: before it for a boat that comes towards the viewer, after it for one that sails away.
-      const beyond = p.dir === 1 ? ahead : past;
-      if (beyond > 0) {
-        const k = farScale(beyond);
+      if (s.d > 0) {
         s.layer = 0;
-        s.d = beyond;
-        s.scale = k;
-        s.alpha = 1;
-        // Far off it rides a swell of its own; as it nears the bridge, the water of the site.
-        s.y = still + seaRise(beyond) + k * (this.rest.y - still) + (1 - k) * 0.07 * Math.sin(time * 1.1 + i * 2.3);
-        s.roll = k * this.rest.roll + (1 - k) * 0.025 * Math.sin(time * 0.8 + i * 1.7);
-        s.haze = 0.5 * (1 - k);
         return;
       }
-      const u = (p.dir === 1 ? past : ahead) / p.speed / FADE;
+      // The whole of it on the viewer's side: it swells as it comes on, sinks a little on the picture, and is gone past him.
+      const u = -(s.d + p.spec.length) / p.speed / FADE;
       if (u >= 1) {
         s.layer = -1;
         return;
       }
       s.layer = 2;
-      s.scale = 1 + 0.5 * u * (0.4 + 0.6 * u);
-      s.alpha = 1 - u * u;
-      s.y = this.rest.y - EYE * (s.scale - 1) * 0.7;
-      s.roll = this.rest.roll;
+      s.zoom = 1 + 0.25 * u + 0.75 * u * u;
+      s.alpha = u < 0.3 ? 1 : 1 - ((u - 0.3) / 0.7) ** 2;
     });
+  }
+
+  /** Where the slice of a boat that stands `at` metres from its nearest end is drawn: how big, how high, how it leans. */
+  private sliceAt(p: Passage, s: Sight, at: number, out: Slice): Slice {
+    // How far beyond the bridge it is. On the viewer's side nothing is drawn larger than life; a boat that has struck closes up on the bridge.
+    let d = Math.max(0, s.d + at);
+    if (this.crash && this.crash.boat === p.index) d *= 1 - this.surge;
+    const k = farScale(d);
+    out.k = k;
+    out.y = s.still + seaRise(d) + k * (s.restY - s.still) + (1 - k) * s.bob;
+    out.roll = k * s.restRoll + (1 - k) * s.lean;
+    return out;
   }
 
   private lookOf(p: Passage, time: number, wind: number): BoatLook {
     return { stern: p.dir === -1, time, night: this.night, wind };
   }
 
-  /** Paints a boat through a layer of its own: cut at its waterline, veiled by the distance, and as faint as it has to be. */
+  /**
+   * Paints a boat, slice by slice, the furthest first. `fx`, `fy` and `unit` say where the point
+   * (x, y) of the site is on the canvas and how many of its pixels a metre is; `base` is the
+   * transform to start each slice from, or null to keep the one the canvas has.
+   */
+  private paint(ctx: Ctx, p: Passage, s: Sight, look: BoatLook, base: DOMMatrix | null, fx: (x: number) => number, fy: (y: number) => number, unit: number): void {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const part of boatParts(p.spec.id, look.stern)) {
+      const at = look.stern ? part.stern : part.bow;
+      const { k, y, roll } = this.sliceAt(p, s, at, this.slice);
+      ctx.save();
+      if (base) ctx.setTransform(base);
+      ctx.translate(fx(s.x), fy(y));
+      // Beyond the bridge a hull sits in the sea: what is under its waterline is not seen. In the plane of the bridge the water of the site is drawn over it.
+      if (at === 0 && s.d > 0) {
+        ctx.beginPath();
+        ctx.rect(-60 * unit, -80 * unit, 120 * unit, 80 * unit);
+        ctx.clip();
+      }
+      ctx.rotate(-roll);
+      ctx.scale(unit * k, -unit * k);
+      part.paint(ctx, look);
+      ctx.restore();
+    }
+  }
+
+  /** Paints a boat through a layer of its own, so that it can be veiled by the distance, or swell and fade as it passes the viewer. */
   private blit(ctx: Ctx, cam: Camera, p: Passage, s: Sight, look: BoatLook): void {
-    const k = cam.scale * s.scale;
+    const unit = cam.scale * s.scale;
     const half = this.port.lanes[p.lane].half + 2.2;
-    const top = p.spec.height + 1.4;
-    const w = 2 * half * k;
-    const h = top * k;
+    // Room above its waterline for its height, and for its stern, further off and so higher on the picture.
+    const top = p.spec.height + 1.6 + EYE;
+    const w = 2 * half * unit;
+    const h = top * unit;
     if (w < 1 || h < 1) return;
     const density = Math.min(ctx.getTransform().a, LAYER_MAX / Math.max(w, h));
     const pw = Math.ceil(w * density);
@@ -229,12 +291,21 @@ export class PortView {
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'source-over';
     lc.clearRect(0, 0, pw, ph);
-    // Metres, y upwards, from where the waterline crosses the centreline: the foot of the layer is the water.
-    lc.setTransform(density * k, 0, 0, -density * k, (pw / 2) | 0, ph);
-    lc.rotate(s.roll);
-    paintBoat(lc, p.spec.id, look);
+    // The foot of the layer is the water under its nearest end.
+    const foot = this.sliceAt(p, s, 0, this.slice).y;
+    const px = cam.scale * density;
+    this.paint(
+      lc,
+      p,
+      s,
+      look,
+      IDENTITY,
+      () => pw / 2,
+      (y) => ph - (y - foot) * px,
+      px,
+    );
     lc.setTransform(1, 0, 0, 1, 0, 0);
-    if (s.haze > 0.01) {
+    if (s.haze > 0.01 && s.layer === 0) {
       lc.globalCompositeOperation = 'source-atop';
       lc.globalAlpha = s.haze;
       lc.fillStyle = this.haze;
@@ -242,8 +313,11 @@ export class PortView {
       lc.globalAlpha = 1;
       lc.globalCompositeOperation = 'source-over';
     }
+    // On the viewer's side it swells about the point where its waterline crosses its centreline, and sinks as it swells.
+    const z = s.zoom;
+    const sink = EYE * (z - 1) * cam.scale;
     ctx.globalAlpha = s.alpha;
-    ctx.drawImage(canvas, 0, 0, pw, ph, cam.sx(s.x) - w / 2, cam.sy(s.y) - h, w, h);
+    ctx.drawImage(canvas, 0, 0, pw, ph, cam.sx(s.x) - (w * z) / 2, cam.sy(foot) + sink - h * z, w * z, h * z);
     ctx.globalAlpha = 1;
   }
 
@@ -269,10 +343,9 @@ export class PortView {
         items.push({
           d: s.d,
           draw: () => {
-            const base = cam.sy(s.y);
             if (p.dir === 1) this.wake(ctx, cam, p, s.d, still, time, 1);
             else this.trail(ctx, cam, p, s.d, still, time, 1);
-            this.shimmer(ctx, cam, p, s, base);
+            this.shimmer(ctx, cam, p, s);
             this.blit(ctx, cam, p, s, this.lookOf(p, time, wind));
             this.smoke(ctx, cam, p, s, time, wind);
             this.foam(ctx, cam, p, s, time);
@@ -364,8 +437,8 @@ export class PortView {
     const w1 = (p.spec.beam * 0.5 + WAKE * SPREAD) * far * cam.scale;
     if (y0 - y1 < 1) return;
     const fade = ctx.createLinearGradient(0, y0, 0, y1);
-    fade.addColorStop(0, `rgba(255, 255, 255, ${0.34 * alpha})`);
-    fade.addColorStop(0.55, `rgba(255, 255, 255, ${0.13 * alpha})`);
+    fade.addColorStop(0, `rgba(255, 255, 255, ${0.5 * alpha})`);
+    fade.addColorStop(0.5, `rgba(255, 255, 255, ${0.24 * alpha})`);
     fade.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = fade;
     ctx.beginPath();
@@ -376,16 +449,20 @@ export class PortView {
     ctx.closePath();
     ctx.fill();
     // The two arms of the wake, and the foam that slides back between them.
-    ctx.strokeStyle = fade;
-    ctx.lineWidth = Math.max(1, 0.1 * near * cam.scale);
+    const arms = ctx.createLinearGradient(0, y0, 0, y1);
+    arms.addColorStop(0, `rgba(255, 255, 255, ${0.95 * alpha})`);
+    arms.addColorStop(0.6, `rgba(255, 255, 255, ${0.45 * alpha})`);
+    arms.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.strokeStyle = arms;
+    ctx.lineWidth = Math.max(1.2, 0.16 * near * cam.scale);
+    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(x - w0, y0);
     ctx.lineTo(x - w1, y1);
     ctx.moveTo(x + w0, y0);
     ctx.lineTo(x + w1, y1);
     ctx.stroke();
-    ctx.strokeStyle = `rgba(255, 255, 255, ${0.5 * alpha})`;
-    ctx.lineCap = 'round';
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.8 * alpha})`;
     for (let i = 0; i < 7; i++) {
       const u = (time * 0.11 * (p.speed / 4) + i / 7) % 1;
       const back = d + u * u * WAKE;
@@ -414,8 +491,8 @@ export class PortView {
     const w1 = (p.spec.beam * 0.5 + Math.min(d, WAKE) * SPREAD) * cam.scale;
     if (y1 - y0 < 1) return;
     const fade = ctx.createLinearGradient(0, y0, 0, y1);
-    fade.addColorStop(0, `rgba(255, 255, 255, ${0.34 * alpha})`);
-    fade.addColorStop(1, `rgba(255, 255, 255, ${0.08 * alpha})`);
+    fade.addColorStop(0, `rgba(255, 255, 255, ${0.5 * alpha})`);
+    fade.addColorStop(1, `rgba(255, 255, 255, ${0.12 * alpha})`);
     ctx.fillStyle = fade;
     ctx.beginPath();
     ctx.moveTo(x - w0, y0);
@@ -424,7 +501,7 @@ export class PortView {
     ctx.lineTo(x - w1, y1);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = `rgba(255, 255, 255, ${0.5 * alpha})`;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.8 * alpha})`;
     ctx.lineCap = 'round';
     for (let i = 0; i < 6; i++) {
       const u = (time * 0.13 * (p.speed / 4) + i / 6) % 1;
@@ -445,10 +522,11 @@ export class PortView {
   }
 
   /** The image of a distant boat on the sea under it: a dark smear, squashed by the low angle it is seen at. */
-  private shimmer(ctx: Ctx, cam: Camera, p: Passage, s: Sight, base: number): void {
+  private shimmer(ctx: Ctx, cam: Camera, p: Passage, s: Sight): void {
     const k = cam.scale * s.scale;
     const x = cam.sx(s.x);
-    ctx.fillStyle = this.night ? `rgba(8, 10, 30, ${0.22 * (1 - s.haze)})` : `rgba(14, 50, 74, ${0.2 * (1 - s.haze)})`;
+    const base = cam.sy(this.sliceAt(p, s, 0, this.slice).y);
+    ctx.fillStyle = this.night ? `rgba(8, 10, 30, ${0.4 * (1 - s.haze)})` : `rgba(10, 44, 70, ${0.34 * (1 - s.haze)})`;
     ctx.beginPath();
     for (const piece of p.spec.shape) {
       let first = true;
@@ -467,18 +545,19 @@ export class PortView {
 
   /** The white water a hull throws up where it meets the sea: at the bow of a boat that comes, under the stern of one that goes. */
   private foam(ctx: Ctx, cam: Camera, p: Passage, s: Sight, time: number): void {
-    const k = cam.scale * s.scale;
+    const near = this.sliceAt(p, s, 0, this.slice);
+    const k = cam.scale * near.k * s.zoom;
     if (k < 2.2) return;
     const x = cam.sx(s.x);
-    const y = cam.sy(s.y);
+    const y = cam.sy(near.y) + EYE * (s.zoom - 1) * cam.scale;
     const half = p.spec.shape[0][4] ?? p.spec.beam / 2;
-    ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * s.alpha})`;
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.9 * s.alpha})`;
     if (p.dir === 1) {
       // Two curls thrown aside by the stem, each beating in its own time.
       for (const side of [-1, 1]) {
         const beat = 0.75 + 0.25 * Math.sin(time * 7 + side * 1.3);
-        const reach = half * (0.95 + 0.22 * beat) * k;
-        const rise = Math.min(0.55, p.speed * 0.1) * beat * k;
+        const reach = half * (1.05 + 0.25 * beat) * k;
+        const rise = Math.min(0.7, p.speed * 0.13) * beat * k;
         ctx.beginPath();
         ctx.moveTo(x, y + 0.08 * k);
         ctx.quadraticCurveTo(x + side * reach * 0.35, y - rise * 1.7, x + side * reach * 0.62, y - rise * 0.5);
@@ -503,21 +582,22 @@ export class PortView {
   /** What a funnel lets out, carried off by the wind. */
   private smoke(ctx: Ctx, cam: Camera, p: Passage, s: Sight, time: number, wind: number): void {
     const funnel = FUNNEL[p.spec.id];
-    if (!funnel) return;
-    const k = cam.scale * s.scale;
-    if (k < 1.5) return;
-    const cos = Math.cos(s.roll);
-    const sin = Math.sin(s.roll);
-    const fx = s.x + (cos * funnel[0] * (p.dir === -1 ? -1 : 1) - sin * funnel[1]) * s.scale;
-    const fy = s.y + (sin * funnel[0] + cos * funnel[1]) * s.scale;
+    if (!funnel || s.layer === 2) return;
+    const stern = p.dir === -1;
+    const at = this.sliceAt(p, s, stern ? funnel.stern : funnel.bow, this.slice);
+    if (cam.scale * at.k < 1.5) return;
+    const cos = Math.cos(at.roll);
+    const sin = Math.sin(at.roll);
+    const fx = s.x + (cos * funnel.x * (stern ? -1 : 1) - sin * funnel.y) * at.k;
+    const fy = at.y + (sin * funnel.x + cos * funnel.y) * at.k;
     const drift = Math.max(-2.5, Math.min(2.5, wind * 0.25 + 0.4));
     const tone = this.night ? '190, 180, 210' : '236, 240, 244';
+    const size = at.k * (p.spec.id === 'coaster' ? 1.5 : 1);
     for (let i = 0; i < 6; i++) {
       const u = (time * 0.42 + i / 6) % 1;
-      const r = (0.22 + 0.85 * u) * s.scale * (p.spec.id === 'coaster' ? 1.5 : 1);
-      ctx.fillStyle = `rgba(${tone}, ${(0.5 * (1 - u) * s.alpha * (1 - s.haze * 0.6)).toFixed(3)})`;
+      ctx.fillStyle = `rgba(${tone}, ${(0.5 * (1 - u) * (1 - s.haze * 0.6)).toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(cam.sx(fx + drift * u * u * 3 * s.scale + Math.sin(i * 1.9 + time) * 0.12 * s.scale), cam.sy(fy + (0.3 + 3.4 * u) * s.scale), r * cam.scale, 0, Math.PI * 2);
+      ctx.arc(cam.sx(fx + drift * u * u * 3 * at.k + Math.sin(i * 1.9 + time) * 0.12 * at.k), cam.sy(fy + (0.3 + 3.4 * u) * at.k), (0.22 + 0.85 * u) * size * cam.scale, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -537,8 +617,8 @@ export class PortView {
 
   /**
    * What the bridge has to let through, drawn over it: for each boat still to come, its outline
-   * standing in its lane, with its name and its time; and each boat that is going through, full
-   * size, ringed with light for as long as its passage lasts.
+   * standing in its lane, with its name and its time; and each boat that is across the line of
+   * the bridge, ringed with light for as long as its passage lasts.
    */
   drawPlane(ctx: Ctx, cam: Camera, world: World | null, time: number, clock: number, wind: number, pill: Pill, ui: number): void {
     const { port } = this;
@@ -552,57 +632,70 @@ export class PortView {
       let top = -Infinity;
       for (const p of lane.passages) top = Math.max(top, p.bounds.maxY);
       for (const p of lane.passages) {
-        const sight = this.sights[p.index];
         const state: BoatState | null = world?.boats?.list[p.index]?.state ?? null;
         // Once a boat is at the bridge it is its own outline; once through, it has no more to say.
-        const waiting = world ? state === 'coming' : true;
-        if (!waiting) continue;
+        if (world && state !== 'coming') continue;
         const gap = world ? this.liveGap(world, p) : port.gapFor(p);
         const hit = !!gap && gap.gap < 0;
+        const left = p.enter - t;
         if (!seen.has(p.pass.type)) {
           seen.add(p.pass.type);
           this.trace(ctx, cam, p.outline);
-          ctx.fillStyle = hit ? 'rgba(255, 90, 79, 0.2)' : 'rgba(255, 255, 255, 0.11)';
-          ctx.fill();
           ctx.lineJoin = 'round';
           ctx.setLineDash([Math.max(4, s * 0.42), Math.max(3, s * 0.3)]);
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = Math.max(3, s * 0.11);
-          ctx.stroke();
-          ctx.strokeStyle = hit ? DANGER : '#ffffff';
-          ctx.lineWidth = Math.max(1.5, s * 0.055);
-          ctx.stroke();
+          if (!world) {
+            // On the plan the outline is a shape of its own: what the bridge must leave free.
+            ctx.fillStyle = hit ? 'rgba(255, 90, 79, 0.2)' : 'rgba(255, 255, 255, 0.11)';
+            ctx.fill();
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = Math.max(3, s * 0.11);
+            ctx.stroke();
+            ctx.strokeStyle = hit ? DANGER : '#ffffff';
+            ctx.lineWidth = Math.max(1.5, s * 0.055);
+            ctx.stroke();
+          } else {
+            // In a test it is a mark on the boat's way, and the boat is coming up behind it: a thin line, that goes as the boat grows into it.
+            ctx.globalAlpha = (hit ? 0.85 : 0.5) * Math.max(0, Math.min(1, (left - 0.4) / 2.5));
+            ctx.strokeStyle = hit ? DANGER : '#ffffff';
+            ctx.lineWidth = Math.max(1.2, s * 0.045);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
           ctx.setLineDash([]);
         }
         if (hit) this.ring(ctx, cam, gap!.x, gap!.y, clock);
-        const left = p.enter - t;
         const when = world ? (left > 0.05 ? `dans ${decimal(left)} s` : 'arrive') : `${decimal(p.enter)} s`;
         const label = `${BOAT_NAMES[p.pass.type]} · ${when}${hit && !world ? ' · touche' : ''}`;
         pill(label, cam.sx(lane.x), cam.sy(top) - (17 + 25 * labels) * ui, hit ? 'rgba(220, 50, 40, 0.95)' : 'rgba(22, 28, 40, 0.85)', '#fff', 12);
         labels++;
-        void sight;
       }
     });
-    // The boats that are at the bridge.
+    // The boats that are across the line of the bridge.
     port.passages.forEach((p, i) => {
       const sight = this.sights[i];
       if (sight.layer !== 1) return;
       const wrecked = world?.boats?.list[i]?.state === 'wrecked';
       const pieces = p.spec.shape.map((piece) => new Float64Array(piece.length));
-      standOutline(p.spec, sight.x, sight.y, sight.roll, pieces, this.box);
+      standOutline(p.spec, sight.x, sight.restY, sight.restRoll, pieces, this.box);
       // A rim of light round what is being tested: white while all is well, red once it has struck.
+      // It comes up as the bow arrives and goes down as the stern leaves: nothing appears all at once.
       const beat = 0.5 + 0.5 * Math.sin(clock * 6);
+      const edge = wrecked ? 1 : Math.max(0, Math.min(1, (t - p.enter) / 0.3, (p.leave - t) / 0.3));
       this.trace(ctx, cam, pieces);
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = wrecked ? `rgba(255, 90, 79, ${0.55 + 0.3 * beat})` : `rgba(255, 255, 255, ${0.5 + 0.3 * beat})`;
-      ctx.lineWidth = Math.max(5, s * 0.5) + beat * Math.max(2, s * 0.12);
+      ctx.strokeStyle = wrecked ? `rgba(255, 90, 79, ${0.55 + 0.3 * beat})` : `rgba(255, 255, 255, ${(0.5 + 0.3 * beat) * edge})`;
+      ctx.lineWidth = Math.max(4, s * 0.42) + beat * Math.max(2, s * 0.1);
       ctx.stroke();
-      ctx.save();
-      ctx.translate(cam.sx(sight.x), cam.sy(sight.y));
-      ctx.rotate(-sight.roll);
-      ctx.scale(s, -s);
-      paintBoat(ctx, p.spec.id, this.lookOf(p, time, wind));
-      ctx.restore();
+      this.paint(
+        ctx,
+        p,
+        sight,
+        this.lookOf(p, time, wind),
+        null,
+        (x) => cam.sx(x),
+        (y) => cam.sy(y),
+        s,
+      );
       this.smoke(ctx, cam, p, sight, time, wind);
       if (!wrecked) this.foam(ctx, cam, p, sight, time);
     });
@@ -639,7 +732,7 @@ export class PortView {
 
   // ───────────────────────────── On the water, and in front of everything ─────────────────────────────
 
-  /** The image in the water of the boats that are at the bridge. The caller clips the drawing to the water. */
+  /** The image in the water of the boats that are across the line of the bridge. The caller clips the drawing to the water. */
   drawReflections(ctx: Ctx, cam: Camera, mirror: Mirror): void {
     const { port } = this;
     const s = cam.scale;
@@ -658,8 +751,8 @@ export class PortView {
         made.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
         return made;
       })();
-      const cos = Math.cos(sight.roll);
-      const sin = Math.sin(sight.roll);
+      const cos = Math.cos(sight.restRoll);
+      const sin = Math.sin(sight.restRoll);
       ctx.beginPath();
       for (const piece of p.spec.shape) {
         // Each piece, edge by edge, in steps short enough to sway with the ripples.
@@ -672,7 +765,7 @@ export class PortView {
             const px = piece[k] + ((piece[j] - piece[k]) * q) / steps;
             const py = piece[k + 1] + ((piece[j + 1] - piece[k + 1]) * q) / steps;
             const wx = sight.x + cos * px - sin * py;
-            const depth = Math.max(0, sight.y + sin * px + cos * py - mirror.level);
+            const depth = Math.max(0, sight.restY + sin * px + cos * py - mirror.level);
             const x = cam.sx(wx + wobble(wx, depth));
             const y = cam.sy(mirror.level - depth);
             if (first) ctx.moveTo(x, y);
@@ -687,15 +780,15 @@ export class PortView {
     });
   }
 
-  /** The lamps of the boats that are at the bridge, once night has fallen: they fall on the bars near them, and shine in the water. */
+  /** The lamps of the boats that are across the line of the bridge, once night has fallen: they fall on the bars near them, and shine in the water. */
   lights(out: Light[]): void {
     if (!this.night) return;
     this.port.passages.forEach((p, i) => {
       const sight = this.sights[i];
       if (sight.layer !== 1) return;
-      const cos = Math.cos(sight.roll);
-      const sin = Math.sin(sight.roll);
-      const at = (x: number, y: number, power: number) => out.push({ x: sight.x + cos * x - sin * y, y: sight.y + sin * x + cos * y, reach: 5, power });
+      const cos = Math.cos(sight.restRoll);
+      const sin = Math.sin(sight.restRoll);
+      const at = (x: number, y: number, power: number) => out.push({ x: sight.x + cos * x - sin * y, y: sight.restY + sin * x + cos * y, reach: 5, power });
       const half = (p.spec.shape[1]?.[2] ?? p.spec.beam / 2) * 0.9;
       const deck = p.spec.shape[0][5] ?? 1;
       at(-half, deck + 0.6, 0.5);
@@ -705,22 +798,18 @@ export class PortView {
   }
 
   /**
-   * In front of everything: the boats that have come through and are passing the viewer (or those
-   * that are about to sail away from him), the gauge of a passage under way, and the mark where a
-   * boat has struck.
+   * In front of everything: the water ruffled by a boat that is going through, the boats that
+   * have come through and are passing the viewer (or those that are about to sail away from him),
+   * and the mark where a boat has struck.
    */
-  drawFront(ctx: Ctx, cam: Camera, world: World | null, time: number, clock: number, wind: number, ui: number): void {
+  drawFront(ctx: Ctx, cam: Camera, world: World | null, time: number, clock: number, wind: number): void {
     const { port } = this;
     port.passages.forEach((p, i) => {
       const sight = this.sights[i];
-      if (sight.layer === 2) {
-        this.blit(ctx, cam, p, sight, this.lookOf(p, time, wind));
-        this.foam(ctx, cam, p, sight, time);
-      }
-      if (sight.layer !== 1 || !world) return;
-      const boat = world.boats?.list[i];
-      if (!boat || boat.state === 'wrecked') return;
-      this.gauge(ctx, cam.sx(sight.x), cam.sy(sight.y + p.spec.height) - 20 * ui, Math.max(0, Math.min(1, boat.run / p.spec.length)), ui, p.dir);
+      if (world) this.ripples(ctx, cam, p, world.time);
+      if (sight.layer !== 2) return;
+      this.blit(ctx, cam, p, sight, this.lookOf(p, time, wind));
+      this.foam(ctx, cam, p, sight, time);
     });
     if (this.crash) {
       this.ring(ctx, cam, this.crash.x, this.crash.y, clock);
@@ -728,57 +817,30 @@ export class PortView {
     }
   }
 
-  /**
-   * How far a boat has got through the line of the bridge: a hull seen from above that slides
-   * across a bar, bow first. The part that is through is lit.
-   */
-  private gauge(ctx: Ctx, x: number, y: number, done: number, ui: number, dir: 1 | -1): void {
-    const w = 78 * ui;
-    const h = 22 * ui;
-    const left = Math.min(ctx.canvas.clientWidth - w - 6, Math.max(6, x - w / 2));
-    ctx.fillStyle = 'rgba(22, 28, 40, 0.88)';
-    ctx.beginPath();
-    ctx.arc(left + h / 2, y, h / 2, Math.PI / 2, (Math.PI * 3) / 2);
-    ctx.arc(left + w - h / 2, y, h / 2, -Math.PI / 2, Math.PI / 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    // The hull, its bow to the right: it starts with its bow on the bar and ends with its stern on it.
-    const long = 30 * ui;
-    const mid = left + w / 2;
-    const bow = mid + done * long;
-    const beam = 4.2 * ui;
-    const hull = () => {
-      ctx.beginPath();
-      ctx.moveTo(bow, y);
-      ctx.quadraticCurveTo(bow - long * 0.3, y - beam, bow - long * 0.62, y - beam);
-      ctx.lineTo(bow - long, y - beam * 0.8);
-      ctx.lineTo(bow - long, y + beam * 0.8);
-      ctx.lineTo(bow - long * 0.62, y + beam);
-      ctx.quadraticCurveTo(bow - long * 0.3, y + beam, bow, y);
-      ctx.closePath();
-    };
-    hull();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.fill();
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(mid, y - h, w, 2 * h);
-    ctx.clip();
-    hull();
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.restore();
-    ctx.restore();
-    // The bar: the line of the bridge.
-    ctx.strokeStyle = '#ffd166';
-    ctx.lineWidth = 2.5 * ui;
+  /** The water of the site where a boat is going through, and for a moment after: ruffled, in rings that run off to either side. */
+  private ripples(ctx: Ctx, cam: Camera, p: Passage, t: number): void {
+    const water = this.port.water;
+    if (!water || t < p.enter || t > p.leave + RIPPLES) return;
+    const s = cam.scale;
+    const half = p.spec.beam / 2;
+    const fading = t > p.leave ? 1 - (t - p.leave) / RIPPLES : Math.min(1, (t - p.enter) / 0.4);
+    ctx.strokeStyle = '#ffffff';
     ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(mid, y - h * 0.34);
-    ctx.lineTo(mid, y + h * 0.34);
-    ctx.stroke();
-    void dir;
+    for (let i = 0; i < 5; i++) {
+      const u = (t * 0.45 + i / 5) % 1;
+      const reach = half + 0.4 + u * (2.2 + half);
+      ctx.globalAlpha = 0.75 * (1 - u) * fading;
+      ctx.lineWidth = Math.max(1.2, s * (0.11 - 0.05 * u));
+      for (const side of [-1, 1]) {
+        const x = p.pass.x + side * reach;
+        const y = waterSurface(water, x, t) + 0.05;
+        const len = 0.35 + 0.5 * u;
+        ctx.beginPath();
+        ctx.moveTo(cam.sx(x - len), cam.sy(y));
+        ctx.quadraticCurveTo(cam.sx(x), cam.sy(y + 0.16 * (1 - u)), cam.sx(x + len), cam.sy(y));
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 }
