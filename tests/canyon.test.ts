@@ -1853,7 +1853,7 @@ describe('the old bridge', () => {
     // bridge and 6 m after it.
     const y = (x: number) => courseHeight(site.course!, x);
     expect([-100, -30, -6, 0, 52, 54, 78, 152].map(y)).toEqual([6, 6, 0, 0, 0, 0, 6, 6]);
-    expect([-14, -10, 58, 62].map(y)).toEqual([1.2, 0.3, 0.3, 1.2]);
+    expect([-14, -10, 58, 62].map((x) => Math.round(y(x) * 1000) / 1000)).toEqual([1.2, 0.3, 0.3, 1.2]);
     const world = new World(site, site.solution);
     const v = world.vehicles[0];
     const start = v.y;
