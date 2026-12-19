@@ -378,6 +378,133 @@ describe('les cinq voûtes', () => {
   });
 });
 
+describe('la culée', () => {
+  const level = levelById('la-culee')!;
+  const S = -8;
+  const FLOOR = -16;
+
+  /** Three piers, three arches of 24 m, a column on the rock at the foot of the far cliff; and, or not, half an arch from that rock to the head of the last pier. */
+  function bridge(half: boolean): Design {
+    const b = new Blueprint(level.anchors).road(0, 0, 82, 0);
+    for (const x of [24, 48, 72]) b.add('ashlar', x, FLOOR, x, S).add('stone', x, S, x, 0);
+    for (const x1 of [0, 24, 48]) {
+      b.add('ashlar', x1, S, x1 + 12, -1).add('ashlar', x1 + 12, -1, x1 + 24, S);
+      for (let x = x1 + 2; x < x1 + 24; x += 2) b.add('stone', x, ringAt(x, x1, x1 + 24, S, -1), x, 0);
+    }
+    if (half) {
+      b.add('ashlar', 80, -13, 72, S);
+      // The half arch is half of an arch of 16 m that would rise 5 m: the posts stand on its joints.
+      for (const x of [74, 76, 78]) b.add('stone', x, ringAt(x, 64, 80, -13, S), x, 0);
+    }
+    b.add('stone', 80, -13, 80, 0);
+    return b.build();
+  }
+  const reference = once(() => cross(level, level.solution));
+
+  it('is what its brief says: a dry valley of 82 m, three rocks 24 m apart, and a far cliff that offers rock only at its foot', () => {
+    const xs = level.anchors.map((a) => a.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(82);
+    expect(level.water).toBeUndefined();
+    expect(level.anchors.filter((a) => a.y === FLOOR).map((a) => a.x)).toEqual([24, 48, 72]);
+    // On the near cliff an arch can spring 8 m under the road; on the far one there is the edge of the road, and the rock 13 m down.
+    expect(level.anchors.filter((a) => a.x === 0).map((a) => a.y)).toEqual([0, S]);
+    expect(level.anchors.filter((a) => a.x >= 80).map((a) => [a.x, a.y])).toEqual([
+      [82, 0],
+      [80, -13],
+    ]);
+    expect(level.vehicles.map((v) => v.type)).toEqual(['cart', 'wagon']);
+    // The road comes down 8 m to the bridge.
+    expect(level.course![0][1] - level.course![3][1]).toBe(8);
+  });
+
+  it('is its reference bridge: three arches, and half an arch from the rock to the head of the last pier', () => {
+    expect(level.solution).toEqual(bridge(true));
+    expect(designCost(level.solution) / level.budget).toBeGreaterThan(0.85);
+    expect(designCost(level.solution) / level.budget).toBeLessThan(0.91);
+  });
+
+  it('loses its last pier at once when nothing leans on it: one arch pushes it over', () => {
+    const open = bridge(false);
+    const world = new World({ ...level, vehicles: [] }, open);
+    const at = (x: number, y: number) => {
+      for (let i = 0; i < world.nNodes; i++) if (Math.abs(world.x[i] - x) < 0.01 && Math.abs(world.y[i] - y) < 0.01) return i;
+      throw new Error('no joint there');
+    };
+    const heads = [24, 48, 72].map((x) => at(x, S));
+    world.advance(SETTLE_TIME + 1.5);
+    // The last pier has gone over towards the cliff, where nothing holds it; the others have hardly moved yet.
+    expect(world.x[heads[2]] - 72).toBeGreaterThan(1);
+    expect(Math.abs(world.x[heads[0]] - 24)).toBeLessThan(0.3);
+    // It is the pier that is named, and the level says what it lacked.
+    const opened = openedJoint(world, open.members)!;
+    expect(opened).not.toBeNull();
+    expect(opened.x).toBe(72);
+    expect(['foot', 'column']).toContain(opened.place);
+    expect(openedSentence(opened.place)).toContain('le pilier a basculé');
+    expect(level.failTips!.opened).toContain('une demi-voûte qui part du banc de roche');
+  });
+
+  it('stands once half an arch leans on the last pier: it pushes the rock as hard as a whole arch pushes the near cliff', () => {
+    const near = reaction(level, level.solution, 0, S);
+    const rock = reaction(level, level.solution, 80, -13);
+    // Opposite ways, and as hard as each other to within a third.
+    expect(near.rx * rock.rx).toBeLessThan(0);
+    expect(Math.abs(rock.rx) / Math.abs(near.rx)).toBeGreaterThan(0.67);
+    expect(Math.abs(rock.rx) / Math.abs(near.rx)).toBeLessThan(1.5);
+    // Every pier, the last included, is pushed straight down.
+    for (const x of [24, 48, 72]) {
+      const r = reaction(level, level.solution, x, FLOOR);
+      expect(Math.abs(r.rx), `pier at ${x}`).toBeLessThan(0.08 * r.ry);
+    }
+    const r = reference();
+    expect(r.world.status).toBe('success');
+    expect(r.world.breaks.length).toBe(0);
+    expect(r.widest).toBeLessThan(OPEN_ANGLE);
+    expect(r.lean).toBeGreaterThan(0.5);
+    expect(r.lean).toBeLessThan(0.9);
+  });
+
+  it('is drawn in 51 strokes: there is no mirror for a bridge whose two ends differ', () => {
+    expect(level.axis).toBeUndefined();
+    const editor = new EditorModel(level);
+    let strokes = 0;
+    const stroke = (mat: MaterialId, x1: number, y1: number, x2: number, y2: number) => {
+      const plan = editor.plan(mat, x1, y1, x2, y2);
+      expect(plan.ok, `${mat} ${x1},${y1} → ${x2},${y2}: ${plan.issue}`).toBe(true);
+      editor.commit([plan]);
+      strokes++;
+    };
+    stroke('road', 0, 0, 82, 0);
+    for (const x of [24, 48, 72]) {
+      stroke('ashlar', x, FLOOR, x, S);
+      stroke('stone', x, S, x, 0);
+    }
+    for (const x1 of [0, 24, 48]) {
+      stroke('ashlar', x1, S, x1 + 12, -1);
+      stroke('ashlar', x1 + 24, S, x1 + 12, -1);
+      for (let x = x1 + 2; x < x1 + 24; x += 2) stroke('stone', x, ringAt(x, x1, x1 + 24, S, -1), x, 0);
+    }
+    stroke('ashlar', 80, -13, 72, S);
+    for (const x of [74, 76, 78]) stroke('stone', x, ringAt(x, 64, 80, -13, S), x, 0);
+    stroke('stone', 80, -13, 80, 0);
+    expect(strokes).toBe(51);
+    expect(editor.members.length).toBe(level.solution.members.length);
+    expect(editor.cost).toBe(designCost(level.solution));
+  });
+
+  it('tells the same story at twice the rate', () => {
+    const game = reference();
+    const fine = cross(level, level.solution, 4800);
+    expect(fine.world.status).toBe('success');
+    expect(Math.abs(fine.world.endTime - game.world.endTime)).toBeLessThan(0.1);
+    expect(Math.abs(fine.lean - game.lean)).toBeLessThan(0.03);
+    const open = bridge(false);
+    const world = new World({ ...level, vehicles: [] }, open, { hz: 4800 });
+    world.advance(SETTLE_TIME + 1.5);
+    expect(openedJoint(world, open.members)!.x).toBe(72);
+  });
+});
+
 describe('the words for a work of stone that came down', () => {
   it('say where it opened, in the words of a builder', () => {
     expect(openedSentence('crown')).toContain('la voûte s’est ouverte comme une charnière, près de son sommet');

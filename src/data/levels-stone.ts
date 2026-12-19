@@ -191,4 +191,63 @@ function lesCinqVoutes(): LevelDef {
   };
 }
 
-export const STONE_LEVELS: LevelDef[] = [lePontDePierre(), lesCinqVoutes()];
+function laCulee(): LevelDef {
+  // The road comes down 8 m to a dry valley 82 m wide and 16 m deep. Three rocks for three
+  // piers, 24 m apart; but the far cliff is crumbling stone: nothing can spring from it 8 m
+  // under the road, where the arches spring. Hard rock shows only at its foot, 13 m down. The
+  // last pier has an arch on one side and nothing on the other, unless half an arch leans on
+  // it from that rock.
+  const S = -8;
+  const FLOOR = -16;
+  const anchors = points([0, 0], [82, 0], [0, S], [24, FLOOR], [48, FLOOR], [72, FLOOR], [80, -13]);
+  const b = new Blueprint(anchors).road(0, 0, 82, 0);
+  for (const x of [24, 48, 72]) b.add('ashlar', x, FLOOR, x, S).add('stone', x, S, x, 0);
+  for (const x of [0, 24, 48]) archUnderRoad(b, x, x + 24, S, -1, 0, 'ashlar');
+  // Half an arch, from the rock up to the head of the last pier, in one stroke: level where it leans on the pier.
+  b.add('ashlar', 80, -13, 72, S);
+  for (const x of [74, 76, 78]) b.add('stone', x, mm(S - 5 * ((x - 72) / 8) ** 2), x, 0);
+  b.add('stone', 80, -13, 80, 0);
+  return {
+    id: 'la-culee',
+    world: 10,
+    name: 'La culée',
+    concept: 'La poussée va au rocher',
+    brief:
+      'Une vallée sèche de 82 m, trois rochers pour trois piliers : trois belles voûtes de 24 m. Mais la falaise d’en face est en pierre friable : rien ne peut s’y appuyer, sauf tout en bas, sur un banc de roche dure. Le dernier pilier aura donc une voûte d’un côté, et rien de l’autre. Une charrette et un chariot doivent passer.',
+    terrain: [
+      outline([-150, 8], [-56, 8], [-24, 0], [0, 0], [0, S - 1], [1.2, -12], [4, FLOOR], [4, -80], [-150, -80]),
+      outline([4, FLOOR], [74, FLOOR], [78.6, -13.6], [80, -13], [80, -80], [4, -80]),
+      outline([82, 0], [240, 0], [240, -80], [80, -80], [80, -13], [80.8, -12.2], [81.3, -5], [82, 0]),
+    ],
+    course: [
+      [-150, 8],
+      [-56, 8],
+      [-24, 0],
+      [0, 0],
+      [82, 0],
+      [240, 0],
+    ],
+    anchors,
+    vehicles: [cart(-7, 102), wagon(-16.5, 93)],
+    bounds: { ...bounds, maxX: 200 },
+    view: viewBox(-26, 100, -19, 12),
+    materials: ['road', 'stone', 'ashlar'],
+    budget: 41000,
+    expertBudget: 36900,
+    hints: [
+      'Construis ce que tu sais faire : trois piliers en blocs jusqu’à 8 m sous la route, trois voûtes de 24 m, des poteaux. Puis teste, sans rien derrière le dernier pilier : regarde de quel côté il part.',
+      'Un pilier entre deux voûtes égales ne reçoit que du poids : leurs poussées s’annulent. Le dernier n’a qu’une voûte, et toute sa poussée le renverse. Il lui faut quelque chose qui pousse en sens inverse, et qui repose sur du rocher. Une demi-voûte pousse autant qu’une voûte entière.',
+      'Un seul trait de blocs, du banc de roche au pied de la falaise jusqu’à la tête du dernier pilier : une demi-voûte se dessine, à plat là où elle s’appuie sur le pilier. Elle lui rend la poussée de la dernière voûte, et la conduit au rocher. Pose dessus trois poteaux de pierre pour la route, et une colonne sur le banc de roche.',
+    ],
+    solution: b.build(),
+    failTips: {
+      opened:
+        'La poussée d’une voûte doit aller jusqu’au rocher. Entre deux voûtes égales, un pilier n’a rien à retenir ; au bout de la rangée, il reçoit toute la poussée de la dernière. Appuie contre sa tête une demi-voûte qui part du banc de roche, au pied de la falaise.',
+      bending: 'Chaque joint de la route demande un appui : un poteau de pierre tous les 2 m, posé sur une voûte ou sur le rocher.',
+    },
+    theme: 'quarry',
+    ...sky.clear(),
+  };
+}
+
+export const STONE_LEVELS: LevelDef[] = [lePontDePierre(), lesCinqVoutes(), laCulee()];
