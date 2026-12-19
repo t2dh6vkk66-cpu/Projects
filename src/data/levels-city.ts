@@ -260,7 +260,7 @@ function laLigneAerienne(): LevelDef {
     axis: 42,
     materials: ['road', 'wood', 'steel'],
     budget: 93000,
-    expertBudget: 86000,
+    expertBudget: 66000,
     hints: [
       'Trois travées, trois fois le même pont ou presque. Trace les trois tabliers, construis la première travée, teste, puis refais ce qui marche sur les deux autres.',
       'Sous chaque tablier, un treillis d’acier de 2 m de haut, dont la membrure passe par les deux ancrages de la pile et rejoint ceux des culées. Pour la travée en pente, les pointes des V montent par paliers avec la voie.',

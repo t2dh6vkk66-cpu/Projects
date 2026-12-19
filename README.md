@@ -9,7 +9,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   <img src="captures/jeu/charge-du-vert-au-rouge-ipad.png" alt="Un vieux pont sous un camion : la charge de chaque pièce, du vert au rouge" width="49%">
 </p>
 
-À droite, le niveau « Le vieux pont » un instant avant la rupture : le tablier et la plupart des diagonales du vieux pont sont verts, sa membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. D’autres captures et six vidéos sont dans [`captures/`](captures/README.md). Pour y jouer sur un iPad, avec ou sans ordinateur : [Y jouer sur un iPad](#y-jouer-sur-un-ipad).
+À droite, le niveau « Le vieux pont » un instant avant la rupture : le tablier et la plupart des diagonales du vieux pont sont verts, sa membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. D’autres captures et sept vidéos sont dans [`captures/`](captures/README.md). Pour y jouer sur un iPad, avec ou sans ordinateur : [Y jouer sur un iPad](#y-jouer-sur-un-ipad).
 
 ## Ce qu’il contient
 
@@ -20,7 +20,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   - « La descente au lac » (90 m) : la route quitte une falaise à neuf mètres au-dessus de l’eau, descend par deux ponts en pente, traverse le lac sur des flotteurs et remonte en face.
   - « La route des crêtes » (94 m) : une rampe à 25 % posée sur un rocher, une travée suspendue entre deux aiguilles au sommet, une descente, et un dernier pont au pied de la pente.
   - « La ligne aérienne » (84 m, de nuit) : trois travées de viaduc pour le métro, dont une en rampe, d’une station à l’autre.
-  - Pendant le test, la vue suit le convoi le long de la route, en montée comme en descente.
+  - Pendant le test, la vue suit le convoi le long de la route, en montée comme en descente. Vue de près, elle garde tout le convoi à l’écran, du dernier véhicule au premier, et recule d’elle-même s’il s’étire.
 - **De grands ouvrages en ville** : quatre ponts de 24 à 40 m, entre des quais de pierre, sous les toits de zinc. Un tablier qui monte de trois mètres d’un quai à l’autre ; un viaduc sur trois piles de trois hauteurs, au-dessus d’une rue qu’il faut laisser libre ; une rame de métro de trois voitures attelées, aussi longue que le pont ; un pont à deux étages, où le métro roule au-dessus des voitures.
 - **Du relief** : la route ne reste pas à plat. Outre les longs parcours : un col où elle monte sur un rocher puis redescend, en deux rampes de seize mètres ; un canal entre deux quais de hauteurs différentes ; un pont à deux étages ; un tremplin. Un tablier se trace d’un seul trait entre deux ancrages, quelle que soit sa pente, et se découpe en tronçons égaux.
 - **Des niveaux qui sortent du rang** : un vieux pont de bois, classé, qu’il faut renforcer sans lui retirer une pièce, en lisant ses charges ; un pont à double sens où deux camions partis de chaque rive se croisent au milieu ; un tremplin d’où la voiture s’envole par-dessus une faille.

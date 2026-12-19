@@ -142,6 +142,14 @@ Le même test vu de près, à trois instants. La vue suit le convoi le long de l
 
 « La ligne aérienne », à la fin du chapitre de la ville : trois travées de 24 m, dont celle du milieu en rampe, entre deux culées de maçonnerie. La rame, longue de 36 m, est toujours sur deux travées à la fois.
 
-## Le film du jour
+## 24
+
+![« La descente au lac » vue de près : la vue garde tout le convoi à l’écran](24-la-descente-au-lac-la-vue-garde-tout-le-convoi.jpg)
+
+Le test de « La descente au lac » vu de près, à quatre instants : la descente, le pont flottant, la remontée, l’arrivée. Une première version de la vue ne suivait que le dernier véhicule : les deux premiers sortaient de l’écran par la droite. Elle suit maintenant le nez du convoi sans jamais perdre sa queue, et recule d’elle-même quand le convoi s’étire.
+
+## Les films du jour
 
 [La ville, de jour et de nuit, puis le col](../../videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) (99 s) : « Le canal », « Le métro aérien », « Deux étages » et « Le col », chacun testé avec son pont de référence.
+
+[Les longs parcours](../../videos/les-longs-parcours.mp4) (98 s) : « La route des crêtes » vue en entier, puis « La descente au lac » et « La route des collines » suivies de près.

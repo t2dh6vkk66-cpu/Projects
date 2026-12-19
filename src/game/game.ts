@@ -155,7 +155,7 @@ export class Game {
   /** While set, the camera tracks a vehicle that starts off-screen, until it reaches its usual framing. */
   private follow: { home: number; lead: number } | null = null;
   /** Set once the camera has left its framing to go with the last vehicle: where to come back to. */
-  private chase: { home: number; homeY: number } | null = null;
+  private chase: { home: number; homeY: number; homeScale: number } | null = null;
   /** The player has moved the view during this test: the camera no longer moves by itself. */
   private handsOn = false;
   /** Shows a moving fingertip that demonstrates the building gesture. */
@@ -322,6 +322,7 @@ export class Game {
     if (this.chase) {
       this.camera.cx = this.chase.home;
       this.camera.cy = this.chase.homeY;
+      this.camera.scale = this.chase.homeScale;
     }
     this.chase = null;
     this.handsOn = false;
@@ -338,7 +339,10 @@ export class Game {
 
   /** Back to the drawing board. */
   stopTest(): void {
-    if (this.chase) this.camera.cy = this.chase.homeY;
+    if (this.chase) {
+      this.camera.cy = this.chase.homeY;
+      this.camera.scale = this.chase.homeScale;
+    }
     if (this.follow) this.camera.cx = this.follow.home;
     else if (this.chase) this.camera.cx = this.chase.home;
     this.follow = null;
@@ -867,34 +871,59 @@ export class Game {
   private chaseLast(world: World): void {
     const cam = this.camera;
     let last: Vehicle | null = null;
+    let lead: Vehicle | null = null;
+    let highest = -Infinity;
+    let lowest = Infinity;
     for (const v of world.vehicles) {
       if (v.state === 'arrived') continue;
       // Someone has yet to set off, or drives the other way: the view stays on the bridge.
       if (v.state !== 'driving' || v.dir !== 1) return;
       if (!last || v.x < last.x) last = v;
+      if (!lead || v.x > lead.x) lead = v;
+      highest = Math.max(highest, v.y);
+      lowest = Math.min(lowest, v.y);
     }
-    if (!last) return;
+    if (!last || !lead) return;
+    const begin = () => {
+      if (!this.chase) this.chase = { home: cam.cx, homeY: cam.cy, homeScale: cam.scale };
+    };
     const free = cam.width - this.insets.left - this.insets.right;
-    // The vehicle is kept at seven tenths of the way across the free part of the screen.
-    const target = last.x - (this.insets.left + 0.7 * free - cam.width / 2) / cam.scale;
+    // The convoy, from the tail of its last vehicle to the nose of its first, is kept between these
+    // two lines of the screen: the view only moves when the nose reaches the second.
+    const leftLine = this.insets.left + 0.12 * free;
+    const rightLine = this.insets.left + 0.78 * free;
+    const tail = last.x - last.spec.length / 2;
+    const nose = lead.x + lead.spec.length / 2;
+    // A convoy too stretched to fit between them: the view draws back, never further than the whole site.
+    const whole = this.zoomFloor / 0.9;
+    const fit = (rightLine - leftLine) / Math.max(1, nose - tail);
+    if (fit < cam.scale && cam.scale > whole && cam.sx(nose) > rightLine - 1) {
+      begin();
+      cam.scale += (Math.max(fit, whole) - cam.scale) * 0.06;
+    }
+    // Far enough for the nose; never so far that the tail is lost.
+    const forNose = nose - (rightLine - cam.width / 2) / cam.scale;
+    const forTail = tail - (leftLine - cam.width / 2) / cam.scale;
     // Where the right-hand end of the site, flag included, reaches the edge of the screen.
     const end = Math.max(this.level.view.maxX, finishX(this.level) + 1.9) - (cam.width / 2 - this.insets.right) / cam.scale;
-    const cx = Math.min(target, end);
+    const cx = Math.min(forNose, forTail, end);
     if (cx > cam.cx + 1e-6) {
-      if (!this.chase) this.chase = { home: cam.cx, homeY: cam.cy };
+      begin();
       cam.cx = cx;
     }
-    // On a road that climbs and comes down, the view goes up and down with the vehicle. While it
-    // follows the convoy along the road, it keeps it in the middle third of the free height; while
-    // the whole site is in view, it only moves if the vehicle is about to leave the screen.
+    // On a road that climbs and comes down, the view goes up and down with the convoy. While it
+    // follows it along the road, it keeps it in the middle of the free height; while the whole
+    // site is in view, it only moves if a vehicle is about to leave the screen.
     const height = cam.height - this.insets.top - this.insets.bottom;
     const margin = this.chase ? 0.3 : 0.1;
     const high = this.insets.top + margin * height;
     const low = this.insets.top + (1 - margin) * height;
-    const at = cam.sy(last.y);
-    const off = at < high ? at - high : at > low ? at - low : 0;
+    const up = cam.sy(highest);
+    const down = cam.sy(lowest);
+    // Taller than the band allows: its middle in the middle.
+    const off = down - up > low - high ? (up + down) / 2 - (high + low) / 2 : up < high ? up - high : down > low ? down - low : 0;
     if (off !== 0) {
-      if (!this.chase) this.chase = { home: cam.cx, homeY: cam.cy };
+      begin();
       // Eased: a tenth of the way each frame, so that a bump in the road does not shake the picture.
       cam.cy -= (off / cam.scale) * 0.1;
     }

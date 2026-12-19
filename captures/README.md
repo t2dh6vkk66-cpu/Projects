@@ -2,7 +2,7 @@
 
 Les images et les vidéos du jeu prises pendant son développement. Elles viennent de deux endroits, et **aucune d’un vrai iPad ou iPhone** :
 
-- `jeu/` et les cinq premières vidéos : le jeu piloté dans un navigateur, aux dimensions d’un iPad Pro 13 pouces et d’un iPhone ;
+- `jeu/` et les six premières vidéos : le jeu piloté dans un navigateur, aux dimensions d’un iPad Pro 13 pouces et d’un iPhone ;
 - `application-ios/` et la dernière vidéo : l’application elle-même, dans les simulateurs iOS d’Apple (iPad Pro 13 pouces et iPhone 18 Pro, iOS 27.2), sur un Mac distant.
 
 La plupart montrent un pont qui marche : pour chercher par soi-même, mieux vaut ne pas les regarder de trop près.
@@ -19,6 +19,7 @@ Les images de travail, prises au fil des changements pour juger de chacun, sont 
 | [Construction et test d’un pont](videos/construction-et-test-d-un-pont.mp4) | 29 s | Niveau 4, « Par-dessus » : le tablier posé en glissant le doigt, des barres de bois ajoutées au-dessus pour former un treillis, puis le test, la charge de chaque barre en couleurs, la sonde sur une barre et la nouvelle page du carnet. |
 | [Neige, orage et effondrement](videos/meteo-neige-orage-et-effondrement.mp4) | 58 s | Le niveau 19 sous la neige, le niveau 20 sous l’orage, puis un tablier seul qui cède. |
 | [Pont flottant sous la pluie, puis atelier libre](videos/pont-flottant-sous-la-pluie-puis-atelier-libre.mp4) | 32 s | Niveau 15, « La houle » : un pont sur flotteurs traversé sous la pluie, avec les flèches des forces. Puis la liste des niveaux et l’atelier libre, réglé sur le fleuve sous la neige. |
+| [Les longs parcours](videos/les-longs-parcours.mp4) | 98 s | Trois des cinq longs niveaux, testés avec leur pont de référence. « La route des crêtes » vue en entier : 94 m, quatre ponts, l’autocar monte de sept mètres, passe la travée suspendue du sommet et redescend. « La descente au lac » vue de près, après un zoom à deux doigts : la vue suit le convoi dans la descente, sur le pont flottant, puis dans la remontée. « La route des collines » : trois ponts de bois. |
 | [La ville, de jour et de nuit, puis le col](videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) | 99 s | Quatre des nouveaux niveaux, testés avec leur pont de référence. « Le canal » : un autobus monte un pont en pente ; dans l’eau, le reflet du pont, une barque, des canards. « Le métro aérien », de nuit : une rame de trois voitures, le faisceau de son phare, la circulation sur le boulevard. « Deux étages » : le métro au-dessus des voitures. « Le col » : la route monte sur un rocher et redescend, l’ombre du pont sur la paroi. |
 | [L’application iOS : le premier niveau sur iPad](videos/application-ios-premier-niveau-sur-ipad.mp4) | 77 s | Dans le simulateur d’un iPad Pro 13 pouces : ouverture, premier niveau joué au doigt, appareil tourné dans les deux sens, passage par l’écran d’accueil de l’iPad en plein test, trois étoiles, puis fermeture et réouverture avec la progression intacte. C’est le parcours que rejoue `npm run check:ios`. |
 
