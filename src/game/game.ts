@@ -970,10 +970,11 @@ export class Game {
     if (this.meeting) {
       const to = meetingFraming(cam, this.insets, world.vehicles, this.homeFraming());
       if (!this.chase) this.chase = { home: cam.cx, homeY: cam.cy, homeScale: cam.scale };
-      // Eased: a fourteenth of the way each frame.
-      cam.scale *= Math.pow(to.scale / cam.scale, 0.07);
-      cam.cx += (to.cx - cam.cx) * 0.07;
-      cam.cy += (to.cy - cam.cy) * 0.07;
+      // Eased: a fourteenth of the way each sixtieth of a second.
+      const share = eased(0.07, dt);
+      cam.scale *= Math.pow(to.scale / cam.scale, share);
+      cam.cx += (to.cx - cam.cx) * share;
+      cam.cy += (to.cy - cam.cy) * share;
       return;
     }
     let last: Vehicle | null = null;
