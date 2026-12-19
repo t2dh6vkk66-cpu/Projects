@@ -137,7 +137,9 @@ function curvedChains(members: DesignMember[]): { mat: MaterialId; turns: Vec2[]
           if (!onward) break;
           path.push(onward);
         }
-        const name = [key(path[0].x, path[0].y), key(path[path.length - 1].x, path[path.length - 1].y)].sort().join('>') + '|' + path.length;
+        // The same chain is met from both of its ends; another chain between the same two joints is another chain.
+        const way = path.map((n) => key(n.x, n.y));
+        const name = [way.join('>'), [...way].reverse().join('>')].sort()[0];
         if (path.length < 3 || seen.has(name)) continue;
         seen.add(name);
         const turns = path.filter((n, i) => i === 0 || i === path.length - 1 || Math.sign(n.y - path[i - 1].y) !== Math.sign(path[i + 1].y - n.y));
