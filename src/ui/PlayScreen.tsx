@@ -870,6 +870,26 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
   );
 }
 
+/**
+ * A result sheet whose content fits is not a scrolling box. A scroller laid over a canvas that
+ * moves cost the iOS simulators a quarter to a half of their frames (33 to 46 a second on the
+ * iPad with `overflow: visible`); a sheet that does not fit scrolls as before.
+ */
+const sheetWatch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => entries.forEach((e) => fitOrScroll(e.target)));
+let watchedSheet: Element | null = null;
+
+function fitOrScroll(el: Element): void {
+  el.classList.toggle('fits', el.scrollHeight <= el.clientHeight + 1);
+}
+
+function resultSheet(el: HTMLDivElement | null): void {
+  if (watchedSheet) sheetWatch?.unobserve(watchedSheet);
+  watchedSheet = el;
+  if (!el) return;
+  fitOrScroll(el);
+  sheetWatch?.observe(el);
+}
+
 function ResultPanel({
   level,
   outcome,
@@ -936,7 +956,7 @@ function ResultPanel({
   if (outcome.success && sandbox) {
     return (
       <div class={wrap}>
-        <div class="sheet result good plain">
+        <div class="sheet result good plain" ref={resultSheet}>
           <button class="sheet-close" onClick={after(onDismiss)} aria-label="Regarder le pont">
             <IconClose />
           </button>
@@ -972,7 +992,7 @@ function ResultPanel({
     const title = outcome.overBudget ? 'Ça tient… mais c’est trop cher' : count === 3 ? 'Ouvrage parfait !' : 'Traversée réussie !';
     return (
       <div class={wrap}>
-        <div class={'sheet result' + (outcome.overBudget ? ' warn' : ' good')}>
+        <div class={'sheet result' + (outcome.overBudget ? ' warn' : ' good')} ref={resultSheet}>
           <button class="sheet-close" onClick={after(onDismiss)} aria-label="Regarder le pont">
             <IconClose />
           </button>
@@ -1040,7 +1060,7 @@ function ResultPanel({
   const reason = outcome.reason ?? 'fall';
   return (
     <div class={wrap}>
-      <div class="sheet result bad">
+      <div class="sheet result bad" ref={resultSheet}>
         <button class="sheet-close" onClick={after(onDismiss)} aria-label="Regarder le pont">
           <IconClose />
         </button>
