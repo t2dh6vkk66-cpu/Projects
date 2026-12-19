@@ -23,7 +23,7 @@ export const IconSeries = () => (
 const TIPS = {
   arrival: 'Nouvel outil : Série. Avec lui, un trait le long du tablier pose tout un treillis.',
   fan: 'Série trace maintenant les haubans : d’un ancrage ou d’un mât, rejoins le tablier et glisse le long.',
-  floats: 'Avec Série, fais glisser un flotteur le long du tablier : un joint sur deux en reçoit un.',
+  floats: 'Avec Série, fais glisser un flotteur le long du tablier : la rangée garde l’écart de tes deux premiers.',
   posts: 'Avec Série, glisse le long du tablier : toutes ces pièces droites se posent d’un seul trait.',
   on: 'Série : trace le long du tablier. Dessous ou dessus, un treillis ; sur le tablier, des pièces droites.',
 };
@@ -90,9 +90,8 @@ export function SeriesGuide({ game, level }: { game: Game; level: LevelDef }) {
     const timer = setInterval(() => {
       if (document.querySelector('.sheet') || game.mode.value !== 'build') return;
       clearInterval(timer);
-      const cables = level.materials.some((m) => m !== 'road');
       if (firstTime('serie')) game.say(TIPS.arrival);
-      else if (aids.fan && cables && !all && firstTime('serie-fan')) game.say(TIPS.fan);
+      else if (aids.fan && !all && firstTime('serie-fan')) game.say(TIPS.fan);
       else if (aids.floats && !all && firstTime('serie-floats')) game.say(TIPS.floats);
     }, 900);
     return () => clearInterval(timer);
@@ -224,7 +223,7 @@ function SeriesCard({ aids, onClose }: { aids: Aids; onClose: () => void }) {
     rows.push({
       picture: 'floats',
       title: 'Une rangée de flotteurs',
-      text: 'Avec le flotteur, glisse le long du tablier : un joint sur deux en reçoit un.',
+      text: 'Pose deux flotteurs à la main, puis glisse à partir du second le long du tablier : la rangée continue au même écart.',
     });
   }
   return (

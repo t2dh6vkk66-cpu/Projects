@@ -675,13 +675,11 @@ export class Game {
         this.say(ISSUE_TEXT[g.plan.issue]);
       }
     } else if (g.kind === 'erase') {
-      const touched = this.aids.eraser.end();
-      if (touched) {
-        // A touch, not a sweep: the piece under the finger goes as the finger lifts.
-        this.gesture = g;
-        this.eraseAt(this.camera.wx(touched.x), this.camera.wy(touched.y), this.reach(info.type));
-        this.gesture = null;
-      }
+      // A touch takes the piece under the finger as it lifts; a sweep too quick to have been believed is gone over now.
+      const last = this.aids.eraser.end();
+      this.gesture = g;
+      for (const q of last.points) this.eraseAt(this.camera.wx(q.x), this.camera.wy(q.y), this.reach(info.type) * (last.tap ? 1 : 0.8));
+      this.gesture = null;
       if (!g.changed) this.editor.cancelStroke();
       this.afterEdit();
     } else if (g.kind === 'move') {
@@ -698,7 +696,7 @@ export class Game {
         this.afterEdit();
       }
     } else if (g.kind === 'float') {
-      if (this.aids.dropFloats(g, this.editor) ?? this.editor.toggleFloat(g.x, g.y)) {
+      if (this.aids.dropFloats(g, this.editor, g, this.symmetry.value ? this.level.axis : undefined) ?? this.editor.toggleFloat(g.x, g.y)) {
         sfx.place('road');
         this.afterEdit();
       } else {

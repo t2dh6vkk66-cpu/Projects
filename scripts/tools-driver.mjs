@@ -137,6 +137,14 @@ export async function open({ device = 'ipad', engine = 'chromium', url = 'http:/
       await page.waitForTimeout(50);
       await mark();
     },
+    /** The same three, with nothing in between: for fingers that must come down within a few milliseconds of each other. */
+    async quick(type, x, y, id = 0) {
+      if (type === 'up') {
+        send.lifted = fingers.get(id);
+        fingers.delete(id);
+      } else fingers.set(id, { x, y });
+      await send(type, id);
+    },
     async up(id = 0) {
       send.lifted = fingers.get(id);
       fingers.delete(id);

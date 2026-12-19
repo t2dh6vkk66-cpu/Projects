@@ -39,9 +39,31 @@ const count = (t) =>
     return { ...by, floats: g.editor.floats.length, cost: g.editor.cost, undo: g.canUndo.value, redo: g.canRedo.value };
   });
 const view = (t) => t.game((g) => ({ scale: +g.camera.scale.toFixed(3), cx: +g.camera.cx.toFixed(3), cy: +g.camera.cy.toFixed(3) }));
-const pick = (t, n) => t.press(`.palette .mat:nth-child(${n})`);
-const series = async (t, on) => {
-  if ((await t.game((g) => g.aids.series.value)) !== on) await t.press('.tool-series');
+/** Picks the n-th entry of the palette, unless the pencil already holds it: a second touch would open its sheet. */
+const pick = async (t, n) => {
+  if (!(await t.page.locator(`.palette .mat:nth-child(${n}).on`).count())) await t.press(`.palette .mat:nth-child(${n})`);
+};
+/** Turns the Série tool on or off. The first time it is turned on its sheet opens: it is read and closed, unless `keepSheet`. */
+const series = async (t, on, keepSheet = false) => {
+  if ((await t.game((g) => g.aids.series.value)) === on) return;
+  await t.press('.tool-series');
+  await t.page.waitForTimeout(250);
+  if (!keepSheet && (await t.page.locator('.sheet.aid').count())) {
+    await t.press('.sheet.aid .btn.primary');
+    await t.page.waitForSelector('.scrim', { state: 'detached' });
+  }
+};
+/** A finger resting at the edge of the screen waits for a point of the site to come into view, comes off the edge, and goes to it. */
+const reachAfterScroll = async (t, wx, wy, edge) => {
+  for (let i = 0; i < 100; i++) {
+    const [ax] = await t.at(wx, wy);
+    if (ax < edge - 30) break;
+    await t.page.waitForTimeout(60);
+  }
+  const [, y] = await t.at(wx, wy);
+  await t.move(edge - 150, y);
+  await t.page.waitForTimeout(160);
+  await t.move(...(await t.at(wx, wy)));
 };
 const mirror = async (t, on) => {
   if ((await t.game((g) => g.symmetry.value)) !== on) await t.press('.tools .tool:nth-child(3)');
@@ -156,23 +178,303 @@ const scenarios = {
     }
     same('the bridge built in four strokes carries the train and the cars', await t.game((g) => ({ status: g.world.status, broken: g.world.breaks.length })), { status: 'success', broken: 0 });
   },
+
+  /** A deck and a chord longer than the screen, each in one stroke: the view follows the finger at the edge. Between the two, a pan with two fingers. */
+  async long(t) {
+    await t.go('#/jouer/deux-etages');
+    const scale = big ? 46 : 30;
+    // Close enough to build: the site is then wider than the screen, and the far quay is out of the picture.
+    await t.frame(scale, (0.42 * t.device.width) / scale, big ? 1 : 0.5);
+    const before = await view(t);
+    check('at a zoom one builds at, the far end of the deck is off the screen', (await t.at(36, 0))[0] > t.device.width + 40);
+    await t.shot(`${shots}/long-0-site-wider-than-the-screen.png`);
+    const edge = t.device.width - (big ? 22 : 30);
+    const [, y0] = await t.at(0, 0);
+    await t.down(...(await t.at(0, 0)));
+    await t.move(edge, y0 + 4);
+    await t.page.waitForTimeout(500);
+    await t.shot(`${shots}/long-1-finger-at-the-edge-the-view-follows.png`);
+    // The finger rests at the edge until the anchor of the far quay comes into view, then goes to it.
+    await reachAfterScroll(t, 36, 0, edge);
+    const scrolled = await view(t);
+    check('the view has followed the finger along the deck', scrolled.cx - before.cx > 8, `moved ${(scrolled.cx - before.cx).toFixed(1)} m`);
+    same('and only along it: same scale, same height', [scrolled.scale, Math.abs(scrolled.cy - before.cy) < 0.01], [before.scale, true]);
+    await t.shot(`${shots}/long-2-the-far-anchor-under-the-finger.png`);
+    await t.up();
+    same('a deck of 36 m, wider than the screen, in one stroke: 18 pieces', (await count(t)).road, 18);
+    same('and one step to undo', await t.game((g) => g.editor.undoStack.length), 1);
+
+    // Back to the near quay with two fingers, the pencil still selected: the view moves, nothing is built.
+    const built = await t.game((g) => JSON.stringify(g.editor.design));
+    const mid = t.device.height * 0.4;
+    await t.down(t.device.width * 0.35, mid, 1);
+    await t.down(t.device.width * 0.5, mid + 30, 2);
+    for (let i = 0; i < 4; i++) {
+      await t.move(t.device.width * 0.35 + (i + 1) * 90, mid, 1, 6);
+      await t.move(t.device.width * 0.5 + (i + 1) * 90, mid + 30, 2, 6);
+    }
+    await t.up(1);
+    await t.up(2);
+    const back = await view(t);
+    check('two fingers drag the view back', scrolled.cx - back.cx > 6, `moved ${(scrolled.cx - back.cx).toFixed(1)} m`);
+    same('and lay nothing', await t.game((g) => JSON.stringify(g.editor.design)), built);
+    await t.game((g) => g.recenter());
+    await t.page.waitForTimeout(700);
+    await t.frame(scale, (0.42 * t.device.width) / scale, big ? 1 : 0.5);
+
+    // The chord, from the anchor of one quay to that of the other, with its thirty-six bars: one stroke, the view following.
+    await pick(t, 3);
+    await series(t, true);
+    await t.down(...(await t.at(0, -2)));
+    const [, y1] = await t.at(6, -2);
+    await t.move(edge, y1);
+    await t.page.waitForTimeout(600);
+    await t.shot(`${shots}/long-3-truss-while-the-view-follows.png`);
+    await reachAfterScroll(t, 36, -2, edge);
+    await t.up();
+    await t.shot(`${shots}/long-4-truss-laid.png`);
+    same('the whole truss under a deck wider than the screen, in one stroke: 55 pieces of steel', (await count(t)).steel, 55);
+    await series(t, false);
+  },
+
+  /** Two fingers zoom and move the view whatever tool is selected and wherever they land: on joints, on pieces. Nothing is built, erased or moved. */
+  async pinch(t) {
+    await t.go('#/jouer/la-route-des-cretes');
+    await t.frame(big ? 44 : 22, 8, big ? 1 : 0.5);
+    await t.stroke([[0, 0], [8, 2], [16, 4]]);
+    await pick(t, 2);
+    await series(t, true);
+    await t.stroke([[0, 0], [1.2, -1.6], [8, 0], [16, 2]]);
+    await series(t, false);
+    const bridge = () => t.game((g) => JSON.stringify(g.editor.design) + ' undo ' + g.editor.undoStack.length);
+    const built = await bridge();
+    /** Two fingers come down one after the other on two points of the site, spread, close, slide together, and lift one after the other. */
+    const twoFingers = async (a, b, firstSlides = false) => {
+      const was = await view(t);
+      const [ax, ay] = await t.at(...a);
+      const [bx, by] = await t.at(...b);
+      // The second finger comes down a few hundredths of a second after the first, which may already be sliding.
+      await t.page.evaluate(() => {
+        window.__downs = [];
+        if (!window.__watching) window.__game.canvas.addEventListener('pointerdown', () => window.__downs.push(performance.now()), true);
+        window.__watching = true;
+      });
+      await t.quick('down', ax, ay, 1);
+      if (firstSlides) for (const k of [1, 2, 3]) await t.quick('move', ax + 9 * k, ay + 5 * k, 1);
+      await t.quick('down', bx, by, 2);
+      await t.page.waitForTimeout(60);
+      const apart = await t.page.evaluate(() => window.__downs[1] - window.__downs[0]);
+      const [sx, sy] = [bx > ax ? 1 : -1, by > ay ? 1 : -1];
+      await t.move(bx + 70 * sx, by + 30 * sy, 2);
+      await t.move(ax - 50 * sx, ay - 20 * sy, 1);
+      const spread = await view(t);
+      if (firstSlides) await t.shot(`${shots}/pinch-${tries.findIndex((q) => q[2] === a && q[4])}-fingers-spread.png`);
+      await t.move(bx + 20 * sx, by + 60, 2);
+      await t.move(ax + 10 * sx, ay + 60, 1);
+      await t.up(2);
+      await t.move(ax + 40, ay + 90, 1);
+      await t.up(1);
+      await t.page.waitForTimeout(120);
+      const out = { zoomed: spread.scale / was.scale, same: await bridge(), apart };
+      // Back to where it was for the next try.
+      await t.frame(was.scale, was.cx, was.cy);
+      return out;
+    };
+    const tries = [
+      ['the deck picked, fingers on the two anchors of the deck', async () => pick(t, 1), [0, 0], [16, 4], false],
+      ['wood picked, the first finger already sliding from a joint', async () => pick(t, 2), [4, 1], [12, 3], true],
+      ['Série on, fingers on two joints of the deck', async () => series(t, true), [2, 0.5], [14, 3.5], true],
+      ['the eraser selected, fingers on two bars', async () => tool(t, 'erase'), [2, -0.75], [12.5, 1.5], false],
+      ['the eraser selected, the first finger already sliding on a bar', async () => tool(t, 'erase'), [4, -1], [12.5, 1.5], true],
+      ['Déplacer selected, fingers on two joints of the chord', async () => tool(t, 'move'), [3, -1], [11, 1], true],
+    ];
+    for (const [what, prepare, a, b, slides] of tries) {
+      await prepare();
+      // Two fingers of one gesture land within 150 ms of each other. A machine busy drawing may hand
+      // the second one over later than that: the first was then a finger on its own, and the try is made again.
+      let result = await twoFingers(a, b, slides);
+      for (let again = 0; again < 6 && result.apart > 140; again++) {
+        while ((await bridge()) !== built && (await t.game((g) => g.editor.undo()))) await t.page.waitForTimeout(30);
+        result = await twoFingers(a, b, slides);
+      }
+      check(`${what}: the view zooms`, result.zoomed > 1.1, `scale × ${result.zoomed.toFixed(2)}`);
+      check(`${what}: the bridge and what can be undone are as they were`, result.same === built, `fingers ${Math.round(result.apart)} ms apart; ${result.same.slice(-12)}`);
+    }
+    await t.shot(`${shots}/pinch-after.png`);
+    // A finger that has been sweeping for a while is an eraser, whatever comes after: what it took stays taken.
+    await tool(t, 'erase');
+    await t.down(...(await t.at(2.2, -0.6)));
+    await t.move(...(await t.at(2.7, -0.5)));
+    await t.page.waitForTimeout(250);
+    await t.move(...(await t.at(2.9, -0.4)));
+    const left = (await count(t)).wood;
+    check('a finger that sweeps takes what it crosses', left < 23, `${23 - left} bar(s) gone`);
+    await t.down(t.device.width * 0.7, t.device.height * 0.3, 2);
+    await t.move(t.device.width * 0.8, t.device.height * 0.25, 2);
+    await t.up(2);
+    await t.up(0);
+    same('a second finger then zooms, and takes nothing back nor anything more', (await count(t)).wood, left);
+    await t.press('.tools .tool[aria-label="Annuler"]');
+    same('one undo gives the bar back', await bridge(), built);
+    // And a touch of the eraser still takes the bar under the finger, as the finger lifts.
+    await tool(t, 'erase');
+    await t.tap(0.5, -1);
+    same('a touch of the eraser takes one bar', (await count(t)).wood, 22);
+    await t.press('.tools .tool[aria-label="Annuler"]');
+    same('and is one step to undo', (await count(t)).wood, 23);
+  },
+
+  /** The eraser sweeps: everything on the way of the finger goes, however fast it goes, and comes back with one undo. */
+  async eraser(t) {
+    await t.go('#/jouer/la-route-des-cretes');
+    await t.frame(big ? 44 : 22, 8, big ? 1 : 0.5);
+    await t.stroke([[0, 0], [8, 2], [16, 4]]);
+    await pick(t, 2);
+    await series(t, true);
+    await t.stroke([[0, 0], [1.2, -1.6], [8, 0], [16, 2]]);
+    await series(t, false);
+    await tool(t, 'erase');
+    // Along the chord from point to point, two moves of the finger for each piece: a fast finger gives few points.
+    const chordY = [-2, -1, -1, 0, 0, 1, 1, 2];
+    await t.down(...(await t.at(1.3, -2.1)));
+    for (let k = 1; k < 8; k++) await t.move(...(await t.at(2 * k + 0.7, chordY[k] - 0.1)), 0, 2);
+    await t.shot(`${shots}/eraser-1-sweeping.png`);
+    await t.up();
+    const swept = await count(t);
+    check('a sweep of the eraser along the chord takes its seven pieces', 23 - swept.wood >= 7 && swept.road === 8, `${23 - swept.wood} bars gone, ${swept.road} pieces of deck left`);
+    const chord = await t.game((g) => g.editor.members.filter((m) => m.mat === 'wood' && Number.isInteger(m.y1) && Number.isInteger(m.y2) && Math.abs(m.x2 - m.x1) === 2).length);
+    same('none of the chord is left', chord, 0);
+    await t.shot(`${shots}/eraser-2-swept.png`);
+    await t.press('.tools .tool[aria-label="Annuler"]');
+    same('one undo brings back all that the sweep took', (await count(t)).wood, 23);
+    await t.press('.tools .tool[aria-label="Rétablir"]');
+    same('one redo takes it away again', (await count(t)).wood, swept.wood);
+  },
+
+  /** On the lake: two floats by hand, and the row goes on at their spacing; with the mirror, a touch gives both banks their float. */
+  async floats(t) {
+    await t.go('#/jouer/la-descente-au-lac');
+    await t.frame(big ? 44 : 26, 50, big ? 0 : 0.2);
+    await t.stroke([[38, 1], [50, 1], [62, 1]]);
+    await pick(t, 5);
+    await series(t, true);
+    await t.tap(42, 1);
+    await t.tap(46, 1);
+    same('two floats laid by hand, four metres apart', (await count(t)).floats, 2);
+    await t.trace([[46, 1], [50, 0.8], [57.4, 1.1]]);
+    await t.shot(`${shots}/floats-1-finger-at-the-end.png`);
+    await t.up();
+    await t.shot(`${shots}/floats-2-laid.png`);
+    same('the row goes on at their spacing: a float at 50, 54 and 58 m', await t.game((g) => g.editor.floats.map((f) => f.x).sort((a, b) => a - b)), [42, 46, 50, 54, 58]);
+    same('they are the floats of the reference bridge', (await isReference(t)).floats, true);
+    await t.press('.tools .tool[aria-label="Annuler"]');
+    same('one undo takes the row back, not the two laid by hand', (await count(t)).floats, 2);
+    await t.press('.tools .tool[aria-label="Annuler"]');
+    await t.press('.tools .tool[aria-label="Annuler"]');
+    // The site is symmetric about 50 m: with the mirror, a touch is for both sides.
+    await mirror(t, true);
+    await t.tap(42, 1);
+    same('with the mirror on, a touch gives a float to the joint and to its image', await t.game((g) => g.editor.floats.map((f) => f.x).sort((a, b) => a - b)), [42, 58]);
+    await t.tap(58, 1);
+    same('and a touch on either takes both away', (await count(t)).floats, 0);
+    await mirror(t, false);
+    await series(t, false);
+  },
+
+  /** The tool arrives with the second world: a line says so, the button asks to be tried, and its sheet opens the first time. Not in the valley. */
+  async arrival(t) {
+    await t.go('#/jouer/le-ravin');
+    same('in the valley, where trusses are laid by hand, there is no such tool', await t.page.locator('.tool-series').count(), 0);
+    await t.go('#/jouer/poids-lourd');
+    await t.page.waitForSelector('.toast', { timeout: 5000 });
+    same('at the first site of the canyon a line says the tool has come', await t.page.locator('.toast').innerText(), 'Nouvel outil\u00a0: Série. Avec lui, un trait le long du tablier pose tout un treillis.');
+    await t.shot(`${shots}/arrival-1-toast.png`);
+    check('its button asks to be tried', (await t.page.locator('.tool-series.untried').count()) === 1);
+    await t.press('.tool-series');
+    await t.page.waitForSelector('.sheet.aid');
+    await t.page.waitForTimeout(450);
+    await t.shot(`${shots}/arrival-2-sheet.png`);
+    same('the sheet shows what the site offers: a truss, and hangers and posts; no fan before the lesson on cables', await t.page.locator('.aid-rows li b').allInnerTexts(), ['Un treillis', 'Des suspentes, des poteaux']);
+    await t.press('.sheet.aid .btn.primary');
+    await t.page.waitForSelector('.scrim', { state: 'detached' });
+    same('the tool is on, and no longer asks', [await t.game((g) => g.aids.series.value), await t.page.locator('.tool-series.untried').count()], [true, 0]);
+    await t.shot(`${shots}/arrival-3-on.png`);
+    // The sheet opens once: off and on again, the tool says one line.
+    await t.press('.tool-series');
+    await t.press('.tool-series');
+    same('turned on again, it opens no sheet', await t.page.locator('.sheet').count(), 0);
+  },
+
+  /** Before the lesson on cables is passed, a stroke from a cliff to the deck and along it is one stay. */
+  async gating(t) {
+    await t.go('#/jouer/les-falaises');
+    await t.frame(big ? 48 : 30, 7, big ? 1.5 : 2.4);
+    await t.stroke([[0, 0], [7, 0], [14, 0]]);
+    await pick(t, 3);
+    await series(t, true);
+    same('what the site offers', await t.game((g) => g.aids.allow), { truss: true, posts: true, fan: false, floats: false });
+    await t.trace([[-1, 5], [1, 2], [2, 0.1], [6, 0]]);
+    await t.shot(`${shots}/gating-1-no-fan-yet.png`);
+    await t.up();
+    same('in the level that teaches stays, Série lays them one at a time', (await count(t)).cable, 1);
+  },
+
+  /** Once it is passed, the next site says the tool has learned stays, and lays them. */
+  async learned(t) {
+    await t.go('#/jouer/le-mat');
+    await t.page.waitForSelector('.toast', { timeout: 5000 });
+    await t.shot(`${shots}/learned-1-toast.png`);
+    const said = await t.page.locator('.toast').innerText();
+    check('a line says the tool has come, or what it has learned', /Série/.test(said), said);
+    // The whole mast between the bars of the interface, from the rock it stands on to its top.
+    await t.frame(big ? 44 : 20, 10, big ? 2 : 1.6);
+    await t.stroke([[0, 0], [10, 0], [20, 0]]);
+    await pick(t, 3);
+    await t.stroke([[10, -3], [10, 0], [10, 3], [10, 6]]);
+    same('the mast, from the rock to six metres above the deck', (await count(t)).steel, 3);
+    await pick(t, 4);
+    await series(t, true, true);
+    await t.page.waitForSelector('.sheet.aid');
+    await t.page.waitForTimeout(300);
+    await t.shot(`${shots}/learned-2-sheet-with-the-fan.png`);
+    same('the sheet now shows the fan as well', await t.page.locator('.aid-rows li b').allInnerTexts(), ['Un treillis', 'Des suspentes, des poteaux', 'Des haubans']);
+    await t.press('.sheet.aid .btn.primary');
+    await t.page.waitForSelector('.scrim', { state: 'detached' });
+    await mirror(t, true);
+    await t.trace([[10, 6], [8, 3], [6, 0.1], [0, 0]]);
+    await t.shot(`${shots}/learned-3-fan-from-the-mast.png`);
+    await t.up();
+    same('from the top of the mast, with the mirror: eight stays in one stroke', (await count(t)).cable, 8);
+  },
 };
 
-const t = await open({ device, engine, url });
+/** A player who has crossed these levels and nothing else, with no tip given yet and nothing unlocked by favour. */
+function progress(...ids) {
+  const levels = Object.fromEntries(ids.map((id) => [id, { stars: { crossed: true, intact: true, thrifty: false }, bestCost: 1000, hints: 0, attempts: 1 }]));
+  return storage({ tips: ['probe', 'rotate'], unlockAll: false, levels });
+}
+const VALLEY = ['premiers-pas', 'la-pile', 'le-triangle', 'par-dessus', 'la-camionnette', 'le-ravin', 'la-route-des-collines'];
+const STORES = {
+  arrival: progress(...VALLEY),
+  gating: progress(...VALLEY, 'poids-lourd', 'le-vieux-pont'),
+  learned: progress(...VALLEY, 'poids-lourd', 'le-vieux-pont', 'les-falaises'),
+};
+
 for (const [name, run] of Object.entries(scenarios)) {
   if (only && !only.includes(name)) continue;
   console.log(`${name} (${device}, ${engine})`);
+  const t = await open({ device, engine, url, store: STORES[name] });
   try {
     await run(t);
   } catch (e) {
     failures++;
     console.log('  FAIL ' + name + ' stopped: ' + (e.stack ?? e));
   }
+  if (t.errors.length) {
+    failures += t.errors.length;
+    console.log('  errors of the page:\n    ' + [...new Set(t.errors)].join('\n    '));
+  }
+  await t.close();
 }
-if (t.errors.length) {
-  failures += t.errors.length;
-  console.log('errors of the page:\n  ' + [...new Set(t.errors)].join('\n  '));
-}
-await t.close();
 console.log(failures ? `\n${failures} failure(s)` : '\nAll good');
 process.exit(failures ? 1 : 0);

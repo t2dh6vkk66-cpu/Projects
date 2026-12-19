@@ -8,7 +8,7 @@ import type { MaterialId } from '../sim/materials';
 import type { Vec2 } from '../sim/types';
 import type { Camera, Insets } from './camera';
 import type { EditorModel, Plan } from './editor';
-import { floatRow, planSeries, seriesMemory, type SeriesAllow, type SeriesMemory, type SeriesPlan } from './tools-series';
+import { canFloat, floatRow, planSeries, seriesMemory, type SeriesAllow, type SeriesMemory, type SeriesPlan } from './tools-series';
 
 /** What the site offers of the tool: nothing until the screen says what the player has learned. */
 export interface Aids extends SeriesAllow {
@@ -21,6 +21,8 @@ const WAVER = 12;
 const SWEEP_START = 8;
 /** A sweep is followed in steps no longer than this, in points: nothing between two of them escapes the eraser. */
 const SWEEP_STEP = 9;
+/** Two fingers that pinch come down within this time of each other, ms: the eraser does nothing before. */
+const SWEEP_DELAY = 150;
 /** From the edge of the free part of the screen, the view reaches its full speed this far further out, in points. */
 const DRIFT_RAMP = 40;
 
@@ -38,57 +40,73 @@ export function edgeDrift(x: number, y: number, width: number, height: number, i
   // Above and below, the bars cover the picture: the view moves once the finger is under one.
   const ay = push(y - (height - insets.bottom)) - push(insets.top - y);
   if (ax === 0 && ay === 0) return null;
-  // A screen's width in a little over a second, at most.
-  const speed = Math.min(1100, Math.max(480, 0.85 * width));
+  // A screen's width in a second and a half, at most: fast enough for a hundred metres, slow enough to stop where one means to.
+  const speed = Math.min(1000, Math.max(420, 0.7 * width));
   return { dx: ax * speed * dt, dy: ay * 0.7 * speed * dt };
 }
 
-/** The stroke of an eraser: a touch takes the piece under the finger as it lifts, a sweep takes everything on its way. */
+/**
+ * The stroke of an eraser. A touch takes the piece under the finger as the finger lifts; a sweep
+ * takes everything on its way. A finger that has just come down may be the first of two that
+ * pinch, and may already be sliding: the eraser waits a moment before it believes in a sweep, then
+ * goes over the whole way the finger has come. Positions are points of the screen.
+ */
 export class EraserStroke {
-  private x = 0;
-  private y = 0;
-  private lastX = 0;
-  private lastY = 0;
-  private swept = false;
+  private path: Vec2[] = [];
+  /** How much of the path has been erased along. */
+  private done = 0;
+  private began = 0;
+  private armed = false;
   private live = false;
 
-  begin(x: number, y: number): void {
-    this.x = this.lastX = x;
-    this.y = this.lastY = y;
-    this.swept = false;
+  begin(x: number, y: number, now = performance.now()): void {
+    this.path = [{ x, y }];
+    this.done = 0;
+    this.began = now;
+    this.armed = false;
     this.live = true;
   }
 
-  /** The finger is sweeping: it has moved since it came down. */
+  /** The finger is sweeping: it has been moving for long enough not to be one of two. */
   get sweeping(): boolean {
-    return this.live && this.swept;
+    return this.live && this.armed;
   }
 
-  /**
-   * The finger is now at (x, y): the points of the screen to erase at. None until the finger has
-   * clearly moved: a finger that has just come down may be the first of two that pinch.
-   */
-  sweep(x: number, y: number): Vec2[] {
-    if (!this.live) return [];
+  private get moved(): boolean {
+    const a = this.path[0];
+    return this.path.some((p) => Math.hypot(p.x - a.x, p.y - a.y) > SWEEP_START);
+  }
+
+  /** The points to erase at along the part of the path not yet gone over, close enough together for nothing to slip between them. */
+  private flush(): Vec2[] {
     const out: Vec2[] = [];
-    if (!this.swept) {
-      if (Math.hypot(x - this.x, y - this.y) <= SWEEP_START) return out;
-      this.swept = true;
-      out.push({ x: this.x, y: this.y });
+    if (this.done === 0) out.push(this.path[0]);
+    for (let i = Math.max(1, this.done); i < this.path.length; i++) {
+      const a = this.path[i - 1];
+      const b = this.path[i];
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / SWEEP_STEP));
+      for (let k = 1; k <= steps; k++) out.push({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps });
     }
-    const dist = Math.hypot(x - this.lastX, y - this.lastY);
-    const steps = Math.max(1, Math.ceil(dist / SWEEP_STEP));
-    for (let i = 1; i <= steps; i++) out.push({ x: this.lastX + ((x - this.lastX) * i) / steps, y: this.lastY + ((y - this.lastY) * i) / steps });
-    this.lastX = x;
-    this.lastY = y;
+    this.done = this.path.length;
     return out;
   }
 
-  /** The finger lifts: where it touched, if it never swept. */
-  end(): Vec2 | null {
-    const tap = this.live && !this.swept ? { x: this.x, y: this.y } : null;
+  /** The finger is now at (x, y): the points to erase at, none until the eraser believes in the sweep. */
+  sweep(x: number, y: number, now = performance.now()): Vec2[] {
+    if (!this.live) return [];
+    this.path.push({ x, y });
+    if (!this.armed && (now - this.began < SWEEP_DELAY || !this.moved)) return [];
+    this.armed = true;
+    return this.flush();
+  }
+
+  /** The finger lifts: where it touched if it never moved (`tap`), or what is left of its way to go over. */
+  end(): { points: Vec2[]; tap: boolean } {
+    const live = this.live;
     this.live = false;
-    return tap;
+    if (!live) return { points: [], tap: false };
+    if (!this.armed && !this.moved) return { points: [this.path[0]], tap: true };
+    return { points: this.flush(), tap: false };
   }
 
   /** The stroke is given up: a second finger has come down. */
@@ -122,22 +140,26 @@ export class BuildAids {
     return plan ? { plan, mirror: memory.mirror } : null;
   }
 
+  /** The images of some joints about the line x = axis that can be given a float as well, when the mirror is on. */
+  private static images(editor: EditorModel, joints: Vec2[], axis: number | undefined): Vec2[] {
+    const out: Vec2[] = [];
+    if (axis === undefined) return out;
+    for (const j of joints) {
+      const image = { x: 2 * axis - j.x, y: j.y };
+      if ([...joints, ...out].some((q) => q.x === image.x && q.y === image.y)) continue;
+      if (canFloat(editor, image)) out.push(image);
+    }
+    return out;
+  }
+
   /**
    * A finger that holds a float slides along the deck: the joints that would each be given one,
    * with their mirror images about `axis` when the mirror is on.
    */
   floats(gesture: object, editor: EditorModel, from: Vec2, wx: number, axis: number | undefined): void {
     const row = this.series.value && this.allow.floats ? floatRow(editor, from, wx) : [];
-    const joints = row.slice();
-    if (axis !== undefined) {
-      for (const j of row) {
-        const x = 2 * axis - j.x;
-        if (joints.some((q) => q.x === x && q.y === j.y)) continue;
-        if (editor.isAnchor(x, j.y) || editor.membersAt(x, j.y).length === 0 || editor.hasFloat(x, j.y)) continue;
-        joints.push({ x, y: j.y });
-      }
-    }
-    this.rows.set(gesture, { joints, end: row.length ? row[row.length - 1] : null });
+    const images = BuildAids.images(editor, row, axis).filter((j) => !editor.hasFloat(j.x, j.y));
+    this.rows.set(gesture, { joints: [...row, ...images], end: row.length ? row[row.length - 1] : null });
   }
 
   /** The floats a gesture would lay, as it stands. */
@@ -151,12 +173,17 @@ export class BuildAids {
   }
 
   /**
-   * The finger lifts. A row of floats is laid as one step: true if it was, false if the site
-   * refused it. Undefined when the gesture swept no row: it was a touch, which the caller deals with.
+   * The finger lifts from a joint it touched with a float in hand. A row of floats is laid as one
+   * step; a touch with the mirror on gives the joint and its image a float, or takes both away,
+   * as one step too. True if it was done, false if the site refused it; undefined for a plain
+   * touch, which the caller deals with as it always has.
    */
-  dropFloats(gesture: object, editor: EditorModel): boolean | undefined {
+  dropFloats(gesture: object, editor: EditorModel, from: Vec2, axis: number | undefined): boolean | undefined {
     const joints = this.row(gesture);
-    return joints.length === 0 ? undefined : editor.setFloats(joints);
+    if (joints.length) return editor.setFloats(joints);
+    const at = { x: from.x, y: from.y };
+    const images = canFloat(editor, at) ? BuildAids.images(editor, [at], axis) : [];
+    return images.length ? editor.setFloats([at, ...images], !editor.hasFloat(at.x, at.y)) : undefined;
   }
 
   /**

@@ -58,3 +58,61 @@
     animation: none;
   }
 }
+
+/*
+ * One more tool in the bar. Held sideways, a phone keeps its bar on one line whatever is on it:
+ * with the mirror, the Série tool and every material, the word of the test button goes first,
+ * then each button gives up a few points, never down to less than a finger needs.
+ */
+@media (max-height: 480px) {
+  @container (max-width: 49rem) {
+    .palette:has(.mat:nth-child(5)) ~ .tools:has(.tool:nth-child(7)) ~ .btn-test {
+      padding: 0 1.05rem;
+    }
+
+    .palette:has(.mat:nth-child(5)) ~ .tools:has(.tool:nth-child(7)) ~ .btn-test span {
+      display: none;
+    }
+  }
+
+  @container (max-width: 45rem) {
+    .palette:has(.mat:nth-child(3)) ~ .tools:has(.tool:nth-child(7)) ~ .btn-test {
+      padding: 0 1.05rem;
+    }
+
+    .palette:has(.mat:nth-child(3)) ~ .tools:has(.tool:nth-child(7)) ~ .btn-test span {
+      display: none;
+    }
+
+    .palette:has(.mat:nth-child(5)):has(~ .tools .tool:nth-child(7)) {
+      gap: 0.15rem;
+      padding: 0.25rem;
+    }
+
+    .palette:has(.mat:nth-child(5)):has(~ .tools .tool:nth-child(7)) .mat {
+      width: 3.23rem;
+    }
+
+    .palette:has(.mat:nth-child(5)):has(~ .tools .tool:nth-child(7)) .mat-name {
+      font-size: 0.74rem;
+    }
+
+    .palette:has(.mat:nth-child(5)) ~ .tools:has(.tool:nth-child(7)) {
+      gap: 0.06rem;
+      padding: 0.25rem;
+    }
+
+    .palette:has(.mat:nth-child(5)) ~ .tools:has(.tool:nth-child(7)) .tool {
+      width: 2.88rem;
+    }
+  }
+}
+
+/* A tablet held upright: seven tools keep the test button on their line. */
+@media (min-height: 481px) {
+  @container (max-width: 56rem) and (min-width: 41rem) {
+    .tools:has(.tool:nth-child(7)) .tool {
+      width: 3.05rem;
+    }
+  }
+}

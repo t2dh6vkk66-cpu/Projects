@@ -404,13 +404,24 @@ function priceOf(editor: EditorModel, parts: DesignMember[]): { cost: number; le
   return { cost, length };
 }
 
+/** Do the pieces the editor lays for a stroke lie along the straight line from one end of the stroke to the other? */
+function straight(parts: DesignMember[], [x1, y1, x2, y2]: Line): boolean {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const off = (x: number, y: number): number => Math.abs((x - x1) * dy - (y - y1) * dx) / Math.hypot(dx, dy);
+  return parts.every((p) => off(p.x1, p.y1) < 1e-6 && off(p.x2, p.y2) < 1e-6);
+}
+
 /**
  * Plans the units of a series one after the other, each line as a stroke of its own. The series
  * goes as far as it can: a unit that cannot be built (too long, in the rock, in a zone to keep
  * clear) stops it there, and is kept aside to be shown. A material the site rations is another
  * matter: if the whole stroke does not fit in what is left, none of it is laid.
+ *
+ * Null for a material that gives its strokes a shape of its own (a cable that hangs, an arch that
+ * takes its curve): a series is made of straight pieces, and such a material is drawn by hand.
  */
-function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): SeriesPlan {
+function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): SeriesPlan | null {
   const plan = planner(editor);
   const parts: DesignMember[] = [];
   const taken = new Set<string>();
@@ -423,6 +434,7 @@ function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): Se
     const slots: string[] = [];
     for (const line of unit.lines) {
       const one = plan(mat, line[0], line[1], line[2], line[3], [...parts, ...fresh]);
+      if (!straight(one.parts, line)) return null;
       if (!one.ok) {
         // Already there: nothing to lay, and nothing in the way.
         if (one.issue === 'exists' || one.issue === undefined) continue;
@@ -498,11 +510,12 @@ function decksOf(editor: EditorModel): Decks {
 /** Which series, if any, a stroke from a joint to where the finger is describes. */
 function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2, touch: Touch, memory: SeriesMemory, allow: SeriesAllow): Shape | null {
   const spec = MATERIALS[mat];
-  // A deck is already laid piece after piece by a single stroke, and a cable that hangs has a shape of its own.
-  if (spec.deck || (spec as { hangs?: boolean }).hangs) return null;
+  // A deck is already laid piece after piece by a single stroke.
+  if (spec.deck) return null;
   const decks = decksOf(editor);
   const snap = editor.nodeNear(finger.x, finger.y, Math.min(0.7, touch.reach));
   const snapOnDeck = !!snap && decks.has(snap.x, snap.y);
+  // A truss is made of bars, which push as well as pull: a cable cannot be one.
   const bars = !spec.tensionOnly;
 
   if (decks.has(from.x, from.y)) {
@@ -571,18 +584,20 @@ export function planSeries(editor: EditorModel, mat: MaterialId, from: Vec2, fin
     return null;
   }
   const signature = `${editor.version}|${mat}|${axis}|${shape.kind}|${shape.shallow ? 1 : 0}|${shape.units.map((u) => u.lines.map((l) => l.join(',')).join(';')).join('/')}`;
-  if (signature !== memory.signature || !memory.plan) {
+  if (signature !== memory.signature) {
     memory.signature = signature;
     memory.plan = lay(editor, mat, shape, from);
-    memory.mirror = axis === undefined ? null : mirrorSeries(editor, mat, memory.plan, axis);
+    memory.mirror = axis === undefined || !memory.plan ? null : mirrorSeries(editor, mat, memory.plan, axis);
   }
   return memory.plan;
 }
 
 /**
- * The joints a stroke of floats along a deck gives one to: from the joint where it began to the
- * joint nearest the finger, one joint in two, which is a float every four metres on an ordinary
- * deck. Only joints that can carry one and have none; empty for a stroke that has not left its
+ * The joints a stroke of floats along a deck gives one to, from the joint where it began to the
+ * joint nearest the finger. How far apart is for the player to say, not for the tool: the row
+ * keeps the spacing between the joint it starts from and the nearest float already on that deck
+ * (two floats laid by hand show it); with none to go by, every joint of the stretch gets one.
+ * Only joints that can carry a float and have none; empty for a stroke that has not left its
  * first joint, which is a touch.
  */
 export function floatRow(editor: EditorModel, from: Vec2, fx: number): Vec2[] {
@@ -592,5 +607,24 @@ export function floatRow(editor: EditorModel, from: Vec2, fx: number): Vec2[] {
   const start = chain.findIndex((j) => same(j, from));
   const end = nearestJoint(chain, fx);
   if (end === start) return [];
-  return stretch(chain, start, end).filter((j, i) => i % 2 === 0 && !editor.isAnchor(j.x, j.y) && editor.membersAt(j.x, j.y).length > 0 && !editor.hasFloat(j.x, j.y));
+  let step = 1;
+  for (let away = 1; away < chain.length; away++) {
+    const near = [chain[start - away], chain[start + away]].some((j) => j && editor.hasFloat(j.x, j.y));
+    if (near) {
+      step = away;
+      break;
+    }
+  }
+  const dir = end > start ? 1 : -1;
+  const row: Vec2[] = [];
+  for (let i = start; (end - i) * dir >= 0; i += dir * step) {
+    const j = chain[i];
+    if (canFloat(editor, j) && !editor.hasFloat(j.x, j.y)) row.push(j);
+  }
+  return row;
+}
+
+/** Can a joint carry a float? One of the player's own pieces must end there, and it must not be an anchor. */
+export function canFloat(editor: EditorModel, j: Vec2): boolean {
+  return !editor.isAnchor(j.x, j.y) && editor.membersAt(j.x, j.y).length > 0;
 }

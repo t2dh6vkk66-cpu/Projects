@@ -2,6 +2,7 @@ import type { LevelDef } from '../data/level-types';
 import { levelKey } from '../data/level-types';
 import { LEVELS } from '../data/levels';
 import type { Aids } from '../game/tools-touch';
+import { MATERIALS } from '../sim/materials';
 import { levelProgress, settings } from './progress';
 
 /**
@@ -34,7 +35,8 @@ export function aidsFor(level: LevelDef): Aids {
   const all = settings.value.unlockAll;
   // The free-play workshop is no world of the campaign: it offers what the campaign has handed over.
   const here = all || (level.sandbox ? arrived() : level.world >= SERIES_FROM_WORLD);
-  const bars = level.materials.some((m) => m !== 'road');
+  // Something to lay beside a deck: any material that is not one.
+  const bars = level.materials.some((m) => !MATERIALS[m].deck);
   return {
     truss: here && bars,
     posts: here && bars,

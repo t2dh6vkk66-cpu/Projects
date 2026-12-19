@@ -456,19 +456,32 @@ describe('posts and hangers in one stroke', () => {
 describe('a row of floats in one stroke', () => {
   const lake: LevelDef = { ...flat, id: 'lake', anchors: points([0, 0], [16, 0]), water: { level: -1.8 }, floats: true, materials: ['road', 'wood'] };
 
-  it('gives a float to one joint in two, from the first the finger touched to the last', () => {
+  it('goes on at the spacing the player has shown: that of the joint it starts from and the nearest float', () => {
     const editor = deck(lake, 0, 0, 16, 0);
-    expect(floatRow(editor, { x: 2, y: 0 }, 2.4)).toEqual([]);
-    expect(floatRow(editor, { x: 2, y: 0 }, 13.7)).toEqual([2, 6, 10, 14].map((x) => ({ x, y: 0 })));
-    expect(floatRow(editor, { x: 12, y: 0 }, 3.2)).toEqual([12, 8, 4].map((x) => ({ x, y: 0 })));
-    // An anchor carries no float, and a joint that has one is left alone.
-    editor.toggleFloat(4, 0);
-    expect(floatRow(editor, { x: 0, y: 0 }, 9)).toEqual([{ x: 8, y: 0 }]);
+    // Two floats laid by hand, four metres apart; the stroke starts from the second.
+    editor.toggleFloat(2, 0);
+    editor.toggleFloat(6, 0);
+    expect(floatRow(editor, { x: 6, y: 0 }, 6.4)).toEqual([]);
+    expect(floatRow(editor, { x: 6, y: 0 }, 13.7)).toEqual([10, 14].map((x) => ({ x, y: 0 })));
+    // From the first of them, over the second: the same row.
+    expect(floatRow(editor, { x: 2, y: 0 }, 14.2)).toEqual([10, 14].map((x) => ({ x, y: 0 })));
+    // From a joint with no float, two joints from the nearest one: it gets one, and the row goes on two joints at a time.
+    expect(floatRow(editor, { x: 10, y: 0 }, 14)).toEqual([10, 14].map((x) => ({ x, y: 0 })));
+    // Towards the bank: the anchor at the end carries no float.
+    editor.toggleFloat(12, 0);
+    editor.toggleFloat(8, 0);
+    expect(floatRow(editor, { x: 8, y: 0 }, 0)).toEqual([{ x: 4, y: 0 }]);
+  });
+
+  it('with no spacing to go by, gives one to every joint the finger passes: the tool chooses nothing', () => {
+    const editor = deck(lake, 0, 0, 16, 0);
+    expect(floatRow(editor, { x: 4, y: 0 }, 10.3)).toEqual([4, 6, 8, 10].map((x) => ({ x, y: 0 })));
+    expect(floatRow(editor, { x: 12, y: 0 }, -3)).toEqual([12, 10, 8, 6, 4, 2].map((x) => ({ x, y: 0 })));
   });
 
   it('is one step for undo, whatever its length', () => {
     const editor = deck(lake, 0, 0, 16, 0);
-    expect(editor.setFloats(floatRow(editor, { x: 2, y: 0 }, 14))).toBe(true);
+    expect(editor.setFloats([2, 6, 10, 14].map((x) => ({ x, y: 0 })))).toBe(true);
     expect(editor.floats.length).toBe(4);
     expect(editor.cost).toBe(8 * 400 + 4 * 500);
     expect(editor.undo()).toBe(true);
