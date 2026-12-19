@@ -17,6 +17,8 @@ vi.setConfig({ testTimeout: 60000 });
 const ridge = LEVELS.find((l) => l.id === 'la-route-des-cretes')!;
 /** Levels whose road climbs and comes down over several gaps. */
 const long = LEVELS.filter((l) => l.course);
+/** The deck a level's road runs on: the reference bridge's, and that of the old bridges the site came with. */
+const roadOf = (level: LevelDef) => [...(level.preset ?? []), ...level.solution.members].filter((m) => m.mat === 'road');
 
 describe('a deck on a truss', () => {
   it('cuts a sloping deck every two metres and hangs the points of its V’s on the grid, about two metres under the road', () => {
@@ -78,7 +80,7 @@ describe('every long course', () => {
   it('there is at least one, and each runs over fifty metres of road', () => {
     expect(long.length).toBeGreaterThan(0);
     for (const level of long) {
-      const deck = level.solution.members.filter((m) => m.mat === 'road');
+      const deck = roadOf(level);
       const from = Math.min(...deck.flatMap((m) => [m.x1, m.x2]));
       const to = Math.max(...deck.flatMap((m) => [m.x1, m.x2]));
       expect(to - from, level.id).toBeGreaterThanOrEqual(50);
@@ -89,14 +91,13 @@ describe('every long course', () => {
     for (const level of long) {
       const course = level.course!;
       const world = new World(level, level.solution);
-      // Every piece of deck of the reference bridge lies on the course.
-      for (const m of level.solution.members) {
-        if (m.mat !== 'road') continue;
+      // Every piece of deck of the reference bridge lies on the course, and of the bridges that were there before it.
+      for (const m of roadOf(level)) {
         expect(Math.abs(m.y1 - courseHeight(course, m.x1)), `${level.id} deck at ${m.x1}`).toBeLessThan(0.01);
         expect(Math.abs(m.y2 - courseHeight(course, m.x2)), `${level.id} deck at ${m.x2}`).toBeLessThan(0.01);
       }
       // Between two bridges, the ground is the road: within a hand of the course wherever no deck is.
-      const decked = (x: number) => level.solution.members.some((m) => m.mat === 'road' && x > Math.min(m.x1, m.x2) - 0.01 && x < Math.max(m.x1, m.x2) + 0.01);
+      const decked = (x: number) => roadOf(level).some((m) => x > Math.min(m.x1, m.x2) - 0.01 && x < Math.max(m.x1, m.x2) + 0.01);
       const first = level.vehicles[0];
       for (let x = first.x; x <= first.goalX; x += 0.5) {
         if (decked(x)) continue;

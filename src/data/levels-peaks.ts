@@ -130,35 +130,151 @@ function laPasserelle(): LevelDef {
   };
 }
 
+/**
+ * The three gaps of the snowy road: where each begins and ends, the height of the road over it, and
+ * how far under the road each of its walls carries a low anchor.
+ */
+export const SNOW_GAPS = [
+  { from: 0, to: 12, y: 0, low: 3 },
+  { from: 36, to: 52, y: 4, low: 3 },
+  { from: 76, to: 112, y: 8, low: 5 },
+];
+
+/** One of the two old bridges: a deck on wooden V's two metres deep, their points joined by a wooden chord that stops short of the walls. */
+function oldBridge(b: Blueprint, gap: number): void {
+  const { from, to, y } = SNOW_GAPS[gap];
+  b.road(from, y, to, y);
+  for (let x = from; x < to; x += 2) b.wood([x, y], [x + 1, y - 2], [x + 2, y]);
+  for (let x = from + 1; x < to - 1; x += 2) b.wood([x, y - 2], [x + 2, y - 2]);
+}
+
+/** Builds an old bridge into its walls: a bar from each low anchor to the end of the chord next to it. */
+export function snowTies(b: Blueprint, gap: number, mat: 'wood' | 'steel' = 'wood'): void {
+  const { from, to, y, low } = SNOW_GAPS[gap];
+  b.add(mat, from, y - low, from + 1, y - 2).add(mat, to, y - low, to - 1, y - 2);
+}
+
+/** How far under the road the points of the V's of the great span hang, from a wall to the middle: an arch. */
+export const SNOW_ARCH = [4, 4, 3, 3, 2, 2, 1];
+
+/**
+ * The great span: a deck on V's whose points hang at `depths` under the road, from each wall to the
+ * middle, and a steel chord from point to point, built into the low anchors of the walls when
+ * `builtIn`. The V's are in steel; from the `woodFrom`-th from a wall on, in wood.
+ */
+export function snowSpan(b: Blueprint, depths: number[] = SNOW_ARCH, woodFrom = Infinity, builtIn = true): void {
+  const { from, to, y, low } = SNOW_GAPS[2];
+  const n = (to - from) / 2;
+  const rank = (k: number) => Math.min(k, n - 1 - k);
+  const point = (k: number): [number, number] => [from + 2 * k + 1, y - depths[Math.min(rank(k), depths.length - 1)]];
+  b.road(from, y, to, y);
+  for (let k = 0; k < n; k++) {
+    const mat = rank(k) >= woodFrom ? 'wood' : 'steel';
+    b.add(mat, from + 2 * k, y, ...point(k)).add(mat, ...point(k), from + 2 * k + 2, y);
+  }
+  for (let k = 0; k + 1 < n; k++) b.steel(point(k), point(k + 1));
+  if (builtIn) b.steel([from, y - low], point(0)).steel(point(n - 1), [to, y - low]);
+}
+
 function premiereNeige(): LevelDef {
-  const anchors = points([0, 0], [14, 0], [0, -3], [14, -3]);
-  const b = new Blueprint(anchors).road(0, 0, 14, 0);
-  for (let x = 0; x < 14; x += 2) b.wood([x, 0], [x + 1, -2], [x + 2, 0]);
-  b.wood([0, -3], [1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2], [13, -2], [14, -3]);
+  const anchors = points(...SNOW_GAPS.flatMap(({ from, to, y, low }): [number, number][] => [[from, y], [to, y], [from, y - low], [to, y - low]]));
+  const old = new Blueprint(anchors);
+  oldBridge(old, 0);
+  oldBridge(old, 1);
+  const b = new Blueprint(anchors);
+  snowTies(b, 1);
+  snowSpan(b);
   return {
     id: 'premiere-neige',
+    rev: 2,
     world: 4,
     name: 'Première neige',
     concept: 'Charges réparties',
     brief:
-      'Il a neigé toute la nuit : trente centimètres de neige lourde, soit 300 kg sur chaque mètre de tablier. Cette charge-là ne roule pas. Elle pèse partout à la fois, avant même que la camionnette ne s’engage.',
-    terrain: [ground([0, 0], [0, -4], [1.5, -13], [12.5, -13], [14, -4], [14, 0])],
+      'Il a neigé toute la nuit sur la route du col : quinze centimètres de neige lourde, soit 150 kg sur chaque mètre de tablier. Cette charge-là ne roule pas. Elle pèse partout à la fois, avant même que la camionnette ne s’engage. Les deux vieux ponts de bois ont tenu tout l’été ; ils sont classés, on n’en retire rien. Plus haut, la gorge attend encore son pont : trente-six mètres d’une paroi à l’autre, sous la même neige.',
+    terrain: [
+      ground(
+        // The gully of the first old bridge, and its frozen stream.
+        [0, 0],
+        [0, -3.6],
+        [1.4, -7.5],
+        [4.2, -9],
+        [7.6, -9.2],
+        [10.4, -7.4],
+        [12, -3.6],
+        [12, 0],
+        // The first climb.
+        [16, 0],
+        [32, 4],
+        // The cleft of the second.
+        [36, 4],
+        [36, 0.4],
+        [36.9, -6],
+        [36.4, -12],
+        [38.5, -17],
+        [49, -17],
+        [51.4, -11],
+        [51, -5],
+        [52, 0.4],
+        [52, 4],
+        // The second climb.
+        [56, 4],
+        [72, 8],
+        // The gorge.
+        [76, 8],
+        [76, 2],
+        [77.2, -4],
+        [76.6, -12],
+        [79, -22],
+        [84, -27],
+        [104, -27],
+        [109, -21],
+        [111.6, -12],
+        [110.8, -4],
+        [112, 2],
+        [112, 8],
+        [126, 8],
+        [142, 11],
+      ),
+    ],
+    course: [
+      [-140, 0],
+      [0, 0],
+      [12, 0],
+      [16, 0],
+      [32, 4],
+      [36, 4],
+      [52, 4],
+      [56, 4],
+      [72, 8],
+      [76, 8],
+      [112, 8],
+      [126, 8],
+      [142, 11],
+      [262, 11],
+    ],
     anchors,
-    vehicles: [van(-6, 27), car(-15, 20)],
-    bounds,
-    view: viewBox(-8, 22, -5, 4),
-    axis: 7,
+    preset: old.build().members,
+    vehicles: [van(-6, 124), car(-16, 117)],
+    bounds: { minX: -100, maxX: 220, minY: -60, maxY: 50 },
+    view: viewBox(-12, 128, -9, 15),
+    // The great span has an axis of its own: the mirror builds its two halves at once.
+    axis: 94,
     materials: ['road', 'wood', 'steel'],
-    budget: 9800,
-    expertBudget: 7000,
+    budget: 52500,
+    expertBudget: 44000,
     hints: [
-      'Essaie ton treillis habituel, tout en bois, sous le tablier. Sous la neige, c’est sa membrure du bas qui casse : elle est tirée de toutes parts, et le plus fort en son milieu.',
-      'Deux remèdes. Une membrure basse en acier… ou bien relier les deux bouts du treillis aux ancrages bas des parois. Ainsi encastré dans la roche, le treillis fléchit beaucoup moins en son milieu.',
-      'Un V de bois sous chaque tronçon du tablier, pointes à 2 m sous la route, reliées par une membrure horizontale en bois. Puis relie la première et la dernière pointe aux ancrages bas des parois.',
+      'Teste d’abord sans rien construire, et regarde les deux vieux ponts. Ce sont les mêmes, à 4 m près. Sous la neige, avant qu’aucune roue ne les touche, la membrure basse du premier (12 m) travaille déjà à 30 % de sa résistance, celle du second (16 m) à 53 %. Un tiers de portée en plus, presque deux fois plus d’effort : le second casse sous la camionnette.',
+      'Le second pont ne se refait pas, mais ses parois portent deux ancrages bas qui ne servent à rien. Relie chacun au bout de la membrure basse, juste à côté : un mètre et demi de bois de chaque côté suffit. Ainsi encastré dans la roche, le treillis force bien moins en son milieu. Pense-y pour la gorge : un pont encastré force le plus près de ses appuis. C’est là qu’il lui faut de la hauteur.',
+      'Au-dessus de la gorge : le tablier d’une rive à l’autre, et un V d’acier sous chaque tronçon. Les pointes des V dessinent un arc : à 4 m sous la route pour les deux premières depuis chaque paroi, puis 3 m, 3 m, 2 m, 2 m, et 1 m pour toutes celles du milieu. Une membrure d’acier de pointe en pointe, qui part de l’ancrage bas d’une paroi et finit à celui de l’autre. Pour l’étoile d’économie, regarde les V du milieu : courts, peu chargés…',
     ],
     solution: b.build(),
+    failTips: {
+      tension:
+        'Une pièce a été arrachée. Si c’est la membrure basse du second vieux pont : elle est d’origine, tu ne peux que la soulager. Relie ses deux bouts aux ancrages bas des parois. Si c’est le tablier de ta grande travée, tout contre une paroi : un pont encastré force le plus là où il est tenu. Donne plus de hauteur aux premiers V, et fais partir la membrure basse des ancrages bas.',
+    },
     lesson: 'charge-repartie',
-    ...sky.snow(300),
+    ...sky.snow(150),
     theme: 'peaks',
   };
 }

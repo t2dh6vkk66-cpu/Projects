@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
-import { FOOTBRIDGE_HANGERS, footbridgeSag } from '../src/data/levels-peaks';
+import { FOOTBRIDGE_HANGERS, SNOW_ARCH, SNOW_GAPS, footbridgeSag, snowSpan, snowTies } from '../src/data/levels-peaks';
 import { peakWindKmh, sky } from '../src/data/weather';
+import { Blueprint, designCost } from '../src/sim/design';
 import { MATERIALS } from '../src/sim/materials';
 import { runDesign } from '../src/sim/run';
 import type { Design, DesignMember } from '../src/sim/types';
+import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
 import { F_DEBRIS, GRAVITY, World } from '../src/sim/world';
 import { design, emptyLevel, member } from './helpers';
 
@@ -192,5 +194,194 @@ describe('the footbridge: a ribbon of deck in a gale', () => {
     expect(byKind(bent, off).deck).toBeGreaterThan(0.85);
     // In the gale it does not hold.
     expect(runDesign(bridge, off, 60).status).toBe('failed');
+  });
+});
+
+describe('first snow: two old bridges and a gorge, under 150 kg of snow per metre', () => {
+  const road = level('premiere-neige');
+  const old = road.preset!;
+  const summer: LevelDef = { ...road, ...sky.clear(), deckLoad: undefined, grip: undefined, wind: undefined };
+  const build = (f: (b: Blueprint) => void): Design => {
+    const b = new Blueprint(road.anchors);
+    f(b);
+    return b.build();
+  };
+  const nothing: Design = { members: [], floats: [] };
+  /** Which of the three bridges a piece belongs to, and what it is there. */
+  const place = (m: DesignMember): { gap: number; kind: 'deck' | 'chord' | 'web' } => {
+    const gap = SNOW_GAPS.findIndex((g) => Math.min(m.x1, m.x2) >= g.from && Math.max(m.x1, m.x2) <= g.to);
+    const y = SNOW_GAPS[gap].y;
+    return { gap, kind: m.mat === 'road' ? 'deck' : m.y1 < y && m.y2 < y ? 'chord' : 'web' };
+  };
+  /** The highest load of each kind of piece of each bridge: `peaks` runs over the old pieces, then the new ones. */
+  const loads = (d: Design, peaks: ArrayLike<number>) => {
+    const out = SNOW_GAPS.map(() => ({ deck: 0, chord: 0, web: 0 }));
+    [...old, ...d.members].forEach((m, i) => {
+      const { gap, kind } = place(m);
+      out[gap][kind] = Math.max(out[gap][kind], peaks[i]);
+    });
+    return out;
+  };
+  /** The bridges under their own weight and what lies on them, with nobody driving. */
+  const alone = (lv: LevelDef, d: Design) => {
+    const world = new World({ ...lv, vehicles: [] }, d);
+    world.advance(6);
+    const peaks = new Array<number>(old.length + d.members.length).fill(0);
+    for (let m = 0; m < world.nMembers; m++) if (!(world.mFlags[m] & F_DEBRIS)) peaks[world.mSource[m]] = Math.max(peaks[world.mSource[m]], world.mPeak[m]);
+    return { broken: world.breaks.length, first: world.breaks[0], loads: loads(d, peaks) };
+  };
+  const all = (d: Design) => [...old, ...d.members];
+
+  it('is a road that climbs eight metres over three gaps of 12, 16 and 36 m; the first two have their old wooden bridge', () => {
+    expect(SNOW_GAPS.map((g) => g.to - g.from)).toEqual([12, 16, 36]);
+    expect(SNOW_GAPS.map((g) => g.y)).toEqual([0, 4, 8]);
+    expect(road.rev).toBe(2);
+    expect(road.deckLoad).toBe(150);
+    // The two old bridges are the same, four metres apart: a deck, a V of wood two metres deep under each piece, a chord from point to point.
+    for (const gap of [0, 1]) {
+      const { from, to, y } = SNOW_GAPS[gap];
+      const mine = old.filter((m) => place(m).gap === gap);
+      const n = (to - from) / 2;
+      expect(mine.filter((m) => m.mat === 'road').length).toBe(n);
+      expect(mine.filter((m) => m.mat === 'wood').length).toBe(2 * n + n - 1);
+      expect(mine.every((m) => m.mat === 'road' || m.mat === 'wood')).toBe(true);
+      expect(Math.min(...mine.flatMap((m) => [m.y1, m.y2]))).toBe(y - 2);
+      // Their chord stops a metre short of each wall: nothing ties them to the low anchors.
+      expect(mine.some((m) => (m.x1 === from || m.x2 === from || m.x1 === to || m.x2 === to) && place(m).kind === 'chord')).toBe(false);
+    }
+    expect(old.some((m) => place(m).gap === 2)).toBe(false);
+    // Between the bridges the road climbs one in four.
+    const course = road.course!;
+    const slopes = course.slice(1).map(([x, y], i) => (y - course[i][1]) / (x - course[i][0]));
+    expect(slopes.filter((s) => Math.abs(s - 0.25) < 1e-9).length).toBe(2);
+    // The snow on the great span weighs more than the van and the car together.
+    const snow = 36 * road.deckLoad!;
+    expect(snow).toBe(5400);
+    expect(snow).toBeGreaterThan(vehicleMass(VEHICLE_SPECS.van) + vehicleMass(VEHICLE_SPECS.car));
+  });
+
+  it('loads a bridge as the square of its span: 30 % of the strength of the chord at 12 m, 53 % at 16 m, before a wheel touches them', () => {
+    const snowed = alone(road, nothing);
+    expect(snowed.broken).toBe(0);
+    expect(snowed.loads[0].chord).toBeGreaterThan(0.285);
+    expect(snowed.loads[0].chord).toBeLessThan(0.315);
+    expect(snowed.loads[1].chord).toBeGreaterThan(0.51);
+    expect(snowed.loads[1].chord).toBeLessThan(0.55);
+    // A third longer, (4/3)² = 1.78 times the effort.
+    expect(snowed.loads[1].chord / snowed.loads[0].chord).toBeGreaterThan(1.7);
+    expect(snowed.loads[1].chord / snowed.loads[0].chord).toBeLessThan(1.86);
+    // The same law without the snow, under the bridges' own weight: it is the weight of the snow that is new, not the law.
+    const bare = alone(summer, nothing);
+    expect(bare.loads[1].chord / bare.loads[0].chord).toBeGreaterThan(1.7);
+    expect(bare.loads[1].chord / bare.loads[0].chord).toBeLessThan(1.86);
+    expect(snowed.loads[0].chord / bare.loads[0].chord).toBeGreaterThan(2.1);
+    // In each bridge the chord is the piece that works hardest, and it is pulled.
+    for (const gap of [0, 1]) expect(snowed.loads[gap].chord).toBeGreaterThan(Math.max(snowed.loads[gap].deck, snowed.loads[gap].web));
+  });
+
+  it('breaks the second old bridge under the van, by the middle of its chord; in summer the same van crossed it', () => {
+    // With the gorge bridged, so that only the old bridges are in question.
+    const span = build((b) => snowSpan(b));
+    const dry = runDesign(summer, span, 80);
+    expect(dry.status).toBe('success');
+    expect(dry.breaks.length).toBe(0);
+    const dryLoads = loads(span, dry.peaks);
+    expect(dryLoads[0].chord).toBeLessThan(0.6);
+    expect(dryLoads[1].chord).toBeGreaterThan(0.7);
+    expect(dryLoads[1].chord).toBeLessThan(0.9);
+    const snowed = runDesign(road, span, 80);
+    expect(snowed.status).toBe('failed');
+    const first = all(span)[snowed.breaks[0].source];
+    expect(snowed.breaks[0].mode).toBe('tension');
+    expect(place(first)).toEqual({ gap: 1, kind: 'chord' });
+    expect(Math.abs((first.x1 + first.x2) / 2 - 44)).toBeLessThanOrEqual(2);
+    // The first old bridge has carried the van and the car before that: 68 % at most.
+    const firstBridge = loads(span, snowed.peaks)[0];
+    expect(Math.max(firstBridge.deck, firstBridge.chord, firstBridge.web)).toBeGreaterThan(0.6);
+    expect(Math.max(firstBridge.deck, firstBridge.chord, firstBridge.web)).toBeLessThan(0.78);
+    // With nothing built at all it is the same story, eleven seconds into the test.
+    const bare = runDesign(road, nothing, 80);
+    expect(bare.status).toBe('failed');
+    expect(bare.world.failReason).toBe('fall');
+    expect(place(old[bare.breaks[0].source])).toEqual({ gap: 1, kind: 'chord' });
+  });
+
+  it('saves it with three metres of wood: built into its walls, its chord works a third less', () => {
+    const ties = build((b) => snowTies(b, 1));
+    expect(ties.members.length).toBe(2);
+    expect(designCost(ties)).toBeLessThan(300);
+    const tied = alone(road, ties);
+    expect(tied.loads[1].chord).toBeGreaterThan(0.3);
+    expect(tied.loads[1].chord).toBeLessThan(0.36);
+    expect(tied.loads[1].chord / alone(road, nothing).loads[1].chord).toBeLessThan(0.68);
+    // The van and the car now reach the gorge: nothing of the second bridge breaks.
+    const run = runDesign(road, ties, 80);
+    expect(run.status).toBe('failed');
+    expect(run.breaks.length).toBe(0);
+    const worst = loads(ties, run.peaks)[1];
+    expect(Math.max(worst.deck, worst.chord, worst.web)).toBeLessThan(0.85);
+    expect(run.world.vehicles[0].x).toBeGreaterThan(SNOW_GAPS[2].from);
+  });
+
+  it('spans the gorge with an arch: built into the walls, deep where it is held, thin in the middle', () => {
+    const run = runDesign(road, road.solution, 80);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeGreaterThan(0.7);
+    expect(run.peakUtil).toBeLessThan(0.86);
+    // The points of its V's: 4, 4, 3, 3, 2, 2 m under the road from each wall, then 1 m.
+    expect(SNOW_ARCH).toEqual([4, 4, 3, 3, 2, 2, 1]);
+    const { from, to, y, low } = SNOW_GAPS[2];
+    const chord = road.solution.members.filter((m) => place(m).gap === 2 && place(m).kind === 'chord');
+    expect(chord.length).toBe(17 + 2);
+    expect(chord.every((m) => m.mat === 'steel')).toBe(true);
+    expect(chord.some((m) => Math.min(m.x1, m.x2) === from && Math.min(m.y1, m.y2) === y - low)).toBe(true);
+    expect(chord.some((m) => Math.max(m.x1, m.x2) === to && Math.min(m.y1, m.y2) === y - low)).toBe(true);
+    expect(Math.max(...chord.flatMap((m) => [m.y1, m.y2]))).toBe(y - 1);
+    // Under the snow alone, half of what its deck and its chord can take is already used.
+    const snowed = alone(road, road.solution);
+    expect(snowed.broken).toBe(0);
+    expect(snowed.loads[2].deck).toBeGreaterThan(0.4);
+    expect(snowed.loads[2].deck).toBeLessThan(0.55);
+    // It would bear 250 kg of snow per metre; not 300.
+    expect(runDesign({ ...road, deckLoad: 250 }, road.solution, 80).status).toBe('success');
+    expect(runDesign({ ...road, deckLoad: 300 }, road.solution, 80).status).toBe('failed');
+  });
+
+  it('cannot do without the walls, nor with a truss of one depth: the deck is torn off next to a wall', () => {
+    // The same arch, its chord stopping at the first and last points: it falls under its own weight, snow or no snow.
+    const loose = build((b) => (snowTies(b, 1), snowSpan(b, SNOW_ARCH, Infinity, false)));
+    expect(alone(summer, loose).broken).toBeGreaterThan(0);
+    // A truss two metres deep from wall to wall, built in: the snow alone tears its deck off at a wall.
+    const flat = build((b) => (snowTies(b, 1), snowSpan(b, [2])));
+    const torn = alone(road, flat);
+    expect(torn.broken).toBeGreaterThan(0);
+    const first = all(flat)[torn.first.source];
+    expect(torn.first.mode).toBe('tension');
+    expect(first.mat).toBe('road');
+    expect(Math.min(first.x1, first.x2) === SNOW_GAPS[2].from || Math.max(first.x1, first.x2) === SNOW_GAPS[2].to).toBe(true);
+    // Four metres deep from wall to wall it holds, with a third more steel, and closer to its limit than the arch.
+    const deep = build((b) => (snowTies(b, 1), snowSpan(b, [4])));
+    const heavy = runDesign(road, deep, 80);
+    expect(heavy.status).toBe('success');
+    expect(heavy.breaks.length).toBe(0);
+    expect(designCost(deep) / designCost(road.solution)).toBeGreaterThan(1.3);
+    expect(heavy.peakUtil).toBeGreaterThan(runDesign(road, road.solution, 80).peakUtil + 0.1);
+  });
+
+  it('gives its third star for wood in the middle of the arch, where the V’s are short and carry little: from the sixth on, not from the fifth', () => {
+    const sixth = build((b) => (snowTies(b, 1), snowSpan(b, SNOW_ARCH, 5)));
+    const run = runDesign(road, sixth, 80);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeLessThan(0.86);
+    expect(designCost(sixth)).toBeLessThanOrEqual(road.expertBudget);
+    // The expert budget leaves 5 to 8 % over that bridge, and the reference bridge is too dear for it.
+    expect(road.expertBudget / designCost(sixth)).toBeGreaterThan(1.05);
+    expect(road.expertBudget / designCost(sixth)).toBeLessThan(1.08);
+    expect(designCost(road.solution)).toBeGreaterThan(road.expertBudget);
+    const fifth = runDesign(road, build((b) => (snowTies(b, 1), snowSpan(b, SNOW_ARCH, 4))), 80);
+    expect(fifth.status).toBe('failed');
+    expect(fifth.breaks[0].mode).toBe('buckling');
   });
 });

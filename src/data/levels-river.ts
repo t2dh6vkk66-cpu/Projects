@@ -191,6 +191,8 @@ function leChenal(): LevelDef {
     vehicles: [van(-6, 74), car(-16, 66)],
     bounds: { minX: -140, maxX: 200, minY: -50, maxY: 50 },
     view: viewBox(-10, 72, -9, 14),
+    // The truss over the channel has an axis of its own: the mirror builds its two halves at once.
+    axis: (CHANNEL.from + CHANNEL.to) / 2,
     water: { level: -2, waveAmp: 0.06, waveLength: 8, wavePeriod: 3 },
     noBuild: [{ x1: 28.6, y1: -10, x2: 59.6, y2: 5.6, label: 'Chenal de navigation' }],
     materials: ['road', 'wood', 'steel', 'cable'],

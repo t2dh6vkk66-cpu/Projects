@@ -211,11 +211,11 @@ export const LESSONS: Lesson[] = [
     title: 'Charges réparties',
     summary: 'La neige pèse partout à la fois.',
     body: [
-      'Un véhicule appuie en quelques points : ses roues. C’est une charge ponctuelle, et elle se déplace. La neige, elle, s’étale sur tout le tablier : c’est une charge répartie. Le poids propre du pont, la foule ou le vent en sont d’autres.',
-      'À poids égal, une charge répartie fait deux fois moins fléchir une travée qu’une charge concentrée en son milieu. Mais elle agit sur tous les tronçons en même temps, sans répit : chaque barre porte sa part avant même qu’un véhicule n’arrive.',
-      'Sous une charge répartie, l’effort grandit vers le milieu de la portée en dessinant une parabole. C’est pourquoi les câbles des ponts suspendus et les arcs prennent cette forme. Et c’est pourquoi encastrer un pont dans ses appuis, au lieu de simplement l’y poser, soulage tant son milieu.',
+      'Un véhicule appuie en quelques points : ses roues. C’est une charge ponctuelle, et elle se déplace. La neige, elle, s’étale sur tout le tablier : c’est une charge répartie. Le poids propre du pont, la foule ou le vent en sont d’autres. Elle agit sur tous les tronçons en même temps, sans répit : chaque barre porte sa part avant même qu’un véhicule n’arrive.',
+      'Une charge répartie grandit avec le pont. Deux fois plus long, il porte deux fois plus de neige, et cette neige agit avec un bras de levier deux fois plus grand : l’effort dans ses membrures est multiplié par quatre. Sur la route du col, les deux vieux ponts de bois sont les mêmes, à 4 m près. Sous 150 kg de neige par mètre, la membrure basse du pont de 12 m travaille à 30 % de sa résistance, celle du pont de 16 m à 53 %. Le premier supporte encore la camionnette ; le second casse.',
+      'Premier remède : encastrer le pont dans ses appuis, au lieu de simplement l’y poser. Reliée aux parois par ses deux bouts, la membrure basse du pont de 16 m ne travaille plus qu’à 33 %. Mais un pont encastré force le plus là où il est tenu, près des parois : c’est là qu’il lui faut de la hauteur, et il peut s’amincir vers le milieu. Cette silhouette a un nom : c’est un arc.',
     ],
-    takeaway: 'Une charge répartie agit partout à la fois, et le plus fort au milieu : renforce les membrures, ou encastre le pont dans ses appuis.',
+    takeaway: 'Une charge répartie agit partout à la fois. Portée × 2 = effort × 4. Encastre le pont dans ses appuis, et donne-lui de la hauteur là où il est tenu.',
     didYouKnow: 'La neige fraîche pèse environ 100 kg par mètre cube ; mouillée, jusqu’à 500. En montagne, on calcule les toits et les ponts pour en porter plusieurs centaines de kilos par mètre carré.',
   },
   {
