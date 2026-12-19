@@ -414,27 +414,22 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
         }
       }
 
-      // Rows of ties: the stretches of joints that the reference hangs, each by a cable that leans the same way, from a joint so far across.
+      // Rows of ties: where a joint of the deck already hangs by a cable, the stretches of joints the reference hangs the same way.
       for (const mat of materials) {
         if (!MATERIALS[mat].tensionOnly) continue;
-        const leans = new Set<number>();
-        for (const j of chain) for (const [k, m] of to.get(key(j.x, j.y)) ?? []) if (m === mat && !onChain.has(k)) leans.add(Number(k.split(',')[0]) - j.x);
-        for (const dx of leans) {
-          if (dx === 0) continue;
-          const far = chain.map((j) => {
-            const found = [...(to.get(key(j.x, j.y)) ?? [])].find(([k, m]) => m === mat && !onChain.has(k) && Number(k.split(',')[0]) === j.x + dx);
-            const y = found ? Number(found[0].split(',')[1]) : NaN;
-            return found && editor.hasNode(j.x + dx, y) ? { x: j.x + dx, y } : null;
-          });
-          for (let i = 0; i < far.length; i++) {
-            if (!far[i]) continue;
-            let j = i;
-            while (j + 1 < far.length && far[j + 1]) j++;
-            if (j > i) {
-              series('ties', mat, chain[i], [far[i]!, far[j]!]);
-              series('ties', mat, chain[j], [far[j]!, far[i]!]);
+        for (let i = 0; i < chain.length; i++) {
+          const shown = editor.membersAt(chain[i].x, chain[i].y).filter((m) => m.mat === mat && !(onChain.has(key(m.x1, m.y1)) && onChain.has(key(m.x2, m.y2))));
+          if (shown.length === 0) continue;
+          for (const end of [0, chain.length - 1]) if (end !== i) series('ties', mat, chain[i], [chain[end]]);
+          // Short of the ends, where the reference stops hanging joints that way.
+          for (const step of [1, -1]) {
+            for (let j = i + step; j >= 0 && j < chain.length; j += step) {
+              const tied = [...(to.get(key(chain[j].x, chain[j].y)) ?? [])].some(([k, m]) => m === mat && !onChain.has(k));
+              if (!tied) {
+                if (j - step !== i) series('ties', mat, chain[i], [chain[j - step]]);
+                break;
+              }
             }
-            i = j;
           }
         }
       }

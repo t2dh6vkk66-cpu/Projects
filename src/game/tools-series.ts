@@ -6,9 +6,9 @@
  *     point (a truss). The chord's joints stay on the grid, and keep the depth of the finger.
  *   - From a joint of the deck, along the deck itself: a straight piece from every joint of the
  *     stretch to the joint that stands right over or under it (hangers up to a cable, posts
- *     between two decks). With a cable, from a joint of the deck to the joint it is to hang from
- *     and on along that joint's line: the same tie from every joint, upright or leaning (the net
- *     of an arch).
+ *     between two decks). Where the joint the stroke starts from already hangs by a cable that
+ *     leans, every joint is hung the same way: the player shows one tie, and the row repeats it
+ *     (the net of an arch).
  *   - From a joint that is not on the deck, to the deck and along it: a piece from that joint to
  *     every joint of the stretch (the stays of a mast, the struts of a pier).
  *
@@ -66,8 +66,6 @@ export interface SeriesMemory {
   /** The depths that give the chord as it was last laid, m, and the side of the deck it was on: while the finger keeps to them, or nearly, the chord stays. */
   band: [number, number] | null;
   side: number;
-  /** How the first tie of a stroke of cable leans: from its joint of the deck to the joint it hangs from, m. */
-  tie: { dx: number; dy: number } | null;
   /** What was last planned, and from what: the same shape is not planned twice. */
   signature: string;
   plan: SeriesPlan | null;
@@ -75,7 +73,7 @@ export interface SeriesMemory {
 }
 
 export function seriesMemory(): SeriesMemory {
-  return { entry: null, beside: false, depth: NaN, band: null, side: 0, tie: null, signature: '', plan: null, mirror: null };
+  return { entry: null, beside: false, depth: NaN, band: null, side: 0, signature: '', plan: null, mirror: null };
 }
 
 /** The finger is on a deck when it is closer to it than the first, and beside it when it is further than the second, m. */
@@ -400,12 +398,29 @@ function postsShape(editor: EditorModel, joints: Vec2[], maxLength: number, side
 }
 
 /**
- * The same tie from every joint of a stretch of deck: each joint to the joint that stands where
- * the first tie's far end stood for its own, so far across (`dx`) and on the same side of the
- * deck; of several, the one nearest the height the first was at. A joint with none gets nothing,
- * nor does one whose tie would be longer than the material reaches.
+ * The ties a joint of a deck already hangs by: pieces of the material in hand, which can only pull,
+ * from that joint to a joint that is not of its deck. How each one leans: so far across, so far up.
  */
-function tiesShape(editor: EditorModel, chain: Vec2[], joints: Vec2[], maxLength: number, tie: { dx: number; dy: number }): Shape | null {
+function tiesAt(editor: EditorModel, chain: Vec2[], at: Vec2, mat: MaterialId): { dx: number; dy: number }[] {
+  if (!MATERIALS[mat].tensionOnly) return [];
+  const own = new Set(chain.map((j) => key(j.x, j.y)));
+  const out: { dx: number; dy: number }[] = [];
+  for (const m of editor.membersAt(at.x, at.y)) {
+    if (m.mat !== mat) continue;
+    const far = m.x1 === at.x && m.y1 === at.y ? { x: m.x2, y: m.y2 } : { x: m.x1, y: m.y1 };
+    if (!own.has(key(far.x, far.y))) out.push({ dx: far.x - at.x, dy: far.y - at.y });
+  }
+  return out;
+}
+
+/**
+ * The same ties from every joint of a stretch of deck as the first of them already has: each
+ * joint to the joint that stands as far across, on the same side of the deck; of several, the one
+ * nearest the height the first tie reaches. A joint with none gets nothing, nor does one whose tie
+ * would be longer than the material reaches. Null unless the ties are repeated somewhere: a joint
+ * that hangs from the top of a mast shows nothing to follow.
+ */
+function tiesShape(editor: EditorModel, chain: Vec2[], joints: Vec2[], maxLength: number, ties: { dx: number; dy: number }[]): Shape | null {
   const own = new Set(chain.map((j) => key(j.x, j.y)));
   const columns = new Map<number, number[]>();
   for (const n of editor.nodes()) {
@@ -414,20 +429,27 @@ function tiesShape(editor: EditorModel, chain: Vec2[], joints: Vec2[], maxLength
     if (ys) ys.push(n.y);
     else columns.set(n.x, [n.y]);
   }
-  const side = tie.dy >= 0 ? 1 : -1;
   const units: Unit[] = [];
-  for (const j of joints) {
-    const x = j.x + tie.dx;
-    const road = heightAt(chain, x);
-    let best: number | null = null;
-    for (const y of columns.get(x) ?? []) {
-      if ((y - road) * side < 1e-6 || Math.hypot(tie.dx, y - j.y) > maxLength) continue;
-      if (best === null || Math.abs(y - j.y - tie.dy) < Math.abs(best - j.y - tie.dy)) best = y;
+  let repeated = false;
+  joints.forEach((j, i) => {
+    const lines: Line[] = [];
+    for (const tie of ties) {
+      const x = j.x + tie.dx;
+      const road = heightAt(chain, x);
+      const side = tie.dy >= 0 ? 1 : -1;
+      let best: number | null = null;
+      for (const y of columns.get(x) ?? []) {
+        if ((y - road) * side < 1e-6 || Math.hypot(tie.dx, y - j.y) > maxLength) continue;
+        if (best === null || Math.abs(y - j.y - tie.dy) < Math.abs(best - j.y - tie.dy)) best = y;
+      }
+      if (best === null || (editor.isAnchor(j.x, j.y) && editor.isAnchor(x, best))) continue;
+      lines.push([j.x, j.y, x, best]);
     }
-    if (best === null || (editor.isAnchor(j.x, j.y) && editor.isAnchor(x, best))) continue;
-    units.push({ lines: [[j.x, j.y, x, best]], end: j });
-  }
-  return units.length ? { kind: 'posts', units } : null;
+    if (lines.length === 0) return;
+    if (i > 0) repeated = true;
+    units.push({ lines, end: j });
+  });
+  return repeated ? { kind: 'posts', units } : null;
 }
 
 /** Are two joints one above the other already joined by pieces that run straight from one to the other? */
@@ -487,6 +509,10 @@ function straight(parts: DesignMember[], [x1, y1, x2, y2]: Line): boolean {
  *
  * Null for a material that gives its strokes a shape of its own (a cable that hangs, an arch that
  * takes its curve): a series is made of straight pieces, and such a material is drawn by hand.
+ *
+ * A row of cables never takes the place of a bar: hangers swept along a deck leave the mast that
+ * stands on it alone. (A truss laid over another of a different material does replace it: that is
+ * how a truss is strengthened.) Null too when that was all the stroke had to lay.
  */
 function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): SeriesPlan | null {
   const plan = planner(editor);
@@ -494,7 +520,10 @@ function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): Se
   const taken = new Set<string>();
   let end = from;
   let count = 0;
+  let spared = 0;
   let refused: { plan: Plan; line: Line; unit: number } | null = null;
+  const pulls = MATERIALS[mat].tensionOnly && shape.kind !== 'truss';
+  const isBar = (p: DesignMember): boolean => editor.members.some((q) => sameSlot(q, p) && !MATERIALS[q.mat].tensionOnly);
   for (let u = 0; u < shape.units.length; u++) {
     const unit = shape.units[u];
     const fresh: DesignMember[] = [];
@@ -502,6 +531,10 @@ function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): Se
     for (const line of unit.lines) {
       const one = plan(mat, line[0], line[1], line[2], line[3], [...parts, ...fresh]);
       if (!straight(one.parts, line)) return null;
+      if (pulls && one.ok && one.parts.some(isBar)) {
+        spared++;
+        continue;
+      }
       if (!one.ok) {
         // Already there: nothing to lay, and nothing in the way.
         if (one.issue === 'exists' || one.issue === undefined) continue;
@@ -534,7 +567,7 @@ function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): Se
     }
     if (parts.length === 0) return { ...base, parts: blocked, ok: false, issue: refused.plan.issue, x2, y2 };
   }
-  if (parts.length === 0) return { ...base, parts: [], ok: false, issue: 'exists' };
+  if (parts.length === 0) return spared ? null : { ...base, parts: [], ok: false, issue: 'exists' };
   return { ...base, parts, ok: true, ...priceOf(editor, parts), blocked, leashed: !!blocked || !!shape.shallow };
 }
 
@@ -608,21 +641,14 @@ function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2,
     if (away < Math.max(ON_DECK, 0.8 * touch.waver)) memory.beside = false;
     else if (away >= Math.max(OFF_DECK, touch.waver)) memory.beside = true;
     const offset = finger.y - heightAt(chain, finger.x);
-    const first = chain.findIndex((j) => same(j, from));
     if (!memory.beside) {
-      memory.tie = null;
       if (!allow.posts) return null;
-      return postsShape(editor, stretch(chain, first, nearestJoint(chain, finger.x)), spec.maxLength, 0, offset);
+      const joints = stretch(chain, chain.findIndex((j) => same(j, from)), nearestJoint(chain, finger.x));
+      // A joint that already hangs by a cable shows how the others are to hang; otherwise, straight up or down.
+      const shown = tiesAt(editor, chain, from, mat);
+      return (shown.length ? tiesShape(editor, chain, joints, spec.maxLength, shown) : null) ?? postsShape(editor, joints, spec.maxLength, 0, offset);
     }
-    if (!bars) {
-      // A cable drawn from the deck to a joint it can hang from is the first of a row of ties: the
-      // others follow as the finger goes on along the line that joint is on.
-      if (!allow.posts) return null;
-      if (!memory.tie && snap && !snapOnDeck && !same(snap, from)) memory.tie = { dx: snap.x - from.x, dy: snap.y - from.y };
-      if (!memory.tie) return null;
-      return tiesShape(editor, chain, stretch(chain, first, nearestJoint(chain, finger.x - memory.tie.dx)), spec.maxLength, memory.tie);
-    }
-    if (!allow.truss) return null;
+    if (!allow.truss || !bars) return null;
     const deep = Math.max(MIN_DEPTH, Math.abs(offset));
     const side = offset < 0 ? -1 : 1;
     // The chord follows the finger, but not its wavering: it stays while the finger keeps to the depths that give it, or nearly.

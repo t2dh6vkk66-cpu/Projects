@@ -493,46 +493,68 @@ describe('posts and hangers in one stroke', () => {
     return { editor, rib };
   }
 
-  it('with a cable, from the deck to a joint of the arch and on along the arch: the same leaning tie from every joint', () => {
+  it('where the first joint already hangs by a leaning cable, every joint of the stretch is hung the same way', () => {
     const { editor, rib } = arched();
-    // From the joint at 2 m to the joint of the arch at 6 m, four metres further on; then along the arch to its joint at 16 m.
-    const plan = draw(editor, 'cable', [2, 0], [[4, 2], [6, rib(6)], [10, rib(10) - 0.2], [16, rib(16)]]);
+    // One tie laid by hand: from the joint at 2 m to the joint of the arch four metres further on.
+    editor.commit([editor.plan('cable', 2, 0, 6, rib(6))]);
+    const plan = draw(editor, 'cable', [2, 0], [[6, 0.2], [12, -0.1]]);
     expect(plan.series).toBe('posts');
-    // The joints at 2, 4 … 12 m, each tied to the joint of the arch four metres further on.
-    expect(plan.count).toBe(6);
+    // The joints at 4, 6 … 12 m, each tied to the joint of the arch four metres further on; the first was there.
+    expect(plan.count).toBe(5);
     for (const x of [2, 4, 6, 8, 10, 12]) expect(has(editor.members, 'cable', x, 0, x + 4, rib(x + 4))).toBe(true);
     expect(editor.members.filter((m) => m.mat === 'cable').length).toBe(6);
-    // The other way, from the joint at 22 m to the joint of the arch at 18 m: with the first, a net.
-    const back = draw(editor, 'cable', [22, 0], [[18, rib(18)], [8, rib(8)]]);
-    expect(back.count).toBe(6);
-    for (const x of [22, 20, 18, 16, 14, 12]) expect(has(editor.members, 'cable', x, 0, x - 4, rib(x - 4))).toBe(true);
     // One stroke, one step.
     editor.undo();
-    expect(editor.members.filter((m) => m.mat === 'cable').length).toBe(6);
+    expect(editor.members.filter((m) => m.mat === 'cable').length).toBe(1);
+    // A joint with nothing where its tie would end gets none: four metres on from the joint at 20 m the arch is down on the deck.
+    const far = stroke(editor, 'cable', [2, 0], [[22, 0]]).plan;
+    expect(far!.parts.map((p) => p.x1)).toEqual([4, 6, 8, 10, 12, 14, 16, 18]);
   });
 
-  it('the first tie straight up, the others are hangers; with the mirror, half the arch is enough', () => {
+  it('a joint that hangs both ways shows both: one stroke lays the net of an arch, and the mirror half of it', () => {
     const { editor, rib } = arched();
-    const { plan, mirror } = stroke(editor, 'cable', [2, 0], [[2, 1], [2, rib(2)], [12, rib(12)]], EVERY_SERIES, 12);
-    expect(plan!.parts.map((p) => [p.x1, p.x2])).toEqual([2, 4, 6, 8, 10, 12].map((x) => [x, x]));
-    expect(mirror?.parts.length).toBe(5);
-    // A joint with nothing where its tie would end gets none: six metres on from the joint at 18 m the arch has come down to the deck.
-    const wide = stroke(editor, 'cable', [12, 0], [[18, rib(18)], [23.4, 0.9]]).plan;
-    expect(wide!.parts.map((p) => [p.x1, p.x2])).toEqual([
-      [12, 18],
-      [14, 20],
-      [16, 22],
+    editor.commit([editor.plan('cable', 6, 0, 10, rib(10))]);
+    editor.commit([editor.plan('cable', 6, 0, 2, rib(2))]);
+    const plan = draw(editor, 'cable', [6, 0], [[18, 0]]);
+    // Six more joints, two ties each.
+    expect(plan.count).toBe(6);
+    expect(plan.parts.length).toBe(12);
+    for (const x of [8, 10, 12, 14, 16, 18]) expect(has(editor.members, 'cable', x, 0, x + 4, rib(x + 4)) && has(editor.members, 'cable', x, 0, x - 4, rib(x - 4))).toBe(true);
+    // With the mirror, one tie shown and its image: the row lays one lean, its image the other.
+    const again = arched();
+    again.editor.commit([again.editor.plan('cable', 2, 0, 6, rib(6)), again.editor.plan('cable', 22, 0, 18, rib(18))]);
+    const { plan: half, mirror } = stroke(again.editor, 'cable', [2, 0], [[18, 0]], EVERY_SERIES, 12);
+    expect(half!.parts.length).toBe(8);
+    expect(mirror?.parts.length).toBe(8);
+    expect(mirror!.parts.every((p) => Math.abs(p.x2 - p.x1) === 4)).toBe(true);
+  });
+
+  it('a joint that hangs from something nothing else can hang from shows nothing to follow', () => {
+    // A deck, a mast of steel on its middle, and a stay from the joint at 2 m to its top: no other joint has anything six metres on and six up.
+    const bare: LevelDef = { ...flat, id: 'mast', anchors: points([0, 0], [16, 0]) };
+    const editor = deck(bare, 0, 0, 16, 0);
+    editor.commit([editor.plan('steel', 8, 0, 8, 6)]);
+    editor.commit([editor.plan('cable', 2, 0, 8, 6)]);
+    // Nothing to repeat, and nothing over the joints but the mast, whose place a cable does not take: an ordinary stroke.
+    expect(stroke(editor, 'cable', [2, 0], [[14, 0]]).plan).toBeNull();
+    // With a cable from bank to bank through the top of the mast, there are joints to hang from over the joints at 4 and 12 m.
+    const strung: LevelDef = { ...flat, id: 'strung', anchors: points([0, 0], [16, 0], [0, 6], [16, 6]) };
+    const under = deck(strung, 0, 0, 16, 0);
+    under.commit([under.plan('steel', 8, 0, 8, 6)]);
+    for (let x = 0; x < 16; x += 4) under.commit([under.plan('cable', x, 6, x + 4, 6)]);
+    const row = draw(under, 'cable', [4, 0], [[12, 0]]);
+    expect(row.parts.map((p) => [p.x1, p.y1, p.x2, p.y2])).toEqual([
+      [4, 0, 4, 6],
+      [12, 0, 12, 6],
     ]);
-    // Back on the deck, the finger asks for what it always asks there: a hanger over each joint.
-    const down = stroke(editor, 'cable', [16, 0], [[22, rib(22)], [24, 0.3]]).plan;
-    expect(down!.parts.map((p) => [p.x1, p.x2])).toEqual([16, 18, 20, 22].map((x) => [x, x]));
-  });
-
-  it('a bar drawn the same way is no row of ties: beside the deck a bar starts a truss, or is a bar', () => {
-    const { editor, rib } = arched();
-    expect(stroke(editor, 'steel', [2, 0], [[2, 1], [2, rib(2)]]).plan).toBeNull();
-    // And a cable that reaches no joint is a cable like any other.
-    expect(stroke(editor, 'cable', [2, 0], [[5, -3]]).plan).toBeNull();
+    // The mast stands over the joint at 8 m, and is still of steel.
+    expect(under.members.filter((m) => m.mat === 'steel').length).toBe(2);
+    // A bar shows nothing either: what leaves a joint of the deck in steel is no tie to be repeated.
+    // Posts then, straight up, where the arch is within the five metres a bar of steel reaches.
+    const { editor: arch, rib } = arched();
+    arch.commit([arch.plan('steel', 14, 0, 18, rib(18))]);
+    const bars = stroke(arch, 'steel', [14, 0], [[20, 0]]).plan;
+    expect(bars!.parts.map((p) => [p.x1, p.x2])).toEqual([18, 20].map((x) => [x, x]));
   });
 
   it('from a mast, a stroke that comes down its foot is still a fan', () => {
