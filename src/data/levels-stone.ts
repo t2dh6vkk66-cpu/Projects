@@ -179,7 +179,7 @@ function lesCinqVoutes(): LevelDef {
     axis: 52,
     materials: ['road', 'stone', 'ashlar'],
     budget: 59500,
-    expertBudget: 53200,
+    expertBudget: 50800,
     hints: [
       'Monte d’abord les quatre piliers en blocs, du rocher jusqu’à 10 m sous la route : c’est la hauteur des appuis qui t’attendent sur les deux versants. Lance ensuite une voûte entre chaque paire d’appuis voisins, des poteaux de pierre jusqu’à la route, et teste : avant même que le cavalier s’élance, tout est joué.',
       'Une voûte pousse ses appuis d’autant plus fort qu’elle est large, et d’autant moins qu’elle est haute : deux fois plus large, près de quatre fois plus de poussée ; deux fois plus haute, près de deux fois moins. Tes voûtes de 24 m poussent bien plus fort que celles de 16 m, et les piliers penchent vers les petites. Dans la vue « Efforts », le chemin de la poussée doit descendre au milieu de chaque pilier.',
@@ -242,7 +242,7 @@ function laCulee(): LevelDef {
     view: viewBox(-26, 106, -19, 12),
     materials: ['road', 'stone', 'ashlar'],
     budget: 41000,
-    expertBudget: 36900,
+    expertBudget: 36200,
     hints: [
       'Construis ce que tu sais faire : trois piliers en blocs jusqu’à 8 m sous la route, trois voûtes de 24 m, des poteaux. Puis teste, sans rien derrière le dernier pilier : regarde de quel côté il part.',
       'Un pilier entre deux voûtes égales ne reçoit que du poids : leurs poussées s’annulent. Le dernier n’a qu’une voûte, et toute sa poussée le renverse. Il lui faut quelque chose qui pousse en sens inverse, et qui repose sur du rocher : une demi-voûte y suffit.',
@@ -320,7 +320,7 @@ function lePontAuxSeptArches(): LevelDef {
     axis: 62,
     materials: ['road', 'stone', 'ashlar'],
     budget: 66500,
-    expertBudget: 59500,
+    expertBudget: 57900,
     hints: [
       'Rien de nouveau, mais tout à la fois. Commence par ce qui ne se discute pas : six piliers en blocs jusqu’à 8 m sous la route, et une demi-voûte à chaque bout, du banc de roche à la tête du dernier pilier. Sans elles, les piliers des bouts partent à la renverse.',
       'Les voûtes de 24 m et celles de 16 m doivent pousser autant sur le pilier qu’elles partagent : les petites sont donc plus plates. Et toutes en blocs : le chariot ouvrirait une voûte mince. Regarde la jauge pendant l’essai : si un joint s’ouvre, l’ouvrage a souffert, même s’il tient.',

@@ -55,6 +55,27 @@ function reaction(level: LevelSim, design: Design, x: number, y: number): { rx: 
   throw new Error(`no anchor at ${x}, ${y}`);
 }
 
+/**
+ * A bridge on file for the third star is the reference bridge but for some stones of its rings, of plain
+ * stone in place of blocks. For each of them: the arch it belongs to, and how far it is from the nearest springing.
+ */
+function thinnerStones(level: { solution: Design }, expert: Design, spans: [number, number][]): { span: [number, number]; from: number }[] {
+  expect(expert.members.length).toBe(level.solution.members.length);
+  const thinner: { span: [number, number]; from: number }[] = [];
+  expert.members.forEach((m, i) => {
+    const ref = level.solution.members[i];
+    expect([m.x1, m.y1, m.x2, m.y2]).toEqual([ref.x1, ref.y1, ref.x2, ref.y2]);
+    if (m.mat === ref.mat) return;
+    expect(ref.mat).toBe('ashlar');
+    expect(m.mat).toBe('stone');
+    const mid = (m.x1 + m.x2) / 2;
+    const span = spans.find(([x1, x2]) => mid > x1 && mid < x2);
+    expect(span, `a stone at ${mid} m that belongs to no arch`).toBeDefined();
+    thinner.push({ span: span!, from: Math.min(mid - span![0], span![1] - mid) });
+  });
+  return thinner;
+}
+
 describe('le pont de pierre', () => {
   const level = levelById('le-pont-de-pierre')!;
   const S = -8;
@@ -337,6 +358,26 @@ describe('les cinq voûtes', () => {
     expect(r.lean).toBeLessThan(0.9);
   });
 
+  it('gives its third star to whoever finds where a ring can be thinner: plain stone between 2 and 5 m from each springing', () => {
+    const expert = loadExpert()[level.id];
+    expect(designCost(level.solution)).toBeGreaterThan(level.expertBudget);
+    expect(designCost(expert)).toBeLessThanOrEqual(level.expertBudget);
+    // The same bridge as the reference, but for 36 stones of the rings: in each of the five arches, on both sides.
+    const thinner = thinnerStones(level, expert, spans);
+    expect(thinner.length).toBe(36);
+    for (const stone of thinner) {
+      expect(stone.from).toBeGreaterThanOrEqual(2);
+      expect(stone.from).toBeLessThan(5);
+    }
+    for (const span of spans) expect(thinner.filter((stone) => stone.span === span).length).toBeGreaterThanOrEqual(6);
+    // It holds with room to spare: no joint gapes, the thrust stays a tenth of the depth from the edge.
+    const r = cross(level, expert);
+    expect(r.world.status).toBe('success');
+    expect(r.world.breaks.length).toBe(0);
+    expect(r.world.masonry!.gaped).toBe(false);
+    expect(r.lean).toBeLessThan(0.9);
+  });
+
   it('is drawn in 34 strokes with the mirror', () => {
     const editor = new EditorModel(level);
     const axis = level.axis!;
@@ -467,6 +508,31 @@ describe('la culée', () => {
     expect(r.widest).toBeLessThan(OPEN_ANGLE);
     expect(r.world.masonry!.gaped).toBe(false);
     expect(r.lean).toBeGreaterThan(0.5);
+    expect(r.lean).toBeLessThan(0.9);
+  });
+
+  it('gives its third star to whoever finds where a ring can be thinner: plain stone between 2 and 5 m from the springings of the first and of the last arch', () => {
+    const spans: [number, number][] = [
+      [0, 24],
+      [24, 48],
+      [48, 72],
+    ];
+    const expert = loadExpert()[level.id];
+    expect(designCost(level.solution)).toBeGreaterThan(level.expertBudget);
+    expect(designCost(expert)).toBeLessThanOrEqual(level.expertBudget);
+    // The same bridge as the reference, but for 12 stones of the rings; the arch in the middle keeps all its blocks.
+    const thinner = thinnerStones(level, expert, spans);
+    expect(thinner.length).toBe(12);
+    for (const stone of thinner) {
+      expect(stone.from).toBeGreaterThanOrEqual(2);
+      expect(stone.from).toBeLessThan(5);
+      expect(stone.span).not.toBe(spans[1]);
+    }
+    // It holds with room to spare: no joint gapes, the thrust stays a tenth of the depth from the edge.
+    const r = cross(level, expert);
+    expect(r.world.status).toBe('success');
+    expect(r.world.breaks.length).toBe(0);
+    expect(r.world.masonry!.gaped).toBe(false);
     expect(r.lean).toBeLessThan(0.9);
   });
 
@@ -615,6 +681,26 @@ describe('le pont aux sept arches', () => {
     const r = cross(level, thin);
     expect(r.world.status).toBe('failed');
     expect(openedJoint(r.world, thin.members)).not.toBeNull();
+  });
+
+  it('gives its third star to whoever finds where a ring can be thinner: plain stone between 2 and 5 m from the springings of the arches of 24 m', () => {
+    const expert = loadExpert()[level.id];
+    expect(designCost(level.solution)).toBeGreaterThan(level.expertBudget);
+    expect(designCost(expert)).toBeLessThanOrEqual(level.expertBudget);
+    // The same bridge as the reference, but for 18 stones of the rings of the three great arches.
+    const thinner = thinnerStones(level, expert, spans);
+    expect(thinner.length).toBe(18);
+    for (const stone of thinner) {
+      expect(stone.from).toBeGreaterThanOrEqual(2);
+      expect(stone.from).toBeLessThan(5);
+      expect(stone.span[1] - stone.span[0]).toBe(24);
+    }
+    // It holds with room to spare: no joint gapes, the thrust stays a tenth of the depth from the edge.
+    const r = cross(level, expert);
+    expect(r.world.status).toBe('success');
+    expect(r.world.breaks.length).toBe(0);
+    expect(r.world.masonry!.gaped).toBe(false);
+    expect(r.lean).toBeLessThan(0.9);
   });
 
   it('is drawn in 41 strokes with the mirror', () => {
