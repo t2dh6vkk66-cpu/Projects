@@ -381,6 +381,143 @@ const scenarios = {
     await series(t, false);
   },
 
+  /**
+   * The great suspension bridge, where the site has a main cable that hangs (it comes from another
+   * branch: skipped where the level is still the short one). A hundred metres, 249 pieces: a deck,
+   * a cable, its hangers and a girder of fifty V's, four gestures with Série and the mirror.
+   */
+  async suspension(t) {
+    await t.go('#/jouer/le-pont-suspendu');
+    if (!(await t.game((g) => g.level.materials.includes('maincable')))) {
+      console.log('  skipped: this site has no main cable yet');
+      return;
+    }
+    const palette = await t.game((g) => g.level.materials);
+    const slot = (mat) => palette.indexOf(mat) + 1;
+    const scale = big ? 26 : 17;
+    const edge = t.device.width - (big ? 22 : 30);
+    const near = big ? 22 : 30;
+    // 1. The deck: a hundred metres in one stroke, the view following the finger.
+    await t.frame(scale, (0.42 * t.device.width) / scale - 2, big ? 4 : 5);
+    await t.shot(`${shots}/suspension-0-site.png`);
+    await t.down(...(await t.at(0, 0)));
+    const [, y0] = await t.at(0, 0);
+    await t.move(edge, y0);
+    await t.page.waitForTimeout(700);
+    await t.shot(`${shots}/suspension-1-deck-the-view-follows.png`);
+    await reachAfterScroll(t, 100, 0, edge);
+    await t.up();
+    same('the deck, a hundred metres in one stroke: 50 pieces', (await count(t)).road, 50);
+    // 2. The main cable, from the top of the far needle down to two metres over the middle: it hangs by itself, and the mirror lays the other half.
+    await pick(t, slot('maincable'));
+    await mirror(t, true);
+    await t.down(...(await t.at(100, 12)));
+    const [, yc] = await t.at(75, 6);
+    await t.move(near, yc);
+    for (let i = 0; i < 100; i++) {
+      const [ax] = await t.at(50, 2);
+      if (ax > near + 60) break;
+      await t.page.waitForTimeout(60);
+    }
+    await t.move(near + 160, yc);
+    await t.page.waitForTimeout(160);
+    await t.move(...(await t.at(50, 2)));
+    await t.shot(`${shots}/suspension-2-cable-hangs-under-the-finger.png`);
+    await t.up();
+    same('the main cable and its image: 26 pieces, a joint over every fourth metre', (await count(t)).maincable, 26);
+    // 3. The hangers: a slide along half the deck, the mirror for the other half.
+    await pick(t, slot('cable'));
+    await series(t, true);
+    await t.frame(scale, 75 + (big ? 0 : 2), big ? 4 : 5);
+    await t.trace([[52, 0], [70, 0.2], [90, -0.1]]);
+    await t.shot(`${shots}/suspension-3-hangers-finger-half-way.png`);
+    await t.move(...(await t.at(96, 0)));
+    await t.up();
+    same('a hanger under every joint of the cable: 24 in one stroke', (await count(t)).cable, 24);
+    // 4. The girder: from the far end of the deck to the middle, two metres under; the mirror lays the other half, and the chord is whole.
+    await pick(t, slot('wood'));
+    await t.trace([[100, 0], [98.6, -1.8], [80, -2]]);
+    await t.shot(`${shots}/suspension-4-girder-finger-half-way.png`);
+    await t.move(...(await t.at(50.4, -2)));
+    await t.up();
+    same('the girder of fifty V’s and its chord: 149 pieces of wood in one stroke', (await count(t)).wood, 149);
+    same('four gestures in all', await t.game((g) => g.editor.undoStack.length), 4);
+    same('the bridge is the reference bridge, piece for piece', await isReference(t), { missing: 0, extra: 0, floats: true });
+    await t.game((g) => g.recenter());
+    await t.page.waitForTimeout(900);
+    await t.shot(`${shots}/suspension-5-built.png`);
+    // What the site rations is refused in its own words: the cable laid is 102.6 m of the 110 m it gives.
+    await pick(t, slot('maincable'));
+    await series(t, false);
+    await mirror(t, false);
+    await t.frame(scale, (0.42 * t.device.width) / scale - 2, big ? 6 : 7);
+    await t.trace([[0, 12], [6, 12], [16, 12]]);
+    await t.shot(`${shots}/suspension-6-ration-refused.png`);
+    await t.up();
+    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    const said = await t.page.locator('.toast').innerText();
+    check('a sixteen-metre length more is refused, with the site’s words', /câble porteur/i.test(said) && (await count(t)).maincable === 26, said);
+    await t.game((g) => g.startTest());
+    for (let i = 0; i < 240; i++) {
+      const done = await t.game((g) => {
+        if (g.world && g.world.status === 'running') g.fastForward(1);
+        return g.world ? g.world.status : 'none';
+      });
+      if (done !== 'running') break;
+    }
+    same('the bridge built in four gestures carries its convoy', await t.game((g) => ({ status: g.world.status, broken: g.world.breaks.length })), { status: 'success', broken: 0 });
+  },
+
+  /**
+   * A material the site rations, for real (another branch's: skipped where the site rations
+   * nothing): the mine gives 190 m of steel. A truss of steel over the whole girder is refused
+   * whole, in the site's words; a stretch that fits is laid.
+   */
+  async rationed(t) {
+    await t.go('#/jouer/poids-lourd');
+    if (!(await t.game((g) => !!g.level.limits?.steel))) {
+      console.log('  skipped: this site rations nothing yet');
+      return;
+    }
+    const scale = big ? 30 : 18;
+    const edge = t.device.width - (big ? 22 : 30);
+    await t.frame(scale, (0.42 * t.device.width) / scale - 2, big ? 2 : 2.5);
+    await t.down(...(await t.at(0, 0)));
+    const [, y0] = await t.at(0, 0);
+    await t.move(edge, y0);
+    await reachAfterScroll(t, 80, 0, edge);
+    await t.up();
+    same('the deck of the mine, eighty metres in one stroke', (await count(t)).road, 40);
+    // The whole truss in wood, over the deck: half of it, and the mirror.
+    await pick(t, 2);
+    await series(t, true);
+    await mirror(t, true);
+    await t.trace([[80, 0], [78.8, 1.8], [60, 2]]);
+    await t.move(...(await t.at(40.4, 2)));
+    await t.shot(`${shots}/rationed-1-wood-truss-finger-at-the-middle.png`);
+    await t.up();
+    same('forty V’s upside down and their chord: 119 pieces of wood', (await count(t)).wood, 119);
+    // All of it in steel: 257 m, and the mine gives 190.
+    await pick(t, 3);
+    await t.trace([[80, 0], [78.8, 1.8], [60, 2]]);
+    await t.move(...(await t.at(40.4, 2)));
+    await t.shot(`${shots}/rationed-2-steel-refused.png`);
+    await t.up();
+    await t.page.waitForSelector('.toast', { timeout: 3000 });
+    const said = await t.page.locator('.toast').innerText();
+    check('a truss of steel from end to end is refused whole, with the site’s words', /acier/i.test(said) && !(await count(t)).steel, said);
+    await t.shot(`${shots}/rationed-3-the-site-says-why.png`);
+    // The three V's on each side of the second needle, and their images: that fits.
+    await t.trace([[58, 0], [59, 1.8], [64, 2]]);
+    await t.move(...(await t.at(69.4, 2)));
+    await t.up();
+    const now = await count(t);
+    check('a stretch that fits is laid, and its image with it', now.steel === 2 * (12 + 5) && now.wood === 119 - 2 * (12 + 5), `${now.steel} of steel, ${now.wood} of wood`);
+    await t.shot(`${shots}/rationed-4-steel-where-it-fits.png`);
+    await mirror(t, false);
+    await series(t, false);
+  },
+
   /** The tool arrives with the second world: a line says so, the button asks to be tried, and its sheet opens the first time. Not in the valley. */
   async arrival(t) {
     await t.go('#/jouer/le-ravin');
