@@ -4,7 +4,7 @@ import { VEHICLE_SPECS } from '../sim/vehicles';
 import type { Limits } from './limits';
 import type { WeatherKind } from './weather';
 
-export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon' | 'city' | 'citynight' | 'castle' | 'castledusk';
+export type ThemeId = 'meadow' | 'canyon' | 'canyonnoon' | 'canyondusk' | 'river' | 'peaks' | 'dusk' | 'moon' | 'city' | 'citynight' | 'castle' | 'castledusk';
 
 /** How a piece of ground is drawn: bare earth under its turf, or the dressed stone of a quay, a wall, a pier. */
 export type GroundStyle = 'earth' | 'masonry';

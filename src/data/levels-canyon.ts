@@ -63,7 +63,7 @@ function poidsLourd(): LevelDef {
       [L + 120, 10],
     ],
     anchors,
-    vehicles: [truck(-7, L + 46)],
+    vehicles: [truck(-7, L + 62)],
     bounds: { minX: -90, maxX: L + 130, minY: -60, maxY: 50 },
     view: viewBox(-12, L + 50, -8, 14),
     axis: L / 2,
@@ -268,7 +268,7 @@ function lesFalaises(): LevelDef {
     },
     lesson: 'cables',
     ...sky.clear(),
-    theme: 'canyon',
+    theme: 'canyonnoon',
   };
 }
 
@@ -380,7 +380,7 @@ function leMat(): LevelDef {
     },
     lesson: 'composition',
     ...sky.clear(),
-    theme: 'canyon',
+    theme: 'canyondusk',
   };
 }
 
@@ -548,8 +548,8 @@ function lArche(): LevelDef {
         'Si c’est l’arc qui a plié : il garde sa forme sous un poids bien réparti, pas sous un camion qui avance. Incline ses suspentes et fais-les se croiser, pour qu’elles forment des triangles avec le tablier ; et s’il est très plat, donne-lui de la hauteur. Si c’est le tablier : chacun de ses joints doit être tenu par une suspente.',
     },
     lesson: 'arc',
-    ...sky.clear(),
-    theme: 'canyon',
+    ...sky.cloudy(),
+    theme: 'canyonnoon',
   };
 }
 
@@ -665,8 +665,8 @@ function lePorteAFaux(): LevelDef {
         'Si c’est une poutre couchée qui a plié : elle va trop loin d’un appui à l’autre ; rapproche ses appuis en allongeant les bras. Si c’est une jambe de force : elle pousse seule ; donne-lui un tirant, du sommet d’une tour jusqu’au bout du bras. Si c’est le tablier : l’un de ses joints n’est tenu ni par un poteau ni par un câble.',
     },
     lesson: 'porte-a-faux',
-    ...sky.clear(),
-    theme: 'canyon',
+    ...sky.cloudy(),
+    theme: 'canyondusk',
   };
 }
 
@@ -835,7 +835,7 @@ function laTraverseeDuCanyon(): LevelDef {
     },
     lesson: 'materiaux',
     ...sky.clear(),
-    theme: 'canyon',
+    theme: 'canyonnoon',
   };
 }
 
