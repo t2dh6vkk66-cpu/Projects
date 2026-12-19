@@ -1,6 +1,9 @@
 import type { VehicleId } from './types';
 import { MEDIEVAL_SPECS } from './vehicles-medieval';
 
+/** The step of the game, s: the tyre model is tuned for it (see `slipC`). */
+const SLIP_STEP = 1 / 2400;
+
 export interface VehicleSpec {
   id: VehicleId;
   /** Sprung mass (body, load, passengers), kg. */
@@ -242,9 +245,11 @@ export class Vehicle {
     this.tireK = axleWeight / (0.055 * spec.wheelRadius);
     this.tireC = 2 * 0.3 * Math.sqrt(this.tireK * spec.wheelMass);
     // Friction is regularised as a viscous law saturated at µN. The gain is
-    // the largest that explicit integration keeps well damped.
+    // the largest that explicit integration keeps well damped at the step of the game; a finer
+    // step keeps that gain rather than a larger one, so that it refines the same tyre: the slip a
+    // wheel needs to pull, hence the speed of a heavy vehicle on a climb, does not hang on the step.
     const slipMass = 1 / (1 / spec.wheelMass + (spec.wheelRadius * spec.wheelRadius) / this.wInertia);
-    this.slipC = (0.5 * slipMass) / dt;
+    this.slipC = (0.5 * slipMass) / Math.max(dt, SLIP_STEP);
     this.motorMax = 0.55 * axleWeight * spec.wheelRadius;
     this.motorGain = this.motorMax / (0.4 / spec.wheelRadius);
 
