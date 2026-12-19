@@ -3,6 +3,8 @@ import type { World } from '../sim/world';
 import type { Camera } from './camera';
 import { castleDecor } from './decor-castle';
 import { cityDecor } from './decor-city';
+import { peaksDecor } from './decor-peaks';
+import { riverDecor } from './decor-river';
 import type { Light } from './lighting';
 import type { Scenery } from './scenery';
 
@@ -49,4 +51,6 @@ export const DECOR: Partial<Record<ThemeId, ThemeDecor>> = {
   citynight: cityDecor,
   castle: castleDecor,
   castledusk: castleDecor,
+  river: riverDecor,
+  peaks: peaksDecor,
 };
