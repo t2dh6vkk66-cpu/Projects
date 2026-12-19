@@ -3,6 +3,7 @@ import type { LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
 import { FOOTBRIDGE_HANGERS, SNOW_ARCH, SNOW_GAPS, STORM_GAPS, STORM_ROAD, STORM_TOPS, footbridgeSag, snowSpan, snowTies, stormBridge, stormRoad } from '../src/data/levels-peaks';
 import { peakWindKmh, sky } from '../src/data/weather';
+import { allowances } from '../src/data/limits';
 import { Blueprint, designCost } from '../src/sim/design';
 import { MATERIALS } from '../src/sim/materials';
 import { runDesign } from '../src/sim/run';
@@ -560,6 +561,10 @@ describe('the gale on the ridge: two ramps hung from two pylons, and a wind that
     const everywhere = stormBridge('both');
     expect(runDesign(ridge, everywhere, 80).status).toBe('success');
     expect(designCost(everywhere)).toBeGreaterThan(ridge.budget);
+    // Nor does the site deliver them: twenty-four cables, a stay for each joint and eight more, where both ramps held down would take thirty-two.
+    expect(ridge.limits).toEqual({ cable: { pieces: 24 } });
+    expect(allowances(ridge.limits, ridge.solution)[0]).toMatchObject({ pick: 'cable', metres: false, max: 24, used: 24, left: 0 });
+    expect(everywhere.members.filter((m) => m.mat === 'cable').length).toBe(32);
     expect(designCost(ridge.solution)).toBeLessThan(ridge.budget);
     const oneInTwo = stormBridge('lee', 2);
     expect(oneInTwo.members.filter((m) => kind(m) === 'downL').length).toBe(3);

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { finishBackX, finishX, type LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
 import { CHANNEL, CROSSING_ROAD, LAKE, LAKE_ARMS, LAKE_CLIFFS, LAKE_FLOATS, SWELL, SWELL_LAKE, channelTruss, lakeRoad, lakeViaduct, pontoons, swellBridge } from '../src/data/levels-river';
+import { allowances } from '../src/data/limits';
 import { deckOnTruss } from '../src/data/trusses';
 import { sky } from '../src/data/weather';
 import { Blueprint, designCost, memberLength } from '../src/sim/design';
@@ -140,10 +141,14 @@ describe('Archimedes: two pontoons on calm water', () => {
     // Under the car, floats eight or six metres apart let the deck fold.
     expect(ok(pontoons([8, 16], [8, 16, 24]))).toBe(false);
     expect(ok(pontoons([8, 16], [4, 10, 16, 22, 28]))).toBe(false);
-    // Under the scooter, six times lighter, two floats do; a float every four metres there is money in the water.
+    // Under the scooter, six times lighter, two floats do; a float every four metres there is money in the water, and more floats than the site has.
     const same = pontoons(every(4, 24), every(4, 32));
     expect(ok(same)).toBe(true);
     expect(designCost(same)).toBeGreaterThan(lake.expertBudget);
+    // And the site has ten floats, no more: the same float every four metres under both pontoons would take fourteen.
+    expect(lake.limits).toEqual({ float: { pieces: 10 } });
+    expect(allowances(lake.limits, d)[0]).toMatchObject({ pick: 'float', max: 10, used: 10, left: 0 });
+    expect(same.floats.length).toBe(14);
     expect(designCost(same)).toBeLessThanOrEqual(lake.budget);
     expect(designCost(d)).toBeLessThanOrEqual(lake.expertBudget);
     // And nothing at all under either pontoon sends the car to the bottom.
@@ -788,6 +793,9 @@ describe('the descent to the lake: a road on stilts that float', () => {
     const mass = vehicleMass(VEHICLE_SPECS.car);
     expect((most - empty) / mass).toBeGreaterThan(0.9);
     expect((most - empty) / mass).toBeLessThan(1.1);
+    // Fifteen floats is what the site delivers, and what the bridge needs.
+    expect(lake.limits).toEqual({ float: { pieces: 15 } });
+    expect(allowances(lake.limits, ref)[0]).toMatchObject({ pick: 'float', max: 15, used: 15, left: 0 });
     // With one float in two, the bridge sits twice as deep at rest, and the car is too much.
     expect(runDesign(lake, built({ posts: true, legs: true, keel: true, every: 2 }), 80).status).toBe('failed');
   });

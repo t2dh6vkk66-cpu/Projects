@@ -412,11 +412,13 @@ function coupDeVent(): LevelDef {
     view: viewBox(-12, 74, -8, 14),
     axis: 30,
     materials: ['road', 'cable'],
+    // A stay for each of the sixteen joints, and eight cables more: enough to hold one ramp down, not both.
+    limits: { cable: { pieces: 24 } },
     budget: 44000,
     expertBudget: 36500,
     hints: [
       'Trace le tablier au-dessus des quatre brèches, puis tends un hauban du sommet du pylône le plus proche vers chaque joint du tablier. Teste, et regarde les deux rampes : elles sont l’image l’une de l’autre dans un miroir, et pourtant une seule s’envole.',
-      'La rampe qui monte face au vent est plaquée vers le bas : ses haubans restent tendus, et travaillent davantage. Celle qui redescend, de l’autre côté de la crête, est prise par en dessous : le vent la soulève de plus de trois fois son poids. Ses haubans se détendent, elle monte, retombe, et casse. Un câble ne sait que tirer : il en faut d’autres, qui tirent vers le bas. Et seulement là où le vent soulève : le budget ne paie pas de retenue inutile.',
+      'La rampe qui monte face au vent est plaquée vers le bas : ses haubans restent tendus, et travaillent davantage. Celle qui redescend, de l’autre côté de la crête, est prise par en dessous : le vent la soulève de plus de trois fois son poids. Ses haubans se détendent, elle monte, retombe, et casse. Un câble ne sait que tirer : il en faut d’autres, qui tirent vers le bas. Et seulement là où le vent soulève : le chantier ne livre que vingt-quatre câbles, pas de quoi retenir les deux rampes.',
       'Au-delà de la crête, retiens chaque joint du tablier par un câble venu de l’ancrage bas le plus proche : flancs de la crête, flancs de l’aiguille, paroi de la rive. De l’autre côté, rien : le vent s’en charge. Pour l’étoile d’économie : le tablier est raide, il n’a pas besoin d’être retenu à chacun de ses joints…',
     ],
     solution: stormBridge('lee'),

@@ -32,7 +32,7 @@ function archimede(): LevelDef {
     name: 'Archimède',
     concept: 'La poussée d’Archimède',
     brief:
-      'Un lac d’eau calme, une île au milieu, et pas un ancrage en vue entre les rives : deux ponts à poser sur l’eau. Voici les flotteurs : touche un joint du tablier pour y accrocher un gros bidon étanche. L’eau le pousse vers le haut, d’autant plus fort qu’il s’enfonce. Un scooter part de la rive. Une voiture l’attend sur l’île : elle ne passera que le second pont.',
+      'Un lac d’eau calme, une île au milieu, et pas un ancrage en vue entre les rives : deux ponts à poser sur l’eau. Voici les flotteurs : touche un joint du tablier pour y accrocher un gros bidon étanche. L’eau le pousse vers le haut, d’autant plus fort qu’il s’enfonce. Un scooter part de la rive. Une voiture l’attend sur l’île : elle ne passera que le second pont. Le chantier n’a que dix flotteurs.',
     terrain: [ground([0, 0], [0, -2.2], [2.2, -7], [21.8, -7], [24, -2.2], [24, 0], [28, 0], [38, 2.5], [40, 2.5], [50, 0], [58, 0], [58, -2.2], [60.2, -7.6], [87.8, -7.6], [90, -2.2], [90, 0])],
     course: [
       [-120, 0],
@@ -54,6 +54,8 @@ function archimede(): LevelDef {
     water: { level: -1.8 },
     materials: ['road'],
     floats: true,
+    // Ten floats and no more: a float every four metres under both pontoons would take fourteen.
+    limits: { float: { pieces: 10 } },
     budget: 18500,
     expertBudget: 17100,
     hints: [
@@ -345,7 +347,7 @@ function laDescenteAuLac(): LevelDef {
     name: 'La descente au lac',
     concept: 'Un pont sur pilotis flottants',
     brief:
-      'La route descend vers le lac, le franchit à trois mètres au-dessus de l’eau, puis remonte la falaise d’en face : soixante-douze mètres d’une rive à l’autre. Le lac est profond, sans un rocher. Pour porter le tablier, il n’y a que la roche des falaises, à chaque bout, et entre les deux… des flotteurs. Un flotteur porte, mais il ne tient rien en place. Une voiture et deux scooters attendent là-haut.',
+      'La route descend vers le lac, le franchit à trois mètres au-dessus de l’eau, puis remonte la falaise d’en face : soixante-douze mètres d’une rive à l’autre. Le lac est profond, sans un rocher. Pour porter le tablier, il n’y a que la roche des falaises, à chaque bout, et entre les deux… des flotteurs. Le chantier en livre quinze. Un flotteur porte, mais il ne tient rien en place. Une voiture et deux scooters attendent là-haut.',
     terrain: [ground([-16, top + 4], [0, top], [0, -8], [2.5, -12], [length - 2.5, -12], [length, -8], [length, top], [length + 8, top + 2])],
     course: [
       [-140, top + 4],
@@ -365,6 +367,8 @@ function laDescenteAuLac(): LevelDef {
     water: { level: -1.8, waveAmp: 0.05, waveLength: 11, wavePeriod: 3.4 },
     materials: ['road', 'wood', 'steel', 'cable'],
     floats: true,
+    // Fifteen floats and no more: one every four metres where a bar can reach the road from the water.
+    limits: { float: { pieces: 15 } },
     budget: 65500,
     expertBudget: 54000,
     hints: [

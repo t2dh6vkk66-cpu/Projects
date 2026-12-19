@@ -108,7 +108,7 @@ function leCanal(): LevelDef {
     name: 'Le canal',
     concept: 'La raideur',
     brief:
-      'La ville haute domine le quai de sept mètres, et le canal est large : cinquante-six mètres, à franchir en montant. Deux vieilles piles sont restées dans l’eau, chacune coiffée de sa tour de pierre ; sur chaque quai, un pylône. Les péniches passent entre les piles : rien ne doit descendre sous le tablier. Le pont sera donc pendu à des câbles… et c’est un autobus de 12,9 tonnes qui s’y engage. Un câble ne casse pas facilement. Mais il s’allonge.',
+      'La ville haute domine le quai de sept mètres, et le canal est large : cinquante-six mètres, à franchir en montant. Deux vieilles piles sont restées dans l’eau, chacune coiffée de sa tour de pierre ; sur chaque quai, un pylône. Les péniches passent entre les piles : rien ne doit descendre sous le tablier. Le pont sera donc pendu à des câbles, et le chantier n’en livre que trente-deux. C’est un autobus de 12,9 tonnes qui s’y engage. Un câble ne casse pas facilement. Mais il s’allonge.',
     terrain: [
       // The street climbs to the low quay at the slope of the bridge: the foot of the ramp is on the ground.
       points([-120, -1], [-8, -1], [0, 0], [0, -80], [-120, -80]),
@@ -134,11 +134,13 @@ function leCanal(): LevelDef {
     water: { level: -2.2, waveAmp: 0.04, waveLength: 9, wavePeriod: 3.4 },
     noBuild: [{ x1: first + 1.6, y1: -6, x2: second - 1.6, y2: 1.4, label: 'Chenal des péniches' }],
     materials: ['road', 'steel', 'cable'],
+    // A cable for each of the 25 joints, and seven more: not enough to hold every joint twice.
+    limits: { cable: { pieces: 32 } },
     budget: 62500,
     expertBudget: 54000,
     hints: [
       'Trace le tablier en trois traits : du quai à la première pile, d’une pile à l’autre, puis jusqu’au quai haut. Tends ensuite un câble vers chaque joint, depuis l’ancrage qui le tient le plus droit : la tête de la tour la plus proche, ou le pylône du quai pour les deux joints voisins de chaque quai. Teste, et regarde le tablier sous les roues de l’autobus : où s’enfonce-t-il le plus ?',
-      'Un câble est un ressort. Plus il est long, plus il s’allonge ; et plus il est couché, plus le tablier descend pour chaque centimètre dont il s’allonge. Près d’une tour, un joint descend de 2 cm sous l’autobus ; au milieu de la grande travée, de 10 cm, et le tablier casse. Deux câbles sur le même joint se partagent l’effort : chacun s’allonge deux fois moins. Chaque tour porte un second ancrage, trois mètres sous sa tête. Mais le budget ne paie pas un second câble partout : cherche les joints les plus mous.',
+      'Un câble est un ressort. Plus il est long, plus il s’allonge ; et plus il est couché, plus le tablier descend pour chaque centimètre dont il s’allonge. Près d’une tour, un joint descend de 2 cm sous l’autobus ; au milieu de la grande travée, de 10 cm, et le tablier casse. Deux câbles sur le même joint se partagent l’effort : chacun s’allonge deux fois moins. Chaque tour porte un second ancrage, trois mètres sous sa tête. Mais tu n’as que trente-deux câbles : un par joint, et sept de plus. Cherche les joints les plus mous.',
       'Un câble vers chaque joint, depuis l’ancrage qui le tient le plus droit. Puis un second câble, depuis l’ancrage voisin, pour les sept joints dont le câble est le plus couché : celui qui est à 6 m du quai bas ; les quatre du milieu de la grande travée, de 8 à 14 m de la première tour ; et ceux qui sont à 6 et 8 m du quai haut. Pour l’étoile d’économie, ne double que les quatre plus mous : ceux dont le câble est à la fois long et couché.',
     ],
     solution: canalBridge(canalFlat(45)),

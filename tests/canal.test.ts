@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
 import { CANAL, CANAL_HOLDS, canalBridge, canalFlat, canalReach, canalRoad } from '../src/data/levels-city';
+import { allowances } from '../src/data/limits';
 import { designCost } from '../src/sim/design';
 import { MATERIALS } from '../src/sim/materials';
 import { runDesign } from '../src/sim/run';
@@ -181,6 +182,10 @@ describe('the canal: a bridge hung from two towers, that climbs', () => {
     const everywhere = canalBridge(joints.filter((x) => canalReach(x).length > 1));
     expect(runDesign(canal, everywhere, 80).status).toBe('success');
     expect(designCost(everywhere)).toBeGreaterThan(canal.budget);
+    // Nor does the site deliver them: thirty-two cables, one for each joint and seven more. The reference bridge uses them all.
+    expect(canal.limits).toEqual({ cable: { pieces: 32 } });
+    expect(allowances(canal.limits, canal.solution)[0]).toMatchObject({ pick: 'cable', metres: false, max: 32, used: 32, left: 0 });
+    expect(everywhere.members.filter((m) => m.mat === 'cable').length).toBe(48);
     expect(designCost(canal.solution)).toBeLessThan(canal.budget);
     expect(designCost(canal.solution)).toBeGreaterThan(canal.expertBudget);
     // The four joints the formula gives as the softest: the four whose cable is both long and flat.
