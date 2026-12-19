@@ -340,19 +340,25 @@ describe('a fan in one stroke', () => {
   });
 
   it('stops at the first joint out of reach', () => {
-    const editor = mast();
-    // From the anchor high on the left cliff. A cable is 14 m long at most: the joint at 14 m is
-    // reached in two pieces, through the grid point the line crosses, as a stroke of the finger
-    // would reach it; the joint at 16 m, 17.7 m away on a line that crosses none, is not.
-    const plan = draw(editor, 'cable', [-1, 5], [[2, 0], [18, 0]]);
-    expect(plan.count).toBe(7);
+    // An anchor in the wall two metres above the road and two back from its edge, and bars of steel, five metres long at most.
+    const level: LevelDef = { ...flat, id: 'strut', anchors: points([0, 0], [16, 0], [-2, 2]) };
+    const editor = deck(level, 0, 0, 16, 0);
+    // The series reaches the joints a stroke of the finger would reach, as a stroke would reach them, and stops at the first it would not.
+    const reach = [2, 4, 6, 8, 10].map((x) => editor.plan('steel', -2, 2, x, 0));
+    expect(reach.map((p) => p.ok)).toEqual([true, true, true, false, false]);
+    // The joints at 4 and 6 m are reached in two pieces, through the grid point the line crosses.
+    expect(reach.map((p) => (p.ok ? p.parts.length : 0))).toEqual([1, 2, 2, 0, 0]);
+    const plan = draw(editor, 'steel', [-2, 2], [[2, 0], [10, 0]]);
+    expect(plan.count).toBe(3);
+    expect(plan.parts.length).toBe(5);
     expect(plan.leashed).toBe(true);
-    expect(plan.blocked).toEqual([{ x1: -1, y1: 5, x2: 16, y2: 0, mat: 'cable' }]);
-    expect([plan.x2, plan.y2]).toEqual([14, 0]);
-    expect(has(editor.members, 'cable', -1, 5, 11, 1) && has(editor.members, 'cable', 11, 1, 14, 0)).toBe(true);
-    // Wood reaches four metres: not even the first joint.
-    const { plan: short } = stroke(editor, 'wood', [21, 5], [[18, 0], [14, 0]]);
+    expect(plan.blocked).toEqual([{ x1: -2, y1: 2, x2: 8, y2: 0, mat: 'steel' }]);
+    expect([plan.x2, plan.y2]).toEqual([6, 0]);
+    expect(has(editor.members, 'steel', -2, 2, 1, 1) && has(editor.members, 'steel', 1, 1, 4, 0)).toBe(true);
+    // A stroke that comes onto the deck at a joint out of reach lays nothing: it is refused, as it would be without the tool.
+    const { plan: short } = stroke(editor, 'steel', [-2, 2], [[8, 0], [12, 0]]);
     expect(short).toMatchObject({ ok: false, issue: 'length' });
+    expect(short!.parts).toEqual([{ x1: -2, y1: 2, x2: 8, y2: 0, mat: 'steel' }]);
   });
 
   it('ties nothing between two anchors, and skips what is already there', () => {

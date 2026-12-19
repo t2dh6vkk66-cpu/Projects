@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ground, points, viewBox, type LevelDef } from '../src/data/level-types';
+import { ground, levelKey, points, viewBox, type LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
 import { EditorModel } from '../src/game/editor';
 import { BuildAids, EraserStroke, edgeDrift } from '../src/game/tools-touch';
@@ -182,13 +182,14 @@ describe('floats under the finger', () => {
 
 describe('when the Série tool and its series become available', () => {
   const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
-  const cross = (id: string): void => void recordResult(id, { crossed: true, intact: true, thrifty: false }, 1000);
+  // Progress is kept under the name of a level and of its making.
+  const cross = (l: LevelDef): void => void recordResult(levelKey(l), { crossed: true, intact: true, thrifty: false }, 1000);
   const valley = LEVELS.filter((l) => l.world < SERIES_FROM_WORLD);
 
   it('is not offered in the first world, where trusses are laid by hand, even once they are known', () => {
     resetProgress();
     updateSettings({ unlockAll: false });
-    for (const l of valley) cross(l.id);
+    for (const l of valley) cross(l);
     for (const l of valley) expect(hasSeries(aidsFor(l)), l.id).toBe(false);
   });
 
@@ -200,13 +201,13 @@ describe('when the Série tool and its series become available', () => {
     const cables = LEVELS.find((l) => l.lesson === FAN_AFTER_LESSON)!;
     // The level that teaches stays is built by hand…
     expect(aidsFor(cables).fan).toBe(false);
-    cross(cables.id);
+    cross(cables);
     // … and once it is crossed the fan is offered everywhere the tool is, that level included.
     expect(aidsFor(cables).fan).toBe(true);
     expect(aidsFor(first).fan).toBe(true);
     const floats = LEVELS.filter((l) => l.floats);
     for (const l of floats) expect(aidsFor(l).floats, l.id).toBe(false);
-    cross(LEVELS.find((l) => l.lesson === FLOATS_AFTER_LESSON && l.floats)!.id);
+    cross(LEVELS.find((l) => l.lesson === FLOATS_AFTER_LESSON && l.floats)!);
     for (const l of floats) expect(aidsFor(l).floats, l.id).toBe(true);
     // A row of floats where there are no floats means nothing.
     expect(aidsFor(first).floats).toBe(false);
@@ -217,7 +218,7 @@ describe('when the Série tool and its series become available', () => {
     updateSettings({ unlockAll: false });
     const workshop: LevelDef = { ...level('poids-lourd'), id: 'atelier', world: 0, sandbox: true };
     expect(hasSeries(aidsFor(workshop))).toBe(false);
-    for (const l of valley) cross(l.id);
+    for (const l of valley) cross(l);
     expect(aidsFor(workshop)).toEqual({ truss: true, posts: true, fan: false, floats: false });
   });
 
