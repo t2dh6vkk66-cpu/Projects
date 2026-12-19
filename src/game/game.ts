@@ -1166,7 +1166,8 @@ export class Game {
       compressionMax: compressionCapacity(mat, length),
       force: world.mForce[m],
       util: world.mUtil[m],
-      bending: mat.deck ? bending : undefined,
+      // The deck bends, and so does a girder: what the probe says must be what the colours show.
+      bending: mat.bendMax > 0 ? bending : undefined,
     };
   }
 

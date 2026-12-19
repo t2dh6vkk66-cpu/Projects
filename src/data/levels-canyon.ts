@@ -52,7 +52,7 @@ function poidsLourd(): LevelDef {
     name: 'Poids lourd',
     concept: 'Choisir ses matériaux',
     brief:
-      'Quatre-vingts mètres d’un bord à l’autre du canyon, et quatre aiguilles de roche où se poser : la mine veut une poutre d’un seul tenant, un treillis au-dessus de la route, comme sur un pont de chemin de fer. Son camion de 9,6 tonnes casserait du bois seul. Voici l’acier : cinq fois plus solide, mais trois fois plus lourd et trois fois plus cher, et la mine n’en livre que 190 mètres. Trouve où il est indispensable, et où le bois suffit. Après le pont, la route grimpe de dix mètres jusqu’au carreau de la mine.',
+      'Quatre-vingts mètres d’un bord à l’autre du canyon, et quatre aiguilles de roche où se poser : la mine veut un pont d’un seul tenant : un treillis au-dessus de la route, comme sur un pont de chemin de fer. Son camion de 9,6 tonnes casserait du bois seul. Voici l’acier : cinq fois plus solide, mais trois fois plus lourd et trois fois plus cher, et la mine n’en livre que 190 mètres. Trouve où il est indispensable, et où le bois suffit. Après le pont, la route grimpe de dix mètres jusqu’au carreau de la mine.',
     terrain: [ground([0, 0], [0, -5], [0.6, -12], [0, -46], ...GIRDER_NEEDLES.flatMap(rock), [L, -46], [L - 0.6, -12], [L, -5], [L, 0], [L + 6, 0], [L + 40, 10])],
     course: [
       [-100, 0],
@@ -326,7 +326,7 @@ function leMat(): LevelDef {
     name: 'Le mât',
     concept: 'Le pont à haubans',
     brief:
-      'Soixante mètres de vide, et pour seul appui une aiguille de roche au milieu, qui s’arrête trois mètres sous la route. Dresse un mât d’acier dessus, et suspends-y le tablier par des haubans, de part et d’autre. Un mât n’est qu’une pile de barres : il ne tient debout que s’il est retenu des deux côtés, à chacun de ses joints. Deux camionnettes descendent du plateau l’une derrière l’autre. Le bois est rare dans ce désert : le chantier n’en a reçu que 150 mètres, de quoi raidir le tablier par une poutre mince, pas davantage.',
+      'Soixante mètres de vide, et pour seul appui une aiguille de roche au milieu, qui s’arrête trois mètres sous la route. Dresse un mât d’acier dessus, et suspends-y le tablier par des haubans, de part et d’autre. Un mât n’est qu’une pile de barres : il ne tient debout que s’il est retenu des deux côtés, à chacun de ses joints. Deux camionnettes descendent du plateau l’une derrière l’autre. Le bois est rare dans ce désert : le chantier n’en a reçu que 150 mètres, de quoi raidir le tablier par un treillis mince, pas davantage.',
     terrain: [
       ground(
         [-52, 9],
@@ -369,14 +369,14 @@ function leMat(): LevelDef {
     budget: 89000,
     expertBudget: 60000,
     hints: [
-      'Monte le mât par barres d’acier de 3 m : de l’aiguille au tablier, puis cinq barres au-dessus, jusqu’à 15 m. Sous le tablier, une poutre mince en bois : un V sous chaque tronçon, pointe à 1 m sous la route, et une membrure de pointe en pointe. Puis teste : le mât se plie comme une chaîne, à ses joints.',
+      'Monte le mât par barres d’acier de 3 m : de l’aiguille au tablier, puis cinq barres au-dessus, jusqu’à 15 m. Sous le tablier, un treillis mince en bois : un V sous chaque tronçon, pointe à 1 m sous la route, et une membrure de pointe en pointe. Puis teste : le mât se plie comme une chaîne, à ses joints.',
       'Chaque joint du mât doit être tenu par un câble de chaque côté. Du sommet partent les haubans qui portent le tablier. Quand les camionnettes chargent un côté, ces haubans tirent le sommet vers elles : le mât penche, et le tablier descend. Deux longs haubans de retenue, du sommet jusqu’aux rives, l’en empêchent : la roche ne bouge pas.',
       'Du sommet du mât, de chaque côté : un hauban vers le tablier tous les 6 m (à 6, 12, 18 et 24 m du mât), et un jusqu’à la rive. De chacun des quatre autres joints du mât : un câble de chaque côté vers le tablier, à 4 m du mât pour le plus bas, puis 8, 12 et 16 m. Avec le Miroir, chaque câble se trace des deux côtés à la fois.',
     ],
     solution: mastBridge(anchors).build(),
     failTips: {
       bending:
-        'Le tablier a plié. Si le mât s’est plié avant lui, comme une chaîne, c’est que l’un de ses joints n’était pas tenu des deux côtés : donne-lui un câble à gauche et un à droite. Si le mât a penché vers les camionnettes, il lui manque ses haubans de retenue : du sommet jusqu’aux rives. Sinon, ce joint du tablier est trop loin d’un hauban : rapproche-les, ou raidis le tablier par une poutre.',
+        'Le tablier a plié. Si le mât s’est plié avant lui, comme une chaîne, c’est que l’un de ses joints n’était pas tenu des deux côtés : donne-lui un câble à gauche et un à droite. Si le mât a penché vers les camionnettes, il lui manque ses haubans de retenue : du sommet jusqu’aux rives. Sinon, ce joint du tablier est trop loin d’un hauban : rapproche-les, ou raidis le tablier par un treillis.',
     },
     lesson: 'composition',
     ...sky.clear(),

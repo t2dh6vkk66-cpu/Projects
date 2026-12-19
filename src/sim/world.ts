@@ -1606,7 +1606,7 @@ export class World {
   /**
    * How loaded each member is right now, as a share of what it can take: 1 is the breaking point.
    * A member counts for the effort that brings it closest to breaking: pulled, pushed or, for a
-   * piece of deck, bent at one of its joints. Broken members and debris carry nothing.
+   * piece of deck or of girder, bent at one of its joints. Broken members and debris carry nothing.
    * Fills `out` (one entry per member) and returns the highest load.
    */
   memberLoads(out: Float64Array): number {
