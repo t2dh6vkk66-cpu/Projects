@@ -14,9 +14,9 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 ## Ce qu’il contient
 
 - **38 niveaux, 7 mondes** : les bases (appuis, flexion, triangles, treillis, flambement), l’acier et les câbles (haubans, pont suspendu, arc, porte-à-faux), l’eau (flotteurs, houle, chenal de navigation), les sommets (vent, neige, orage, col), la ville (pont en pente, viaduc, métro aérien, pont à deux étages), la forteresse (des ponts sous les boulets d’une catapulte), puis des défis (saut, séisme, Lune, grand pont).
-- **De longs parcours** : chacun des cinq premiers mondes se termine par un niveau où la route court sur 58 à 100 m, monte, redescend, et franchit trois ou quatre brèches à la suite, chacune avec son pont.
+- **De longs parcours** : chacun des cinq premiers mondes se termine par un niveau où la route court sur 58 à 222 m, monte, redescend, et franchit trois ou quatre brèches à la suite, chacune avec son pont.
   - « La route des collines » (58 m, tout en bois) : trois ponts, un vallon à descendre et à remonter.
-  - « La traversée du canyon » (100 m) : une rampe qui descend de six mètres dans le canyon, le fond franchi sur deux aiguilles de roche, une rampe qui remonte, et une travée suspendue à deux falaises.
+  - « La traversée du canyon » (222 m) : la piste descend de douze mètres dans le canyon et en ressort, par trois brèches. Une poutre d’acier franchit chacune, et chaque site offre une autre façon de la soutenir : un câble tendu dessous, des haubans tirés de deux aiguilles de roche, deux jambes de force parties d’une aiguille.
   - « La descente au lac » (90 m) : la route quitte une falaise à neuf mètres au-dessus de l’eau, descend par deux ponts en pente, traverse le lac sur des flotteurs et remonte en face.
   - « La route des crêtes » (94 m) : une rampe à 25 % posée sur un rocher, une travée suspendue entre deux aiguilles au sommet, une descente, et un dernier pont au pied de la pente.
   - « La ligne aérienne » (84 m, de nuit) : trois travées de viaduc pour le métro, dont une en rampe, d’une station à l’autre.
