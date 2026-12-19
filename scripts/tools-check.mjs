@@ -497,7 +497,7 @@ const scenarios = {
 
   /**
    * The arch whose deck hangs from a net of leaning cables (another branch's: skipped where the
-   * site has no girder that vaults): a deck, an arch and forty-eight cables in three gestures.
+   * site has no girder that vaults): a deck, an arch and forty-eight cables in four gestures.
    */
   async arch(t) {
     await t.go('#/jouer/l-arche');
@@ -521,22 +521,25 @@ const scenarios = {
     await t.up();
     const rib = await t.game((g) => g.editor.members.filter((m) => m.mat === 'girder').length);
     same('the rib and its image: a joint over every joint of the deck', rib, span / 2);
-    // The net: from the deck to the joint of the rib six metres on, then along the rib and over its crown.
+    // The net. One cable by hand, from the joint of the deck at 8 m to the joint of the rib six metres back; the mirror lays its image.
     await pick(t, slot('cable'));
     await series(t, true);
     const at = (x) => t.game((g, wanted) => {
       const n = g.editor.nodes().filter((q) => q.x === wanted && q.y > 0.5).sort((a, b) => a.y - b.y)[0];
       return [n.x, n.y];
     }, x);
-    await t.trace([[2, 0], [5, 3], await at(8)]);
-    await t.shot(`${shots}/arch-2-the-first-tie.png`);
-    for (const x of [16, 28, 40]) await t.move(...(await t.at(...(await at(x)))));
-    await t.shot(`${shots}/arch-3-the-net-finger-over-the-crown.png`);
-    await t.move(...(await t.at(...(await at(span - 2)))));
+    await t.trace([[8, 0], [5.4, 0.9], await at(2)]);
+    await t.shot(`${shots}/arch-2-one-cable-by-hand.png`);
+    await t.up();
+    same('one cable and its image, as any stroke lays them', (await count(t)).cable, 2);
+    // Then a stroke from that joint along the deck: every joint hangs the same way, and the mirror makes the net of it.
+    await t.trace([[8, 0], [20, 0.2], [36, -0.1]]);
+    await t.shot(`${shots}/arch-3-the-net-finger-half-way.png`);
+    await t.move(...(await t.at(span - 2, 0)));
     await t.up();
     await t.shot(`${shots}/arch-4-the-net-laid.png`);
-    same('the whole net in one stroke with the mirror: 48 cables', (await count(t)).cable, 48);
-    same('three gestures in all', await t.game((g) => g.editor.undoStack.length), 3);
+    same('the whole net: 48 cables', (await count(t)).cable, 48);
+    same('four gestures in all', await t.game((g) => g.editor.undoStack.length), 4);
     same('the bridge is the reference bridge, piece for piece', await isReference(t), { missing: 0, extra: 0, floats: true });
     await mirror(t, false);
     await series(t, false);
