@@ -326,6 +326,7 @@ function drawSea(ctx: Ctx, cam: Camera, scene: Scene, p: HarbourPlan): void {
     const drift = scene.time * (0.25 + 0.5 * k) + row * 2.7;
     const start = Math.floor((left - drift) / pitch) - 1;
     const count = Math.ceil(w / (pitch * cam.scale)) + 3;
+    for (const tone of SEA_TONES) tone.n = 0;
     for (let i = 0; i < count; i++) {
       const n = start + i;
       const seed = Math.sin(n * 12.9898 + row * 78.233) * 43758.5453;
@@ -335,15 +336,28 @@ function drawSea(ctx: Ctx, cam: Camera, scene: Scene, p: HarbourPlan): void {
       const nearSun = Math.max(0, 1 - Math.abs(x - sun.x) / (w * 0.2)) * sun.strength;
       const alpha = (0.1 + 0.34 * glow) * (0.45 + 0.55 * k) + 0.45 * nearSun * glow;
       if (alpha < 0.06 || r < 0.22) continue;
-      ctx.globalAlpha = Math.min(1, alpha);
-      ctx.beginPath();
-      ctx.moveTo(x - len * (0.5 + r), y);
-      ctx.lineTo(x + len * (0.5 + r), y);
-      ctx.stroke();
+      const tone = SEA_TONES[Math.min(SEA_TONES.length - 1, Math.floor(Math.min(1, alpha) * SEA_TONES.length))];
+      if (tone.n >= tone.at.length) continue;
+      tone.at[tone.n++] = x - len * (0.5 + r);
+      tone.at[tone.n++] = x + len * (0.5 + r);
     }
+    // Hundreds of strokes to a picture: drawn a strength at a time, each row is a dozen paths instead of one for each stroke.
+    SEA_TONES.forEach((tone, i) => {
+      if (tone.n === 0) return;
+      ctx.globalAlpha = (i + 0.5) / SEA_TONES.length;
+      ctx.beginPath();
+      for (let j = 0; j < tone.n; j += 2) {
+        ctx.moveTo(tone.at[j], y);
+        ctx.lineTo(tone.at[j + 1], y);
+      }
+      ctx.stroke();
+    });
   }
   ctx.globalAlpha = 1;
 }
+
+/** The strokes of a row of swell, sorted by how bright they are: the two ends of each, on the screen. */
+const SEA_TONES = Array.from({ length: 12 }, () => ({ n: 0, at: new Float32Array(1024) }));
 
 /** The back wall of a pit: stone in the shade, darker towards the bottom, with the damp of its floor. */
 function drawPit(ctx: Ctx, cam: Camera, pit: HarbourPlan['pits'][number], dusk: boolean): void {
