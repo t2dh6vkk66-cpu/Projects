@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../src/data/levels';
 import { levelKey, openingView, type LevelDef } from '../src/data/level-types';
-import type { Design, DesignMember } from '../src/sim/types';
+import { deckOnTruss, trussPoint } from '../src/data/trusses';
+import { SwingMeter } from '../src/game/swing';
+import { Blueprint, designCost } from '../src/sim/design';
+import { MATERIALS, compressionCapacity, type MaterialId } from '../src/sim/materials';
+import type { Design, DesignMember, LevelSim } from '../src/sim/types';
 import { vehicleMass } from '../src/sim/vehicles';
 import { World, courseHeight } from '../src/sim/world';
 import { loadExpert } from './expert';
@@ -14,7 +18,7 @@ const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
 
 describe('the challenges rebuilt as long courses', () => {
   it('keep their ids, and say they are no longer the levels a player may have saved a bridge for', () => {
-    for (const id of ['le-saut', 'mission-lune']) {
+    for (const id of ['le-saut', 'la-secousse', 'mission-lune']) {
       const l = level(id);
       expect(l.world).toBe(7);
       expect(l.rev).toBe(2);
@@ -371,5 +375,249 @@ describe('the lunar road', () => {
     expect(rolled.world.breaks.length).toBe(0);
     expect(rolled.airborne).toBeLessThan(0.1);
     expect(rolled.peak((m) => long.some((l) => l.x2 === m.x2 && l.x1 === m.x1 && l.y1 === m.y1))).toBeLessThan(0.5);
+  });
+});
+
+describe('a damper', () => {
+  const damper = MATERIALS.damper;
+  /** A span on the usual steel truss between two banks, a needle of rock under the middle of its low chord, and the ground shaking up and down. */
+  function span(length: number, freq: number, under: MaterialId | null, options: { hz?: number } = {}) {
+    const [px, py] = trussPoint(0, 0, length, 0, Math.floor(length / 4));
+    const anchors = [
+      { x: 0, y: 0 },
+      { x: length, y: 0 },
+      { x: px, y: py - 1 },
+    ];
+    const b = new Blueprint(anchors);
+    deckOnTruss(b, 0, 0, length, 0, { web: () => 'steel', chord: 'steel' });
+    if (under) b.add(under, px, py - 1, px, py);
+    const design = b.build();
+    const bank = (x1: number, x2: number) => [
+      { x: x1, y: 0 },
+      { x: x2, y: 0 },
+      { x: x2, y: -30 },
+      { x: x1, y: -30 },
+    ];
+    const level: LevelSim = {
+      terrain: [bank(-40, 0), bank(length, length + 40)],
+      anchors,
+      vehicles: [],
+      bounds: { minX: -60, maxX: length + 60, minY: -40, maxY: 40 },
+      quake: { start: 2, duration: 10, accel: 0, freq, vertical: 6 },
+    };
+    const world = new World(level, design, { unbreakable: true, hz: options.hz });
+    const mid = world.nodeAt(px, py);
+    let rest = NaN;
+    let bounce = 0;
+    let atRest = 0;
+    const last = design.members.length - 1;
+    while (world.time < 14) {
+      world.step();
+      if (world.time > 1.9 && Number.isNaN(rest)) {
+        rest = world.y[mid];
+        if (under) for (let m = 0; m < world.nMembers; m++) if (world.mSource[m] === last) atRest = Math.abs(world.mForce[m]);
+      }
+      if (!Number.isNaN(rest)) bounce = Math.max(bounce, Math.abs(world.y[mid] - rest));
+    }
+    let peak = 0;
+    let own = 0;
+    for (let m = 0; m < world.nMembers; m++) {
+      if (under && world.mSource[m] === last) own = world.mPeak[m];
+      else peak = Math.max(peak, world.mPeak[m]);
+    }
+    return { peak, bounce, own, atRest };
+  }
+
+  it('is a material of its own: soft, 4 m at most, 80 kN either way whatever its length, 30 kN of push per metre per second', () => {
+    expect(damper.viscous).toBe(30e3);
+    expect(damper.maxLength).toBe(4.01);
+    expect(damper.EA).toBeLessThan(MATERIALS.wood.EA / 50);
+    expect(damper.tensionMax).toBe(80e3);
+    for (const length of [1, 2, 3, 4]) expect(compressionCapacity(damper, length)).toBeCloseTo(80e3, -1);
+    // Nothing else answers speed.
+    for (const id of ['road', 'wood', 'steel', 'cable'] as const) expect(MATERIALS[id].viscous).toBeUndefined();
+  });
+
+  it('holds a span of 30 m shaken at its own rhythm: a bounce of 2 m comes down to 10 cm, and it carries next to nothing at rest', () => {
+    const free = span(30, 0.9, null);
+    const damped = span(30, 0.9, 'damper');
+    // Left to itself the span goes to three and a half times what its pieces can take.
+    expect(free.peak).toBeGreaterThan(3);
+    expect(free.bounce).toBeGreaterThan(1.6);
+    expect(damped.peak).toBeLessThan(0.65);
+    expect(damped.bounce).toBeLessThan(0.13);
+    // The damper itself works at a third of its 80 kN, and at rest the span carries itself: under 5 kN in the damper, a sixteenth of what it can take.
+    expect(damped.own).toBeGreaterThan(0.25);
+    expect(damped.own).toBeLessThan(0.45);
+    expect(damped.atRest).toBeLessThan(5e3);
+  });
+
+  it('does no better than a post of steel where both can stand, and does not hang on the time step', () => {
+    const damped = span(24, 1.3, 'damper');
+    const post = span(24, 1.3, 'steel');
+    expect(span(24, 1.3, null).peak).toBeGreaterThan(3);
+    expect(damped.peak).toBeLessThan(0.45);
+    expect(post.peak).toBeLessThan(damped.peak);
+    expect(post.bounce).toBeLessThan(0.02);
+    const fine = span(24, 1.3, 'damper', { hz: 4800 });
+    expect(Math.abs(fine.peak - damped.peak)).toBeLessThan(0.02);
+    expect(Math.abs(fine.bounce - damped.bounce)).toBeLessThan(0.01);
+  });
+});
+
+describe('the viaduct in the earthquake', () => {
+  const site = level('la-secousse');
+  type Span = { depth?: number; over?: boolean };
+  /** The three spans on steel trusses, under the deck (as the reference has them) or over it, and whatever else is asked for. */
+  function viaduct(spans: [Span, Span, Span], extra: (b: Blueprint) => void = () => {}): Design {
+    const b = new Blueprint(site.anchors);
+    const lay = (x1: number, y1: number, x2: number, y2: number, s: Span) => {
+      if (!s.over) return deckOnTruss(b, x1, y1, x2, y2, { web: () => 'steel', chord: 'steel', depth: s.depth });
+      b.road(x1, y1, x2, y2);
+      const n = (x2 - x1) / 2;
+      const deck = (k: number): [number, number] => [x1 + 2 * k, Math.round((y1 + ((y2 - y1) * k) / n) * 1000) / 1000];
+      const top = (k: number): [number, number] => [x1 + 2 * k + 1, Math.round(y1 + ((y2 - y1) * (k + 0.5)) / n) + 2];
+      for (let k = 0; k < n; k++) b.add('steel', ...deck(k), ...top(k)).add('steel', ...top(k), ...deck(k + 1));
+      for (let k = 0; k + 1 < n; k++) b.add('steel', ...top(k), ...top(k + 1));
+    };
+    lay(0, 0, 24, 0, spans[0]);
+    lay(28, 0, 58, 0, spans[1]);
+    lay(62, 0, 80, 2, spans[2]);
+    extra(b);
+    return b.build();
+  }
+  const plain: [Span, Span, Span] = [{}, {}, {}];
+  const spanOf = (m: DesignMember) => (Math.max(m.x1, m.x2) <= 24 ? 1 : Math.max(m.x1, m.x2) <= 58 ? 2 : 3);
+
+  /** Runs a bridge through the quake: how far the middle of each span went from its rest before anything gave way, what each span's pieces took, what the result sheet would say. */
+  function shake(design: Design) {
+    const world = new World(site, design);
+    const meter = new SwingMeter(world, design.members, site.quake!);
+    const mids = [world.nodeAt(12, 0), world.nodeAt(42, 0), world.nodeAt(70, 0.889)];
+    let rest: number[] | null = null;
+    const bounce = [0, 0, 0];
+    let next = 0;
+    while (world.status === 'running' && world.time < 60) {
+      world.step();
+      world.events.length = 0;
+      if (world.time >= next) {
+        // As the game does: once a frame.
+        next += 1 / 60;
+        meter.sample(world);
+      }
+      if (!rest && world.time >= 1.5) rest = mids.map((n) => world.y[n]);
+      if (rest && !world.breaks.length) mids.forEach((n, i) => (bounce[i] = Math.max(bounce[i], Math.abs(world.y[n] - rest![i]))));
+    }
+    const peaks = [0, 0, 0];
+    for (let m = 0; m < world.nMembers; m++) {
+      const i = spanOf(design.members[world.mSource[m]]) - 1;
+      peaks[i] = Math.max(peaks[i], world.mPeak[m]);
+    }
+    const first = world.breaks[0];
+    const broken = first ? design.members[first.source] : null;
+    const swing = first && broken ? meter.result((broken.x1 + broken.x2) / 2, first.t) : undefined;
+    return { world, status: world.status, bounce, peaks, first, broken, swing, van: world.vehicles[0] };
+  }
+
+  it('is 144 m of road: down 5 m, the piers of an old viaduct 24, 30 and 18 m apart, up 5 m; the ground shakes at 1.2 Hz sideways and 1.64 Hz up and down', () => {
+    const course = site.course!;
+    const y = (x: number) => courseHeight(course, x);
+    expect(site.vehicles).toEqual([{ type: 'van', x: -38, goalX: 106, delay: 0, speed: undefined }]);
+    expect([-42, 0, 24, 28, 58, 62, 80, 106].map(y)).toEqual([5, 0, 0, 0, 0, 0, 2, 5]);
+    expect(site.quake).toEqual({ start: 1.5, duration: 12, accel: 5, freq: 1.2, vertical: 6 });
+    expect(site.materials).toEqual(['road', 'wood', 'steel', 'cable', 'damper']);
+    // A needle of rock under the middle of the first span, 3 m under where the low chord of a truss 2 m deep passes; nothing under the others.
+    expect(site.anchors).toEqual([
+      { x: 0, y: 0 },
+      { x: 24, y: 0 },
+      { x: 28, y: 0 },
+      { x: 58, y: 0 },
+      { x: 62, y: 0 },
+      { x: 80, y: 2 },
+      { x: 12, y: -5 },
+    ]);
+    // The reference: three trusses of steel under the deck, and two bars of steel on the needle.
+    const deck = site.solution.members.filter((m) => m.mat === 'road');
+    expect([1, 2, 3].map((i) => deck.filter((m) => spanOf(m) === i).length)).toEqual([12, 15, 9]);
+    expect(site.solution.members.filter((m) => m.x1 === 12 && m.y1 === -5).map((m) => m.mat)).toEqual(['steel', 'steel']);
+  });
+
+  it('tears the span of 24 m from its bearings when it is built as usual: it swings a little further at each shake, 32 cm, and the van finds a hole', () => {
+    const habit = shake(viaduct(plain));
+    expect(habit.status).toBe('failed');
+    expect(habit.first.t).toBeGreaterThan(4);
+    expect(habit.first.t).toBeLessThan(8);
+    // What gives way is the deck of the first span, pulled apart at one end, then at the other.
+    expect(habit.broken!.mat).toBe('road');
+    expect(spanOf(habit.broken!)).toBe(1);
+    expect(habit.first.mode).toBe('tension');
+    expect(habit.bounce[0]).toBeGreaterThan(0.28);
+    expect(habit.bounce[0]).toBeLessThan(0.45);
+    // Nothing on it then: the van is still on the descent, and falls into the first span when it gets there.
+    expect(habit.van.x).toBeGreaterThan(0);
+    expect(habit.van.x).toBeLessThan(24);
+    expect(habit.world.breaks.every((b) => spanOf(viaduct(plain).members[b.source]) === 1)).toBe(true);
+    // The sheet names it: a swing of a third of a metre, many times what following the ground would have given.
+    expect(habit.swing).toBeDefined();
+    expect(habit.swing!.amplitude).toBeGreaterThan(0.28);
+    expect(habit.swing!.gain).toBeGreaterThan(4);
+    // Its neighbours, under the same shaking: the long one sways and holds, the short one hardly moves.
+    expect(habit.peaks[1]).toBeLessThan(0.92);
+    expect(habit.peaks[2]).toBeLessThan(0.45);
+    expect(habit.bounce[2]).toBeLessThan(0.08);
+  });
+
+  it('tears it too with the truss over the deck: there the deck is the tie, and gives way in the middle', () => {
+    const over = shake(viaduct([{ over: true }, { over: true }, { over: true }]));
+    expect(over.status).toBe('failed');
+    expect(spanOf(over.broken!)).toBe(1);
+    expect(over.bounce[0]).toBeGreaterThan(0.4);
+    expect(over.swing).toBeDefined();
+    expect(over.van.x).toBeLessThan(24);
+  });
+
+  it('holds with two bars of steel on the needle: the first span no longer moves, the long one sways 18 cm and holds, the short one is too quick', () => {
+    const run = shake(site.solution);
+    expect(run.status).toBe('success');
+    expect(run.world.breaks.length).toBe(0);
+    expect(run.bounce[0]).toBeLessThan(0.03);
+    expect(run.peaks[0]).toBeLessThan(0.45);
+    expect(run.bounce[1]).toBeGreaterThan(0.12);
+    expect(run.bounce[1]).toBeLessThan(0.25);
+    expect(run.peaks[1]).toBeGreaterThan(0.7);
+    expect(run.peaks[1]).toBeLessThan(0.92);
+    expect(run.bounce[2]).toBeLessThan(0.08);
+    expect(run.peaks[2]).toBeLessThan(0.45);
+  });
+
+  it('has more than one way through: a damper on the needle, a cable, a deeper truss, or the truss over the deck held from the needle', () => {
+    const ways: Record<string, Design> = {
+      damper: viaduct(plain, (b) => b.add('damper', 12, -5, 11, -2)),
+      cable: viaduct(plain, (b) => b.cable([12, -5], [11, -2])),
+      deeper: viaduct([{ depth: 3 }, {}, {}]),
+      over: viaduct([{ over: true }, { over: true }, { over: true }], (b) => b.steel([12, -5], [10, -2], [10, 0]).steel([12, -5], [14, -2], [14, 0]).steel([10, -2], [14, -2])),
+    };
+    const runs = Object.fromEntries(Object.entries(ways).map(([name, design]) => [name, shake(design)]));
+    for (const [name, run] of Object.entries(runs)) {
+      expect(run.status, name).toBe('success');
+      expect(run.world.breaks.length, name).toBe(0);
+      expect(run.peaks[0], name).toBeLessThan(0.9);
+    }
+    // The damper does not carry the span, it slows it: 14 cm of swing where the steel leaves none, and the span at 74 % where the steel leaves it at 31 %.
+    expect(runs.damper.bounce[0]).toBeGreaterThan(0.09);
+    expect(runs.damper.bounce[0]).toBeLessThan(0.2);
+    expect(runs.damper.peaks[0]).toBeGreaterThan(shake(site.solution).peaks[0] + 0.2);
+    // And it costs a little more than one bar of steel to the same joint: where a post can stand, a post is as good.
+    expect(designCost(ways.damper)).toBeGreaterThan(designCost(viaduct(plain, (b) => b.steel([12, -5], [11, -2]))));
+  });
+
+  it('is not won by strength: the long span on a truss 3 m deep comes to the rhythm of the quake, and is the one that tears', () => {
+    const stiff = shake(viaduct([{}, { depth: 3 }, {}], (b) => b.steel([12, -5], [11, -2]).steel([12, -5], [13, -2])));
+    expect(stiff.status).toBe('failed');
+    expect(spanOf(stiff.broken!)).toBe(2);
+    expect(stiff.first.t).toBeLessThan(site.quake!.start + site.quake!.duration);
+    expect(stiff.swing).toBeDefined();
+    expect(stiff.van.x).toBeGreaterThan(28);
+    expect(stiff.van.x).toBeLessThan(58);
   });
 });

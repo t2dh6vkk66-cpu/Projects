@@ -2,6 +2,7 @@ import { Blueprint } from '../sim/design';
 import { bounds, bus, car, truck, van } from './level-kit';
 import { ground, points, viewBox, type LevelDef } from './level-types';
 import { groundUnder, roadLine, type Corner } from './road-line';
+import { deckOnTruss } from './trusses';
 import { sky } from './weather';
 
 // ───────────────────────────── Défis d’ingénieur ─────────────────────────────
@@ -98,33 +99,68 @@ function spike(x: number, top: number, floor: number): [number, number][] {
 }
 
 function laSecousse(): LevelDef {
-  const anchors = points([0, 0], [12, 0], [0, -3], [12, -3]);
-  const b = new Blueprint(anchors).road(0, 0, 12, 0);
-  for (let x = 0; x < 12; x += 2) b.wood([x, 0], [x + 1, -2], [x + 2, 0]);
-  b.wood([1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2]);
+  // The piers of the old viaduct still stand: spans of 24, 30 and 18 m to lay across them again, 80 m in all,
+  // between a descent and a climb at 1 in 5; the last span climbs 2 m. The ground shakes sideways at 1.2 Hz
+  // and up and down at 1.64 Hz: on a steel truss 2 m deep, under the deck or over it, a span of 24 m swings
+  // at that rhythm (1.7 Hz under, 1.55 Hz over); one of 30 m is slower, one of 18 m quicker.
+  const corners: Corner[] = [
+    [-80, 5],
+    [-36, 5, 6],
+    [-11, 0, 6],
+    [0, 0],
+    [62, 0],
+    [80, 2],
+    [84, 2, 6],
+    [99, 5, 6],
+    [200, 5],
+  ];
+  const line = roadLine(corners);
+  const anchors = points([0, 0], [24, 0], [28, 0], [58, 0], [62, 0], [80, 2], [12, -5]);
+  const b = new Blueprint(anchors);
+  deckOnTruss(b, 0, 0, 24, 0, { web: () => 'steel', chord: 'steel' });
+  deckOnTruss(b, 28, 0, 58, 0, { web: () => 'steel', chord: 'steel' });
+  deckOnTruss(b, 62, 0, 80, 2, { web: () => 'steel', chord: 'steel' });
+  // Under the middle of the span of 24 m, the needle: two bars of steel up to the low chord.
+  b.steel([12, -5], [11, -2]).steel([12, -5], [13, -2]);
+  const pier = (x1: number, x2: number) => points([x1, 0], [x2, 0], [x2 + 0.4, -30], [x1 - 0.4, -30]);
   return {
     id: 'la-secousse',
+    rev: 2,
     world: 7,
     name: 'La secousse',
-    concept: 'Marge de sécurité',
+    concept: 'La résonance',
     brief:
-      'Zone sismique ! Pendant que la camionnette traverse, la terre va trembler : le sol bouge de gauche à droite et de haut en bas. Un pont calculé au plus juste n’y survivra pas. Garde de la réserve.',
-    terrain: [ground([0, 0], [0, -4], [1.5, -12], [10.5, -12], [12, -4], [12, 0])],
+      'Zone sismique. Les piles de l’ancien viaduc sont encore debout ; le dernier séisme a emporté son tablier. Repose-le sur ces piles : 24 m, puis 30 m au-dessus de la rivière, puis 18 m. Pendant que la camionnette approche, la terre va trembler de nouveau, de gauche à droite et de haut en bas, un peu plus d’une fois et demie par seconde. Un pont a son propre rythme : gare à la travée qui danse au rythme du sol.',
+    terrain: [
+      ground(
+        ...groundUnder(line, [
+          { from: 0, to: 80, bed: [[0, -5], [1.5, -9], ...spike(12, -5, -9), [22, -9], [26, -11], [30, -16], [56, -16], [60, -10], [64, -8], [78.5, -8], [80, -3]] },
+        ]),
+      ),
+      pier(24, 28),
+      pier(58, 62),
+    ],
+    groundStyles: ['earth', 'masonry', 'masonry'],
+    course: line,
     anchors,
-    vehicles: [van(-6, 18)],
-    bounds,
-    view: viewBox(-8, 20, -5, 4),
-    axis: 6,
-    quake: { start: 2, duration: 7, accel: 5, freq: 1.3, vertical: 6 },
-    materials: ['road', 'wood', 'steel'],
-    budget: 7400,
-    expertBudget: 6200,
+    vehicles: [van(-38, 106)],
+    bounds: { minX: -100, maxX: 220, minY: -50, maxY: 60 },
+    view: viewBox(-44, 112, -17, 12),
+    water: { level: -12.5, waveAmp: 0.08, waveLength: 7, wavePeriod: 3.4 },
+    quake: { start: 1.5, duration: 12, accel: 5, freq: 1.2, vertical: 6 },
+    materials: ['road', 'wood', 'steel', 'cable', 'damper'],
+    budget: 95000,
+    expertBudget: 45500,
     hints: [
-      'Pendant la secousse, tout pèse par moments moitié plus lourd. Un pont qui travaille à 90 % au calme casse à coup sûr.',
-      'Vise une charge maximale de 60 % sans séisme : un treillis complet, sans barre longue ni joint laissé sans soutien.',
-      'Un treillis sous le tablier, tout en bois : un V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure horizontale.',
+      'Le sol tremble de haut en bas 1,6 fois par seconde. Chaque travée a son propre rythme, comme une balançoire : sur un treillis d’acier de 2 m, une travée de 18 m vibre 3 fois par seconde, une de 24 m 1,7 fois, une de 30 m 1,2 fois. Celle dont le rythme est celui du sol s’emballe : chaque secousse l’envoie un peu plus loin. Regarde laquelle danse avant de se déchirer.',
+      'La travée de 24 m est au rythme du séisme. Sous son milieu, une aiguille de roche : un appui à cet endroit la rend bien plus raide, et elle vibre alors trop vite pour le sol. Un amortisseur au même endroit fait autrement : il ne la porte pas, il la freine ; elle se balance encore de 14 cm, mais ne s’emballe plus. Et ne touche pas à la grande travée : plus souple, elle vibre plus lentement que le sol, ondule de 18 cm et tient. Renforcée, elle rejoindrait le rythme de la secousse.',
+      'Trois travées, chacune sur un treillis d’acier sous le tablier : un V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure. Sous la première, depuis l’aiguille : deux barres d’acier vers les deux pointes du milieu. Rien d’autre : la travée de 30 m et celle de 18 m tiennent telles quelles.',
     ],
     solution: b.build(),
+    failTips: {
+      swing:
+        'Cette travée vibre au rythme du séisme. Change son rythme, ou freine-la : sous la travée de 24 m, l’aiguille de roche offre un point fixe près du milieu, pour une barre d’acier ou pour un amortisseur. Si c’est la grande travée qui s’est déchirée, c’est que tu l’as raidie : rends-lui sa souplesse, elle était plus lente que le sol.',
+    },
     lesson: 'seisme',
     ...sky.cloudy(),
     theme: 'dusk',

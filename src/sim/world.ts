@@ -36,6 +36,8 @@ export const F_DECK = 1;
 export const F_TENSION_ONLY = 2;
 export const F_DEBRIS = 4;
 export const F_LOCKED = 8;
+/** A damper: its push comes from the speed of its ends, and that is what it is judged on. */
+export const F_VISCOUS = 16;
 
 export type WorldStatus = 'running' | 'success' | 'failed';
 
@@ -310,6 +312,7 @@ export class World {
       this.mInvCapC[m] = capC > 0 ? 1 / capC : 0;
       this.mMat[m] = mat.index;
       this.mFlags[m] = (mat.deck ? F_DECK : 0) | (mat.tensionOnly ? F_TENSION_ONLY : 0) | (source < presetCount ? F_LOCKED : 0);
+      if (mat.viscous) this.mFlags[m] |= F_VISCOUS;
       this.mSource[m] = source;
       this.mRho[m] = mat.density + (mat.deck ? snow : 0);
       const half = (this.mRho[m] * len) / 2;
@@ -466,6 +469,9 @@ export class World {
     else if (mB === Infinity) reduced = mA;
     else reduced = (mA * mB) / (mA + mB);
     this.mC[m] = this.conservative ? 0 : 2 * MATERIAL_LIST[this.mMat[m]].damping * Math.sqrt(this.mK[m] * reduced);
+    // A damper's coefficient is its own; never so much that it would turn the speed of a light joint round within a step.
+    const viscous = MATERIAL_LIST[this.mMat[m]].viscous;
+    if (viscous && !this.conservative) this.mC[m] = Math.min(viscous, (0.5 * reduced) / this.dt);
   }
 
   /** Index of the node at a grid point of the original design, or -1. */
@@ -619,7 +625,7 @@ export class World {
       fx[b] -= px;
       fy[b] -= py;
 
-      const fs = mForce[m] + (elastic - mForce[m]) * alpha;
+      const fs = mForce[m] + ((flags & F_VISCOUS ? f : elastic) - mForce[m]) * alpha;
       mForce[m] = fs;
       const util = fs >= 0 ? fs * mInvCapT[m] : -fs * mInvCapC[m];
       mUtil[m] = util;

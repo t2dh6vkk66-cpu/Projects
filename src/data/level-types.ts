@@ -75,7 +75,7 @@ export interface LevelDef extends LevelSim {
    * when a boulder hit the convoy itself, or `spent` when a vehicle with no engine ran out of speed
    * with nothing broken.
    */
-  failTips?: Partial<Record<BreakMode | 'blow' | 'struck' | 'spent', string>>;
+  failTips?: Partial<Record<BreakMode | 'blow' | 'struck' | 'spent' | 'swing', string>>;
   /** The siege engines whose throws are the level's `attacks`: each boulder leaves from the sling of one of them. */
   catapults?: Catapult[];
   /** Abscissa of the level's axis of symmetry, when it has one: enables mirrored building. */

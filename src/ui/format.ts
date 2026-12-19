@@ -37,6 +37,7 @@ export const MATERIAL_NAMES: Record<MaterialId, string> = {
   wood: 'Bois',
   steel: 'Acier',
   cable: 'Câble',
+  damper: 'Amortisseur',
 };
 
 /** "une barre de bois", "un câble"… for sentences about a member. */
@@ -45,6 +46,7 @@ export const MATERIAL_NOUN: Record<MaterialId, string> = {
   wood: 'une barre de bois',
   steel: 'une barre d’acier',
   cable: 'un câble',
+  damper: 'un amortisseur',
 };
 
 export const MATERIAL_BLURB: Record<MaterialId, string> = {
@@ -52,6 +54,8 @@ export const MATERIAL_BLURB: Record<MaterialId, string> = {
   wood: 'Léger et bon marché. Parfait pour les barres courtes : au-delà de 2 m, il flambe vite en compression.',
   steel: 'Cinq fois plus résistant que le bois, mais trois fois plus lourd et plus cher. Garde toute sa force jusqu’à 3 m.',
   cable: 'Très résistant pour son poids, et il peut être long. Mais il ne sait que tirer : poussé, il se détend.',
+  damper:
+    'Un cylindre plein d’huile et sa tige, comme sous une voiture. Il résiste à ce qui le bouge vite, pas à ce qui le charge lentement : il ne porte rien, mais il freine ce qui se balance. Sous une travée de 30 m secouée à son propre rythme, un seul ramène le rebond de 2 m à 10 cm.',
 };
 
 export const FAIL_TITLES: Record<FailReason, string> = {
@@ -141,6 +145,17 @@ export function boulders(masses: number[]): string {
   const weight = least === most ? `${most}${NBSP}kg` : `${least} à ${most}${NBSP}kg`;
   return masses.length === 1 ? `un boulet de ${weight}` : `${masses.length} boulets de ${weight}`;
 }
+
+/**
+ * What a deck did in an earthquake before it gave way, when it swung in time with the ground. `amplitude` in metres.
+ */
+export function swingSentence(amplitude: number): string {
+  return `Avant de céder, la travée s’est balancée au rythme du sol, un peu plus loin à chaque balancement : jusqu’à ${Math.round(amplitude * 100)}${NBSP}cm de sa place. C’est la résonance.`;
+}
+
+/** What to try against it, where the level has nothing more specific to say. */
+export const SWING_TIP =
+  'Change le rythme de cette travée, ou freine-la. Un appui ou une barre de plus près de son milieu la fait vibrer plus vite que le sol ne tremble ; un amortisseur, au même endroit, l’empêche de s’emballer.';
 
 /**
  * What to try after a break, in the terms of what the level offers: never a material it does not have,

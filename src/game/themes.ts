@@ -404,6 +404,7 @@ export const MATERIAL_STYLE = {
   wood: { fill: '#c58a52', edge: '#7c4f2a', accent: '#e3b07a', width: 0.2 },
   steel: { fill: '#8a9bb0', edge: '#46566a', accent: '#c7d3e0', width: 0.17 },
   cable: { fill: '#2b303b', edge: '#14171d', accent: '#59606e', width: 0.07 },
+  damper: { fill: '#e0b23a', edge: '#7d5f14', accent: '#f7e3a1', width: 0.1 },
 } as const;
 
 /** What the colours of the bridge say during a test: how loaded each piece is, how it is loaded, or nothing. */

@@ -19,6 +19,7 @@ import {
   MATERIAL_BLURB,
   MATERIAL_NAMES,
   SPENT_TIP,
+  SWING_TIP,
   STRUCK_TIP,
   STRUCK_WHY,
   blowSentence,
@@ -31,6 +32,7 @@ import {
   metres,
   percent,
   spentWhy,
+  swingSentence,
   tonnes,
 } from './format';
 import {
@@ -379,7 +381,7 @@ function BuildBar({ game, level, barRef, onMaterialInfo, onClear }: { game: Game
           return (
             <button
               key={p}
-              class={'mat' + (active ? ' on' : '')}
+              class={'mat' + (active ? ' on' : '') + (p !== 'float' && MATERIAL_NAMES[p].length > 9 ? ' wide' : '')}
               aria-label={(p === 'float' ? 'Flotteur' : MATERIAL_NAMES[p]) + (active ? ' : voir la fiche' : '')}
               onClick={() => {
                 sfx.tap();
@@ -795,6 +797,7 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
   }
   const mat = MATERIALS[pick as MaterialId];
   const lengths = pick === 'road' ? [2] : pick === 'cable' ? [] : pick === 'wood' ? [2, 3, 4] : [3, 4, 5];
+  if (mat.viscous) lengths.length = 0;
   return (
     <Sheet class="small" onClose={onClose}>
       {(close) => (
@@ -817,9 +820,15 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
               <dd>{length(mat.maxLength)}</dd>
             </div>
             <div>
-              <dt>Résistance en traction</dt>
+              <dt>{mat.viscous ? 'Effort maximal, tiré ou poussé' : 'Résistance en traction'}</dt>
               <dd>{kilonewtons(mat.tensionMax)}</dd>
             </div>
+            {mat.viscous && (
+              <div>
+                <dt>Freinage, à 1 m/s</dt>
+                <dd>{kilonewtons(mat.viscous)}</dd>
+              </div>
+            )}
             {lengths.map((l) => (
               <div key={l}>
                 <dt>Compression, barre de {l} m</dt>
@@ -982,6 +991,7 @@ function ResultPanel({
             </li>
           </ul>
           {stats}
+          {outcome.swing && outcome.broken > 0 && <p class="tip">{swingSentence(outcome.swing.amplitude)}</p>}
           {lesson && (
             <button
               class={'btn ghost wide lesson-link' + (lessonIsNew ? ' new' : '')}
@@ -1035,6 +1045,13 @@ function ResultPanel({
             <b>Pourquoi ?</b>
             <p>{blowSentence(outcome.firstBreak.mode, outcome.firstBreak.mat, outcome.firstBreak.length, outcome.firstBreak.force, outcome.firstBreak.capacity)}</p>
             <p class="tip">{level.failTips?.blow ?? BLOW_TIP}</p>
+            <p class="muted">La pièce qui a lâché la première clignote en rouge sur ton plan.</p>
+          </div>
+        ) : outcome.firstBreak && outcome.swing ? (
+          <div class="diagnosis">
+            <b>Pourquoi ?</b>
+            <p>{swingSentence(outcome.swing.amplitude)}</p>
+            <p class="tip">{level.failTips?.swing ?? SWING_TIP}</p>
             <p class="muted">La pièce qui a lâché la première clignote en rouge sur ton plan.</p>
           </div>
         ) : outcome.firstBreak ? (

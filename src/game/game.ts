@@ -4,6 +4,7 @@ import { haptic, sceneDrawn } from '../native';
 import { finishBackX, finishX, openingView, type LevelDef } from '../data/level-types';
 import { memberCost } from '../sim/design';
 import { heightLacking } from '../sim/coasting';
+import { SwingMeter, type Swing } from './swing';
 import { MATERIALS, MATERIAL_LIST, compressionCapacity, type MaterialId } from '../sim/materials';
 import type { BreakMode, Design, DesignMember, FailReason, SimEvent, Vec2 } from '../sim/types';
 import { vehicleMass, type Vehicle } from '../sim/vehicles';
@@ -40,9 +41,11 @@ export interface Outcome {
    * The first piece to give way; `old` when it belongs to the bridge that was there before the
    * player, `blow` when it gave way to a boulder.
    */
-  firstBreak: { mode: BreakMode; mat: MaterialId; length: number; force: number; capacity: number; old: boolean; blow: boolean } | null;
+  firstBreak: { mode: BreakMode; mat: MaterialId; length: number; force: number; capacity: number; old: boolean; blow: boolean; x: number } | null;
   /** For a vehicle with no engine that ran out of speed: how much higher its road still climbed ahead of it, m. */
   lacking?: number;
+  /** In an earthquake, when the deck swung in time with the ground before anything gave way: how far. */
+  swing?: Swing;
 }
 
 /** What the HUD shows about a member the player tapped. */
@@ -174,6 +177,8 @@ export class Game {
   /** The scale at which the test under way is watched (0: not yet known), and the share of it that speed takes off. */
   private watchScale = 0;
   private drawBack = 0;
+  /** In an earthquake: what the deck does about the place where it rested. */
+  private swing: SwingMeter | null = null;
   /** Shows a moving fingertip that demonstrates the building gesture. */
   guide = false;
   /** Size of the text drawn on the canvas, relative to 16 px type. */
@@ -354,6 +359,7 @@ export class Game {
     this.lookAhead = 0;
     this.watchScale = 0;
     this.drawBack = 0;
+    this.swing = this.level.quake ? new SwingMeter(this.world, this.editor.members, this.level.quake) : null;
     let lead = 0;
     this.world.vehicles.forEach((v, i) => {
       if (v.startTime < this.world!.vehicles[lead].startTime) lead = i;
@@ -875,6 +881,7 @@ export class Game {
       for (const e of world.events) this.onSimEvent(e, world);
       world.events.length = 0;
     }
+    this.swing?.sample(world);
     if (this.follow) {
       // Fetching the convoy: the view glides to its leader, goes with it, and lets go once back
       // where the player was looking. A fifth of the way each frame: there in a third of a second.
@@ -979,7 +986,8 @@ export class Game {
     // quarters of the way across the screen, at 70 no further than two fifths. A tub that comes down
     // a slope, or a car in the air, is then seen together with what it is about to meet.
     const speed = Math.hypot(lead.vx, lead.vy);
-    const ahead = Math.max(0, Math.min(0.36, (speed - 8) * 0.03));
+    // In an earthquake too, whatever the speed: what the ground is doing to the bridge ahead is the thing to watch.
+    const ahead = Math.max(this.level.quake ? 0.3 : 0, Math.min(0.36, (speed - 8) * 0.03));
     this.lookAhead += (ahead - this.lookAhead) * 0.04;
     const farLine = this.insets.left + 0.78 * free;
     const rightLine = farLine - this.lookAhead * free;
@@ -1147,7 +1155,7 @@ export class Game {
       const all: DesignMember[] = [...(this.level.preset ?? []), ...this.editor.members];
       const m = all[first.source];
       const old = first.source < (this.level.preset?.length ?? 0);
-      if (m) firstBreak = { mode: first.mode, mat: m.mat, length: Math.hypot(m.x2 - m.x1, m.y2 - m.y1), force: first.force, capacity: first.capacity, old, blow: first.blow };
+      if (m) firstBreak = { mode: first.mode, mat: m.mat, length: Math.hypot(m.x2 - m.x1, m.y2 - m.y1), force: first.force, capacity: first.capacity, old, blow: first.blow, x: (m.x1 + m.x2) / 2 };
     }
     return {
       success,
@@ -1160,6 +1168,7 @@ export class Game {
       stars: { crossed, intact: crossed && world.breaks.length === 0, thrifty: crossed && !sandbox && cost <= this.level.expertBudget },
       firstBreak,
       lacking: world.failReason === 'spent' ? heightLacking(world) : undefined,
+      swing: first && firstBreak ? this.swing?.result(firstBreak.x, first.t) : undefined,
     };
   }
 
@@ -1293,6 +1302,7 @@ export class Game {
     this.drawFlags(ctx, world, wind);
 
     if (world) {
+      this.swing?.draw(ctx, cam, world);
       drawWorld(ctx, cam, world, this.view.value, this.selectedSim, this.gain, this.snow, 0.5 + 0.5 * Math.sin(this.clock * 15));
       this.siege?.drawTest(ctx, cam, world, this.clock, false);
       // Those that drive from right to left are on the far lane: drawn first, the others pass in front.
