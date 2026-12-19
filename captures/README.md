@@ -9,7 +9,7 @@ La plupart montrent un pont qui marche : pour chercher par soi-même, mieux vaut
 
 Les numéros de niveau cités ici, et ceux qu’on lit sur les images et dans les vidéos, sont ceux que portaient les niveaux le jour de la prise. Des niveaux ont été ajoutés depuis, et les numéros des suivants ont glissé : « Le vieux pont », numéro 8 sur ces images, est aujourd’hui le 9. Les noms, eux, n’ont pas changé.
 
-Des niveaux ont aussi été refaits en bien plus grand sous le même nom. Tout le canyon l’a été : « Le vieux pont » de la première vidéo, des deux premières images et des prises dans les simulateurs iOS est l’ancien, une douzaine de mètres de bois ; celui d’aujourd’hui en fait 52, sur trois piles de pierre (voir [Le canyon : huit grands ouvrages](#le-canyon--huit-grands-ouvrages)). Ces prises restent pour ce qu’elles montrent du jeu, la charge de chaque pièce qui passe du vert au rouge jusqu’à la rupture, en attendant d’être refaites.
+Des niveaux ont aussi été refaits en bien plus grand sous le même nom. Tout le canyon l’a été : « Le vieux pont » de la vidéo « La charge, du vert au rouge », des images prises sur un écran d’iPhone et des prises dans les simulateurs iOS est l’ancien, une douzaine de mètres de bois ; celui d’aujourd’hui en fait 52, sur trois piles de pierre (voir [Le canyon : huit grands ouvrages](#le-canyon--huit-grands-ouvrages)). Ces prises restent pour ce qu’elles montrent du jeu, la charge de chaque pièce qui passe du vert au rouge jusqu’à la rupture, en attendant d’être refaites.
 
 Les images de travail, prises au fil des changements pour juger de chacun, sont rangées par jour dans [`suivi/`](suivi/) : journaux du [18 décembre](suivi/2026-12-18/README.md) et du [19 décembre 2026](suivi/2026-12-19/README.md).
 
@@ -32,8 +32,8 @@ Une précision sur la dernière vidéo : l’image y est enregistrée dans le se
 
 <table>
   <tr>
-    <td width="50%"><img src="jeu/charge-du-vert-au-rouge-ipad.png" alt="Le vieux pont sous le camion, à l’instant d’avant la rupture"><br>Niveau 8, « Le vieux pont », à l’instant d’avant la rupture : chaque pièce a la couleur de sa charge. Le tablier et la plupart des diagonales sont verts ; la membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. La jauge suit la pièce la plus chargée : 100 %.</td>
-    <td width="50%"><img src="jeu/le-vieux-pont-renforce-ipad.png" alt="Le vieux pont renforcé par deux jambes de force"><br>Le même instant une fois le pont renforcé : deux jambes de force en acier, et plus rien de rouge.</td>
+    <td width="50%"><img src="jeu/charge-du-vert-au-rouge-ipad.png" alt="Le vieux pont sous le camion, à l’instant d’avant la rupture"><br>« Le vieux pont », 52 m de bois sur trois piles de pierre, testé tel qu’on l’a trouvé, à l’instant d’avant la rupture : chaque pièce a la couleur de sa charge. Presque tout est vert ; près de la première pile, une diagonale et la membrure basse passent au jaune, à l’orange, puis au rouge. La jauge suit la pièce la plus chargée : 95 %.</td>
+    <td width="50%"><img src="jeu/le-vieux-pont-renforce-ipad.png" alt="Le vieux pont renforcé par deux jambes de force"><br>Le même instant une fois le pont renforcé, avec les dix barres d’acier que le chantier accorde : des jambes de force parties des piles et de la paroi, 56 % au plus, et plus rien de rouge.</td>
   </tr>
   <tr>
     <td><img src="jeu/le-croisement-ipad.png" alt="Deux camions se croisent au milieu du pont"><br>Niveau 17, « Le croisement » : deux camions partis de chaque rive se croisent au milieu. Celui qui vient d’en face roule sur l’autre voie, plus loin de nous.</td>
@@ -45,7 +45,7 @@ Une précision sur la dernière vidéo : l’image y est enregistrée dans le se
   </tr>
   <tr>
     <td><img src="jeu/accueil-ipad.png" alt="L’écran d’accueil sur iPad"><br>L’écran d’accueil, sur iPad.</td>
-    <td><img src="jeu/niveaux-ipad.png" alt="La liste des niveaux sur iPad"><br>Les niveaux, monde par monde.</td>
+    <td><img src="jeu/niveaux-ipad.png" alt="La liste des niveaux sur iPad"><br>Les niveaux, monde par monde. Les neuf mondes et leurs 47 niveaux tiennent sur <a href="jeu/niveaux-les-neuf-mondes.jpg">une seule image</a>.</td>
   </tr>
   <tr>
     <td><img src="jeu/treillis-au-dessus-du-chenal-iphone.png" alt="Le niveau 16 sur un iPhone tenu en largeur"><br>Niveau 16, « Le chenal », sur un iPhone tenu en largeur.</td>

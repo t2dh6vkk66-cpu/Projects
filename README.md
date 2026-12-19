@@ -9,7 +9,7 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   <img src="captures/jeu/charge-du-vert-au-rouge-ipad.png" alt="Un vieux pont sous un camion : la charge de chaque pièce, du vert au rouge" width="49%">
 </p>
 
-À droite, le niveau « Le vieux pont » un instant avant la rupture : le tablier et la plupart des diagonales du vieux pont sont verts, sa membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. D’autres captures et sept vidéos sont dans [`captures/`](captures/README.md). Pour y jouer sur un iPad, avec ou sans ordinateur : [Y jouer sur un iPad](#y-jouer-sur-un-ipad).
+À droite, le niveau « Le vieux pont » un instant avant la rupture : le camion s’engage sur la première travée d’un pont de bois de 52 m, testé tel qu’on l’a trouvé. Presque tout est vert ; près de la première pile, une diagonale et la membrure basse passent au jaune, à l’orange, puis au rouge. La jauge suit la pièce la plus chargée : 95 %. D’autres captures et huit vidéos sont dans [`captures/`](captures/README.md). Pour y jouer sur un iPad, avec ou sans ordinateur : [Y jouer sur un iPad](#y-jouer-sur-un-ipad).
 
 ## Ce qu’il contient
 
@@ -68,9 +68,23 @@ Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://
 
 | Façon | Ce qu’il faut | Ce qu’on obtient |
 | --- | --- | --- |
-| Dans Safari, sans ordinateur | Rien à installer : la version d’essai privée, publiée depuis Cursor par le bouton *Publish* de la conversation ; son adresse s’affiche une fois la publication confirmée | Le même jeu dans un onglet de Safari. Par *Partager* → *Sur l’écran d’accueil*, Safari l’installe ensuite comme une application : une icône « Ponts », le plein écran, et le jeu sans connexion. Sa sauvegarde n’est pas celle de l’application |
+| Dans Safari, sans ordinateur : [une adresse GitHub](#dans-safari-une-adresse-qui-dure) | Deux réglages dans GitHub, une fois ; le site est public | Le jeu à une adresse qui dure. Par *Partager* → *Sur l’écran d’accueil*, Safari l’installe comme une application : une icône « Ponts », le plein écran, et le jeu sans connexion. Sa sauvegarde n’est pas celle de l’application |
+| Dans Safari, sans ordinateur : la version privée de Cursor | Le bouton *Publish* de la conversation Cursor, s’il s’affiche ; l’adresse apparaît une fois la publication confirmée | Le même jeu, ouvert à son seul propriétaire |
 | [Par TestFlight, sans Mac](#linstaller-sans-mac-par-testflight) | Le programme pour développeurs d’Apple (99 € par an) | L’application, installée par l’application TestFlight ; chaque version reste valable 90 jours |
 | [Depuis un Mac](#linstaller-sur-un-ipad-depuis-un-mac) | Un Mac avec Xcode, et un câble | L’application ; avec un identifiant Apple gratuit, elle fonctionne sept jours |
+
+### Dans Safari : une adresse qui dure
+
+La branche [`cursor/play-online-0bee`](https://github.com/t2dh6vkk66-cpu/Projects/tree/cursor/play-online-0bee) ne contient que le jeu construit, prêt à être servi tel quel. Elle est réécrite à chaque version vérifiée (`scripts/publish-play-branch.sh`). GitHub peut en faire un site, GitHub Pages, à deux conditions que seul le propriétaire du dépôt peut remplir :
+
+1. GitHub ne sert un site depuis un dépôt privé qu’avec un abonnement payant. Avec un compte gratuit, il faut rendre le dépôt public : *Settings* → tout en bas, *Danger Zone* → *Change repository visibility* → *Public*. Le code devient alors lisible par tous ; il ne contient ni mot de passe ni clé.
+2. *Settings* → *Pages* → *Build and deployment* : *Source* « Deploy from a branch », *Branch* `cursor/play-online-0bee`, dossier `/ (root)`, puis *Save*.
+
+Une minute plus tard, le jeu est à l’adresse `https://t2dh6vkk66-cpu.github.io/Projects/`. Le jeu fonctionne servi depuis un sous-dossier comme celui-là : c’est vérifié ici (chargement, jeu sans connexion, progression). Le site GitHub lui-même n’a pas pu l’être tant qu’il n’est pas activé.
+
+Pour garder le code privé, la même branche peut être poussée dans un second dépôt, public, qui ne contiendrait que le jeu construit.
+
+Chaque adresse garde sa propre progression. Pour l’emporter d’une adresse à une autre, ou vers l’application : *Réglages* → *Exporter*, puis *Importer* là-bas.
 
 ### Ce qui a été vérifié, et ce qui ne l’a pas été
 
