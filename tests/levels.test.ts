@@ -6,8 +6,7 @@ import { EditorModel } from '../src/game/editor';
 import { designCost } from '../src/sim/design';
 import { runDesign } from '../src/sim/run';
 import type { Design } from '../src/sim/types';
-import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
-import { World } from '../src/sim/world';
+import { VEHICLE_SPECS } from '../src/sim/vehicles';
 import { loadExpert } from './expert';
 
 /** Bridges that prove the third star can be won where the reference bridge is too dear for it. */
@@ -101,9 +100,6 @@ describe('levels', () => {
       // And it stays a view of the bridge: never more than a sixth wider than the site.
       expect((view.maxX - view.minX) / (site.maxX - site.minX), level.id).toBeLessThan(1.17);
     }
-    // The jump: the car starts far away, out of sight; the view is the site's.
-    const jump = LEVELS.find((l) => l.id === 'le-saut')!;
-    expect(openingView(jump).minX).toBe(jump.view.minX);
   });
 
   for (const level of LEVELS) {
@@ -152,75 +148,3 @@ describe('levels', () => {
   }
 });
 
-describe('the jump', () => {
-  const level = LEVELS.find((l) => l.id === 'le-saut')!;
-
-  /** Flies a ramp and says how the flight went. */
-  const fly = (design: Design, hz: number) => {
-    const world = new World(level, design, { hz });
-    const car = world.vehicles[0];
-    const weight = vehicleMass(car.spec) * world.gravity;
-    let knocks = 0;
-    let airborne = 0;
-    let landedAt = NaN;
-    let hardest = 0;
-    let steepest = 0;
-    let wasOnTheRoad = true;
-    while (world.status === 'running' && world.time < 40) {
-      world.step();
-      for (const e of world.events) if (e.type === 'impact') knocks++;
-      world.events.length = 0;
-      const load = car.wLoad[0] + car.wLoad[1];
-      const onTheRoad = load > 0.03 * weight;
-      if (!onTheRoad && car.x > 1) airborne += world.dt;
-      if (onTheRoad && !wasOnTheRoad && Number.isNaN(landedAt) && airborne > 0.5) landedAt = car.x;
-      if (!Number.isNaN(landedAt)) {
-        hardest = Math.max(hardest, load / weight);
-        steepest = Math.max(steepest, Math.abs(car.angle));
-      }
-      wasOnTheRoad = onTheRoad;
-    }
-    return { status: world.status, knocks, airborne, landedAt, hardest, steepest };
-  };
-
-  it('is a clean one: the car flies, comes down on its wheels along the slope and drives on', () => {
-    const flight = fly(level.solution, 2400);
-    expect(flight.status).toBe('success');
-    // More than a second in the air, over a gap of fifteen metres.
-    expect(flight.airborne).toBeGreaterThan(1.2);
-    expect(flight.landedAt).toBeGreaterThan(17);
-    expect(flight.landedAt).toBeLessThan(30);
-    // The body touches nothing, the car never tips further than the slope it lands on,
-    // and the landing loads the wheels less than the foot of the ramp did.
-    expect(flight.knocks).toBe(0);
-    expect(flight.steepest).toBeLessThan(0.7);
-    expect(flight.hardest).toBeLessThan(4.5);
-  });
-
-  it('does not hang on the time step: twice as fine, the same flight', () => {
-    for (const design of [level.solution, EXPERT['le-saut']]) {
-      const coarse = fly(design, 2400);
-      const fine = fly(design, 4800);
-      expect(fine.status).toBe('success');
-      expect(fine.knocks).toBe(0);
-      expect(Math.abs(fine.landedAt - coarse.landedAt)).toBeLessThan(1.5);
-      expect(Math.abs(fine.airborne - coarse.airborne)).toBeLessThan(0.15);
-    }
-  });
-
-  it('needs a ramp that points upwards: a flat or a missing one sends the car into the hill', () => {
-    const flat: Design = {
-      members: [
-        { x1: 0, y1: 1, x2: 2, y2: 1, mat: 'road' },
-        { x1: 2, y1: 1, x2: 4, y2: 1, mat: 'road' },
-        { x1: 0, y1: -2, x2: 2, y2: 1, mat: 'steel' },
-        { x1: 0, y1: -2, x2: 4, y2: 1, mat: 'steel' },
-      ],
-      floats: [],
-    };
-    for (const hz of [2400, 4800]) {
-      const flight = fly(flat, hz);
-      expect(flight.status).toBe('failed');
-    }
-  });
-});

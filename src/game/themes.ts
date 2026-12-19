@@ -456,6 +456,65 @@ export const THEMES: Record<ThemeId, Theme> = {
     trunk: '#2a2236',
     debris: ['#c9a9b4', '#a98aa0'],
   },
+  // A slate mine in the mountains on a clear morning: dark blue rock under moss, firs, timber.
+  mine: {
+    skyTop: '#5b9bd1',
+    skyBottom: '#f6edd3',
+    sunX: 0.8,
+    sunY: 0.18,
+    sun: '#fff7da',
+    sunGlow: 'rgba(255, 240, 190, 0.55)',
+    stars: false,
+    hills: ['#bccfdd', '#8fb2b3', '#5d907f'],
+    hillPeaks: 0.62,
+    snow: null,
+    cloud: 'rgba(255, 253, 246, 0.9)',
+    turf: '#6fae56',
+    turfDark: '#41803f',
+    soilTop: '#8290a3',
+    soilBottom: '#4a566a',
+    // The beds of this mountain dip: the decor draws them, with what the miners dug between them.
+    strata: 'rgba(0, 0, 0, 0)',
+    backdrop: '#8f9bab',
+    backdropEdge: '#667284',
+    waterTop: 'rgba(74, 160, 170, 0.74)',
+    waterBottom: 'rgba(16, 66, 84, 0.92)',
+    waterLine: 'rgba(238, 250, 248, 0.95)',
+    ink: '#1c2a3e',
+    flora: 'pine',
+    canopy: ['#1f4d3a', '#2f6c50', '#4b8f6c'],
+    trunk: '#4a382c',
+    debris: ['#4b8f6c', '#9dbf6a', '#d9b25a'],
+  },
+  // The same mine as the day shift ends: a low red sun, the lamps lit.
+  minedusk: {
+    skyTop: '#1c2550',
+    skyBottom: '#f2a66f',
+    sunX: 0.2,
+    sunY: 0.64,
+    sun: '#ffd79c',
+    sunGlow: 'rgba(255, 166, 104, 0.5)',
+    stars: true,
+    hills: ['#6a6c93', '#4f547c', '#383d60'],
+    hillPeaks: 0.62,
+    snow: null,
+    cloud: 'rgba(255, 192, 160, 0.45)',
+    turf: '#4d6a55',
+    turfDark: '#32483e',
+    soilTop: '#4b4f66',
+    soilBottom: '#20223a',
+    strata: 'rgba(0, 0, 0, 0)',
+    backdrop: '#5b5e7e',
+    backdropEdge: '#424564',
+    waterTop: 'rgba(64, 84, 140, 0.72)',
+    waterBottom: 'rgba(14, 20, 60, 0.92)',
+    waterLine: 'rgba(255, 220, 200, 0.9)',
+    ink: '#f3e9e4',
+    flora: 'pine',
+    canopy: ['#1b2c3c', '#27404c', '#3a5a5a'],
+    trunk: '#2a2236',
+    debris: ['#c9a9b4', '#a98aa0'],
+  },
 };
 
 /** Stone for the themes that do not say what theirs looks like. */
@@ -472,6 +531,7 @@ export const MATERIAL_STYLE = {
   // A painted girder, twice as thick as a bar.
   girder: { fill: '#2f7a86', edge: '#15424a', accent: '#8fd0d8', width: 0.34 },
   piston: { fill: '#e2a21b', edge: '#5b3d0a', accent: '#f3f5f8', width: 0.24 },
+  damper: { fill: '#e0b23a', edge: '#7d5f14', accent: '#f7e3a1', width: 0.1 },
 } as const;
 
 /** What the colours of the bridge say during a test: how loaded each piece is, how it is loaded, or nothing. */

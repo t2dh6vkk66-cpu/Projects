@@ -142,6 +142,7 @@ class Sfx {
       this.tone(1245, 0.22, 'sine', 0.06);
       this.tone(120, 0.1, 'sine', 0.22, 80);
     } else if (mat === 'road') this.burst(0.09, 300, 1.2, 0.35, 'lowpass');
+    else if (mat === 'damper') this.burst(0.16, 2200, 0.8, 0.22, 'bandpass', 700);
     else {
       this.burst(0.05, 900, 3, 0.3);
       this.tone(240, 0.08, 'sine', 0.2, 170);

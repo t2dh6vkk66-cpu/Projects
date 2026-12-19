@@ -7,6 +7,7 @@ import { cityDecor } from './decor-city';
 import { peaksDecor } from './decor-peaks';
 import { riverDecor } from './decor-river';
 import { portDecor } from './decor-port';
+import { mineDecor } from './decor-mine';
 import type { Light } from './lighting';
 import type { Scenery } from './scenery';
 
@@ -60,4 +61,6 @@ export const DECOR: Partial<Record<ThemeId, ThemeDecor>> = {
   peaks: peaksDecor,
   port: portDecor,
   portdusk: portDecor,
+  mine: mineDecor,
+  minedusk: mineDecor,
 };

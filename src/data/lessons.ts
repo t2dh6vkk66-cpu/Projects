@@ -1,6 +1,7 @@
 import { CANYON_LESSONS } from './lessons-canyon';
 import { CANAL_LESSONS, PEAKS_LESSONS, RIVER_LESSONS } from './lessons-river';
 import { PORT_LESSONS } from './lessons-port';
+import { SPEED_LESSONS } from './lessons-speed';
 
 export interface Lesson {
   id: string;
@@ -377,22 +378,24 @@ export const LESSONS: Lesson[] = [
     body: [
       'La masse mesure la quantité de matière ; elle est la même partout. Le poids est la force avec laquelle un astre attire cette masse : il dépend de l’endroit où l’on se trouve.',
       'Sur Terre, la pesanteur vaut 9,8 N par kilogramme. Sur la Lune, 1,6 seulement. Un camion de 10 tonnes y pèse autant qu’une voiture chez nous.',
-      'Mais sa masse n’a pas changé : il est toujours aussi difficile à lancer et à arrêter. Et un pont lunaire pourrait être six fois plus léger… ou franchir bien plus loin.',
+      'Mais sa masse n’a pas changé : il est toujours aussi difficile à lancer et à arrêter. Et un pont lunaire pourrait être six fois plus léger… ou franchir bien plus loin. Dans le jeu, un tablier de 60 m qui pend d’un bord à l’autre d’un cratère, tiré comme une corde, y porte un camion de 9,6 tonnes ; sur Terre, ce même pont se déchirerait sous son propre poids en moins de deux secondes.',
     ],
     takeaway: 'Poids = masse × pesanteur. La masse ne change pas, le poids si.',
   },
   {
     id: 'seisme',
     title: 'Les séismes',
-    summary: 'Quand c’est le sol qui bouge.',
+    summary: 'Quand le sol tremble au rythme du pont.',
     body: [
-      'Pendant un tremblement de terre, le sol se déplace brusquement d’un côté puis de l’autre. Le pont, lui, voudrait rester où il est : c’est l’inertie.',
-      'Tout se passe comme si une force horizontale secouait chaque partie du pont, d’autant plus fort qu’elle est lourde. Un pont conçu seulement pour porter du poids vers le bas peut s’effondrer sur le côté.',
-      'Pour résister : des triangles dans tous les sens, des appuis larges, et pas de masse inutile en hauteur.',
+      'Pendant un tremblement de terre, le sol va et vient, plus d’une fois par seconde. Le pont, lui, voudrait rester où il est : c’est l’inertie. Tout se passe comme si chacune de ses parties était secouée, d’autant plus fort qu’elle est lourde. Tant que le pont suit le sol sans broncher, ce n’est que du poids en plus, par moments moitié plus : une bonne marge suffit.',
+      'Mais un pont a son propre rythme. Lâche une balançoire : elle va et vient toujours à la même cadence. Une travée aussi. Dans le jeu, sur un treillis d’acier de 2 m, une travée de 18 m vibre trois fois par seconde, une de 24 m un peu moins de deux fois, une de 30 m à peine plus d’une fois. Si le sol tremble au rythme d’une travée, chaque secousse arrive au bon moment pour l’envoyer un peu plus loin que la précédente, comme on pousse la balançoire : c’est la résonance. Secouée à son rythme, la travée de 24 m s’écarte de 32 cm de sa place, puis se déchire ; sous la même secousse, ses voisines de 18 et de 30 m tiennent.',
+      'Pour y échapper, deux chemins. Changer de rythme : plus raide, la travée vibre plus vite que le sol (un appui sous son milieu, et elle ne bouge presque plus) ; plus souple, elle vibre plus lentement et laisse passer la secousse. Méfie-toi du contraire : renforcer une travée souple peut l’amener juste au rythme du séisme. Ou bien freiner : un amortisseur ne porte rien, mais il résiste à tout ce qui le bouge vite. Entre un point fixe et le milieu de la travée qui s’emballe, il retient son balancement à 14 cm.',
     ],
-    takeaway: 'Un séisme pousse à l’horizontale : contrevente dans les deux sens.',
-    didYouKnow: 'Au Japon, des ponts reposent sur des appuis en caoutchouc qui filtrent les secousses.',
+    takeaway: 'Chaque pont a son rythme. Si le sol tremble à ce rythme, les secousses s’ajoutent : change le rythme du pont, ou amortis-le.',
+    didYouKnow:
+      'Le Millennium Bridge de Londres a ouvert le 10 juin 2000. Deux jours plus tard, il a fallu le fermer : il se balançait de côté sous les pas de ses promeneurs. Il a rouvert en 2002, équipé d’amortisseurs.',
   },
+  ...SPEED_LESSONS,
 ];
 
 export function lessonById(id: string): Lesson | undefined {

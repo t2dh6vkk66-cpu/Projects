@@ -36,12 +36,13 @@ function story(id: string, design?: Design): { world: World; events: SimEvent[] 
 }
 
 describe('the harbour', () => {
-  it('is a world of its own, after the challenges, with a notebook page for each level', () => {
-    expect(WORLDS[WORLDS.length - 1]).toBe(PORT);
-    expect(PORT.id).toBe(8);
+  it('is a world of its own, with a notebook page for each level', () => {
+    // It takes its number from its place in the campaign, and its levels follow one another there.
+    expect(WORLDS[PORT.id - 1]).toBe(PORT);
     const mine = LEVELS.filter((l) => l.world === PORT.id);
     expect(mine).toEqual(PORT_LEVELS);
-    expect(LEVELS.slice(-mine.length)).toEqual(mine);
+    const first = LEVELS.indexOf(mine[0]);
+    expect(LEVELS.slice(first, first + mine.length)).toEqual(mine);
     for (const level of mine) {
       expect(level.theme === 'port' || level.theme === 'portdusk', level.id).toBe(true);
       expect(LESSONS.some((l) => l.id === level.lesson), level.id).toBe(true);

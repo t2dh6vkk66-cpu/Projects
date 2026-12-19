@@ -53,7 +53,9 @@ export const STRIKE_FATAL = 4;
 /** A contact pressing harder than this many times the boulder's weight is a blow, not a load. */
 const BLOW_WEIGHTS = 5;
 /** Half the thickness of a piece seen from the side, by material, m: a boulder rests on a bar, not in it. The deck is met on its running surface. */
-export const HALF_WIDTH = [0, 0.1, 0.085, 0.035, 0.07, 0.17, 0.12];
+const THICKNESS: Record<MaterialId, number> = { road: 0, wood: 0.1, steel: 0.085, cable: 0.035, maincable: 0.07, girder: 0.17, piston: 0.12, damper: 0.05 };
+/** The same by the number a material has in the engine, whatever that number is. */
+export const HALF_WIDTH = MATERIAL_LIST.map((m) => THICKNESS[m.id]);
 
 /**
  * A boulder that lies or rolls on the road more slowly than this is no longer in anyone's way:

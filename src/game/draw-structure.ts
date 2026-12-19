@@ -6,7 +6,7 @@ import { drawPiston } from './draw-port';
 import { LOAD_CRITICAL, MATERIAL_STYLE, loadColor, stressColor, type LoadView } from './themes';
 
 /** The order the materials are drawn in, back to front: cables behind the bars, the deck over everything. */
-const DRAW_ORDER: MaterialId[] = ['cable', 'maincable', 'wood', 'steel', 'girder', 'piston', 'road'];
+const DRAW_ORDER: MaterialId[] = ['cable', 'maincable', 'wood', 'steel', 'girder', 'piston', 'damper', 'road'];
 const NODE_FILL = '#f5f7fb';
 const NODE_EDGE = '#232834';
 const ANCHOR = '#ff6b4a';
@@ -30,6 +30,42 @@ function below(x1: number, y1: number, x2: number, y2: number, dist: number): [n
     ny = -ny;
   }
   return [nx * dist, ny * dist];
+}
+
+/**
+ * The body of a damper: what has been drawn so far is its rod, from joint to joint; a cylinder three
+ * times as thick covers the first three fifths of it, closed by a collar where the rod comes out.
+ */
+function cylinder(ctx: CanvasRenderingContext2D, scale: number, x1: number, y1: number, x2: number, y2: number, fill: string, edge: string, accent: string | null): void {
+  const width = Math.max(5, scale * 0.3);
+  const rim = Math.max(1.2, scale * 0.03);
+  const ax = x1 + (x2 - x1) * 0.08;
+  const ay = y1 + (y2 - y1) * 0.08;
+  const bx = x1 + (x2 - x1) * 0.62;
+  const by = y1 + (y2 - y1) * 0.62;
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = width + rim * 2;
+  line(ctx, ax, ay, bx, by);
+  ctx.strokeStyle = fill;
+  ctx.lineWidth = width;
+  const len = Math.hypot(bx - ax, by - ay) || 1;
+  const ux = (bx - ax) / len;
+  const uy = (by - ay) / len;
+  line(ctx, ax + ux * rim, ay + uy * rim, bx - ux * rim, by - uy * rim);
+  if (accent && scale > 10) {
+    // A glint along the barrel, and the collar.
+    const [hx, hy] = below(ax, ay, bx, by, -width * 0.22);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = Math.max(1, width * 0.18);
+    line(ctx, ax + ux * rim * 2 + hx, ay + uy * rim * 2 + hy, bx - ux * rim * 3 + hx, by - uy * rim * 3 + hy);
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = Math.max(1, rim);
+    const cx = bx - ux * width * 0.35;
+    const cy = by - uy * width * 0.35;
+    line(ctx, cx - uy * width * 0.5, cy + ux * width * 0.5, cx + uy * width * 0.5, cy - ux * width * 0.5);
+  }
+  ctx.lineCap = 'round';
 }
 
 export interface MemberLook {
@@ -150,7 +186,8 @@ export function drawMember(ctx: CanvasRenderingContext2D, scale: number, mat: Ma
     ctx.strokeStyle = look.stress ?? style.fill;
     ctx.lineWidth = width;
     path();
-    if (!look.stress && !rope && scale > 14) {
+    if (mat === 'damper') cylinder(ctx, scale, x1 + ox, y1 + oy, x2 + ox, y2 + oy, look.stress ?? style.fill, style.edge, look.stress ? null : style.accent);
+    else if (!look.stress && !rope && scale > 14) {
       ctx.strokeStyle = style.accent;
       ctx.lineWidth = Math.max(1, width * 0.22);
       ctx.globalAlpha = (look.alpha ?? 1) * 0.7;
@@ -250,6 +287,7 @@ export function drawDesign(
     ctx.lineCap = 'round';
     for (const m of members) {
       ctx.strokeStyle = MATERIALS[m.mat].tensionOnly ? 'rgba(20, 30, 50, 0.75)' : m.mat === 'road' ? 'rgba(255, 255, 255, 0.95)' : m.mat === 'steel' ? 'rgba(190, 215, 245, 0.95)' : m.mat === 'girder' ? 'rgba(150, 226, 236, 0.95)' : 'rgba(255, 214, 160, 0.95)';
+      if (m.mat === 'damper') ctx.strokeStyle = 'rgba(255, 226, 130, 0.95)';
       ctx.lineWidth = Math.max(2, s * (m.mat === 'road' || m.mat === 'maincable' || m.mat === 'girder' ? 0.16 : 0.1));
       line(ctx, cam.sx(m.x1), cam.sy(m.y1), cam.sx(m.x2), cam.sy(m.y2));
     }

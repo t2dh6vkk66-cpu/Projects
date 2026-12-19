@@ -29,6 +29,8 @@ export const VEHICLE_THE: Record<VehicleId, string> = {
   cart: 'la charrette',
   wagon: 'le chariot',
   oxcart: 'le char à bœufs',
+  tub: 'le wagonnet',
+  orecar: 'le wagonnet de minerai',
 };
 
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

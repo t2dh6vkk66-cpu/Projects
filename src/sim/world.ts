@@ -1,5 +1,6 @@
 import { Boats } from './boats';
 import { Hydraulics, lockParts } from './hydraulics';
+import { coast, coastingVerdict, standOnSlope } from './coasting';
 import { FLOAT_DROP, FLOAT_MASS, FLOAT_RADIUS, FLOAT_WIDTH, MATERIALS, MATERIAL_LIST, bucklingGoverns, compressionCapacity } from './materials';
 import { Projectiles } from './projectiles';
 import { Terrain } from './terrain';
@@ -37,6 +38,8 @@ export const F_DECK = 1;
 export const F_TENSION_ONLY = 2;
 export const F_DEBRIS = 4;
 export const F_LOCKED = 8;
+/** A damper: its push comes from the speed of its ends, and that is what it is judged on. */
+export const F_VISCOUS = 16;
 
 export type WorldStatus = 'running' | 'success' | 'failed';
 
@@ -317,6 +320,7 @@ export class World {
       this.mInvCapC[m] = capC > 0 ? 1 / capC : 0;
       this.mMat[m] = mat.index;
       this.mFlags[m] = (mat.deck ? F_DECK : 0) | (mat.tensionOnly ? F_TENSION_ONLY : 0) | (source < presetCount ? F_LOCKED : 0);
+      if (mat.viscous) this.mFlags[m] |= F_VISCOUS;
       this.mSource[m] = source;
       this.mRho[m] = mat.density + (mat.deck ? snow : 0);
       const half = (this.mRho[m] * len) / 2;
@@ -426,6 +430,7 @@ export class World {
         const road = Math.min(ground, this.terrain.groundNear(s.goalX, ground));
         spawnGround = Math.min(spawnGround, road);
         const v = new Vehicle(spec, this.vehicles.length, x, ground, dir, s.goalX, SETTLE_TIME + (s.delay ?? 0), s.speed ?? spec.speed, this.dt);
+        if (spec.coasts !== undefined) standOnSlope(v, this.terrain, ground);
         v.failY = level.failY ?? (isFinite(road) ? road - 4.5 : level.bounds.minY - 5);
         v.downY = level.failY ?? (isFinite(road) ? road - 1.5 : v.failY);
         // On a site that declares its course, a vehicle that sets off from it is judged against it all the way.
@@ -479,6 +484,9 @@ export class World {
     else if (mB === Infinity) reduced = mA;
     else reduced = (mA * mB) / (mA + mB);
     this.mC[m] = this.conservative ? 0 : 2 * MATERIAL_LIST[this.mMat[m]].damping * Math.sqrt(this.mK[m] * reduced);
+    // A damper's coefficient is its own; never so much that it would turn the speed of a light joint round within a step.
+    const viscous = MATERIAL_LIST[this.mMat[m]].viscous;
+    if (viscous && !this.conservative) this.mC[m] = Math.min(viscous, (0.5 * reduced) / this.dt);
   }
 
   /** Index of the node at a grid point of the original design, or -1. At a lock, `half` says which of its sides: the first by default. */
@@ -636,7 +644,7 @@ export class World {
       fx[b] -= px;
       fy[b] -= py;
 
-      const fs = mForce[m] + (elastic - mForce[m]) * alpha;
+      const fs = mForce[m] + ((flags & F_VISCOUS ? f : elastic) - mForce[m]) * alpha;
       mForce[m] = fs;
       const util = fs >= 0 ? fs * mInvCapT[m] : -fs * mInvCapC[m];
       mUtil[m] = util;
@@ -1104,6 +1112,7 @@ export class World {
       }
     }
 
+    if (spec.coasts !== undefined) coast(this, v);
     if (this.hasWind) {
       const rx = this.wind[0] - v.vx;
       const ry = this.wind[1] - v.vy;
@@ -1588,6 +1597,7 @@ export class World {
       v.tippedTime = v.y < v.downY && tilt > 0.9 ? v.tippedTime + interval : 0;
       if (!reason && (v.y < v.failY || (v.y < v.downY && stalled > 1.2) || v.tippedTime > 0.4)) reason = soaked ? 'water' : 'fall';
       if (!reason && v.flippedTime > 1.5) reason = 'flipped';
+      if (!reason && v.spec.coasts !== undefined) reason = coastingVerdict(this, v, interval, stalled, tilt);
       if (!reason && stalled > 5) reason = 'stuck';
       if (reason) this.failVehicle(v, reason);
     }

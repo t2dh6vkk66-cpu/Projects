@@ -1,6 +1,7 @@
 import type { VehicleId } from '../sim/types';
 import { VEHICLE_SPECS, type Vehicle } from '../sim/vehicles';
 import type { Camera } from './camera';
+import { COASTING_BODIES, COASTING_WHEELS } from './draw-coasting';
 import { MEDIEVAL_BODIES, MEDIEVAL_WHEELS, drawLantern } from './draw-medieval';
 
 type Ctx = CanvasRenderingContext2D;
@@ -54,6 +55,7 @@ const GLASS_EDGE = 'rgba(20, 40, 60, 0.35)';
  */
 const BODIES: Record<VehicleId, (ctx: Ctx, oncoming: boolean, v?: Vehicle) => void> = {
   ...MEDIEVAL_BODIES,
+  ...COASTING_BODIES,
   car(ctx) {
     shape(ctx, [-1.93, -0.3, -1.95, 0.12, -1.78, 0.3, -1.1, 0.34, -0.72, 0.8, 0.42, 0.8, 1.0, 0.34, 1.72, 0.24, 1.94, 0.08, 1.95, -0.3], '#e5484d', '#9c262b', 0.07);
     shape(ctx, [-0.98, 0.37, -0.66, 0.72, -0.14, 0.72, -0.14, 0.37], GLASS, GLASS_EDGE, 0.03);
@@ -256,7 +258,7 @@ export function drawVehicle(ctx: Ctx, cam: View, v: Vehicle): void {
   ctx.lineJoin = 'round';
   BODIES[spec.id](ctx, v.dir === -1, v);
   ctx.restore();
-  const wheel = MEDIEVAL_WHEELS[spec.id] ?? drawWheel;
+  const wheel = MEDIEVAL_WHEELS[spec.id] ?? COASTING_WHEELS[spec.id] ?? drawWheel;
   for (let i = 0; i < v.n; i++) {
     // The feet of a horse are an axle for the engine, and legs for the eye.
     if (spec.hidden?.includes(i)) continue;
@@ -370,7 +372,7 @@ export function drawVehicleIcon(ctx: Ctx, type: VehicleId, cx: number, cy: numbe
   ctx.scale(scale * way, -scale);
   BODIES[type](ctx, oncoming);
   ctx.restore();
-  const wheel = MEDIEVAL_WHEELS[type] ?? drawWheel;
+  const wheel = MEDIEVAL_WHEELS[type] ?? COASTING_WHEELS[type] ?? drawWheel;
   axles.forEach((ax, i) => {
     if (!VEHICLE_SPECS[type].hidden?.includes(i)) wheel(ctx, cx + ax * scale * way, cy - axleY * scale, radius * scale, 0.4);
   });
