@@ -1,6 +1,7 @@
 import { Blueprint } from '../sim/design';
-import type { VehicleSpawn } from '../sim/types';
+import { bounds, bus, car, scooter, truck, van } from './level-kit';
 import { ground, mesa, points, viewBox, type LevelDef, type WorldDef } from './level-types';
+import { CITY_LEVELS } from './levels-city';
 import { sky } from './weather';
 
 export const WORLDS: WorldDef[] = [
@@ -8,19 +9,10 @@ export const WORLDS: WorldDef[] = [
   { id: 2, name: 'Le canyon', subtitle: 'Acier, câbles et grandes portées', theme: 'canyon' },
   { id: 3, name: 'Le fleuve', subtitle: 'Flotter, enjamber, laisser passer', theme: 'river' },
   { id: 4, name: 'Les sommets', subtitle: 'Tenir face au vent', theme: 'peaks' },
-  { id: 5, name: 'Défis d’ingénieur', subtitle: 'Tout ce que tu sais, et un peu plus', theme: 'dusk' },
+  { id: 5, name: 'La ville', subtitle: 'Grands ouvrages : quais, viaducs, métro', theme: 'city' },
+  { id: 6, name: 'Défis d’ingénieur', subtitle: 'Tout ce que tu sais, et un peu plus', theme: 'dusk' },
 ];
 
-const spawn =
-  (type: VehicleSpawn['type']) =>
-  (x: number, goalX: number, delay = 0, speed?: number): VehicleSpawn => ({ type, x, goalX, delay, speed });
-const scooter = spawn('scooter');
-const car = spawn('car');
-const van = spawn('van');
-const truck = spawn('truck');
-const bus = spawn('bus');
-
-const bounds = { minX: -80, maxX: 120, minY: -40, maxY: 40 };
 
 // ───────────────────────────── 1. La vallée ─────────────────────────────
 
@@ -721,6 +713,52 @@ function coupDeVent(): LevelDef {
   };
 }
 
+/** Under each ramp of the pass, the points of the V's climb in steps with the road: the truss stays 1.5 to 2.5 m deep. */
+const COL_POINTS = [-2, -2, -1, -1, -1, -1, 0];
+
+function leCol(): LevelDef {
+  const anchors = points([0, 0], [16, 2], [18, 2], [34, 0], [0, -3], [34, -3], [15, -1], [19, -1], [14, -4], [20, -4]);
+  // The left ramp, then its mirror image. Steel in the two V's nearest each support, wood in the three of the middle.
+  const b = new Blueprint(anchors).road(0, 0, 16, 2);
+  const deck = (k: number): [number, number] => [2 * k, 0.25 * k];
+  const point = (j: number): [number, number] => [2 * j + 1, COL_POINTS[j]];
+  for (let k = 0; k < 7; k++) {
+    const mat = k <= 1 || k >= 5 ? 'steel' : 'wood';
+    b.add(mat, ...deck(k), ...point(k)).add(mat, ...point(k), ...deck(k + 1));
+  }
+  for (let j = 0; j < 6; j++) b.steel(point(j), point(j + 1));
+  b.steel([0, -3], point(0)).steel(point(6), [15, -1]).steel(deck(7), [15, -1]).mirror(17);
+  return {
+    id: 'le-col',
+    world: 4,
+    name: 'Le col',
+    concept: 'L’effort tranchant',
+    brief:
+      'Un rocher barre la gorge, plus haut que les deux rives : la route doit monter dessus, puis redescendre. Deux rampes de seize mètres, chacune posée sur une rive et sur le rocher. Un tablier se trace d’un seul trait d’un ancrage à l’autre, même en pente. Le budget ne paie pas de l’acier partout : cherche où chaque rampe travaille le plus.',
+    terrain: [ground([0, 0], [0, -5], [0.5, -9], [0, -34], [10, -34], [12, -10], [14, -4], [15, -1], [16, 2], [18, 2], [19, -1], [20, -4], [22, -10], [24, -34], [34, -34], [33.5, -9], [34, -5], [34, 0])],
+    anchors,
+    vehicles: [truck(-7, 50), van(-17, 41)],
+    bounds,
+    view: viewBox(-9, 43, -6, 9),
+    axis: 17,
+    materials: ['road', 'wood', 'steel'],
+    budget: 36500,
+    expertBudget: 30500,
+    hints: [
+      'Trace les deux rampes, puis un treillis tout en bois sous chacune, et teste. Regarde quelles diagonales cassent ou rougissent les premières : où sont-elles, le long de la rampe ?',
+      'Dans une poutre posée sur deux appuis, les diagonales forcent près des appuis, et presque pas au milieu. Pour les membrures, c’est l’inverse. Garde le bois là où ça force peu.',
+      'Sous chaque rampe, sept V dont les pointes montent par paliers avec la route : 2 m sous le niveau de la rive pour les deux premières, 1 m pour les quatre suivantes, au niveau de la rive pour la dernière. Une membrure d’acier de pointe en pointe. En acier aussi, les deux V les plus proches de chaque appui ; en bois, les trois du milieu. Puis trois jambes d’acier : de l’ancrage bas de la rive à la première pointe, et de l’ancrage haut du rocher à la dernière pointe et au dernier joint de la route.',
+    ],
+    solution: b.build(),
+    failTips: {
+      buckling: 'Une diagonale a flambé. Regarde où elle était : près d’un appui, là où toute la charge de la rampe descend vers le sol. C’est là que les diagonales doivent être en acier.',
+    },
+    lesson: 'tranchant',
+    ...sky.clear(),
+    theme: 'peaks',
+  };
+}
+
 // ───────────────────────────── 5. Défis ─────────────────────────────
 
 /**
@@ -742,7 +780,7 @@ function leSaut(): LevelDef {
   const hill: [number, number][] = LANDING.map((y, i) => [15 + i, y]);
   return {
     id: 'le-saut',
-    world: 5,
+    world: 6,
     name: 'Le saut',
     concept: 'Vitesse et trajectoire',
     brief:
@@ -775,7 +813,7 @@ function laSecousse(): LevelDef {
   b.wood([1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2]);
   return {
     id: 'la-secousse',
-    world: 5,
+    world: 6,
     name: 'La secousse',
     concept: 'Marge de sécurité',
     brief:
@@ -809,7 +847,7 @@ function missionLune(): LevelDef {
   b.wood([1, 2], [3, 2], [5, 2], [7, 2], [9, 2], [11, 2], [13, 2], [15, 2], [17, 2], [19, 2], [21, 2], [23, 2]);
   return {
     id: 'mission-lune',
-    world: 5,
+    world: 6,
     name: 'Mission Lune',
     concept: 'Masse et poids',
     brief:
@@ -845,7 +883,7 @@ function leGrandPont(): LevelDef {
   }
   return {
     id: 'le-grand-pont',
-    world: 5,
+    world: 6,
     name: 'Le grand pont',
     concept: 'Chef-d’œuvre',
     brief:
@@ -893,6 +931,8 @@ export const LEVELS: LevelDef[] = [
   laPasserelle(),
   premiereNeige(),
   coupDeVent(),
+  leCol(),
+  ...CITY_LEVELS.map((level) => level()),
   leSaut(),
   laSecousse(),
   missionLune(),

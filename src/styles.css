@@ -1793,6 +1793,14 @@ dd.with-icon {
   --world: #3a4050;
 }
 
+.theme-city {
+  --world: #2f8f7b;
+}
+
+.theme-citynight {
+  --world: #3d4a8c;
+}
+
 .level-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9.8rem, 1fr));

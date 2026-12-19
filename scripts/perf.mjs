@@ -44,7 +44,11 @@ for (const id of levels) {
   await page.evaluate(() => window.__game.startTest());
   await page.waitForTimeout(1800);
   const sim = await measure();
+  // The same moment of the test without the computed light: what shadows, reflections and beams cost.
+  await page.evaluate(() => (window.__game.lighting = false));
+  const plain = await measure();
   console.log(id.padEnd(16), 'build', JSON.stringify(build));
   console.log(' '.repeat(16), 'sim  ', JSON.stringify(sim));
+  console.log(' '.repeat(16), 'plain', JSON.stringify(plain));
 }
 await browser.close();

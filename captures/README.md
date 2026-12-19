@@ -2,10 +2,10 @@
 
 Les images et les vidéos du jeu prises pendant son développement. Elles viennent de deux endroits, et **aucune d’un vrai iPad ou iPhone** :
 
-- `jeu/` et les quatre premières vidéos : le jeu piloté dans un navigateur, aux dimensions d’un iPad Pro 13 pouces et d’un iPhone ;
+- `jeu/` et les cinq premières vidéos : le jeu piloté dans un navigateur, aux dimensions d’un iPad Pro 13 pouces et d’un iPhone ;
 - `application-ios/` et la dernière vidéo : l’application elle-même, dans les simulateurs iOS d’Apple (iPad Pro 13 pouces et iPhone 18 Pro, iOS 27.2), sur un Mac distant.
 
-Plusieurs montrent un pont qui marche (niveaux 1, 4, 8, 15, 16, 17, 19, 20 et 21) : pour chercher par soi-même, mieux vaut ne pas les regarder de trop près.
+La plupart montrent un pont qui marche : pour chercher par soi-même, mieux vaut ne pas les regarder de trop près.
 
 Les images de travail, prises au fil des changements pour juger de chacun, sont rangées par jour dans [`suivi/`](suivi/) : journaux du [18 décembre](suivi/2026-12-18/README.md) et du [19 décembre 2026](suivi/2026-12-19/README.md).
 
@@ -17,6 +17,7 @@ Les images de travail, prises au fil des changements pour juger de chacun, sont 
 | [Construction et test d’un pont](videos/construction-et-test-d-un-pont.mp4) | 29 s | Niveau 4, « Par-dessus » : le tablier posé en glissant le doigt, des barres de bois ajoutées au-dessus pour former un treillis, puis le test, la charge de chaque barre en couleurs, la sonde sur une barre et la nouvelle page du carnet. |
 | [Neige, orage et effondrement](videos/meteo-neige-orage-et-effondrement.mp4) | 58 s | Le niveau 19 sous la neige, le niveau 20 sous l’orage, puis un tablier seul qui cède. |
 | [Pont flottant sous la pluie, puis atelier libre](videos/pont-flottant-sous-la-pluie-puis-atelier-libre.mp4) | 32 s | Niveau 15, « La houle » : un pont sur flotteurs traversé sous la pluie, avec les flèches des forces. Puis la liste des niveaux et l’atelier libre, réglé sur le fleuve sous la neige. |
+| [La ville, de jour et de nuit, puis le col](videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) | 99 s | Quatre des nouveaux niveaux, testés avec leur pont de référence. « Le canal » : un autobus monte un pont en pente ; dans l’eau, le reflet du pont, une barque, des canards. « Le métro aérien », de nuit : une rame de trois voitures, le faisceau de son phare, la circulation sur le boulevard. « Deux étages » : le métro au-dessus des voitures. « Le col » : la route monte sur un rocher et redescend, l’ombre du pont sur la paroi. |
 | [L’application iOS : le premier niveau sur iPad](videos/application-ios-premier-niveau-sur-ipad.mp4) | 77 s | Dans le simulateur d’un iPad Pro 13 pouces : ouverture, premier niveau joué au doigt, appareil tourné dans les deux sens, passage par l’écran d’accueil de l’iPad en plein test, trois étoiles, puis fermeture et réouverture avec la progression intacte. C’est le parcours que rejoue `npm run check:ios`. |
 
 Une précision sur la dernière vidéo : l’image y est enregistrée dans le sens de départ. Pendant que l’appareil tourne, l’écran apparaît donc de côté, puis à l’envers.
@@ -33,7 +34,7 @@ Une précision sur la dernière vidéo : l’image y est enregistrée dans le se
     <td><img src="jeu/le-croisement-vue-efforts-ipad.png" alt="Le même instant, vue Efforts"><br>Le même instant dans la vue « Efforts » : bleu pour la traction, rouge pour la compression. Les diagonales du milieu ne portent presque rien : ce que l’un des camions leur demande, l’autre le défait.</td>
   </tr>
   <tr>
-    <td><img src="jeu/le-saut-ipad.png" alt="La voiture en plein vol au-dessus de la faille"><br>Niveau 21, « Le saut » : le tremplin est le seul ouvrage, la voiture fait le reste.</td>
+    <td><img src="jeu/le-saut-ipad.png" alt="La voiture en plein vol au-dessus de la faille"><br>« Le saut » : le tremplin est le seul ouvrage, la voiture fait le reste. (L’image date d’avant les nouveaux chapitres : le niveau portait alors le numéro 21.)</td>
     <td><img src="jeu/carnet-lecon-lire-les-charges-ipad.png" alt="Une leçon du carnet de l’ingénieur : lire les charges"><br>Le carnet de l’ingénieur : la leçon « Lire les charges ».</td>
   </tr>
   <tr>
@@ -47,6 +48,21 @@ Une précision sur la dernière vidéo : l’image y est enregistrée dans le se
       <img src="jeu/pont-flottant-sous-la-pluie-iphone.png" alt="Le niveau 15 sur un iPhone tenu en hauteur" width="46%">
       <br>Sur un iPhone tenu en hauteur : le vieux pont à 100 % de charge, l’instant d’avant la rupture, et le niveau 15, « La houle », un pont sur flotteurs sous la pluie.
     </td>
+  </tr>
+</table>
+
+## La ville, le col, la lumière
+
+Les derniers ajouts : un chapitre en ville, un col en montagne, et une lumière calculée à partir de la scène (ombres, reflets, phares). D’autres images, avec des détails, sont dans le [journal du 19 décembre](suivi/2026-12-19/README.md).
+
+<table>
+  <tr>
+    <td width="50%"><img src="jeu/la-ville-le-canal-ipad.png" alt="Un autobus monte un pont en pente au-dessus d’un canal"><br>« Le canal » : le quai de droite est trois mètres plus haut, le pont monte. Dans l’eau, son reflet et le scintillement du soleil ; contre le quai, une barque ; sur l’eau, des canards.</td>
+    <td width="50%"><img src="jeu/le-col-ipad.png" alt="Un camion passe un rocher par deux rampes"><br>« Le col » : la route monte sur un rocher et redescend. Derrière, l’ombre des deux treillis sur la paroi de la gorge.</td>
+  </tr>
+  <tr>
+    <td><img src="jeu/la-ville-le-metro-aerien-de-nuit-ipad.png" alt="Une rame de métro sur un viaduc, la nuit"><br>« Le métro aérien » : une rame de trois voitures, 44 tonnes. Le faisceau de son phare s’arrête où il touche la voie ; en bas, des voitures passent sur le boulevard.</td>
+    <td><img src="jeu/la-ville-deux-etages-de-nuit-ipad.png" alt="Un pont à deux étages, le métro au-dessus des voitures"><br>« Deux étages » : le métro roule au-dessus des voitures, et chaque étage a son drapeau.</td>
   </tr>
 </table>
 

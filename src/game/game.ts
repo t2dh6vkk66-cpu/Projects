@@ -9,6 +9,8 @@ import { vehicleMass } from '../sim/vehicles';
 import { F_DEBRIS, F_DECK, PHYSICS_HZ, World, waterSurface, windAt } from '../sim/world';
 import { Camera, type Framing, type Insets } from './camera';
 import { drawAnchors, drawDesign, drawFloat, drawMember, drawNode, drawWorld, pickWorldMember, snowDepth } from './draw-structure';
+import { drawBirds } from './ambient';
+import { Blockers, Outline, drawBeam, drawDropShadow, drawLitBars, drawReflections, sunDirection, vehicleLights, type Light } from './lighting';
 import { DECOR, type Scene } from './decor';
 import { drawHeadlights, drawFarVehicle, drawVehicle } from './draw-vehicles';
 import { EditorModel, type Plan, type PlanIssue } from './editor';
@@ -105,6 +107,15 @@ export class Game {
   private readonly fx: WeatherFx;
   private readonly effects = new Effects();
   private readonly preview: World;
+  /** What the light needs of the frame being drawn: the bars, what stops a beam, what shines. */
+  private readonly outline = new Outline();
+  private readonly blockers = new Blockers();
+  private readonly shining: Light[] = [];
+  /** The way sunlight travels across this site, and how dark the shadows it throws are, 0 to 1. */
+  private readonly sunWay: Vec2;
+  private readonly shade: number;
+  /** Shadows, reflections and cast beams. Off, the picture is the plain one: what the tools compare it with. */
+  lighting = true;
   /** Brightens the load colours to make up for the weather's dim light. */
   private readonly gain: [number, number, number] | null;
   private readonly snow: number;
@@ -175,6 +186,9 @@ export class Game {
     this.gain = grade ? [255 / grade[0], 255 / grade[1], 255 / grade[2]] : null;
     this.snow = snowDepth(level.deckLoad);
     this.lights = this.look.lights || theme.stars;
+    this.sunWay = sunDirection(theme.sunX, theme.sunY);
+    // Under the black sky of the Moon, shadows are as dark as they get; by moonlight on Earth, faint.
+    this.shade = this.look.sun * (level.theme === 'moon' ? 1 : theme.stars ? 0.45 : 1);
     sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river'), water: !!level.water });
     this.preview = new World(level, { members: [], floats: [] });
     this.pick.value = level.materials[0];
@@ -1070,12 +1084,34 @@ export class Game {
     const decor = DECOR[level.theme];
     const scene: Scene = { level, scenery, time: now, simTime, wind, world, lite: false };
 
+    // The bridge and the vehicles as the light sees them, and everything that shines.
+    const outline = this.outline.clear();
+    if (world) outline.addWorld(world);
+    else {
+      if (level.preset) outline.addDesign(level.preset);
+      outline.addDesign(this.editor.members);
+    }
+    const vehicles = world ? world.vehicles : this.preview.vehicles;
+    const shining = this.shining;
+    shining.length = 0;
+    if (this.lights) {
+      const lamps = decor?.lamps?.(scene);
+      if (lamps) for (const l of lamps) shining.push(l);
+      for (const v of vehicles) if (v.state !== 'failed' || v.submerged < 0.3) vehicleLights(v, shining);
+    }
+
     scenery.drawSky(ctx, cam, now, wind);
     fx.drawBolt(ctx, cam);
     scenery.drawHills(ctx, cam);
     decor?.far?.(ctx, cam, scene);
+    drawBirds(ctx, cam, scene);
     scenery.drawGorge(ctx, cam, now, simTime);
     scenery.drawBackdrop(ctx, cam);
+    if (this.lighting && this.shade > 0.03) {
+      ctx.save();
+      if (scenery.clipToFarWall(ctx, cam)) drawDropShadow(ctx, cam, outline, vehicles, this.sunWay, this.shade);
+      ctx.restore();
+    }
     scenery.drawTerrain(ctx, cam);
     scenery.drawProps(ctx, cam, now, wind);
     scenery.drawRoads(ctx, cam);
@@ -1105,6 +1141,19 @@ export class Game {
 
     decor?.front?.(ctx, cam, scene);
     scenery.drawWater(ctx, cam, now, simTime);
+    if (this.lighting && level.water) {
+      ctx.save();
+      if (scenery.clipToWater(ctx, cam, now, simTime)) {
+        const sun = scenery.sunOnScreen(cam);
+        drawReflections(ctx, cam, outline, vehicles, shining, {
+          level: level.water.level,
+          time: now,
+          sun: sun.strength > 0.05 ? { x: sun.x, color: THEMES[level.theme].sun, strength: sun.strength * (THEMES[level.theme].stars ? 0.7 : 1) } : null,
+          ink: this.lights ? [8, 10, 26] : [18, 32, 52],
+        });
+      }
+      ctx.restore();
+    }
     fx.drawSplashes(ctx, cam, simTime);
     this.effects.draw(ctx, cam);
 
@@ -1112,8 +1161,16 @@ export class Game {
     fx.drawLight(ctx, cam);
     decor?.lights?.(ctx, cam, scene);
     if (this.lights) {
-      for (const v of world ? world.vehicles : this.preview.vehicles) {
-        if (v.state !== 'failed' || v.submerged < 0.3) drawHeadlights(ctx, cam, v, this.look.kind !== 'space');
+      // No air, no beam to see: on the Moon a headlight shows only where it lands.
+      const air = this.look.kind !== 'space';
+      if (this.lighting) drawLitBars(ctx, cam, outline, shining);
+      for (const v of vehicles) {
+        if (v.state === 'failed' && v.submerged >= 0.3) continue;
+        // In a train, the leading car has the headlights and the last one the tail lights.
+        const leads = !v.ahead;
+        const last = !vehicles.some((o) => o.ahead === v);
+        if (this.lighting && leads) drawBeam(ctx, cam, v, this.blockers.gather(v.x, v.y, 12 + v.spec.length, outline, level.terrain, vehicles, v), air);
+        drawHeadlights(ctx, cam, v, air && !this.lighting, leads, last);
       }
     }
     fx.drawAir(ctx, cam, scenery, wind);
@@ -1274,24 +1331,34 @@ export class Game {
 
   /**
    * The finish flag, just past the bridge. It flies with the wind, and turns green once every vehicle
-   * bound for it is across. Where vehicles cross both ways, each bank has its own.
+   * bound for it is across. Where vehicles cross both ways, each bank has its own; where they cross
+   * on several floors, so does each floor.
    */
   private drawFlags(ctx: CanvasRenderingContext2D, world: World | null, wind: number): void {
-    const spawns = this.level.vehicles;
-    if (!spawns.length) return;
+    const waiting = this.preview.vehicles;
+    if (!waiting.length) return;
     const back = finishBackX(this.level);
-    if (back !== null) this.drawFlag(ctx, world, wind, back, -1);
-    if (back === null || spawns.some((v) => v.dir !== -1)) this.drawFlag(ctx, world, wind, finishX(this.level), back === null ? (spawns[0].dir ?? 1) : 1);
+    const terrain = this.preview.terrain;
+    const seen: { travel: 1 | -1; floor: number }[] = [];
+    for (const v of waiting) {
+      // With a single flag, every vehicle is bound for it, whichever way it faces.
+      const travel = back === null ? (waiting[0].dir as 1 | -1) : v.dir;
+      const goal = travel === -1 && back !== null ? back : finishX(this.level);
+      // The floor a vehicle waits on, and the ground it will find at the flag.
+      const floor = terrain.groundNear(goal, terrain.groundNear(v.x, v.y - v.spec.wheelRadius + v.spec.axleY));
+      if (seen.some((f) => f.travel === travel && Math.abs(f.floor - floor) < 1)) continue;
+      seen.push({ travel, floor });
+      const bound = waiting.map((o, i) => ({ o, i })).filter(({ o }) => (back === null || o.dir === travel) && Math.abs(terrain.groundNear(goal, terrain.groundNear(o.x, o.y - o.spec.wheelRadius + o.spec.axleY)) - floor) < 1);
+      const reached = !!world && bound.every(({ i }) => world.vehicles[i].state === 'arrived');
+      this.drawFlag(ctx, wind, goal, floor, travel, reached);
+    }
   }
 
-  private drawFlag(ctx: CanvasRenderingContext2D, world: World | null, wind: number, goal: number, travel: 1 | -1): void {
+  private drawFlag(ctx: CanvasRenderingContext2D, wind: number, goal: number, floor: number, travel: 1 | -1, reached: boolean): void {
     const cam = this.camera;
     const s = cam.scale;
-    // With a single flag, every vehicle is bound for it.
-    const both = finishBackX(this.level) !== null;
-    const reached = !!world && world.vehicles.every((v) => (both && v.dir !== travel) || v.state === 'arrived');
     const x = cam.sx(goal);
-    const y = cam.sy(this.preview.terrain.groundY(goal));
+    const y = cam.sy(floor);
     const h = 2.4 * s;
     ctx.strokeStyle = '#2b303b';
     ctx.lineWidth = Math.max(2, s * 0.09);

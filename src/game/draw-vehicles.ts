@@ -307,7 +307,8 @@ export function drawFarVehicle(ctx: Ctx, cam: View, v: Vehicle): void {
  * Headlights: light is added to the picture, so this is drawn after the weather has dimmed it.
  * A beam is only seen where there is air to scatter it: none in a vacuum.
  */
-export function drawHeadlights(ctx: Ctx, cam: Camera, v: Vehicle, air = true): void {
+/** In a train, only the leading car shows headlights (`front`), only the last its tail lights (`rear`). */
+export function drawHeadlights(ctx: Ctx, cam: Camera, v: Vehicle, air = true, front = true, rear = true): void {
   const spec = v.spec;
   const x0 = spec.length / 2 - 0.05;
   const y0 = spec.bodyBottom + (spec.bodyTop - spec.bodyBottom) * (spec.id === 'scooter' ? 0.62 : 0.3);
@@ -317,7 +318,7 @@ export function drawHeadlights(ctx: Ctx, cam: Camera, v: Vehicle, air = true): v
   ctx.rotate(-v.angle);
   ctx.scale(cam.scale * v.dir, -cam.scale);
   ctx.globalCompositeOperation = 'lighter';
-  if (air) {
+  if (air && front) {
     const beam = ctx.createLinearGradient(x0, 0, x0 + reach, 0);
     beam.addColorStop(0, 'rgba(255, 238, 180, 0.32)');
     beam.addColorStop(1, 'rgba(255, 238, 180, 0)');
@@ -330,21 +331,24 @@ export function drawHeadlights(ctx: Ctx, cam: Camera, v: Vehicle, air = true): v
     ctx.closePath();
     ctx.fill();
   }
-  const lamp = ctx.createRadialGradient(x0, y0, 0, x0, y0, 0.42);
-  lamp.addColorStop(0, 'rgba(255, 248, 215, 0.95)');
-  lamp.addColorStop(1, 'rgba(255, 248, 215, 0)');
-  ctx.fillStyle = lamp;
-  ctx.beginPath();
-  ctx.arc(x0, y0, 0.42, 0, Math.PI * 2);
-  ctx.fill();
-  // Tail light.
-  const tail = ctx.createRadialGradient(-x0, y0, 0, -x0, y0, 0.3);
-  tail.addColorStop(0, 'rgba(255, 70, 60, 0.8)');
-  tail.addColorStop(1, 'rgba(255, 70, 60, 0)');
-  ctx.fillStyle = tail;
-  ctx.beginPath();
-  ctx.arc(-x0, y0, 0.3, 0, Math.PI * 2);
-  ctx.fill();
+  if (front) {
+    const lamp = ctx.createRadialGradient(x0, y0, 0, x0, y0, 0.42);
+    lamp.addColorStop(0, 'rgba(255, 248, 215, 0.95)');
+    lamp.addColorStop(1, 'rgba(255, 248, 215, 0)');
+    ctx.fillStyle = lamp;
+    ctx.beginPath();
+    ctx.arc(x0, y0, 0.42, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (rear) {
+    const tail = ctx.createRadialGradient(-x0, y0, 0, -x0, y0, 0.3);
+    tail.addColorStop(0, 'rgba(255, 70, 60, 0.8)');
+    tail.addColorStop(1, 'rgba(255, 70, 60, 0)');
+    ctx.fillStyle = tail;
+    ctx.beginPath();
+    ctx.arc(-x0, y0, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 

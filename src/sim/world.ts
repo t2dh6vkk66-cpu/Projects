@@ -1496,8 +1496,11 @@ export class World {
         v.wetTime = v.y < eta || (soaked && stalled > 1) ? v.wetTime + interval : 0;
         if (v.wetTime > 0.4) reason = 'water';
       }
-      // Fallen: far below the road, or down in the gap and no longer getting anywhere.
-      if (!reason && (v.y < v.failY || (v.y < v.downY && stalled > 1.2))) reason = soaked ? 'water' : 'fall';
+      // Fallen: far below the road, or down in the gap and no longer getting anywhere, or down there
+      // nose first. The last is the car of a train that has gone over the edge of the platform: the cars
+      // behind still hold it and push it on, so it neither drops out of sight nor stops.
+      v.tippedTime = v.y < v.downY && tilt > 0.9 ? v.tippedTime + interval : 0;
+      if (!reason && (v.y < v.failY || (v.y < v.downY && stalled > 1.2) || v.tippedTime > 0.4)) reason = soaked ? 'water' : 'fall';
       if (!reason && v.flippedTime > 1.5) reason = 'flipped';
       if (!reason && stalled > 5) reason = 'stuck';
       if (reason) {

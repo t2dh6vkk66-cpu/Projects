@@ -1,0 +1,696 @@
+import type { LevelDef } from '../data/level-types';
+import type { Vec2 } from '../sim/types';
+import type { Camera } from './camera';
+import { drawDucks, drawMooredBoat, drawTraffic } from './city-life';
+import type { Scene, ThemeDecor } from './decor';
+import type { Light } from './lighting';
+import { hashString, seeded } from './scenery';
+
+type Ctx = CanvasRenderingContext2D;
+
+/** A building seen from the front: so many floors of windows under a zinc roof. */
+interface Building {
+  x: number;
+  w: number;
+  /** Floors above the ground floor. */
+  floors: number;
+  /** Shade of its stone, 0..1. */
+  tone: number;
+  /** Which of its windows are lit at night, floor by floor, as bits. */
+  lit: number[];
+  /** Colour of the awning over its shop, or null. */
+  awning: string | null;
+  chimneys: number[];
+}
+
+interface Lamp {
+  x: number;
+  y: number;
+}
+
+interface Tree {
+  x: number;
+  y: number;
+  h: number;
+  phase: number;
+}
+
+/** A platform of masonry standing above the street: a viaduct that brings a road or a track to the bridge. */
+interface Slab {
+  x1: number;
+  x2: number;
+  top: number;
+  bottom: number;
+}
+
+interface CityPlan {
+  night: boolean;
+  /** Far to near rows of the skyline, each a strip that repeats every `period` metres of its own. */
+  rows: { period: number; blocks: Building[] }[];
+  /** Where the tower stands on the horizon, as a share of the width of the view; null on sites that do not see it. */
+  tower: number | null;
+  facades: (Building & { y: number })[];
+  lamps: Lamp[];
+  trees: Tree[];
+  slabs: Slab[];
+  /** Height of the street under the slabs, by abscissa. */
+  street: (x: number) => number;
+  /** Platforms sheltered by a station roof: from x1 to x2 at height y. */
+  stations: { x1: number; x2: number; y: number }[];
+  /** Height of the boulevard that runs along the line, behind the site; null where there is none. */
+  boulevard: number | null;
+  /** The water between the banks, for what floats on it: from one wall to the other, under a quay at this height. */
+  basin: { x1: number; x2: number; quay: number } | null;
+  /** Streets that pass under the bridge, seen in section: from kerb to kerb, at the height of their surface. */
+  carriageways: { x1: number; x2: number; y: number }[];
+  /** The lanterns of the lamp posts as lights, once somebody has asked for them. */
+  lampLights?: Light[];
+}
+
+const FLOOR = 3;
+const GROUND_FLOOR = 3.8;
+const ROOF = 2.3;
+const AWNINGS = ['#b8433a', '#2f7d6b', '#2f5d9a', '#c98a2b'];
+
+const plans = new Map<string, CityPlan>();
+
+function building(rnd: () => number, x: number, w: number, minFloors: number, maxFloors: number): Building {
+  const floors = minFloors + Math.floor(rnd() * (maxFloors - minFloors + 1));
+  const lit: number[] = [];
+  for (let f = 0; f <= floors + 1; f++) lit.push(Math.floor(rnd() * 65536) & Math.floor(rnd() * 65536 + 21845));
+  const chimneys: number[] = [];
+  for (let c = 0; c < 1 + Math.floor(rnd() * 3); c++) chimneys.push(0.12 + rnd() * 0.76);
+  return { x, w, floors, tone: rnd(), lit, awning: rnd() < 0.55 ? AWNINGS[Math.floor(rnd() * AWNINGS.length)] : null, chimneys };
+}
+
+function plan(scene: Scene): CityPlan {
+  const { level, scenery } = scene;
+  const known = plans.get(level.id);
+  if (known) return known;
+  const rnd = seeded(hashString(level.id + '/city'));
+  const rows = [0, 1, 2].map((row) => {
+    const blocks: Building[] = [];
+    let x = 0;
+    const period = 260 + row * 40;
+    while (x < period - 8) {
+      const w = Math.min(period - x, 9 + rnd() * (row === 0 ? 16 : 10));
+      blocks.push(building(rnd, x, w, row === 0 ? 4 : row === 1 ? 3 : 2, row === 0 ? 10 : row === 1 ? 7 : 5));
+      x += w + (rnd() < 0.18 ? 2 + rnd() * 5 : 0);
+    }
+    return { period, blocks };
+  });
+
+  // Masonry that does not reach down to the bottom of the site stands above a street: a viaduct.
+  const slabs: Slab[] = [];
+  level.terrain.forEach((poly, i) => {
+    if (level.groundStyles?.[i] !== 'masonry') return;
+    let x1 = Infinity;
+    let x2 = -Infinity;
+    let top = -Infinity;
+    let bottom = Infinity;
+    for (const p of poly) {
+      x1 = Math.min(x1, p.x);
+      x2 = Math.max(x2, p.x);
+      top = Math.max(top, p.y);
+      bottom = Math.min(bottom, p.y);
+    }
+    if (bottom > -40 && top - bottom < 3) slabs.push({ x1, x2, top, bottom });
+  });
+  const under = (x: number, below: number): number => {
+    let best = -Infinity;
+    for (const poly of level.terrain) {
+      for (let i = 0; i < poly.length; i++) {
+        const a: Vec2 = poly[i];
+        const b: Vec2 = poly[(i + 1) % poly.length];
+        if (a.x === b.x || x < Math.min(a.x, b.x) || x > Math.max(a.x, b.x)) continue;
+        const y = a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y);
+        if (y < below - 0.5 && y > best) best = y;
+      }
+    }
+    return best;
+  };
+  const street = (x: number): number => {
+    for (const s of slabs) if (x >= s.x1 && x <= s.x2) return under(x, s.bottom);
+    return scenery.groundAt(x);
+  };
+
+  // What stands along the street on each bank, clear of the bridgeheads and of the flags.
+  const facades: CityPlan['facades'] = [];
+  const lamps: Lamp[] = [];
+  const trees: Tree[] = [];
+  const left = level.view.minX - 34;
+  const right = level.view.maxX + 34;
+  const row = (from: number, to: number) => {
+    let x = from;
+    while (x < to - 6) {
+      const w = Math.min(to - x, 8 + rnd() * 6);
+      const y = street(x + w / 2);
+      const flat = Math.abs(street(x + 0.5) - street(x + w - 0.5)) < 0.3;
+      if (isFinite(y) && flat) facades.push({ ...building(rnd, x, w, 3, 5), y });
+      x += w;
+    }
+  };
+  row(left, scenery.gapMin - 5);
+  row(scenery.gapMax + 5, right);
+  const furnish = (from: number, to: number) => {
+    let k = 0;
+    for (let x = from + 2 + rnd() * 3; x < to; x += 5.5 + rnd() * 1.5, k++) {
+      const y = scenery.groundAt(x);
+      const flat = Math.abs(scenery.groundAt(x + 0.8) - scenery.groundAt(x - 0.8)) < 0.15;
+      if (!isFinite(y) || !flat) continue;
+      if (k % 2 === 0) lamps.push({ x, y });
+      else trees.push({ x, y, h: 4.4 + rnd() * 1.6, phase: rnd() * 6.28 });
+    }
+  };
+  furnish(left, scenery.gapMin - 2.2);
+  furnish(scenery.gapMax + 2.2, right);
+  // The street at the bottom of a dry gap has its lamps and its trees too, clear of the carriageway
+  // that passes under the bridge and of the foundations.
+  const carriageways = (level.noBuild ?? []).filter((z) => Math.abs(z.y1 - scenery.groundAt((z.x1 + z.x2) / 2)) < 0.4);
+  {
+    let k = 0;
+    for (let x = scenery.gapMin + 2.5 + rnd() * 2; x < scenery.gapMax - 2; x += 6 + rnd() * 2, k++) {
+      const y = scenery.groundAt(x);
+      const flat = Math.abs(scenery.groundAt(x + 1) - y) < 0.1 && Math.abs(scenery.groundAt(x - 1) - y) < 0.1;
+      if (!isFinite(y) || !flat || (level.water && y < level.water.level + 0.3)) continue;
+      if (carriageways.some((z) => x > z.x1 - 0.8 && x < z.x2 + 0.8)) continue;
+      if (level.anchors.some((a) => Math.abs(a.x - x) < 1.6 && Math.abs(a.y - y) < 1.5)) continue;
+      if (k % 2 === 0) lamps.push({ x, y });
+      else trees.push({ x, y, h: 3.6 + rnd() * 0.8, phase: rnd() * 6.28 });
+    }
+  }
+
+  // A train waits under the roof of its station, and pulls in under another.
+  const stations: CityPlan['stations'] = [];
+  for (const v of level.vehicles) {
+    if (v.type !== 'metro') continue;
+    const dir = v.dir ?? 1;
+    for (const [near, far] of [
+      [dir > 0 ? scenery.gapMin - 1.5 : scenery.gapMax + 1.5, dir > 0 ? left : right],
+      [dir > 0 ? scenery.gapMax + 1.5 : scenery.gapMin - 1.5, dir > 0 ? right : left],
+    ]) {
+      const y = scenery.groundAt(near - Math.sign(near - far) * 1);
+      if (isFinite(y)) stations.push({ x1: Math.min(near, far), x2: Math.max(near, far), y });
+    }
+  }
+
+  // A line that runs on a viaduct follows a boulevard: its traffic passes behind the site, at the foot of the piers.
+  let boulevard: number | null = null;
+  if (stations.length && !level.water) {
+    boulevard = Infinity;
+    for (let x = scenery.gapMin + 0.5; x < scenery.gapMax; x += 1) boulevard = Math.min(boulevard, scenery.groundAt(x));
+    if (!isFinite(boulevard)) boulevard = null;
+  }
+  const basin = level.water ? { x1: scenery.gapMin, x2: scenery.gapMax, quay: scenery.groundAt(scenery.gapMin - 1) } : null;
+
+  const result: CityPlan = {
+    night: level.theme === 'citynight',
+    rows,
+    tower: hashString(level.id) % 3 === 0 ? 0.2 + rnd() * 0.6 : null,
+    facades,
+    lamps: lamps.filter((l) => !stations.some((s) => l.x > s.x1 && l.x < s.x2)),
+    trees: trees.filter((t) => !stations.some((s) => t.x > s.x1 - 2 && t.x < s.x2 + 2)),
+    slabs,
+    street,
+    stations,
+    boulevard,
+    basin,
+    carriageways: carriageways.map((z) => ({ x1: z.x1, x2: z.x2, y: scenery.groundAt((z.x1 + z.x2) / 2) })),
+  };
+  plans.set(level.id, result);
+  return result;
+}
+
+/** Colours of one row of the skyline, from the farthest to the one that lines the street. */
+const DAY = {
+  wall: ['#cfd8e8', '#dcd8da', '#e6ddd0'],
+  roof: ['#bcc7da', '#b0b9cb', '#a3adc0'],
+  glass: ['rgba(90, 104, 130, 0.14)', 'rgba(84, 96, 120, 0.18)', 'rgba(78, 90, 114, 0.24)'],
+  facade: ['#ece1cb', '#e4d6bd', '#f1e8d6'],
+  facadeRoof: '#7d8aa2',
+  trim: 'rgba(96, 80, 58, 0.4)',
+  shop: '#6a6053',
+  pane: '#6f7d96',
+  lit: 'rgba(255, 226, 150, 0.0)',
+};
+const NIGHT = {
+  wall: ['#3c4777', '#333b69', '#2a3058'],
+  roof: ['#2d3560', '#262c54', '#1f2447'],
+  glass: ['rgba(255, 214, 140, 0.55)', 'rgba(255, 214, 140, 0.75)', 'rgba(255, 216, 146, 0.9)'],
+  facade: ['#4d4a6e', '#454264', '#555277'],
+  facadeRoof: '#2c2f52',
+  trim: 'rgba(14, 12, 34, 0.5)',
+  shop: '#2a2740',
+  pane: '#262a49',
+  lit: '#ffd98e',
+};
+
+/**
+ * Whether a window is lit at this moment of the night. Most keep the state the plan gave them;
+ * one in twenty lives, slowly: somebody comes home, somebody goes to bed. Across a whole street
+ * that is a window changing every second or two, not a twinkle.
+ */
+function isLit(b: Building, floor: number, col: number, time: number): boolean {
+  const on = ((b.lit[floor] >> (col % 16)) & 1) === 1;
+  const who = col * 31 + floor * 17 + Math.floor(b.x * 3);
+  if (who % 19 !== 0) return on;
+  const period = 34 + (who % 11) * 4.3;
+  return (time / period + (who % 13) / 13) % 1 < 0.55 ? on : !on;
+}
+
+/** One row of distant buildings: walls, roofs and windows each in a single path. */
+function drawRow(ctx: Ctx, cam: Camera, city: CityPlan, row: number, lite: boolean, time: number): void {
+  const pal = city.night ? NIGHT : DAY;
+  const { period, blocks } = city.rows[row];
+  // The further the row, the smaller it is drawn and the less it moves when the view does.
+  const z = [0.17, 0.25, 0.36][row];
+  const drift = [0.04, 0.08, 0.14][row];
+  const s = cam.scale * z;
+  const w = cam.width;
+  const h = cam.height;
+  // Its foot follows the ground of the site a little, and the horizon of the screen for the rest.
+  const ground = cam.sy(0);
+  const base = h * (0.56 + 0.05 * row) + (ground - h * 0.5) * (0.3 + 0.2 * row);
+  const shift = cam.cx * cam.scale * drift;
+  const span = period * s;
+  let start = (-shift - w / 2) % span;
+  if (start > 0) start -= span;
+  const walls = new Path2D();
+  const roofs = new Path2D();
+  const panes = new Path2D();
+  for (let x0 = start + w / 2 - span; x0 < w; x0 += span) {
+    for (const b of blocks) {
+      const x = x0 + b.x * s;
+      const bw = b.w * s;
+      if (x + bw < 0 || x > w) continue;
+      const top = base - (GROUND_FLOOR + b.floors * FLOOR) * s;
+      walls.rect(x, top, bw + 0.5, h - top);
+      roofs.moveTo(x, top);
+      roofs.lineTo(x + ROOF * 0.35 * s, top - ROOF * s);
+      roofs.lineTo(x + bw - ROOF * 0.35 * s, top - ROOF * s);
+      roofs.lineTo(x + bw, top);
+      roofs.closePath();
+      for (const c of b.chimneys) roofs.rect(x + bw * c, top - (ROOF + 0.9) * s, 0.7 * s, 1.2 * s);
+      if (lite || s < 3) continue;
+      // Windows: every one by day, the lit ones only at night.
+      const cols = Math.max(1, Math.floor(b.w / 2.4));
+      const pitch = bw / cols;
+      for (let f = 0; f < b.floors; f++) {
+        const y = top + (f * FLOOR + 0.8) * s;
+        for (let c = 0; c < cols; c++) {
+          if (city.night && !isLit(b, f, c, time)) continue;
+          panes.rect(x + pitch * (c + 0.3), y, pitch * 0.4, 1.5 * s);
+        }
+      }
+    }
+  }
+  ctx.fillStyle = pal.wall[row];
+  ctx.fill(walls);
+  ctx.fillStyle = pal.roof[row];
+  ctx.fill(roofs);
+  ctx.fillStyle = pal.glass[row];
+  ctx.fill(panes);
+}
+
+/** The iron tower on the horizon: four legs that sweep up into one spire, three platforms. */
+function drawTower(ctx: Ctx, cam: Camera, city: CityPlan): void {
+  if (city.tower === null) return;
+  const w = cam.width;
+  const h = cam.height;
+  const height = Math.min(h * 0.46, 120 * cam.scale * 0.16);
+  const x = w * city.tower - cam.cx * cam.scale * 0.03;
+  const base = h * 0.56 + (cam.sy(0) - h * 0.5) * 0.3;
+  const half = height * 0.19;
+  ctx.fillStyle = city.night ? '#2b3361' : '#b4bccf';
+  ctx.beginPath();
+  ctx.moveTo(x - half, base);
+  ctx.quadraticCurveTo(x - half * 0.3, base - height * 0.42, x - height * 0.012, base - height);
+  ctx.lineTo(x + height * 0.012, base - height);
+  ctx.quadraticCurveTo(x + half * 0.3, base - height * 0.42, x + half, base);
+  ctx.lineTo(x + half * 0.62, base);
+  // The arch between its legs.
+  ctx.quadraticCurveTo(x, base - height * 0.3, x - half * 0.62, base);
+  ctx.closePath();
+  ctx.fill();
+  for (const [level, reach] of [
+    [0.18, 0.74],
+    [0.36, 0.44],
+    [0.78, 0.13],
+  ]) ctx.fillRect(x - half * reach, base - height * level, half * reach * 2, Math.max(1.5, height * 0.014));
+  if (city.night) {
+    // Its beacon, and a string of lights up its spire.
+    ctx.fillStyle = 'rgba(255, 220, 150, 0.9)';
+    for (let i = 1; i <= 9; i++) ctx.fillRect(x - 1, base - height * (0.1 * i), 2, 2);
+    ctx.beginPath();
+    ctx.arc(x, base - height, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** The buildings that line the street on each bank, floor by floor. */
+function drawFacades(ctx: Ctx, cam: Camera, city: CityPlan, lite: boolean, time: number): void {
+  const pal = city.night ? NIGHT : DAY;
+  const s = cam.scale;
+  const walls = [new Path2D(), new Path2D(), new Path2D()];
+  const roofs = new Path2D();
+  const trim = new Path2D();
+  const panes = new Path2D();
+  const lit = new Path2D();
+  const shops = new Path2D();
+  const awnings: { path: Path2D; color: string }[] = [];
+  for (const b of city.facades) {
+    const x = cam.sx(b.x);
+    const bw = b.w * s;
+    if (x + bw < -4 || x > cam.width + 4) continue;
+    const foot = cam.sy(b.y);
+    const eaves = foot - (GROUND_FLOOR + b.floors * FLOOR) * s;
+    walls[Math.min(2, Math.floor(b.tone * 3))].rect(x, eaves, bw + 0.5, foot - eaves);
+    // The roof of zinc, with a dormer over each bay and its chimneys.
+    roofs.moveTo(x, eaves);
+    roofs.lineTo(x + ROOF * 0.3 * s, eaves - ROOF * s);
+    roofs.lineTo(x + bw - ROOF * 0.3 * s, eaves - ROOF * s);
+    roofs.lineTo(x + bw, eaves);
+    roofs.closePath();
+    for (const c of b.chimneys) roofs.rect(x + bw * c, eaves - (ROOF + 1) * s, 0.8 * s, 1.3 * s);
+    // A line between the floors, and one down each party wall.
+    trim.rect(x, eaves - 0.12 * s, bw, 0.24 * s);
+    trim.rect(x, foot - GROUND_FLOOR * s - 0.1 * s, bw, 0.2 * s);
+    trim.rect(x - 0.06 * s, eaves, 0.12 * s, foot - eaves);
+    if (lite) continue;
+    const cols = Math.max(2, Math.round(b.w / 2.3));
+    const pitch = bw / cols;
+    for (let f = 0; f < b.floors; f++) {
+      const top = eaves + (f * FLOOR + 0.55) * s;
+      for (let c = 0; c < cols; c++) {
+        const wx = x + pitch * (c + 0.5) - 0.5 * s;
+        (city.night && isLit(b, f, c, time) ? lit : panes).rect(wx, top, 1.0 * s, 1.85 * s);
+        // The rail of its little balcony.
+        trim.rect(wx - 0.12 * s, top + 1.5 * s, 1.24 * s, 0.1 * s);
+      }
+    }
+    for (let c = 0; c < cols; c++) {
+      const wx = x + pitch * (c + 0.5) - 0.4 * s;
+      (city.night && isLit(b, b.floors, c, time) ? lit : panes).rect(wx, eaves - ROOF * 0.78 * s, 0.8 * s, 1.0 * s);
+    }
+    // The ground floor: a shop window under its awning, or a carriage door.
+    shops.rect(x + 0.5 * s, foot - 3.1 * s, bw - 1.0 * s, 3.1 * s);
+    if (b.awning) {
+      const a = new Path2D();
+      a.moveTo(x + 0.3 * s, foot - 3.15 * s);
+      a.lineTo(x + bw - 0.3 * s, foot - 3.15 * s);
+      a.lineTo(x + bw - 0.05 * s, foot - 2.45 * s);
+      a.lineTo(x + 0.05 * s, foot - 2.45 * s);
+      a.closePath();
+      awnings.push({ path: a, color: b.awning });
+    }
+  }
+  pal.facade.forEach((color, i) => {
+    ctx.fillStyle = color;
+    ctx.fill(walls[i]);
+  });
+  ctx.fillStyle = pal.facadeRoof;
+  ctx.fill(roofs);
+  ctx.fillStyle = pal.shop;
+  ctx.fill(shops);
+  ctx.fillStyle = pal.pane;
+  ctx.fill(panes);
+  if (city.night) {
+    ctx.fillStyle = pal.lit;
+    ctx.fill(lit);
+    // The shops are open late.
+    ctx.fillStyle = 'rgba(255, 214, 140, 0.55)';
+    ctx.fill(shops);
+  }
+  ctx.fillStyle = pal.trim;
+  ctx.fill(trim);
+  ctx.globalAlpha = city.night ? 0.55 : 1;
+  for (const a of awnings) {
+    ctx.fillStyle = a.color;
+    ctx.fill(a.path);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** The arcade that carries a viaduct above the street: a pier every few metres, a round arch between two. */
+function drawArcades(ctx: Ctx, cam: Camera, city: CityPlan, level: LevelDef): void {
+  const stone = city.night ? ['#6f6985', '#4b4762', '#37344b'] : ['#d2c7b2', '#b3a791', '#8f8573'];
+  const s = cam.scale;
+  for (const slab of city.slabs) {
+    const bay = 6;
+    const first = Math.ceil((Math.max(slab.x1, level.view.minX - 40) - 0.01) / bay) * bay;
+    const last = Math.min(slab.x2, level.view.maxX + 40);
+    const top = cam.sy(slab.bottom);
+    for (let x = first; x + bay <= last + 0.01; x += bay) {
+      const x1 = cam.sx(x);
+      const x2 = cam.sx(x + bay);
+      if (x2 < -4 || x1 > cam.width + 4) continue;
+      const foot = cam.sy(city.street(x + bay / 2));
+      const pier = 0.7 * s;
+      const rise = Math.min((foot - top) * 0.7, (x2 - x1) / 2 - pier);
+      // The wall above the arch, then the opening cut out of it: what is behind shows through.
+      ctx.fillStyle = stone[1];
+      ctx.beginPath();
+      ctx.rect(x1, top - 1, x2 - x1 + 0.5, foot - top + 1);
+      ctx.moveTo(x1 + pier, foot);
+      ctx.lineTo(x1 + pier, top + rise + 0.6 * s);
+      ctx.quadraticCurveTo(x1 + pier, top + 0.6 * s, (x1 + x2) / 2, top + 0.6 * s);
+      ctx.quadraticCurveTo(x2 - pier, top + 0.6 * s, x2 - pier, top + rise + 0.6 * s);
+      ctx.lineTo(x2 - pier, foot);
+      ctx.closePath();
+      ctx.fill('evenodd');
+      // The shadow under the arch, and the ring of its stones.
+      ctx.fillStyle = city.night ? 'rgba(10, 10, 30, 0.45)' : 'rgba(40, 34, 28, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(x1 + pier, foot);
+      ctx.lineTo(x1 + pier, top + rise + 0.6 * s);
+      ctx.quadraticCurveTo(x1 + pier, top + 0.6 * s, (x1 + x2) / 2, top + 0.6 * s);
+      ctx.quadraticCurveTo(x2 - pier, top + 0.6 * s, x2 - pier, top + rise + 0.6 * s);
+      ctx.lineTo(x2 - pier, foot);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = stone[0];
+      ctx.lineWidth = Math.max(1, 0.22 * s);
+      ctx.beginPath();
+      ctx.moveTo(x1 + pier, top + rise + 0.6 * s);
+      ctx.quadraticCurveTo(x1 + pier, top + 0.6 * s, (x1 + x2) / 2, top + 0.6 * s);
+      ctx.quadraticCurveTo(x2 - pier, top + 0.6 * s, x2 - pier, top + rise + 0.6 * s);
+      ctx.stroke();
+      ctx.fillStyle = stone[2];
+      ctx.fillRect(x1 - 0.1 * s, foot - 0.5 * s, 2 * pier + 0.2 * s - pier + 0.0, 0.5 * s);
+    }
+  }
+}
+
+/** A street seen in section where it passes under the bridge: its asphalt between two kerbs of stone. */
+function drawCarriageways(ctx: Ctx, cam: Camera, city: CityPlan): void {
+  const s = cam.scale;
+  for (const c of city.carriageways) {
+    const x1 = cam.sx(c.x1);
+    const x2 = cam.sx(c.x2);
+    if (x2 < 0 || x1 > cam.width) continue;
+    const y = cam.sy(c.y);
+    ctx.fillStyle = city.night ? '#23233c' : '#4d5057';
+    ctx.fillRect(x1, y - 0.02 * s, x2 - x1, Math.max(2, 0.2 * s));
+    ctx.fillStyle = city.night ? '#8a86a3' : '#d9d2c2';
+    for (const x of [x1, x2]) {
+      ctx.beginPath();
+      ctx.roundRect(x - 0.22 * s, y - 0.2 * s, 0.44 * s, 0.4 * s, 0.06 * s);
+      ctx.fill();
+    }
+  }
+}
+
+/** A lamp post of the boulevards: a fluted post, a lantern. */
+function drawLamps(ctx: Ctx, cam: Camera, city: CityPlan): void {
+  const s = cam.scale;
+  ctx.lineCap = 'round';
+  for (const l of city.lamps) {
+    const x = cam.sx(l.x);
+    if (x < -2 * s || x > cam.width + 2 * s) continue;
+    const y = cam.sy(l.y);
+    ctx.strokeStyle = city.night ? '#15162b' : '#2f3a36';
+    ctx.lineWidth = Math.max(1.5, 0.16 * s);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y - 4.3 * s);
+    ctx.stroke();
+    ctx.lineWidth = Math.max(2, 0.34 * s);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y - 0.8 * s);
+    ctx.stroke();
+    // The lantern: a glass between a cap and a collar.
+    ctx.fillStyle = city.night ? '#ffe7ad' : '#f4ecd2';
+    ctx.beginPath();
+    ctx.moveTo(x - 0.2 * s, y - 4.3 * s);
+    ctx.lineTo(x - 0.32 * s, y - 5.0 * s);
+    ctx.lineTo(x + 0.32 * s, y - 5.0 * s);
+    ctx.lineTo(x + 0.2 * s, y - 4.3 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = city.night ? '#15162b' : '#2f3a36';
+    ctx.fillRect(x - 0.4 * s, y - 5.12 * s, 0.8 * s, 0.14 * s);
+    ctx.fillRect(x - 0.08 * s, y - 5.34 * s, 0.16 * s, 0.24 * s);
+  }
+}
+
+/** The trees of the quays: a trunk in its grating, three rounds of leaves that the wind moves. */
+function drawTrees(ctx: Ctx, cam: Camera, city: CityPlan, scene: Scene): void {
+  const s = cam.scale;
+  const [dark, mid, light] = scene.scenery.theme.canopy;
+  const gust = Math.abs(scene.wind);
+  const lean = Math.max(-0.4, Math.min(0.4, scene.wind * 0.013));
+  for (const t of city.trees) {
+    const x = cam.sx(t.x);
+    if (x < -4 * s || x > cam.width + 4 * s) continue;
+    const y = cam.sy(t.y);
+    const h = t.h * s;
+    const sway = scene.lite ? 0 : lean + Math.sin(scene.time * (1.1 + gust * 0.11) + t.phase) * (0.012 + gust * 0.0035);
+    const tip = Math.tan(sway) * h;
+    ctx.strokeStyle = scene.scenery.theme.trunk;
+    ctx.lineWidth = Math.max(2, 0.24 * s);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x, y - h * 0.4, x + tip * 0.5, y - h * 0.62);
+    ctx.stroke();
+    for (const [dx, dy, r, color] of [
+      [-0.2, 0.66, 0.25, dark],
+      [0.2, 0.7, 0.24, dark],
+      [0, 0.8, 0.29, mid],
+      [-0.06, 0.9, 0.17, light],
+    ] as const) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x + dx * h + tip * dy, y - h * dy, r * h, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+/** The roof of a metro station over its platform: iron posts, a glass canopy, the sign. */
+function drawStations(ctx: Ctx, cam: Camera, city: CityPlan, level: LevelDef): void {
+  const s = cam.scale;
+  const iron = city.night ? '#1a1c34' : '#34504a';
+  for (const st of city.stations) {
+    const x1 = cam.sx(Math.max(st.x1, level.view.minX - 40));
+    const x2 = cam.sx(Math.min(st.x2, level.view.maxX + 40));
+    if (x2 < 0 || x1 > cam.width) continue;
+    const y = cam.sy(st.y);
+    const roof = y - 4.9 * s;
+    // The glass wall behind the platform.
+    ctx.fillStyle = city.night ? 'rgba(255, 214, 140, 0.22)' : 'rgba(214, 236, 240, 0.4)';
+    ctx.fillRect(x1, roof, x2 - x1, y - roof);
+    ctx.strokeStyle = iron;
+    ctx.lineWidth = Math.max(1, 0.1 * s);
+    ctx.beginPath();
+    const first = Math.ceil(cam.wx(Math.max(x1, -20)) / 3) * 3;
+    for (let x = first; cam.sx(x) < Math.min(x2, cam.width + 20); x += 3) {
+      ctx.moveTo(cam.sx(x), y);
+      ctx.lineTo(cam.sx(x), roof);
+    }
+    ctx.moveTo(x1, roof + 1.6 * s);
+    ctx.lineTo(x2, roof + 1.6 * s);
+    ctx.stroke();
+    // The canopy, a little wider than the platform is long.
+    ctx.fillStyle = iron;
+    ctx.fillRect(x1 - 0.6 * s, roof - 0.34 * s, x2 - x1 + 1.2 * s, 0.34 * s);
+    ctx.fillStyle = city.night ? '#3b3f66' : '#8fb3a8';
+    ctx.fillRect(x1 - 0.6 * s, roof - 0.62 * s, x2 - x1 + 1.2 * s, 0.28 * s);
+  }
+}
+
+/** Where each station shows its sign: at the end of its roof nearest the bridge. */
+function drawSigns(ctx: Ctx, cam: Camera, city: CityPlan, level: LevelDef): void {
+  const s = cam.scale;
+  for (const st of city.stations) {
+    const mid = (level.view.minX + level.view.maxX) / 2;
+    const x = cam.sx(st.x2 < mid ? st.x2 - 1.4 : st.x1 + 1.4);
+    const y = cam.sy(st.y) - 6.2 * s;
+    const r = 0.62 * s;
+    ctx.fillStyle = '#f2c230';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = city.night ? '#15162b' : '#2a3a5c';
+    ctx.lineWidth = Math.max(1, 0.1 * s);
+    ctx.stroke();
+    // The letter, drawn rather than written: it must look the same on every device.
+    ctx.lineWidth = Math.max(1.2, 0.16 * s);
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    ctx.moveTo(x - 0.3 * s, y + 0.3 * s);
+    ctx.lineTo(x - 0.3 * s, y - 0.3 * s);
+    ctx.lineTo(x, y + 0.1 * s);
+    ctx.lineTo(x + 0.3 * s, y - 0.3 * s);
+    ctx.lineTo(x + 0.3 * s, y + 0.3 * s);
+    ctx.stroke();
+    ctx.lineWidth = Math.max(1, 0.1 * s);
+    ctx.beginPath();
+    ctx.moveTo(x, y + r);
+    ctx.lineTo(x, cam.sy(st.y) - 4.9 * s);
+    ctx.stroke();
+  }
+}
+
+export const cityDecor: ThemeDecor = {
+  far(ctx, cam, scene) {
+    const city = plan(scene);
+    drawTower(ctx, cam, city);
+    for (let row = 0; row < 3; row++) {
+      drawRow(ctx, cam, city, row, scene.lite, scene.time);
+      // The haze of the city between one row and the next.
+      const haze = ctx.createLinearGradient(0, cam.height * 0.3, 0, cam.height * 0.8);
+      haze.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      haze.addColorStop(1, city.night ? 'rgba(40, 34, 90, 0.2)' : 'rgba(255, 244, 226, 0.22)');
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, cam.height * 0.3, cam.width, cam.height * 0.7);
+    }
+    // What lives behind the site: the banks and the piers, drawn next, pass in front of it.
+    if (city.boulevard !== null) drawTraffic(ctx, cam, scene, city.boulevard, city.night);
+    if (city.basin) {
+      if (!city.night) drawDucks(ctx, cam, scene, city.basin.x1 + 4.2, city.basin.x2 - 1.4);
+      drawMooredBoat(ctx, cam, scene, city.basin.x1, 1, city.basin.quay, city.night);
+    }
+  },
+
+  behind(ctx, cam, scene) {
+    const city = plan(scene);
+    drawFacades(ctx, cam, city, scene.lite, scene.time);
+    drawArcades(ctx, cam, city, scene.level);
+    drawStations(ctx, cam, city, scene.level);
+    drawCarriageways(ctx, cam, city);
+    if (!scene.lite) {
+      drawTrees(ctx, cam, city, scene);
+      drawLamps(ctx, cam, city);
+      drawSigns(ctx, cam, city, scene.level);
+    }
+  },
+
+  lamps(scene) {
+    const city = plan(scene);
+    if (!city.night) return [];
+    return (city.lampLights ??= city.lamps.map((l) => ({ x: l.x, y: l.y + 4.65, reach: 7, power: 0.8 })));
+  },
+
+  lights(ctx, cam, scene) {
+    const city = plan(scene);
+    if (!city.night || scene.lite) return;
+    const s = cam.scale;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const l of city.lamps) {
+      const x = cam.sx(l.x);
+      if (x < -8 * s || x > cam.width + 8 * s) continue;
+      const y = cam.sy(l.y) - 4.65 * s;
+      const flicker = 0.94 + 0.06 * Math.sin(scene.time * 7 + l.x);
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, 5.5 * s);
+      glow.addColorStop(0, `rgba(255, 214, 140, ${0.5 * flicker})`);
+      glow.addColorStop(0.25, `rgba(255, 196, 120, ${0.16 * flicker})`);
+      glow.addColorStop(1, 'rgba(255, 190, 110, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 5.5 * s, y - 5.5 * s, 11 * s, 11 * s);
+    }
+    ctx.restore();
+  },
+};

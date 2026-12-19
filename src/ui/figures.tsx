@@ -519,6 +519,180 @@ const FIGURES: Record<string, () => JSX.Element> = {
       </Frame>
     );
   },
+  tranchant: () => {
+    // A truss on two supports: each piece as thick as it works. Diagonals near the supports, chords in the middle.
+    const xs = [40, 80, 120, 160, 200, 240, 280];
+    const web = [7, 5, 2.5, 2.5, 5, 7];
+    const top = [2.5, 5, 7, 5, 2.5];
+    const bottom = [2.5, 4.5, 6.5, 6.5, 4.5, 2.5];
+    return (
+      <Frame>
+        {web.map((w, i) => (
+          <Bar key={'w' + i} x1={i < 3 ? xs[i] : xs[i + 1]} y1={100} x2={i < 3 ? xs[i] + 20 : xs[i + 1] - 20} y2={56} color={w > 6 ? PUSH : w > 4 ? '#f08c3a' : OK} width={w} />
+        ))}
+        {web.map((w, i) => (
+          <Bar key={'v' + i} x1={i < 3 ? xs[i] + 20 : xs[i + 1] - 20} y1={56} x2={i < 3 ? xs[i + 1] : xs[i]} y2={100} color={w > 6 ? '#f08c3a' : w > 4 ? OK : OK} width={Math.max(2.5, w - 1.5)} />
+        ))}
+        {top.map((w, i) => (
+          <Bar key={'t' + i} x1={xs[i] + 20} y1={56} x2={xs[i + 1] + 20} y2={56} color={w > 6 ? PUSH : w > 4 ? '#f08c3a' : OK} width={w} />
+        ))}
+        {bottom.map((w, i) => (
+          <Bar key={'b' + i} x1={xs[i]} y1={100} x2={xs[i + 1]} y2={100} color={w > 6 ? PUSH : w > 4 ? '#f08c3a' : OK} width={w} />
+        ))}
+        <Support x={40} y={106} />
+        <Support x={280} y={106} />
+        <Arrow x1={160} y1={14} x2={160} y2={44} color={LOAD} />
+        <Label x={22} y={26} color={PUSH} size={11} anchor="start">
+          diagonales :
+        </Label>
+        <Label x={22} y={40} color={PUSH} size={11} anchor="start">
+          près des appuis
+        </Label>
+        <Label x={160} y={126} color={PUSH} size={11}>
+          membrures : au milieu
+        </Label>
+        <Label x={160} y={146} size={11}>
+          chaque pièce est dessinée aussi épaisse qu’elle travaille
+        </Label>
+      </Frame>
+    );
+  },
+  pente: () => {
+    // A bus on a ramp: its weight, and the two parts of it, drawn to scale: across the road, and down the slope.
+    const a = Math.atan2(70, 200);
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    // A point `d` along the ramp from its foot and `up` above it, on the screen.
+    const at = (d: number, up = 0): [number, number] => [60 + d * cos - up * sin, 122 - d * sin - up * cos];
+    const [bx, by] = at(142);
+    const [cx, cy] = at(142, 18);
+    const w = 54;
+    return (
+      <Frame>
+        <Bar x1={60} y1={122} x2={260} y2={52} color="#3b4252" width={8} />
+        <Support x={64} y={127} />
+        <Support x={256} y={57} />
+        <g transform={`rotate(${(-a * 180) / Math.PI} ${bx} ${by})`}>
+          <rect x={bx - 34} y={by - 32} width={68} height={22} rx={6} fill="#f7b733" stroke="#a8740f" stroke-width="2" />
+          <circle cx={bx - 22} cy={by - 9} r={6} fill={INK} />
+          <circle cx={bx + 22} cy={by - 9} r={6} fill={INK} />
+        </g>
+        {/* The parallelogram of forces: the weight is the diagonal. */}
+        <path d={`M${cx - w * sin * cos} ${cy + w * sin * sin}L${cx} ${cy + w}L${cx + w * cos * sin} ${cy + w * cos * cos}`} fill="none" stroke={INK} stroke-width="1.2" stroke-dasharray="3 3" opacity="0.5" />
+        <Arrow x1={cx} y1={cy} x2={cx + w * cos * sin} y2={cy + w * cos * cos} color={OK} width={3} />
+        <Arrow x1={cx} y1={cy} x2={cx - w * sin * cos} y2={cy + w * sin * sin} color={PUSH} width={3} />
+        <Arrow x1={cx} y1={cy} x2={cx} y2={cy + w} color={LOAD} width={5} />
+        <Label x={cx - 9} y={cy + w} color={LOAD} anchor="end">
+          poids
+        </Label>
+        <Label x={cx + w * cos * sin + 8} y={cy + w * cos * cos + 8} color="#1f8a4c" anchor="start" size={11}>
+          appuie sur la route
+        </Label>
+        <Label x={bx - 46} y={by - 36} color={PUSH} anchor="end" size={11}>
+          tire vers le bas
+        </Label>
+        <Label x={160} y={146} size={11}>
+          plus la pente est forte, plus la part rouge grandit
+        </Label>
+      </Frame>
+    );
+  },
+  piles: () => (
+    <Frame>
+      {[60, 160, 260].map((x) => (
+        <g key={x}>
+          <Bar x1={x - 34} y1={30} x2={x + 34} y2={30} color="#3b4252" width={8} />
+          <Arrow x1={x} y1={4} x2={x} y2={22} color={LOAD} width={4} />
+          <line x1={x - 36} y1={128} x2={x + 36} y2={128} stroke={GROUND} stroke-width="5" stroke-linecap="round" />
+        </g>
+      ))}
+      <Bar x1={60} y1={128} x2={60} y2={86} color={STEEL} width={7} />
+      <rect x={42} y={34} width={36} height={52} fill={GROUND} opacity="0.55" />
+      <Joint x={60} y={128} anchor />
+      <Joint x={60} y={86} />
+      <Label x={60} y={146} size={11} color="#1f8a4c">
+        courte : tient
+      </Label>
+      <path d="M160 128Q182 104 160 79Q138 54 160 34" fill="none" stroke={PUSH} stroke-width="7" stroke-linecap="round" />
+      <Joint x={160} y={128} anchor />
+      <Joint x={160} y={79} />
+      <Label x={160} y={146} size={11} color={PUSH}>
+        haute : plie au joint
+      </Label>
+      <Bar x1={260} y1={128} x2={260} y2={34} color={STEEL} width={7} />
+      <Bar x1={232} y1={128} x2={260} y2={81} color={OK} width={4} />
+      <Bar x1={288} y1={128} x2={260} y2={81} color={OK} width={4} />
+      <Joint x={260} y={128} anchor />
+      <Joint x={232} y={128} anchor />
+      <Joint x={288} y={128} anchor />
+      <Joint x={260} y={81} />
+      <Label x={260} y={146} size={11} color="#1f8a4c">
+        contreventée
+      </Label>
+    </Frame>
+  ),
+  train: () => (
+    <Frame>
+      {[0, 1, 2].map((i) => (
+        <g key={i}>
+          <rect x={46 + i * 78} y={14} width={72} height={20} rx={5} fill="#e9efe9" stroke="#1f5f49" stroke-width="2" />
+          <rect x={48 + i * 78} y={27} width={68} height={6} fill="#2f8f6b" />
+          <circle cx={58 + i * 78} cy={37} r={4} fill={INK} />
+          <circle cx={106 + i * 78} cy={37} r={4} fill={INK} />
+        </g>
+      ))}
+      {/* The beam as it bends, much exaggerated: hollow in each span, arched over the pier. */}
+      <path d="M30 62Q95 96 160 58Q225 96 290 62" fill="none" stroke="#3b4252" stroke-width="12" stroke-linecap="round" />
+      <path d="M58 82Q95 96 132 79" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
+      <path d="M188 79Q225 96 262 82" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
+      <path d="M136 61Q160 50 184 61" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
+      <Support x={30} y={70} />
+      <Support x={160} y={66} />
+      <Support x={290} y={70} />
+      <Label x={95} y={108} color={PULL} size={11}>
+        tiré en bas
+      </Label>
+      <Label x={225} y={108} color={PULL} size={11}>
+        tiré en bas
+      </Label>
+      <Label x={160} y={126} color={PULL} size={11}>
+        au-dessus de la pile : tiré en haut
+      </Label>
+      <Label x={160} y={144} size={11}>
+        une rame charge tout le pont à la fois
+      </Label>
+    </Frame>
+  ),
+  descente: () => (
+    <Frame>
+      {/* The track above, the road below, the posts between them, the piers under it all. */}
+      <Bar x1={40} y1={34} x2={280} y2={34} color="#3b4252" width={7} />
+      <Bar x1={40} y1={84} x2={280} y2={84} color="#3b4252" width={7} />
+      {[80, 120, 160, 200, 240].map((x) => (
+        <Bar key={x} x1={x} y1={38} x2={x} y2={80} color={STEEL} width={4} />
+      ))}
+      <path d="M40 88L70 104L100 88L130 104L160 88L190 104L220 88L250 104L280 88M70 104H250" fill="none" stroke={STEEL} stroke-width="4" stroke-linejoin="round" />
+      <rect x={92} y={104} width={16} height={34} fill={GROUND} stroke={INK} stroke-width="2" />
+      <rect x={212} y={104} width={16} height={34} fill={GROUND} stroke={INK} stroke-width="2" />
+      <rect x={118} y={14} width={84} height={16} rx={5} fill="#e9efe9" stroke="#1f5f49" stroke-width="2" />
+      <rect x={140} y={70} width={26} height={11} rx={4} fill="#e5484d" />
+      {/* The weight on its way down, thicker at each floor. */}
+      <Arrow x1={160} y1={40} x2={160} y2={60} color={LOAD} width={2.5} />
+      <Arrow x1={136} y1={94} x2={116} y2={101} color={LOAD} width={3.5} />
+      <Arrow x1={184} y1={94} x2={204} y2={101} color={LOAD} width={3.5} />
+      <Arrow x1={100} y1={110} x2={100} y2={130} color={LOAD} width={4.5} />
+      <Arrow x1={220} y1={110} x2={220} y2={130} color={LOAD} width={4.5} />
+      <Label x={286} y={38} anchor="start" size={10}>
+        voie
+      </Label>
+      <Label x={286} y={88} anchor="start" size={10}>
+        route
+      </Label>
+      <Label x={160} y={148} size={11} color={LOAD}>
+        le poids s’additionne en descendant
+      </Label>
+    </Frame>
+  ),
   securite: () => (
     <Frame>
       <rect x={20} y={56} width={130} height={26} rx={8} fill={OK} />

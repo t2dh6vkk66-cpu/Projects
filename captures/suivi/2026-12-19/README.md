@@ -15,3 +15,79 @@ Simulateur de l’iPhone, sur un Mac surchargé exprès (simulateurs éteints ju
 ![Simulateur de l’iPhone tenu en largeur, dans un sens puis dans l’autre](02-simulateur-iphone-tenu-en-largeur-sous-surcharge.jpg)
 
 Le même passage, téléphone tenu en largeur dans un sens puis dans l’autre : le chantier est au même endroit, au pixel près, que dans les passages sans surcharge.
+
+## 03
+
+![Niveau « Le canal » : un autobus monte un pont en pente entre deux quais](03-ville-le-canal-l-autobus-monte.jpg)
+
+Le nouveau chapitre, « La ville ». Niveau « Le canal » : le quai de droite est trois mètres plus haut que celui de gauche, et le tablier monte de l’un à l’autre d’un seul trait. L’autobus et la voiture penchent avec lui. Dans l’eau, le reflet du pont ; sous le soleil, son scintillement ; contre le quai de gauche, une barque amarrée ; près de la pile, une cane et ses canetons.
+
+## 04
+
+![Niveau « Le viaduc » : quarante mètres sur trois piles de trois hauteurs](04-ville-le-viaduc-trois-piles.jpg)
+
+« Le viaduc » : quarante mètres, le plus long pont du jeu, sur trois poteaux d’acier de trois hauteurs. Le plus haut, à gauche, est orange : long de cinq mètres, il est plus près de flamber que les deux autres. En bas, la rue qu’il fallait laisser libre, avec sa chaussée, ses réverbères et ses arbres.
+
+## 05
+
+![Niveau « Le métro aérien », de nuit : la rame sur le viaduc](05-ville-le-metro-aerien-de-nuit.jpg)
+
+« Le métro aérien », à l’heure bleue : une rame de trois voitures attelées, 44 tonnes, aussi longue que le pont. Seule la voiture de tête a un phare.
+
+## 06
+
+![Niveau « Deux étages », de nuit : le métro roule au-dessus des voitures](06-ville-deux-etages-de-nuit.jpg)
+
+« Deux étages » : la rame en haut, une camionnette et une voiture en bas, en même temps. Chaque étage a son drapeau d’arrivée. Le treillis se reflète dans le fleuve.
+
+## 07
+
+![Niveau « Le col » : la route monte sur un rocher et redescend](07-le-col-monter-puis-redescendre.jpg)
+
+« Le col », nouveau dernier niveau des « Sommets » : un rocher plus haut que les deux rives, deux rampes de seize mètres. Sur la paroi de la gorge, derrière, l’ombre des deux treillis. En haut à gauche, des oiseaux.
+
+## 08
+
+![Niveau « Le ravin » : l’ombre du pont et des véhicules sur la paroi](08-ombre-du-pont-sur-la-paroi-du-ravin.jpg)
+
+L’ombre portée, sur un niveau qui existait déjà (« Le ravin ») : le pont et les deux véhicules se dessinent sur la paroi du ravin, décalés vers le bas et vers la gauche, à l’opposé du soleil.
+
+## 09
+
+![Niveau « Mission Lune » : ombre noire, phare sans faisceau](09-lune-ombre-noire-et-phare-sans-faisceau.jpg)
+
+Sur la Lune : l’ombre est plus noire que sur Terre, et le phare du camion n’a pas de faisceau visible, faute d’air pour le montrer. On voit seulement ce qu’il éclaire : les premières barres du treillis et la route devant le camion.
+
+## 10
+
+![Détail : la rame de nuit, son phare et les barres qu’elle éclaire](10-detail-rame-de-nuit-phare-et-barres-eclairees.jpg)
+
+Détail de l’image 05. Le faisceau du phare est calculé rayon par rayon : il s’arrête là où il touche la route, et y dépose une tache claire. Sous la rame, les barres du treillis sont plus claires : ce sont les fenêtres éclairées des voitures.
+
+## 11
+
+![Détail : la barque, les canards et le reflet du pont](11-detail-canal-barque-canards-reflet.jpg)
+
+Détail de l’image 03 : la barque et son amarre, le reflet du treillis qui ondule, le scintillement du soleil à droite. Les canetons suivent leur mère, qui passe derrière la pile de pierre et ressort de l’autre côté.
+
+## 12
+
+![Détail : le boulevard la nuit, sous le viaduc du métro](12-detail-boulevard-de-nuit.jpg)
+
+Détail de l’image 05 : le boulevard, derrière le viaduc. Des voitures, phares allumés, et un cycliste qui sort de derrière la pile de pierre.
+
+## 13
+
+![Le carnet : la leçon « L’effort tranchant »](13-carnet-lecon-l-effort-tranchant.jpg)
+
+La leçon que débloque « Le col » : une poutre ne travaille pas partout de la même façon. Sur la figure, chaque pièce est dessinée aussi épaisse qu’elle travaille : les diagonales près des appuis, les membrures au milieu.
+
+## 14
+
+![« Le métro aérien » aux dimensions d’un iPhone tenu en largeur](14-iphone-le-metro-aerien.jpg)
+
+« Le métro aérien » aux dimensions d’un iPhone tenu en largeur : le viaduc, les deux stations et le boulevard tiennent entre les deux barres de l’interface.
+
+## Le film du jour
+
+[La ville, de jour et de nuit, puis le col](../../videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) (99 s) : « Le canal », « Le métro aérien », « Deux étages » et « Le col », chacun testé avec son pont de référence.
