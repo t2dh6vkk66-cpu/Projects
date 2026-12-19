@@ -551,6 +551,9 @@ function askAll(editor: EditorModel, mat: MaterialId, lines: Line[], laid: Desig
  * how a truss is strengthened.) Null too when that was all the stroke had to lay.
  */
 function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): SeriesPlan | null {
+  // Only a site that rations the material in hand needs each line judged along with the rest of the stroke:
+  // elsewhere a line is planned alone, which keeps a stroke of a hundred metres quick to plan.
+  const counted = !!editor.level.limits?.[mat];
   const parts: DesignMember[] = [];
   const taken = new Set<string>();
   let end = from;
@@ -566,7 +569,7 @@ function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): Se
     const slots: string[] = [];
     for (let l = 0; l < unit.lines.length; l++) {
       const line = unit.lines[l];
-      const one = editor.plan(mat, line[0], line[1], line[2], line[3], [...parts, ...fresh]);
+      const one = editor.plan(mat, line[0], line[1], line[2], line[3], counted ? [...parts, ...fresh] : []);
       if (!straight(one.parts, line) || one.drops?.length) return null;
       if ((one.ok || one.issue === 'limit') && spare(one.parts)) {
         spared++;
@@ -617,11 +620,12 @@ function lay(editor: EditorModel, mat: MaterialId, shape: Shape, from: Vec2): Se
  */
 export function mirrorSeries(editor: EditorModel, mat: MaterialId, series: SeriesPlan, axis: number): Plan | null {
   if (!series.ok) return null;
+  const counted = !!editor.level.limits?.[mat];
   const taken = new Set(series.parts.map(slotOf));
   const parts: DesignMember[] = [];
   for (let i = 0; i < series.parts.length; i++) {
     const p = series.parts[i];
-    const one = editor.plan(mat, 2 * axis - p.x1, p.y1, 2 * axis - p.x2, p.y2, [...series.parts, ...parts]);
+    const one = editor.plan(mat, 2 * axis - p.x1, p.y1, 2 * axis - p.x2, p.y2, counted ? [...series.parts, ...parts] : []);
     if (!one.ok) {
       if (one.issue === 'exists' || one.issue === undefined) continue;
       if (one.issue !== 'limit') return null;
