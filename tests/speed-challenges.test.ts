@@ -4,7 +4,7 @@ import { levelKey, openingView, type LevelDef } from '../src/data/level-types';
 import { deckOnTruss, trussPoint } from '../src/data/trusses';
 import { SwingMeter } from '../src/game/swing';
 import { Blueprint, designCost } from '../src/sim/design';
-import { MATERIALS, compressionCapacity, type MaterialId } from '../src/sim/materials';
+import { MATERIALS, MATERIAL_LIST, compressionCapacity, type MaterialId } from '../src/sim/materials';
 import type { Design, DesignMember, LevelSim } from '../src/sim/types';
 import { vehicleMass } from '../src/sim/vehicles';
 import { World, courseHeight } from '../src/sim/world';
@@ -545,7 +545,11 @@ describe('a damper', () => {
     expect(damper.tensionMax).toBe(80e3);
     for (const length of [1, 2, 3, 4]) expect(compressionCapacity(damper, length)).toBeCloseTo(80e3, -1);
     // Nothing else answers speed.
-    for (const id of ['road', 'wood', 'steel', 'cable'] as const) expect(MATERIALS[id].viscous).toBeUndefined();
+    for (const mat of MATERIAL_LIST) if (mat !== damper) expect(mat.viscous, mat.id).toBeUndefined();
+    // Whatever its number: the engine finds each material by its place in the list, and a merge that adds one must not shift another.
+    MATERIAL_LIST.forEach((mat, place) => expect(mat.index, mat.id).toBe(place));
+    expect(MATERIAL_LIST).toContain(damper);
+    expect(new Set(MATERIAL_LIST).size).toBe(Object.keys(MATERIALS).length);
   });
 
   it('holds a span of 30 m shaken at its own rhythm: a bounce of 2 m comes down to 10 cm, and it carries next to nothing at rest', () => {
