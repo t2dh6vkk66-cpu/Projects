@@ -41,6 +41,8 @@ if (!id) throw new Error('which level?');
 const PACE = { aim: 0.6, draw: 300, lift: 0.4, control: 0.7, view: 1, slide: 800 };
 /** The zoom a finger builds at: two metres of deck are some fifty points, a joint and its neighbour cannot be mistaken. */
 const WORK = { ipad: 30, iphone: 26 };
+/** And the furthest out it draws from, to have the two ends of a stroke on the glass together: two metres are twenty-four points. */
+const FAR = 12;
 
 const asked = JSON.parse(execFileSync('npx', ['tsx', 'scripts/strokes.ts', id, '--json', '--tools', tools], { encoding: 'utf8', maxBuffer: 1 << 28 }));
 const t = await open({ device, engine: 'chromium', url, store: storage() });
@@ -56,12 +58,12 @@ const state = () => t.game((g) => ({ scale: g.camera.scale, cx: g.camera.cx, cy:
 const ease = (insets) => ({ left: Math.max(56, insets.left + 24), right: W - Math.max(56, insets.right + 24), top: insets.top + 14, bottom: H - insets.bottom - 14 });
 const inside = (box, [x, y], margin = 0) => x >= box.left + margin && x <= box.right - margin && y >= box.top + margin && y <= box.bottom - margin;
 
-/** Two fingers bring the view to the working zoom. */
-async function zoom() {
+/** Two fingers bring the view to a zoom: so many points to the metre, or near enough. */
+async function zoom(wanted) {
   for (let i = 0; i < 4; i++) {
     const { scale } = await state();
-    if (Math.abs(scale / WORK[device] - 1) < 0.12) break;
-    await t.pinch(WORK[device] / scale);
+    if (Math.abs(scale / wanted - 1) < 0.12) break;
+    await t.pinch(wanted / scale);
     count.views++;
     seconds += PACE.view + 0.4;
   }
@@ -101,11 +103,21 @@ async function stroke(finger, label, n) {
   const points = [finger.from, ...finger.path];
   let s = await state();
   let box = ease(s.insets);
-  // The stroke is begun where its first point sits at ease, with as much of what follows in view as the glass allows.
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);
-  const span = [(Math.max(...xs) - Math.min(...xs)) * s.scale, (Math.max(...ys) - Math.min(...ys)) * s.scale];
-  const fits = span[0] <= box.right - box.left - 40 && span[1] <= box.bottom - box.top - 40;
+  // The zoom for this stroke: the working one where the stroke fits in it; further out, as far as `FAR`,
+  // to have both its ends on the glass (a stay from a ring high in the cliff, on a phone); and for what is
+  // longer than that, a zoom at which its height fits at least, and the view follows along.
+  const room = [box.right - box.left - 40, box.bottom - box.top - 40];
+  const wide = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+  const whole = Math.min(room[0] / Math.max(wide[0], 1e-6), room[1] / Math.max(wide[1], 1e-6));
+  const wanted = Math.min(WORK[device], whole >= FAR ? whole : Math.max(FAR, room[1] / Math.max(wide[1], 1e-6)));
+  await zoom(wanted);
+  s = await state();
+  box = ease(s.insets);
+  // The stroke is begun where its first point sits at ease, with as much of what follows in view as the glass allows.
+  const span = [wide[0] * s.scale, wide[1] * s.scale];
+  const fits = span[0] <= box.right - box.left - 30 && span[1] <= box.bottom - box.top - 30;
   const screen = await Promise.all(points.map((p) => t.at(...p)));
   if (!screen.every((p) => inside(box, p, 10))) {
     if (fits) {
@@ -175,7 +187,7 @@ async function stroke(finger, label, n) {
 
 let wrong = 0;
 try {
-  await zoom();
+  await zoom(WORK[device]);
   const first = await state();
   const palette = [...first.materials, ...(first.floatsAllowed ? ['float'] : [])];
   say(`${id} with ${tools === 'hand' ? 'no tool' : tools === 'mirror' ? 'the mirror' : 'Série and the mirror'}, ${device} ${W}×${H} at ${first.scale.toFixed(1)} points to the metre: ${asked.steps.length} gestures`);

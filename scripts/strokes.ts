@@ -416,8 +416,9 @@ export function countStrokes(level: LevelDef, tools: Tools): Count {
           const depths = points.slice(i, j + 1).map((p) => Math.abs(height(p!.x) - p!.y));
           const low = Math.max(...depths) - 0.5;
           const high = Math.min(...depths) + 0.5;
-          const tries = new Set<number>([1, 1.5, 2, 2.5, 3, 4]);
-          if (low < high) tries.add(Math.max(1, (low + high) / 2));
+          // The middle of those depths first: a finger does not hold a depth to the centimetre, and what lies on the edge of two chords is not for it.
+          const tries = new Set<number>(low < high ? [Math.max(1, (low + high) / 2)] : []);
+          for (const depth of [1, 1.5, 2, 2.5, 3, 4]) tries.add(depth);
           const stretch = (from: number, until: number, mat: MaterialId): void => {
             for (const depth of tries) {
               for (const [start, end] of [
