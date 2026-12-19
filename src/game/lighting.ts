@@ -2,6 +2,7 @@ import type { DesignMember, Vec2 } from '../sim/types';
 import type { Vehicle } from '../sim/vehicles';
 import { F_DECK, type World } from '../sim/world';
 import type { Camera } from './camera';
+import { lanternLight } from './draw-medieval';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -516,6 +517,7 @@ const BEAM_DOWN = 0.2;
  * rays land, the road or the ground is lit. Drawn over the picture, adding light.
  */
 export function drawBeam(ctx: Ctx, cam: Camera, v: Vehicle, blockers: Blockers, air: boolean): void {
+  if (lanternLight(v) !== undefined) return;
   const lamp = headlight(v);
   const s = cam.scale;
   const lx = cam.sx(lamp.x);
@@ -567,6 +569,12 @@ export function drawBeam(ctx: Ctx, cam: Camera, v: Vehicle, blockers: Blockers, 
 
 /** The lights a vehicle carries, for the bars they fall on and for the water under them. */
 export function vehicleLights(v: Vehicle, out: Light[]): void {
+  // A cart has no headlights: a lantern at most, which glows all round.
+  const lantern = lanternLight(v);
+  if (lantern !== undefined) {
+    if (lantern) out.push(lantern);
+    return;
+  }
   // In a train, the leading car alone has its headlights on.
   if (!v.ahead) {
     const lamp = headlight(v);

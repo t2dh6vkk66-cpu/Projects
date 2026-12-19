@@ -3,6 +3,7 @@ import { bounds, bus, car, scooter, truck, van } from './level-kit';
 import { deckOnTruss, trussPoint } from './trusses';
 import { ground, mesa, points, viewBox, type LevelDef, type WorldDef } from './level-types';
 import { CITY_LEVELS } from './levels-city';
+import { FORTRESS, FORTRESS_LEVELS } from './levels-fortress';
 import { sky } from './weather';
 
 export const WORLDS: WorldDef[] = [
@@ -11,7 +12,8 @@ export const WORLDS: WorldDef[] = [
   { id: 3, name: 'Le fleuve', subtitle: 'Flotter, enjamber, laisser passer', theme: 'river' },
   { id: 4, name: 'Les sommets', subtitle: 'Tenir face au vent', theme: 'peaks' },
   { id: 5, name: 'La ville', subtitle: 'Grands ouvrages : quais, viaducs, métro', theme: 'city' },
-  { id: 6, name: 'Défis d’ingénieur', subtitle: 'Tout ce que tu sais, et un peu plus', theme: 'dusk' },
+  FORTRESS,
+  { id: 7, name: 'Défis d’ingénieur', subtitle: 'Tout ce que tu sais, et un peu plus', theme: 'dusk' },
 ];
 
 
@@ -1330,7 +1332,7 @@ function leSaut(): LevelDef {
   const hill: [number, number][] = LANDING.map((y, i) => [15 + i, y]);
   return {
     id: 'le-saut',
-    world: 6,
+    world: 7,
     name: 'Le saut',
     concept: 'Vitesse et trajectoire',
     brief:
@@ -1363,7 +1365,7 @@ function laSecousse(): LevelDef {
   b.wood([1, -2], [3, -2], [5, -2], [7, -2], [9, -2], [11, -2]);
   return {
     id: 'la-secousse',
-    world: 6,
+    world: 7,
     name: 'La secousse',
     concept: 'Marge de sécurité',
     brief:
@@ -1397,7 +1399,7 @@ function missionLune(): LevelDef {
   b.wood([1, 2], [3, 2], [5, 2], [7, 2], [9, 2], [11, 2], [13, 2], [15, 2], [17, 2], [19, 2], [21, 2], [23, 2]);
   return {
     id: 'mission-lune',
-    world: 6,
+    world: 7,
     name: 'Mission Lune',
     concept: 'Masse et poids',
     brief:
@@ -1433,7 +1435,7 @@ function leGrandPont(): LevelDef {
   }
   return {
     id: 'le-grand-pont',
-    world: 6,
+    world: 7,
     name: 'Le grand pont',
     concept: 'Chef-d’œuvre',
     brief:
@@ -1487,6 +1489,7 @@ export const LEVELS: LevelDef[] = [
   leCol(),
   laRouteDesCretes(),
   ...CITY_LEVELS.map((level) => level()),
+  ...FORTRESS_LEVELS,
   leSaut(),
   laSecousse(),
   missionLune(),

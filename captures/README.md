@@ -73,6 +73,15 @@ Cinq niveaux où la route court sur 58 à 100 m, monte, redescend, et franchit t
   </tr>
 </table>
 
+## La forteresse : des ponts sous les boulets
+
+<table>
+  <tr>
+    <td width="50%"><img src="suivi/2026-12-19/34-forteresse-le-siege-route-de-78-m-au-crepuscule.jpg" alt="Le siège : une route de 78 m, trois ponts, quatre tirs annoncés"><br>« Le siège » : 78 m de route, trois ponts, et les quatre tirs de la catapulte tracés en pointillés avant le test.</td>
+    <td width="50%"><img src="suivi/2026-12-19/35-forteresse-le-siege-le-filet-au-dessus-du-char.jpg" alt="Le char à bœufs passe sous un filet qui a retenu un boulet"><br>Pendant le test : le filet de câbles a retenu le boulet au-dessus du char à bœufs.</td>
+  </tr>
+</table>
+
 ## La ville, le col, la lumière
 
 Les derniers ajouts : un chapitre en ville, un col en montagne, et une lumière calculée à partir de la scène (ombres, reflets, phares). D’autres images, avec des détails, sont dans le [journal du 19 décembre](suivi/2026-12-19/README.md).

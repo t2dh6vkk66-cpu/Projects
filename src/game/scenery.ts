@@ -1000,7 +1000,7 @@ export class Scenery {
       }
       ctx.stroke();
     };
-    ctx.strokeStyle = '#3b4252';
+    ctx.strokeStyle = this.theme.road ?? '#3b4252';
     ctx.lineWidth = s * 0.3;
     trace(s * 0.15);
     ctx.strokeStyle = snowy ? 'rgba(247, 250, 253, 0.92)' : 'rgba(255, 255, 255, 0.35)';

@@ -181,6 +181,42 @@ class Sfx {
     this.burst(0.12, 240, 0.8, v * 0.7, 'lowpass');
   }
 
+  /** A catapult lets go: the beam groans, the sling whips the air, the arm slams on its stop. */
+  catapult(): void {
+    this.tone(95, 0.3, 'sawtooth', 0.12, 180);
+    this.burst(0.34, 500, 0.9, 0.3, 'bandpass', 2400, 0.04);
+    this.tone(64, 0.3, 'sine', 0.4, 36, 0.3);
+    this.burst(0.1, 320, 0.8, 0.35, 'lowpass', undefined, 0.3);
+  }
+
+  /** A boulder through the air, heard for the last `seconds` before it lands. */
+  whistle(seconds: number, delay = 0): void {
+    this.burst(seconds, 1500, 5, 0.07, 'bandpass', 520, delay);
+  }
+
+  /**
+   * A boulder lands; `power` goes from 0, a knock, to 1, a blow at full speed. On timber it cracks,
+   * on steel it rings, on a cable it twangs, on earth it thumps, on a cart it crunches.
+   */
+  boulder(power: number, on: 'road' | 'wood' | 'steel' | 'cable' | 'ground' | 'vehicle' | 'boulder'): void {
+    const v = Math.min(1, 0.25 + 0.75 * power);
+    this.tone(62, 0.34, 'sine', 0.55 * v, 30);
+    this.burst(0.16, 200, 0.7, 0.5 * v, 'lowpass');
+    if (on === 'steel') {
+      this.tone(523, 0.6, 'sine', 0.14 * v);
+      this.tone(1318, 0.45, 'sine', 0.08 * v);
+    } else if (on === 'cable') {
+      this.tone(160, 0.5, 'sawtooth', 0.12 * v, 90);
+    } else if (on === 'ground') {
+      this.burst(0.35, 900, 0.6, 0.22 * v, 'bandpass', 300, 0.02);
+    } else if (on === 'boulder') {
+      this.burst(0.05, 2600, 1.5, 0.4 * v);
+    } else {
+      this.burst(0.06, 1700, 2.2, 0.5 * v);
+      this.burst(0.24, 620, 1.1, 0.3 * v, 'bandpass', 220, 0.03);
+    }
+  }
+
   start(): void {
     this.tone(392, 0.12, 'triangle', 0.14);
     this.tone(523, 0.16, 'triangle', 0.14, undefined, 0.1);

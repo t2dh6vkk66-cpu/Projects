@@ -3,10 +3,20 @@ import type { Bounds, BreakMode, Design, LevelSim, Vec2 } from '../sim/types';
 import { VEHICLE_SPECS } from '../sim/vehicles';
 import type { WeatherKind } from './weather';
 
-export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon' | 'city' | 'citynight';
+export type ThemeId = 'meadow' | 'canyon' | 'river' | 'peaks' | 'dusk' | 'moon' | 'city' | 'citynight' | 'castle' | 'castledusk';
 
 /** How a piece of ground is drawn: bare earth under its turf, or the dressed stone of a quay, a wall, a pier. */
 export type GroundStyle = 'earth' | 'masonry';
+
+/** A siege engine standing on the site: where its frame stands, and which way it throws. */
+export interface Catapult {
+  x: number;
+  y: number;
+  dir: 1 | -1;
+}
+
+/** Where the sling of a catapult lets go of its boulder, from the foot of its frame: ahead of it, and well above. */
+export const SLING = { x: 2.2, y: 6.4 };
 
 export interface Zone {
   x1: number;
@@ -46,8 +56,14 @@ export interface LevelDef extends LevelSim {
   finish?: number;
   /** Where the flag of the vehicles that cross from right to left stands; by default, at the nearest of their goals. */
   finishBack?: number;
-  /** Advice shown after a failure, when the level calls for something more specific than the general rule. */
-  failTips?: Partial<Record<BreakMode, string>>;
+  /**
+   * Advice shown after a failure, when the level calls for something more specific than the general
+   * rule: by the way the first piece gave way, or `blow` when it gave way to a boulder, or `struck`
+   * when a boulder hit the convoy itself.
+   */
+  failTips?: Partial<Record<BreakMode | 'blow' | 'struck', string>>;
+  /** The siege engines whose throws are the level's `attacks`: each boulder leaves from the sling of one of them. */
+  catapults?: Catapult[];
   /** Abscissa of the level's axis of symmetry, when it has one: enables mirrored building. */
   axis?: number;
   /** Areas that must stay clear (shipping channels…). */

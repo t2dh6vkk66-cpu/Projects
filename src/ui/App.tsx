@@ -11,7 +11,7 @@ import { drawThumbnail } from '../game/thumbnail';
 import { hasHaptics, isNative } from '../native';
 import { levelProgress, markLessonSeen, progressVersion, resetProgress, sandboxConfig, settings, starCount, totalStars, updateSettings } from '../state/progress';
 import { LessonFigure } from './figures';
-import { IconBack, IconBook, IconCheck, IconFlask, IconGear, IconGrid, IconLock, IconMinus, IconPlay, IconPlus, IconQuake, IconSound, IconStar, WeatherIcon } from './icons';
+import { IconBack, IconBook, IconBoulder, IconCheck, IconFlask, IconGear, IconGrid, IconLock, IconMinus, IconPlay, IconPlus, IconQuake, IconSound, IconStar, WeatherIcon } from './icons';
 import { LessonCard } from './LessonCard';
 import { PlayScreen, VehicleBadge } from './PlayScreen';
 import { Sheet } from './Sheet';
@@ -303,9 +303,9 @@ function Levels({ go }: { go: Go }) {
                       <span class="level-thumb">
                         <LevelThumb level={level} />
                         <span class="level-number">{number}</span>
-                        {(weatherMatters(level) || level.quake) && (
-                          <span class="level-weather" title={level.quake ? 'Séisme' : WEATHER_NAMES[level.weather]}>
-                            {level.quake ? <IconQuake size={14} /> : <WeatherIcon kind={level.weather} size={14} />}
+                        {(weatherMatters(level) || level.quake || !!level.attacks?.length) && (
+                          <span class="level-weather" title={level.quake ? 'Séisme' : level.attacks?.length ? 'Catapulte' : WEATHER_NAMES[level.weather]}>
+                            {level.quake ? <IconQuake size={14} /> : level.attacks?.length ? <IconBoulder size={14} /> : <WeatherIcon kind={level.weather} size={14} />}
                           </span>
                         )}
                         {!unlocked && (

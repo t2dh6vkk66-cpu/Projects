@@ -1,4 +1,8 @@
 import type { VehicleId } from './types';
+import { MEDIEVAL_SPECS } from './vehicles-medieval';
+
+/** The step of the game, s: the tyre model is tuned for it (see `slipC`). */
+const SLIP_STEP = 1 / 2400;
 
 export interface VehicleSpec {
   id: VehicleId;
@@ -21,6 +25,13 @@ export interface VehicleSpec {
   frontalArea: number;
   /** Width of the hull used for buoyancy, m. */
   width: number;
+  /**
+   * What a boulder can hit, where the body box says it badly: closed outlines in the body frame
+   * (x, y pairs, counter-clockwise, for a vehicle facing +x). By default, the body box.
+   */
+  shape?: number[][];
+  /** Axles that are not wheels and are not drawn as such: the feet of a horse, which follow the ground as a wheel would. */
+  hidden?: number[];
 }
 
 export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
@@ -110,6 +121,7 @@ export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
     frontalArea: 8.5,
     width: 2.5,
   },
+  ...MEDIEVAL_SPECS,
 };
 
 /** Gap between the ends of two coupled cars, m. */
@@ -235,9 +247,11 @@ export class Vehicle {
     this.tireK = axleWeight / (0.055 * spec.wheelRadius);
     this.tireC = 2 * 0.3 * Math.sqrt(this.tireK * spec.wheelMass);
     // Friction is regularised as a viscous law saturated at µN. The gain is
-    // the largest that explicit integration keeps well damped.
+    // the largest that explicit integration keeps well damped at the step of the game; a finer
+    // step keeps that gain rather than a larger one, so that it refines the same tyre: the slip a
+    // wheel needs to pull, hence the speed of a heavy vehicle on a climb, does not hang on the step.
     const slipMass = 1 / (1 / spec.wheelMass + (spec.wheelRadius * spec.wheelRadius) / this.wInertia);
-    this.slipC = (0.5 * slipMass) / dt;
+    this.slipC = (0.5 * slipMass) / Math.max(dt, SLIP_STEP);
     this.motorMax = 0.55 * axleWeight * spec.wheelRadius;
     this.motorGain = this.motorMax / (0.4 / spec.wheelRadius);
 

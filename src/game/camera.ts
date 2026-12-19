@@ -26,6 +26,8 @@ export class Camera {
   maxScale = 160;
   /** Extra horizontal shift in metres (earthquake shake). */
   shake = 0;
+  /** Extra vertical shift in metres (the jolt of a blow). */
+  shakeY = 0;
   private goal: Framing | null = null;
 
   sx(x: number): number {
@@ -33,7 +35,7 @@ export class Camera {
   }
 
   sy(y: number): number {
-    return this.height / 2 - (y - this.cy) * this.scale;
+    return this.height / 2 - (y - this.cy + this.shakeY) * this.scale;
   }
 
   wx(sx: number): number {

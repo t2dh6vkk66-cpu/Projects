@@ -148,6 +148,60 @@ Le même test vu de près, à trois instants. La vue suit le convoi le long de l
 
 Le test de « La descente au lac » vu de près, à quatre instants : la descente, le pont flottant, la remontée, l’arrivée. Une première version de la vue ne suivait que le dernier véhicule : les deux premiers sortaient de l’écran par la droite. Elle suit maintenant le nez du convoi sans jamais perdre sa queue, et recule d’elle-même quand le convoi s’étire.
 
+## 30
+
+![« Le premier boulet » : le chantier sous la catapulte](30-forteresse-le-premier-boulet.jpg)
+
+Le chapitre des ponts attaqués, « La forteresse ». « Le premier boulet » : une catapulte sur la butte, et en pointillés la trajectoire de son boulet, avec l’instant où il tombera.
+
+## 31
+
+![« Le bouclier » : une route de 76 m, deux ponts](31-forteresse-le-bouclier-route-de-76-m.jpg)
+
+« Le bouclier » : la route descend de la colline par un premier pont, longe la catapulte, et franchit les douves sous un filet de câbles.
+
+## 32
+
+![« Le bouclier » : le filet a arrêté le boulet](32-forteresse-le-bouclier-le-filet-a-arrete-le-boulet.jpg)
+
+Le filet a arrêté le boulet au-dessus du chariot : les câbles se plient autour de lui.
+
+## 33
+
+![« Tir croisé » sous un ciel gris](33-forteresse-tir-croise-sous-un-ciel-gris.jpg)
+
+« Tir croisé » : deux catapultes, une sur chaque rive, et une pile de pierre au milieu de la rivière.
+
+## 34
+
+![« Le siège » : une route de 78 m au crépuscule](34-forteresse-le-siege-route-de-78-m-au-crepuscule.jpg)
+
+« Le siège », au crépuscule : 78 m, trois ponts de trois sortes, quatre tirs annoncés.
+
+## 35
+
+![« Le siège » : le filet au-dessus du char à bœufs](35-forteresse-le-siege-le-filet-au-dessus-du-char.jpg)
+
+Pendant le test : le char à bœufs passe sous le filet, qui vient de retenir un boulet. À gauche, la poutre suspendue à une aiguille de roche ; dans les douves, le reflet des ponts.
+
+## 36
+
+![Le trébuchet tire](36-forteresse-le-trebuchet-tire.jpg)
+
+Le trébuchet tire : six instants du mouvement de son bras.
+
+## 37
+
+![La fiche de résultat quand un véhicule est touché](37-forteresse-touche-la-fiche-de-resultat.jpg)
+
+Sans filet : le boulet atteint le chariot, et la fiche de résultat le dit.
+
+## 38
+
+![Le carnet : les figures des leçons de la forteresse](38-carnet-figures-de-la-forteresse.jpg)
+
+Les figures des quatre leçons du chapitre : le choc, arrêter en douceur, la redondance, la trajectoire.
+
 ## Les films du jour
 
 [La ville, de jour et de nuit, puis le col](../../videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) (99 s) : « Le canal », « Le métro aérien », « Deux étages » et « Le col », chacun testé avec son pont de référence.

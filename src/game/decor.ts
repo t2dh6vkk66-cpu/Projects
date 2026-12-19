@@ -1,6 +1,7 @@
 import type { LevelDef, ThemeId } from '../data/level-types';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
+import { castleDecor } from './decor-castle';
 import { cityDecor } from './decor-city';
 import type { Light } from './lighting';
 import type { Scenery } from './scenery';
@@ -46,4 +47,6 @@ export interface ThemeDecor {
 export const DECOR: Partial<Record<ThemeId, ThemeDecor>> = {
   city: cityDecor,
   citynight: cityDecor,
+  castle: castleDecor,
+  castledusk: castleDecor,
 };

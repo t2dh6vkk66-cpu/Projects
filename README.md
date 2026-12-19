@@ -13,14 +13,17 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
 
 ## Ce qu’il contient
 
-- **34 niveaux, 6 mondes** : les bases (appuis, flexion, triangles, treillis, flambement), l’acier et les câbles (haubans, pont suspendu, arc, porte-à-faux), l’eau (flotteurs, houle, chenal de navigation), les sommets (vent, neige, orage, col), la ville (pont en pente, viaduc, métro aérien, pont à deux étages), puis des défis (saut, séisme, Lune, grand pont).
+- **38 niveaux, 7 mondes** : les bases (appuis, flexion, triangles, treillis, flambement), l’acier et les câbles (haubans, pont suspendu, arc, porte-à-faux), l’eau (flotteurs, houle, chenal de navigation), les sommets (vent, neige, orage, col), la ville (pont en pente, viaduc, métro aérien, pont à deux étages), la forteresse (des ponts sous les boulets d’une catapulte), puis des défis (saut, séisme, Lune, grand pont).
 - **De longs parcours** : chacun des cinq premiers mondes se termine par un niveau où la route court sur 58 à 100 m, monte, redescend, et franchit trois ou quatre brèches à la suite, chacune avec son pont.
   - « La route des collines » (58 m, tout en bois) : trois ponts, un vallon à descendre et à remonter.
   - « La traversée du canyon » (100 m) : une rampe qui descend de six mètres dans le canyon, le fond franchi sur deux aiguilles de roche, une rampe qui remonte, et une travée suspendue à deux falaises.
   - « La descente au lac » (90 m) : la route quitte une falaise à neuf mètres au-dessus de l’eau, descend par deux ponts en pente, traverse le lac sur des flotteurs et remonte en face.
   - « La route des crêtes » (94 m) : une rampe à 25 % posée sur un rocher, une travée suspendue entre deux aiguilles au sommet, une descente, et un dernier pont au pied de la pente.
   - « La ligne aérienne » (84 m, de nuit) : trois travées de viaduc pour le métro, dont une en rampe, d’une station à l’autre.
+  - Deux des niveaux de la forteresse sont aussi de longues routes : 76 et 78 m, deux et trois ponts.
   - Pendant le test, la vue suit le convoi le long de la route, en montée comme en descente. Vue de près, elle garde tout le convoi à l’écran, du dernier véhicule au premier, et recule d’elle-même s’il s’étire.
+- **Des ponts attaqués** : dans « La forteresse », une catapulte tire sur le chantier. Le tracé en pointillés montre, avant le test, où chaque boulet tombera et quand. Il faut choisir : bâtir assez fort pour encaisser le choc, l’arrêter en douceur avec un filet de câbles tendu au-dessus de la route, ou passer ailleurs. Un boulet qui touche un véhicule le met hors de combat. Quatre niveaux, du premier boulet au siège : une route de 78 m, trois ponts de trois sortes, quatre tirs, et un char à bœufs de 8,6 tonnes.
+  - Les boulets sont de vrais projectiles : une parabole, un choc qui se partage entre les deux joints de la pièce touchée, un rebond, une chute dans l’eau. Un câble se plie autour du boulet qu’il retient, et casse si le choc est trop rude.
 - **De grands ouvrages en ville** : quatre ponts de 24 à 40 m, entre des quais de pierre, sous les toits de zinc. Un tablier qui monte de trois mètres d’un quai à l’autre ; un viaduc sur trois piles de trois hauteurs, au-dessus d’une rue qu’il faut laisser libre ; une rame de métro de trois voitures attelées, aussi longue que le pont ; un pont à deux étages, où le métro roule au-dessus des voitures.
 - **Du relief** : la route ne reste pas à plat. Outre les longs parcours : un col où elle monte sur un rocher puis redescend, en deux rampes de seize mètres ; un canal entre deux quais de hauteurs différentes ; un pont à deux étages ; un tremplin. Un tablier se trace d’un seul trait entre deux ancrages, quelle que soit sa pente, et se découpe en tronçons égaux.
 - **Des niveaux qui sortent du rang** : un vieux pont de bois, classé, qu’il faut renforcer sans lui retirer une pièce, en lisant ses charges ; un pont à double sens où deux camions partis de chaque rive se croisent au milieu ; un tremplin d’où la voiture s’envole par-dessus une faille.
@@ -30,10 +33,10 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   - la neige ajoute son poids sur chaque mètre de tablier ;
   - la pluie et la neige réduisent l’adhérence des pneus.
 - **4 matériaux** : tablier, bois, acier, câble — plus des flotteurs sur l’eau.
-- **6 véhicules**, du scooter (186 kg) à l’autobus (12,9 t) et à la rame de métro (trois voitures de 14,8 t, attelées), qui gardent leurs distances.
+- **10 véhicules**, du scooter (186 kg) à l’autobus (12,9 t) et à la rame de métro (trois voitures de 14,8 t, attelées), qui gardent leurs distances ; et, dans la forteresse, un cavalier, une charrette, un chariot bâché et un char à bœufs.
 - **3 étoiles par niveau** : traverser dans le budget, sans rien casser, et pour un coût d’expert.
 - **3 indices progressifs par niveau**, le dernier pouvant afficher le plan d’un pont qui marche.
-- **Un carnet de l’ingénieur** : 27 leçons illustrées, débloquées au fil des niveaux.
+- **Un carnet de l’ingénieur** : 31 leçons illustrées, débloquées au fil des niveaux.
 - **Une lumière calculée** à partir de la scène, dans le plan de l’image :
   - de jour, l’ombre du pont et des véhicules sur la paroi du ravin ou sur la falaise, derrière eux ;
   - sur l’eau, leur reflet, qui ondule et s’efface avec la profondeur, le scintillement du soleil et les traînées des réverbères ;
@@ -87,14 +90,14 @@ Une différence reste visible dans le simulateur : l’écran de lancement que d
 
 Le reste est vérifié dans des navigateurs, par des outils qui se relancent à volonté (voir [Développement](#développement)) :
 
-- les 34 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
-- chaque écran, chaque panneau et chaque niveau (1 800 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ; au retour d’un test, le chantier doit aussi se retrouver au point près là où il était ;
+- les 38 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
+- chaque écran, chaque panneau et chaque niveau (1 974 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ; au retour d’un test, le chantier doit aussi se retrouver au point près là où il était ;
 - la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, écran de lancement levé une seule fois et sur un écran déjà dessiné, démarrage même si le système ne répond pas.
 
 Ce qui n’a pas été vérifié :
 
 - **le jeu n’a encore tourné sur aucun vrai iPad ni iPhone.** Un simulateur ne dit rien de la fluidité, du son ni des vibrations, et le doigt y est simulé ;
-- **les derniers ajouts n’ont été vus que dans des navigateurs** : le chapitre « La ville », le niveau « Le col », les cinq longs parcours, les ombres, les reflets, les phares et la vie du décor sont arrivés après la dernière série de vérifications dans les simulateurs iOS. Ce que coûte la lumière calculée a été mesuré dans un navigateur (moins d’une milliseconde de calcul par image sur le plus gros niveau), pas sur un appareil ;
+- **le chapitre « La forteresse » n’a été vu que dans des navigateurs**, de même que la vue qui garde tout le convoi à l’écran : ils sont arrivés après la dernière série de vérifications dans les simulateurs iOS. Le chapitre « La ville », « Le col », les longs parcours, les ombres, les reflets et les phares y ont été vus, eux, sur l’iPad et sur l’iPhone : tout y est dessiné comme dans les navigateurs, sans erreur. Dans ces simulateurs, « Deux étages » tourne un tiers plus lentement que les autres niveaux, et c’est la lumière calculée qui y coûte ; ce que cela donne sur un vrai appareil n’est pas connu ;
 - la signature et l’envoi à TestFlight n’ont jamais été exécutés : il y faut un compte de développeur Apple. Tout ce qui les précède l’a été, jusqu’à l’archive de distribution ;
 - l’installation sur l’écran d’accueil depuis Safari, et le jeu sans connexion qui va avec : la page a ce qu’il faut pour cela (manifeste, icône, service worker), mais cela n’a été essayé ni sur un vrai iPad, ni derrière la connexion à Cursor que demande une version d’essai privée ;
 - les couleurs de l’écran de lancement sur un vrai appareil (voir plus haut), et l’ouverture sur un appareil à bouton principal, dont l’écran n’a pas de marges : l’écran de lancement y reste un quart de seconde de plus.
@@ -178,7 +181,7 @@ Les charges roulantes ont leurs propres tests :
 - un freinage rend au pont, vers l’avant, exactement la quantité de mouvement que le véhicule a perdue ;
 - dans un creux et sur une bosse, la route porte m·(g ± v²/R), et la voiture décolle au-dessus de √(g·R) ;
 - deux camions qui se croisent : l’effort de la membrure, au milieu, est presque doublé, et celui des diagonales du milieu s’annule, parce que les efforts s’ajoutent avec leur signe ;
-- calculé deux fois plus finement (4 800 pas par seconde au lieu de 2 400), chacun des 34 niveaux donne le même résultat, et la charge de chacune de ses pièces ne change pas de plus de deux points.
+- calculé deux fois plus finement (4 800 pas par seconde au lieu de 2 400), chacun des 38 niveaux donne le même résultat, et la charge de chacune de ses pièces ne change pas de plus de deux points.
 
 Les tests vérifient aussi que chaque niveau est résolu par son pont de référence, qu’un tablier nu n’y suffit pas, que les trois étoiles peuvent y être gagnées, que la météo affichée et la météo simulée concordent, que tous les sites de l’atelier libre sont praticables, et que la couleur d’une pièce correspond à sa charge jusqu’à la rupture.
 
@@ -197,7 +200,7 @@ npm run ios:testflight # sur un Mac : compile, fait signer par Apple et envoie �
 Quatre vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
 
 ```bash
-npm run check:play     # joue les 34 niveaux à travers l'interface
+npm run check:play     # joue les 38 niveaux à travers l'interface
 npm run check:layout   # parcourt tous les écrans à six tailles (ajouter -- --engine webkit pour le moteur de Safari)
 npm run check:native   # fait tourner le jeu comme dans l'application iOS, face à une doublure du système
 npm run check:turn     # tourne l'écran d'un téléphone six fois de suite : le chantier doit chaque fois retrouver son cadrage

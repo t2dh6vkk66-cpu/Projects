@@ -19,7 +19,7 @@ export interface Design {
   floats: Vec2[];
 }
 
-export type VehicleId = 'scooter' | 'car' | 'van' | 'truck' | 'bus' | 'metro';
+export type VehicleId = 'scooter' | 'car' | 'van' | 'truck' | 'bus' | 'metro' | 'rider' | 'cart' | 'wagon' | 'oxcart';
 
 export interface VehicleSpawn {
   type: VehicleId;
@@ -40,6 +40,22 @@ export interface VehicleSpawn {
   speed?: number;
   /** A train: this many cars coupled one behind the other, the first one at `x`. */
   cars?: number;
+}
+
+/** A boulder thrown at the bridge: when, from where, how fast, how heavy. */
+export interface Attack {
+  /** Seconds after the bridge has settled at which the boulder leaves the sling. */
+  time: number;
+  /** Where it is let go. */
+  x: number;
+  y: number;
+  /** Its velocity at that instant, m/s. */
+  vx: number;
+  vy: number;
+  /** kg. */
+  mass: number;
+  /** The boulder is a ball of this radius, m. */
+  radius: number;
 }
 
 export interface WaterDef {
@@ -99,6 +115,8 @@ export interface LevelSim {
   presetFloats?: Vec2[];
   /** A vehicle whose centre drops below this height has fallen. */
   failY?: number;
+  /** Boulders thrown at the bridge during the test, each at its own time. */
+  attacks?: Attack[];
   /**
    * The line of the road from one end of the site to the other, across the gaps it has to bridge,
    * as points from left to right. A site whose road climbs and comes down declares it: a vehicle
@@ -109,7 +127,8 @@ export interface LevelSim {
 }
 
 export type BreakMode = 'tension' | 'compression' | 'buckling' | 'bending';
-export type FailReason = 'water' | 'fall' | 'flipped' | 'stuck' | 'timeout';
+/** How a test is lost; `struck`: a boulder has hit a vehicle. */
+export type FailReason = 'water' | 'fall' | 'flipped' | 'stuck' | 'timeout' | 'struck';
 
 export type SimEvent =
   | {
@@ -127,7 +146,11 @@ export type SimEvent =
   | { type: 'arrive'; t: number; vehicle: number }
   | { type: 'fail'; t: number; vehicle: number; reason: FailReason }
   /** The body of a vehicle hits the ground (`ground`), the bridge or another vehicle; `strength` is the closing speed, m/s. */
-  | { type: 'impact'; t: number; vehicle: number; x: number; y: number; strength: number; ground: boolean };
+  | { type: 'impact'; t: number; vehicle: number; x: number; y: number; strength: number; ground: boolean }
+  /** A boulder leaves its sling; `shot` is its index among the level's attacks. */
+  | { type: 'launch'; t: number; shot: number; x: number; y: number }
+  /** A boulder runs into something, at `speed` m/s across the surface it meets; `mat` is the piece of bridge it met, `vehicle` the vehicle. */
+  | { type: 'strike'; t: number; shot: number; x: number; y: number; speed: number; on: 'bridge' | 'ground' | 'vehicle' | 'boulder'; mat?: MaterialId; vehicle?: number };
 
 export function nodeKey(x: number, y: number): string {
   return x + ',' + y;

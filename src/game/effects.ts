@@ -137,6 +137,72 @@ export class Effects {
     }
   }
 
+  /**
+   * Where a boulder strikes: chips of what it struck fly off the surface, whose normal is (nx, ny),
+   * in a ring of dust. `power` goes from 0, a knock, to 1, a blow at full speed.
+   */
+  impact(x: number, y: number, nx: number, ny: number, power: number, colors: readonly string[], dust: string): void {
+    this.rings.push({ x, y, r: 0.25, grow: 3 + 4 * power, life: 0.3 + 0.15 * power, max: 0.45, color: '255, 250, 240' });
+    const chips = Math.round(6 + 16 * power);
+    const lean = Math.atan2(ny, nx);
+    for (let i = 0; i < chips; i++) {
+      // Thrown back from the surface, in a wide fan.
+      const a = lean + (this.random() - 0.5) * 2.5;
+      const v = (2 + this.random() * 6) * (0.5 + 0.7 * power);
+      this.particles.push({
+        x: x + (this.random() - 0.5) * 0.3,
+        y: y + (this.random() - 0.5) * 0.3,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v + 1,
+        life: 0.6 + this.random() * 0.8,
+        max: 1.4,
+        size: 0.04 + this.random() * 0.07,
+        color: colors[Math.floor(this.random() * colors.length)],
+        gravity: 9.8,
+        drag: 0.5,
+        kind: 1,
+        spin: this.random() * 6,
+      });
+    }
+    const puffs = Math.round(5 + 9 * power);
+    for (let i = 0; i < puffs; i++) {
+      const a = lean + (this.random() - 0.5) * 2.8;
+      const v = 0.6 + this.random() * 2.2;
+      this.particles.push({
+        x: x + (this.random() - 0.5) * 0.5,
+        y: y + (this.random() - 0.5) * 0.2,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life: 0.5 + this.random() * 0.7,
+        max: 1.2,
+        size: 0.14 + this.random() * 0.22,
+        color: dust,
+        gravity: -0.5,
+        drag: 2.4,
+        kind: 0,
+        spin: 0,
+      });
+    }
+  }
+
+  /** A wisp left in the air behind a boulder. */
+  wisp(x: number, y: number): void {
+    this.particles.push({
+      x: x + (this.random() - 0.5) * 0.15,
+      y: y + (this.random() - 0.5) * 0.15,
+      vx: (this.random() - 0.5) * 0.3,
+      vy: (this.random() - 0.5) * 0.3,
+      life: 0.35 + this.random() * 0.25,
+      max: 0.6,
+      size: 0.07 + this.random() * 0.07,
+      color: 'rgba(226, 220, 210, 0.45)',
+      gravity: -0.2,
+      drag: 1.5,
+      kind: 0,
+      spin: 0,
+    });
+  }
+
   confetti(x: number, y: number): void {
     const colors = ['#ff6b4a', '#ffd166', '#18a999', '#2f6fed', '#f472b6', '#ffffff'];
     for (let i = 0; i < 70; i++) {

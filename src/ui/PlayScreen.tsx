@@ -11,11 +11,30 @@ import { FLOAT_COST, MATERIALS, compressionCapacity, type MaterialId } from '../
 import type { VehicleId } from '../sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../sim/vehicles';
 import { countAttempt, firstTime, levelProgress, loadDesign, markLessonSeen, recordResult, revealHint, saveDesign, settings, updateSettings } from '../state/progress';
-import { FAIL_TEXT, FAIL_TITLES, MATERIAL_BLURB, MATERIAL_NAMES, breakSentence, breakTip, euros, length, kilonewtons, metres, percent, tonnes } from './format';
+import {
+  BLOW_TIP,
+  FAIL_TEXT,
+  FAIL_TITLES,
+  MATERIAL_BLURB,
+  MATERIAL_NAMES,
+  STRUCK_TIP,
+  STRUCK_WHY,
+  blowSentence,
+  boulders,
+  breakSentence,
+  breakTip,
+  euros,
+  length,
+  kilonewtons,
+  metres,
+  percent,
+  tonnes,
+} from './format';
 import {
   IconArrows,
   IconBack,
   IconBook,
+  IconBoulder,
   IconBulb,
   IconCheck,
   IconClose,
@@ -66,7 +85,7 @@ function cssInset(name: string): number {
 
 /** Does the level have conditions worth a reminder in the heads-up display? */
 function hasConditions(level: LevelDef): boolean {
-  return !!level.sandbox || weatherMatters(level) || !!level.quake || level.weather === 'space';
+  return !!level.sandbox || weatherMatters(level) || !!level.quake || level.weather === 'space' || !!level.attacks?.length;
 }
 
 export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props) {
@@ -214,9 +233,11 @@ export function PlayScreen({ level, number, onExit, onNext, onConfigure }: Props
         </button>
         {hasConditions(level) && (
           <button class={'hud-weather weather-' + level.weather} onClick={() => setPanel({ kind: 'conditions' })} aria-label="Conditions du chantier">
-            {level.quake ? <IconQuake size={20} /> : <WeatherIcon kind={level.weather} size={20} />}
+            {level.quake ? <IconQuake size={20} /> : level.attacks?.length ? <IconBoulder size={20} /> : <WeatherIcon kind={level.weather} size={20} />}
             {level.quake ? (
               <span>Séisme</span>
+            ) : level.attacks?.length ? (
+              <span>Catapulte</span>
             ) : weatherFigure(level) ? (
               <span>
                 <span class="hud-weather-name">{WEATHER_NAMES[level.weather]} · </span>
@@ -588,6 +609,7 @@ function BriefPanel({ level, number, onClose }: { level: LevelDef; number: numbe
   if (level.vehicles.some((v) => v.dir === -1)) extras.push('Double sens');
   if (level.water?.waveAmp && level.water.waveAmp >= 0.1) extras.push('Houle');
   if (level.quake) extras.push('Secousse sismique');
+  if (level.attacks?.length) extras.push('Catapulte : ' + boulders(level.attacks.map((a) => a.mass)));
   if (level.gravity && level.gravity < 5) extras.push('Pesanteur lunaire');
   return (
     <Sheet class="brief" onClose={onClose}>
@@ -643,6 +665,14 @@ function ConditionsPanel({ level, onClose }: { level: LevelDef; onClose: () => v
     effects.push({
       title: `Houle : vagues de ${Math.round(level.water.waveAmp * 200)} cm`,
       text: 'L’eau monte et descend sous les flotteurs, qui soulèvent et lâchent le tablier tour à tour.',
+    });
+  }
+  if (level.attacks?.length) {
+    // Fair weather has nothing to report, but the site does.
+    if (effects.length === 1 && effects[0].title === 'Rien à signaler') effects.length = 0;
+    effects.push({
+      title: 'Catapulte : ' + boulders(level.attacks.map((a) => a.mass)),
+      text: 'Chaque boulet suit son tracé en pointillés jusqu’à la première chose qu’il rencontre sur ton pont. L’instant indiqué est celui où il tombe, et la silhouette en pointillés montre où sera le convoi à ce moment-là. Un boulet qui touche le convoi l’arrête net.',
     });
   }
   if (level.quake) {
@@ -990,7 +1020,20 @@ function ResultPanel({
         </button>
         <h2>{outcome.firstBreak ? FAIL_TITLES[reason] : reason === 'fall' ? 'Dans le vide !' : FAIL_TITLES[reason]}</h2>
         <p>{FAIL_TEXT[reason]}</p>
-        {outcome.firstBreak ? (
+        {reason === 'struck' ? (
+          <div class="diagnosis">
+            <b>Pourquoi ?</b>
+            <p>{STRUCK_WHY}</p>
+            <p class="tip">{level.failTips?.struck ?? STRUCK_TIP}</p>
+          </div>
+        ) : outcome.firstBreak?.blow ? (
+          <div class="diagnosis">
+            <b>Pourquoi ?</b>
+            <p>{blowSentence(outcome.firstBreak.mode, outcome.firstBreak.mat, outcome.firstBreak.length, outcome.firstBreak.force, outcome.firstBreak.capacity)}</p>
+            <p class="tip">{level.failTips?.blow ?? BLOW_TIP}</p>
+            <p class="muted">La pièce qui a lâché la première clignote en rouge sur ton plan.</p>
+          </div>
+        ) : outcome.firstBreak ? (
           <div class="diagnosis">
             <b>Pourquoi ?</b>
             <p>{breakSentence(outcome.firstBreak.mode, outcome.firstBreak.mat, outcome.firstBreak.length, outcome.firstBreak.force, outcome.firstBreak.capacity)}</p>

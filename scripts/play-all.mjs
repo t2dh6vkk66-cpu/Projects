@@ -35,7 +35,8 @@ for (let i = 0; i < ids; i++) {
   });
   await page.click('.btn-test');
   // Skip ahead in chunks until the outcome is known, then let the result panel appear.
-  for (let k = 0; k < 40; k++) {
+  // A minute of test at most: the longest road takes a slow cart some forty seconds.
+  for (let k = 0; k < 60; k++) {
     const done = await page.evaluate(() => {
       const g = window.__game;
       if (g.world && g.world.status === 'running') g.fastForward(1);

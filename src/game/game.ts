@@ -17,6 +17,7 @@ import { EditorModel, type Plan, type PlanIssue } from './editor';
 import { Effects } from './effects';
 import { governor } from './governor';
 import { Scenery } from './scenery';
+import { Siege } from './siege';
 import { THEMES, type LoadView } from './themes';
 import { WeatherFx } from './weather-fx';
 import { weatherLook, type WeatherLook } from './weather-look';
@@ -34,8 +35,11 @@ export interface Outcome {
   peak: number;
   time: number;
   stars: { crossed: boolean; intact: boolean; thrifty: boolean };
-  /** The first piece to give way; `old` when it belongs to the bridge that was there before the player. */
-  firstBreak: { mode: BreakMode; mat: MaterialId; length: number; force: number; capacity: number; old: boolean } | null;
+  /**
+   * The first piece to give way; `old` when it belongs to the bridge that was there before the
+   * player, `blow` when it gave way to a boulder.
+   */
+  firstBreak: { mode: BreakMode; mat: MaterialId; length: number; force: number; capacity: number; old: boolean; blow: boolean } | null;
 }
 
 /** What the HUD shows about a member the player tapped. */
@@ -107,6 +111,8 @@ export class Game {
   private readonly fx: WeatherFx;
   private readonly effects = new Effects();
   private readonly preview: World;
+  /** The bombardment, where the level has one: what is shown of it on the plan and during a test. */
+  private readonly siege: Siege | null;
   /** What the light needs of the frame being drawn: the bars, what stops a beam, what shines. */
   private readonly outline = new Outline();
   private readonly blockers = new Blockers();
@@ -189,8 +195,9 @@ export class Game {
     this.sunWay = sunDirection(theme.sunX, theme.sunY);
     // Under the black sky of the Moon, shadows are as dark as they get; by moonlight on Earth, faint.
     this.shade = this.look.sun * (level.theme === 'moon' ? 1 : theme.stars ? 0.45 : 1);
-    sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river'), water: !!level.water });
+    sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river' || level.theme === 'castle'), water: !!level.water });
     this.preview = new World(level, { members: [], floats: [] });
+    this.siege = level.attacks?.length ? new Siege(level, this.preview.terrain, this.effects) : null;
     this.pick.value = level.materials[0];
     this.symmetry.value = false;
 
@@ -312,6 +319,7 @@ export class Game {
     this.loadTick = 0;
     this.weakest = -1;
     this.mode.value = 'sim';
+    this.siege?.begin(this.world);
     this.landed = [];
     this.fresh.length = 0;
     this.gone.length = 0;
@@ -425,6 +433,7 @@ export class Game {
     if (this.seenVersion === this.editor.version) return;
     const first = this.seenVersion === -1;
     this.seenVersion = this.editor.version;
+    this.siege?.plan(this.editor.members);
     this.cost.value = this.editor.cost;
     this.canUndo.value = this.editor.canUndo;
     this.canRedo.value = this.editor.canRedo;
@@ -793,7 +802,10 @@ export class Game {
     this.sync();
     this.camera.update(dt);
     let lived = dt;
-    if (this.mode.value === 'sim' && this.world) lived = this.stepSim(dt);
+    if (this.mode.value === 'sim' && this.world) {
+      lived = this.stepSim(dt);
+      this.siege?.follow(this.world, lived, dt);
+    } else if (!this.gesture) this.siege?.think(4);
     this.worldTime += lived;
     this.effects.update(lived);
     this.render(lived);
@@ -974,6 +986,9 @@ export class Game {
       if (e.ground) this.effects.dust(e.x, e.y, 5 + Math.round(9 * hard), this.dustColor());
       sfx.thud(1 + 5 * hard);
       if (hard > 0.3) haptic.heavy();
+    } else if (this.siege && (e.type === 'launch' || e.type === 'strike')) {
+      // The first thing a boulder strikes is worth seeing, as the first piece to give way is.
+      if (this.siege.event(e, world, this.dustColor()) && this.slowMotion && world.status === 'running') this.slowLeft = Math.max(this.slowLeft, 0.9);
     }
   }
 
@@ -1029,7 +1044,7 @@ export class Game {
       const all: DesignMember[] = [...(this.level.preset ?? []), ...this.editor.members];
       const m = all[first.source];
       const old = first.source < (this.level.preset?.length ?? 0);
-      if (m) firstBreak = { mode: first.mode, mat: m.mat, length: Math.hypot(m.x2 - m.x1, m.y2 - m.y1), force: first.force, capacity: first.capacity, old };
+      if (m) firstBreak = { mode: first.mode, mat: m.mat, length: Math.hypot(m.x2 - m.x1, m.y2 - m.y1), force: first.force, capacity: first.capacity, old, blow: first.blow };
     }
     return {
       success,
@@ -1112,6 +1127,7 @@ export class Game {
 
     const q = level.quake;
     cam.shake = 0;
+    cam.shakeY = 0;
     let shaking = 0;
     if (world && q && simTime > q.start && simTime < q.start + q.duration) {
       const u = (simTime - q.start) / q.duration;
@@ -1120,6 +1136,10 @@ export class Game {
       cam.shake = ((q.accel * shaking) / (om * om)) * Math.sin(om * (simTime - q.start)) * 6;
     }
     if (q && this.tick % 4 === 0) sfx.setQuake(this.paused.value ? 0 : shaking);
+    if (world && this.siege) {
+      cam.shake += this.siege.shakeX;
+      cam.shakeY = this.siege.shakeY;
+    }
 
     if (this.tick % 8 === 1) {
       this.rainSurfaces(world);
@@ -1170,9 +1190,11 @@ export class Game {
 
     if (world) {
       drawWorld(ctx, cam, world, this.view.value, this.selectedSim, this.gain, this.snow, 0.5 + 0.5 * Math.sin(this.clock * 15));
+      this.siege?.drawTest(ctx, cam, world, this.clock, false);
       // Those that drive from right to left are on the far lane: drawn first, the others pass in front.
       for (const v of world.vehicles) if (v.dir === -1) drawFarVehicle(ctx, cam, v);
       for (const v of world.vehicles) if (v.dir !== -1) drawVehicle(ctx, cam, v);
+      this.siege?.drawTest(ctx, cam, world, this.clock, true);
     } else {
       this.drawGrid(ctx);
       if (this.ghost.value) drawDesign(ctx, cam, level.solution.members, [], level.anchors, { ghost: true });
@@ -1185,6 +1207,7 @@ export class Game {
       for (const v of this.preview.vehicles) if (v.dir === -1) drawFarVehicle(ctx, cam, v);
       for (const v of this.preview.vehicles) if (v.dir !== -1) drawVehicle(ctx, cam, v);
       this.drawVehicleTags(ctx);
+      this.siege?.drawPlan(ctx, cam, this.clock, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui);
       this.drawGesture(ctx);
     }
 
@@ -1660,6 +1683,10 @@ export const VEHICLE_NAMES = {
   truck: 'Camion',
   bus: 'Autobus',
   metro: 'Métro',
+  rider: 'Cavalier',
+  cart: 'Charrette',
+  wagon: 'Chariot',
+  oxcart: 'Char à bœufs',
 } as const;
 
 const ISSUE_TEXT: Record<PlanIssue, string> = {
