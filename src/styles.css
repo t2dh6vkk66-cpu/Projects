@@ -192,9 +192,10 @@ svg {
   color: #5b3d00;
 }
 
+/* A small square button, such as the bin of the probe: never less than a finger's target, even on a phone's smaller type. */
 .btn-mini {
-  width: 2.6rem;
-  height: 2.6rem;
+  width: max(2.6rem, 44px);
+  height: max(2.6rem, 44px);
   border-radius: 0.75rem;
   display: grid;
   place-items: center;
