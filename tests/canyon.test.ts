@@ -1357,6 +1357,8 @@ describe('the crossing', () => {
     ]);
     expect(site.backdrop!.length).toBe(2);
     expect(site.materials).toEqual(['road', 'steel', 'cable', 'maincable', 'girder']);
+    // Three bridges that are not each other's image: the site has no mirror to offer.
+    expect(site.axis).toBeUndefined();
     const deck = site.solution.members.filter((m) => m.mat === 'road');
     expect(deck.length).toBe(14 + 24 + 20);
     const world = new World(site, site.solution);

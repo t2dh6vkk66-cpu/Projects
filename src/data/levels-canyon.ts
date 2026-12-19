@@ -816,7 +816,7 @@ function laTraverseeDuCanyon(): LevelDef {
     vehicles: [truck(-36, third.x2 + 36), van(-47, third.x2 + 27)],
     bounds: { minX: -110, maxX: third.x2 + 130, minY: -70, maxY: 50 },
     view: viewBox(-8, third.x2 + 6, -16, 12),
-    axis: (towers.x1 + towers.x2) / 2,
+    // No mirror here: the three bridges are not each other's image, and a stroke on the first would lay pieces on the third.
     materials: ['road', 'steel', 'cable', 'maincable', 'girder'],
     limits: { girder: { metres: 140 }, maincable: { metres: 32 } },
     budget: 203000,
