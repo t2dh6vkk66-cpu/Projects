@@ -1047,6 +1047,14 @@ svg {
   animation: rise 0.28s var(--ease-spring);
 }
 
+/*
+ * Its content fits: no scrolling box over the moving picture (see `resultSheet` in PlayScreen.tsx).
+ * Clipped as before, so that its rounded corners still cut what lies inside; only the scrolling goes.
+ */
+.sheet.fits {
+  overflow: clip;
+}
+
 .scrim.closing .sheet {
   animation: sink 0.17s ease-in forwards;
 }
