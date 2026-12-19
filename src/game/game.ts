@@ -294,7 +294,13 @@ export class Game {
       return cam.framing({ minX: Math.max(view.minX, Math.min(left, back - 1.9)), maxX: flag, minY: view.minY, maxY: view.maxY }, this.insets);
     }
     const wide = cam.framing({ minX: left, maxX: flag, minY: view.minY, maxY: view.maxY }, this.insets);
-    return wide.scale >= 20 ? wide : cam.framing({ minX: left, maxX: right, minY: view.minY, maxY: view.maxY }, this.insets);
+    if (wide.scale >= 20) return wide;
+    const alone = cam.framing({ minX: left, maxX: right, minY: view.minY, maxY: view.maxY }, this.insets);
+    // On a site so long that two metres of bank are a few points, the anchors at its two ends would be
+    // cut by the edges of the screen: they get eighteen points of room.
+    const room = 18 / alone.scale;
+    if (room <= 2) return alone;
+    return cam.framing({ minX: Math.max(view.minX, this.scenery.gapMin - room), maxX: Math.min(view.maxX, this.scenery.gapMax + Math.max(3, room)), minY: view.minY, maxY: view.maxY }, this.insets);
   }
 
   /** Glides back to the view of the whole site. */

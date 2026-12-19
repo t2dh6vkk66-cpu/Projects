@@ -268,6 +268,12 @@ Jusqu’ici, chaque niveau ouvrait le suivant, et un seul pont qui résistait fe
 
 Un monde fermé porte un cadenas à la place de son numéro, et dit ce qu’il manque pour l’ouvrir.
 
+## 53
+
+![Sur un iPhone tenu en hauteur, un long chantier invite à tourner l’appareil](53-iphone-en-hauteur-un-long-chantier-invite-a-tourner.jpg)
+
+Cent mètres de pont sur un iPhone tenu en hauteur, c’est moins de quatre points par mètre. Le jeu le dit à chaque ouverture d’un long chantier dans ce sens, et les ancrages des deux bouts ne touchent plus les bords de l’écran. (Prise avant ce dernier réglage : les deux ancrages de gauche et de droite y sont encore au ras du bord.)
+
 ## Les films du jour
 
 [La ville, de jour et de nuit, puis le col](../../videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) (99 s) : « Le canal », « Le métro aérien », « Deux étages » et « Le col », chacun testé avec son pont de référence.
