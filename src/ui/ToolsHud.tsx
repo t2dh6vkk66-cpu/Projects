@@ -22,7 +22,7 @@ export const IconSeries = () => (
 /** The tips the tool gives of itself, each one once. */
 const TIPS = {
   arrival: 'Nouvel outil : Série. Avec lui, un trait le long du tablier pose tout un treillis.',
-  fan: 'Série trace maintenant les haubans : d’un ancrage ou d’un mât, rejoins le tablier et glisse le long.',
+  fan: 'Avec Série : pars du même point, rejoins le tablier et glisse le long. Une pièce se pose vers chaque joint.',
   floats: 'Avec Série, fais glisser un flotteur le long du tablier : la rangée garde l’écart de tes deux premiers.',
   posts: 'Avec Série, glisse le long du tablier : toutes ces pièces verticales se posent d’un seul trait.',
   ties: 'Avec Série : pars du joint d’où part ton premier câble et glisse le long du tablier. Les autres joints s’accrochent de la même façon.',
@@ -61,10 +61,11 @@ export function SeriesTool({ game, level }: { game: Game; level: LevelDef }) {
 /**
  * What the player is laying by hand between the deck and what runs over or under it: how many
  * joints of the deck have a piece straight up or down to a joint of something else (a post in
- * several pieces is one post), and how many cables lean the same way from one. The second of
- * either says the player is about to repeat himself, and the tool could do it.
+ * several pieces is one post), how many cables lean the same way from one, and how many pieces
+ * leave one joint away from the deck for joints of the deck (the stays of a ring, of a mast).
+ * The second of any says the player is about to repeat himself, and the tool could do it.
  */
-function byHand(game: Game): { upright: number; leaning: number } {
+function byHand(game: Game): { upright: number; leaning: number; stays: number } {
   const editor = game.editor;
   const deck = new Set<string>();
   for (const m of [...(game.level.preset ?? []), ...editor.members]) {
@@ -74,6 +75,7 @@ function byHand(game: Game): { upright: number; leaning: number } {
   }
   const upright = new Set<number>();
   const leans = new Map<number, number>();
+  const fans = new Map<string, number>();
   for (const m of editor.members) {
     if (MATERIALS[m.mat].deck) continue;
     const from1 = deck.has(m.x1 + ',' + m.y1);
@@ -86,8 +88,9 @@ function byHand(game: Game): { upright: number; leaning: number } {
     // Straight up, between a deck and anything; leaning, a cable from the deck to something that is not a deck.
     if (dx === 0) upright.add(m.x1);
     else if (from1 !== from2 && MATERIALS[m.mat].tensionOnly) leans.set(dx, (leans.get(dx) ?? 0) + 1);
+    if (from1 !== from2) fans.set(far.x + ',' + far.y, (fans.get(far.x + ',' + far.y) ?? 0) + 1);
   }
-  return { upright: upright.size, leaning: Math.max(0, ...leans.values()) };
+  return { upright: upright.size, leaning: Math.max(0, ...leans.values()), stays: Math.max(0, ...fans.values()) };
 }
 
 /**
@@ -112,21 +115,21 @@ export function SeriesGuide({ game, level }: { game: Game; level: LevelDef }) {
       if (document.querySelector('.sheet') || game.mode.value !== 'build') return;
       clearInterval(timer);
       if (firstTime('serie')) game.say(TIPS.arrival);
-      else if (aids.fan && !all && firstTime('serie-fan')) game.say(TIPS.fan);
       else if (aids.floats && !all && firstTime('serie-floats')) game.say(TIPS.floats);
     }, 900);
     return () => clearInterval(timer);
   }, [game, key]);
 
-  // A second piece laid by hand straight up from the deck, or a second cable that leans like the first: it could have been one stroke.
+  // A second piece laid by hand straight up from the deck, a second cable that leans like the first, a second stay from the same ring: it could have been one stroke.
   const cost = game.cost.value;
-  const before = useRef({ upright: 0, leaning: 0 });
+  const before = useRef({ upright: 0, leaning: 0, stays: 0 });
   useEffect(() => {
     if (!aids.posts) return;
     const was = before.current;
     const laid = (before.current = byHand(game));
     // One more than there was: laid by hand. A row of them is the tool's own doing, and needs no telling.
     if (was.leaning === 1 && laid.leaning === 2 && firstTime('serie-ties')) game.say(TIPS.ties);
+    else if (aids.fan && was.stays === 1 && laid.stays === 2 && firstTime('serie-fan')) game.say(TIPS.fan);
     else if (was.upright === 1 && laid.upright === 2 && !game.aids.series.value && firstTime('serie-posts')) game.say(TIPS.posts);
   }, [game, cost]);
 

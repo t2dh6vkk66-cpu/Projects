@@ -3,7 +3,7 @@ import { ground, levelKey, points, viewBox, type LevelDef } from '../src/data/le
 import { LEVELS } from '../src/data/levels';
 import { EditorModel } from '../src/game/editor';
 import { BuildAids, EraserStroke, edgeDrift } from '../src/game/tools-touch';
-import { FAN_AFTER_LESSON, FLOATS_AFTER_LESSON, SERIES_FROM_WORLD, aidsFor, hasSeries } from '../src/state/aids';
+import { FAN_FROM_LESSON, FLOATS_AFTER_LESSON, SERIES_FROM_WORLD, aidsFor, hasSeries } from '../src/state/aids';
 import { recordResult, resetProgress, updateSettings } from '../src/state/progress';
 import { LONG_LEVELS, countStrokes } from '../scripts/strokes';
 
@@ -193,18 +193,19 @@ describe('when the Série tool and its series become available', () => {
     for (const l of valley) expect(hasSeries(aidsFor(l)), l.id).toBe(false);
   });
 
-  it('arrives with the second world: trusses, and hangers and posts; the fan after the lesson on cables; rows of floats after the lesson on floats', () => {
+  it('arrives with the second world: trusses, and hangers and posts; the fan from the level that teaches stays; rows of floats after the lesson on floats', () => {
     resetProgress();
     updateSettings({ unlockAll: false });
     const first = LEVELS.find((l) => l.world >= SERIES_FROM_WORLD)!;
     expect(aidsFor(first)).toEqual({ truss: true, posts: true, fan: false, floats: false });
-    const cables = LEVELS.find((l) => l.lesson === FAN_AFTER_LESSON)!;
-    // The level that teaches stays is built by hand…
-    expect(aidsFor(cables).fan).toBe(false);
-    cross(cables);
-    // … and once it is crossed the fan is offered everywhere the tool is, that level included.
-    expect(aidsFor(cables).fan).toBe(true);
-    expect(aidsFor(first).fan).toBe(true);
+    // The level that teaches stays hangs a road from twenty-nine of them: the fan is offered there, and from there on,
+    // whatever was crossed or stepped over on the way. Before it in the campaign, there is none.
+    const at = LEVELS.findIndex((l) => l.lesson === FAN_FROM_LESSON);
+    expect(at).toBeGreaterThan(LEVELS.indexOf(first));
+    for (const [i, l] of LEVELS.entries()) {
+      if (l.world < SERIES_FROM_WORLD || !aidsFor(l).truss) continue;
+      expect(aidsFor(l).fan, l.id).toBe(i >= at);
+    }
     const floats = LEVELS.filter((l) => l.floats);
     for (const l of floats) expect(aidsFor(l).floats, l.id).toBe(false);
     cross(LEVELS.find((l) => l.lesson === FLOATS_AFTER_LESSON && l.floats)!);
@@ -218,8 +219,13 @@ describe('when the Série tool and its series become available', () => {
     updateSettings({ unlockAll: false });
     const workshop: LevelDef = { ...level('poids-lourd'), id: 'atelier', world: 0, sandbox: true };
     expect(hasSeries(aidsFor(workshop))).toBe(false);
-    for (const l of valley) cross(l);
+    // Half the valley opens the canyon, and the tool with it.
+    for (const l of valley.slice(0, Math.ceil(valley.length / 2))) cross(l);
     expect(aidsFor(workshop)).toEqual({ truss: true, posts: true, fan: false, floats: false });
+    // The fan, once the level that teaches stays is open to the player: one of the two before it is crossed.
+    const at = LEVELS.findIndex((l) => l.lesson === FAN_FROM_LESSON);
+    cross(LEVELS[at - 1]);
+    expect(aidsFor(workshop).fan).toBe(true);
   });
 
   it('is all there for whoever has unlocked every level', () => {
