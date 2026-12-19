@@ -833,7 +833,7 @@ function laTraverseeDuCanyon(): LevelDef {
       tension:
         'Un câble a cassé. Sous une poutre, il tire très fort : c’est l’affaire du câble porteur, quatre fois plus résistant. Au-dessus, un hauban trop couché tire trop : rapproche les haubans les uns des autres, ou accroche-les plus haut.',
     },
-    lesson: 'materiaux',
+    lesson: 'poutre',
     ...sky.clear(),
     theme: 'canyonnoon',
   };

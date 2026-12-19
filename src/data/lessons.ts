@@ -1,3 +1,5 @@
+import { CANYON_LESSONS } from './lessons-canyon';
+
 export interface Lesson {
   id: string;
   title: string;
@@ -106,6 +108,7 @@ export const LESSONS: Lesson[] = [
     takeaway: 'Cherche le rouge : c’est là que le pont cédera. Puis demande-toi comment soulager cette pièce, pas seulement comment la grossir.',
     didYouKnow: 'Sur les grands ponts, des capteurs mesurent en permanence l’effort dans les câbles et les poutres : les ingénieurs lisent leur ouvrage comme toi, en couleurs sur un écran.',
   },
+  ...CANYON_LESSONS,
   {
     id: 'cables',
     title: 'Câbles et haubans',

@@ -758,6 +758,35 @@ describe('the girder', () => {
     expect(broken.breaks[0].capacity).toBe(girder.bendMax);
   });
 
+  it('is bent four times as hard when it is twice as long, and crosses twelve metres under a lorry, not twenty: what its page of the notebook says', () => {
+    const moment = (L: number) => {
+      const site = gap(L, { deckLoad: 400 });
+      const design = new Blueprint(site.anchors).road(0, 0, L, 0).add('girder', 0, 0, L, 0).build();
+      const world = new World(site, design);
+      world.advance(10);
+      expect(world.breaks.length).toBe(0);
+      return bending(world, design, 'girder');
+    };
+    // (Eight and sixteen metres: both have a joint in their middle, where the moment is largest.)
+    expect(moment(16) / moment(8)).toBeGreaterThan(3.8);
+    expect(moment(16) / moment(8)).toBeLessThan(4.2);
+    const crossing = (L: number) => {
+      const site = gap(L, { vehicles: [{ type: 'truck', x: -7, goalX: L + 10 }] });
+      return runDesign(site, new Blueprint(site.anchors).road(0, 0, L, 0).add('girder', 0, 0, L, 0).build(), 40);
+    };
+    const short = crossing(12);
+    expect(short.status).toBe('success');
+    expect(short.breaks.length).toBe(0);
+    expect(short.peakUtil).toBeLessThan(0.85);
+    const long = crossing(20);
+    expect(long.status).toBe('failed');
+    expect(long.breaks[0].mode).toBe('bending');
+    // And on forty-eight metres it breaks before anything rolls on it: w·L²/8 for the deck and the girder alone is more than it can take.
+    const own = (MATERIALS.road.density + girder.density) * 9.81;
+    expect((own * 48 * 48) / 8).toBeGreaterThan(girder.bendMax);
+    expect((own * 28 * 28) / 8).toBeLessThan(girder.bendMax);
+  });
+
   it('keeps its line where bars laid end to end fold: a van crosses twelve metres on a girder, not on steel bars', () => {
     const site = gap(12, { vehicles: [{ type: 'van', x: -6, goalX: 20 }] });
     const bars = new Blueprint(site.anchors).road(0, 0, 12, 0);
