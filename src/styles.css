@@ -585,6 +585,20 @@ svg {
   margin: 0.44rem 0;
 }
 
+/* Four cables in one: twice as thick. */
+.swatch-maincable {
+  height: 0.36rem;
+  background: #2b303b;
+  box-shadow: 0 0 0 0.06rem #14171d;
+  margin: 0.355rem 0;
+}
+
+/* A painted girder: as thick as the deck. */
+.swatch-girder {
+  background: #2f7a86;
+  box-shadow: inset 0 0.16rem 0 rgba(255, 255, 255, 0.4), 0 0 0 0.09rem #15424a;
+}
+
 .swatch-damper {
   height: 0.5rem;
   background: linear-gradient(90deg, #e0b23a 0 62%, #d7dce5 62% 100%);
@@ -600,7 +614,8 @@ svg {
   box-shadow: 0 0 0 0.09rem #1f2937;
 }
 
-.mat.on .swatch-cable {
+.mat.on .swatch-cable,
+.mat.on .swatch-maincable {
   background: #d7dce5;
   box-shadow: none;
 }

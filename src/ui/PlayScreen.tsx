@@ -8,7 +8,7 @@ import { WEATHER_NAMES, weatherEffects, weatherFigure, weatherMatters, weatherSu
 import { drawVehicleIcon } from '../game/draw-vehicles';
 import { Game, VEHICLE_NAMES, type Outcome, type Pick } from '../game/game';
 import { LOAD_GRADIENT, THEMES, loadColor, type LoadView } from '../game/themes';
-import { FLOAT_COST, MATERIALS, compressionCapacity, type MaterialId } from '../sim/materials';
+import { FLOAT_COST, MATERIALS, compressionCapacity, reachesAnywhere, type MaterialId } from '../sim/materials';
 import type { VehicleId } from '../sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../sim/vehicles';
 import { countAttempt, firstTime, levelProgress, loadDesign, markLessonSeen, recordResult, revealHint, saveDesign, settings, updateSettings } from '../state/progress';
@@ -66,6 +66,7 @@ import {
   IconMoon,
 } from './icons';
 import { LessonCard } from './LessonCard';
+import { ConstraintRows, RationLeft } from './Rations';
 import { Sheet } from './Sheet';
 
 interface Props {
@@ -394,6 +395,7 @@ function BuildBar({ game, level, barRef, onMaterialInfo, onClear }: { game: Game
                   <IconInfo size={14} />
                 </span>
               )}
+              <RationLeft game={game} level={level} pick={p} />
               <Swatch pick={p} />
               <span class="mat-name">{p === 'float' ? 'Flotteur' : MATERIAL_NAMES[p]}</span>
               <span class="mat-price">{p === 'float' ? euros(FLOAT_COST) : MATERIALS[p].cost + ' €/m'}</span>
@@ -654,6 +656,7 @@ function BriefPanel({ level, number, onClose }: { level: LevelDef; number: numbe
                   <dd>{c}</dd>
                 </div>
               ))}
+              <ConstraintRows level={level} />
             </dl>
           </div>
           <button class="btn primary wide" onClick={close}>
@@ -796,7 +799,7 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
     );
   }
   const mat = MATERIALS[pick as MaterialId];
-  const lengths = pick === 'road' ? [2] : pick === 'cable' ? [] : pick === 'wood' ? [2, 3, 4] : [3, 4, 5];
+  const lengths = pick === 'road' ? [2] : mat.tensionOnly ? [] : pick === 'wood' ? [2, 3, 4] : pick === 'girder' ? [4] : [3, 4, 5];
   if (mat.viscous) lengths.length = 0;
   return (
     <Sheet class="small" onClose={onClose}>
@@ -816,8 +819,8 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
               <dd>{mat.density} kg par mètre</dd>
             </div>
             <div>
-              <dt>Longueur maximale</dt>
-              <dd>{length(mat.maxLength)}</dd>
+              <dt>{reachesAnywhere(mat) ? 'Longueur' : 'Longueur maximale'}</dt>
+              <dd>{mat.vaults ? 'aussi loin qu’on la tire' : mat.tensionOnly ? 'aussi loin qu’on le tire' : length(mat.maxLength)}</dd>
             </div>
             <div>
               <dt>{mat.viscous ? 'Effort maximal, tiré ou poussé' : 'Résistance en traction'}</dt>

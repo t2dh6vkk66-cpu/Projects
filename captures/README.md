@@ -54,9 +54,28 @@ Une précision sur la dernière vidéo : l’image y est enregistrée dans le se
   </tr>
 </table>
 
+## Le canyon : huit grands ouvrages
+
+Le deuxième monde refait en entier : huit niveaux, huit familles de ponts, de 52 à 222 m. Les images montrent le pont de référence de chacun. Les huit sont dans le [journal du 19 décembre](suivi/2026-12-19/README.md), avec trois vues prises pendant le test.
+
+<table>
+  <tr>
+    <td width="50%"><img src="jeu/canyon-le-pont-suspendu-ipad.png" alt="Un pont suspendu de 100 m entre deux aiguilles de roche"><br>« Le pont suspendu », 100 m. Le câble porteur pend de lui-même en parabole ; il reste à y accrocher le tablier, suspente par suspente.</td>
+    <td width="50%"><img src="jeu/canyon-l-arche-ipad.png" alt="Un arc de 56 m, le tablier pendu à un filet de câbles croisés"><br>« L’arche », 56 m. La poutre d’acier se cintre en arc ; le tablier y pend par un filet de câbles croisés.</td>
+  </tr>
+  <tr>
+    <td><img src="jeu/canyon-les-falaises-ipad.png" alt="Soixante mètres de route suspendus à une falaise"><br>« Les falaises » : 60 m de route accrochés à la paroi par vingt-neuf câbles, douze mètres à descendre.</td>
+    <td><img src="jeu/canyon-le-mat-ipad.png" alt="Un mât d’acier et son éventail de haubans, au crépuscule"><br>« Le mât » : une seule aiguille au milieu de 60 m de vide, un mât dessus, un éventail de haubans.</td>
+  </tr>
+  <tr>
+    <td><img src="jeu/canyon-le-porte-a-faux-ipad.png" alt="Deux consoles et une travée suspendue entre elles"><br>« Le porte-à-faux », 68 m : deux consoles qui se tendent la main, à la manière du pont du Forth. Le câble de la mine interdit de monter.</td>
+    <td><img src="jeu/canyon-poids-lourd-ipad.png" alt="Un treillis de 80 m sur quatre aiguilles de roche"><br>« Poids lourd » : un treillis de 80 m d’un seul tenant, et 190 m d’acier, pas un de plus.</td>
+  </tr>
+</table>
+
 ## Les longs parcours
 
-Cinq niveaux où la route court sur 58 à 100 m, monte, redescend, et franchit trois ou quatre brèches à la suite. Chacun clôt l’un des cinq premiers mondes.
+Des niveaux où la route monte, redescend, et franchit trois ou quatre brèches à la suite. Chacun clôt l’un des cinq premiers mondes.
 
 <table>
   <tr>
@@ -64,7 +83,7 @@ Cinq niveaux où la route court sur 58 à 100 m, monte, redescend, et franchit t
     <td width="50%"><img src="jeu/long-parcours-la-descente-au-lac-ipad.png" alt="La descente au lac : deux ponts en pente, un pont flottant, une remontée"><br>« La descente au lac », 90 m : neuf mètres à descendre, le lac à traverser sur des flotteurs, six mètres à remonter.</td>
   </tr>
   <tr>
-    <td><img src="jeu/long-parcours-la-traversee-du-canyon-ipad.png" alt="La traversée du canyon : cent mètres, quatre ponts"><br>« La traversée du canyon », 100 m : descendre dans le canyon, en franchir le fond, en ressortir.</td>
+    <td><img src="jeu/long-parcours-la-traversee-du-canyon-ipad.png" alt="La traversée du canyon : 222 m, trois brèches, trois ouvrages"><br>« La traversée du canyon », 222 m : descendre de douze mètres dans le canyon, en ressortir, et franchir trois brèches par trois ouvrages que leur site impose.</td>
     <td><img src="jeu/long-parcours-la-ligne-aerienne-ipad.png" alt="La ligne aérienne : trois travées de viaduc pour le métro, de nuit"><br>« La ligne aérienne », 84 m : trois travées de viaduc pour le métro, dont une en rampe.</td>
   </tr>
   <tr>

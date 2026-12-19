@@ -1,6 +1,7 @@
 import type { LevelDef, ThemeId } from '../data/level-types';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
+import { canyonDecor } from './decor-canyon';
 import { castleDecor } from './decor-castle';
 import { cityDecor } from './decor-city';
 import { mineDecor } from './decor-mine';
@@ -46,6 +47,9 @@ export interface ThemeDecor {
 
 /** The decor of each theme that has one. A theme's decor lives in its own file, `decor-<theme>.ts`. */
 export const DECOR: Partial<Record<ThemeId, ThemeDecor>> = {
+  canyon: canyonDecor,
+  canyonnoon: canyonDecor,
+  canyondusk: canyonDecor,
   city: cityDecor,
   citynight: cityDecor,
   castle: castleDecor,

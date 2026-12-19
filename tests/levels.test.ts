@@ -135,67 +135,6 @@ describe('levels', () => {
   }
 });
 
-describe('the old bridge', () => {
-  const level = LEVELS.find((l) => l.id === 'le-vieux-pont')!;
-  const old = level.preset!;
-  const nothing: Design = { members: [], floats: [] };
-  const lowChord = (i: number) => old[i].y1 === -2 && old[i].y2 === -2;
-
-  it('carries what it was built for, and tells where it works hardest: the middle of its low chord', () => {
-    const light = runDesign({ ...level, vehicles: [{ type: 'van', x: -7, goalX: 19 }] }, nothing, 60);
-    expect(light.status).toBe('success');
-    expect(light.breaks.length).toBe(0);
-    // The low chord is pulled more and more towards mid-span: what the colours show the player.
-    const chord = old.map((m, i) => ({ m, peak: light.peaks[i] })).filter((_, i) => lowChord(i));
-    expect(chord.length).toBe(5);
-    const byX = chord.sort((a, b) => a.m.x1 - b.m.x1).map((c) => c.peak);
-    expect(byX[2]).toBeGreaterThan(byX[1]);
-    expect(byX[1]).toBeGreaterThan(byX[0]);
-    expect(byX[2]).toBeGreaterThan(byX[3]);
-    expect(byX[3]).toBeGreaterThan(byX[4]);
-    expect(Math.max(...light.peaks)).toBe(byX[2]);
-  });
-
-  it('gives way under the lorry by that very piece, pulled apart', () => {
-    const run = runDesign(level, nothing, 60);
-    expect(run.status).toBe('failed');
-    const first = run.breaks[0];
-    expect(first.mode).toBe('tension');
-    expect(old[first.source]).toMatchObject({ x1: 5, y1: -2, x2: 7, y2: -2, mat: 'wood' });
-  });
-
-  it('is saved by two new supports, not by one, and not by a strut too slender to push', () => {
-    const strut = (mat: 'wood' | 'steel', side: number): Design['members'][number] =>
-      side < 0 ? { x1: 0, y1: -3, x2: 3, y2: -2, mat } : { x1: 12, y1: -3, x2: 9, y2: -2, mat };
-    const both = runDesign(level, { members: [strut('steel', -1), strut('steel', 1)], floats: [] }, 60);
-    expect(both.status).toBe('success');
-    expect(both.breaks.length).toBe(0);
-    // The piece that used to snap now has room to spare.
-    const middle = old.findIndex((m) => m.x1 === 5 && m.y1 === -2 && m.x2 === 7 && m.y2 === -2);
-    expect(both.peaks[middle]).toBeLessThan(0.6);
-
-    const one = runDesign(level, { members: [strut('steel', -1)], floats: [] }, 60);
-    expect(one.status).toBe('failed');
-
-    const slender = runDesign(level, { members: [strut('wood', -1), strut('wood', 1)], floats: [] }, 60);
-    expect(slender.status).toBe('failed');
-    expect(slender.breaks[0].mode).toBe('buckling');
-    expect(slender.breaks[0].source).toBeGreaterThanOrEqual(old.length);
-  });
-
-  it('cannot be taken apart: its pieces are not the player’s, and nothing can be built in their place', () => {
-    const editor = new EditorModel(level);
-    expect(editor.members.length).toBe(0);
-    expect(editor.cost).toBe(0);
-    // No piece of the old bridge answers the eraser…
-    for (const m of old) expect(editor.memberNear((m.x1 + m.x2) / 2, (m.y1 + m.y2) / 2, 0.5)).toBe(-1);
-    // … and a new bar cannot take the place of an old one.
-    expect(editor.plan('steel', 5, -2, 7, -2)).toMatchObject({ ok: false, issue: 'exists' });
-    // Its joints are there to build from.
-    expect(editor.plan('steel', 0, -3, 3, -2).ok).toBe(true);
-  });
-});
-
 describe('the crossing', () => {
   const level = LEVELS.find((l) => l.id === 'le-croisement')!;
   const only = (i: number): LevelDef => ({ ...level, vehicles: [level.vehicles[i]] });

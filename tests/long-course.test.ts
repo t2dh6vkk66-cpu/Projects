@@ -11,12 +11,15 @@ import type { Design } from '../src/sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
 import { GRAVITY, World, courseHeight } from '../src/sim/world';
 
-// Courses of a hundred metres, simulated from end to end several times in a test: seconds of computing, more on a busy machine.
+// Courses of a hundred metres, simulated from end to end several times in a test, and more of them with each world
+// that is rebuilt: twenty seconds of computing, minutes on a busy machine.
 vi.setConfig({ testTimeout: 240000 });
 
 const ridge = LEVELS.find((l) => l.id === 'la-route-des-cretes')!;
 /** Levels whose road climbs and comes down over several gaps. */
 const long = LEVELS.filter((l) => l.course);
+/** The deck of a level's reference bridge, and of the bridge that stands on the site already, where there is one. */
+const deckOf = (level: LevelDef) => [...(level.preset ?? []), ...level.solution.members].filter((m) => m.mat === 'road');
 /** Is the course in the air at this abscissa: over a gap the level says is flown across, not bridged? */
 const flown = (level: LevelDef, x: number) => (level.flights ?? []).some(([from, to]) => x > from && x < to);
 
@@ -80,7 +83,7 @@ describe('every long course', () => {
   it('there is at least one, and each runs over fifty metres of road', () => {
     expect(long.length).toBeGreaterThan(0);
     for (const level of long) {
-      const deck = level.solution.members.filter((m) => m.mat === 'road');
+      const deck = deckOf(level);
       const from = Math.min(...deck.flatMap((m) => [m.x1, m.x2]));
       const to = Math.max(...deck.flatMap((m) => [m.x1, m.x2]));
       expect(to - from, level.id).toBeGreaterThanOrEqual(50);
@@ -92,14 +95,13 @@ describe('every long course', () => {
       const course = level.course!;
       const world = new World(level, level.solution);
       // Every piece of deck of the reference bridge lies on the course.
-      for (const m of level.solution.members) {
-        if (m.mat !== 'road') continue;
+      for (const m of deckOf(level)) {
         expect(Math.abs(m.y1 - courseHeight(course, m.x1)), `${level.id} deck at ${m.x1}`).toBeLessThan(0.01);
         expect(Math.abs(m.y2 - courseHeight(course, m.x2)), `${level.id} deck at ${m.x2}`).toBeLessThan(0.01);
       }
       // Between two bridges, the ground is the road: within a hand of the course wherever no deck is,
       // but for the gaps that are flown across.
-      const decked = (x: number) => level.solution.members.some((m) => m.mat === 'road' && x > Math.min(m.x1, m.x2) - 0.01 && x < Math.max(m.x1, m.x2) + 0.01);
+      const decked = (x: number) => deckOf(level).some((m) => x > Math.min(m.x1, m.x2) - 0.01 && x < Math.max(m.x1, m.x2) + 0.01);
       const first = level.vehicles[0];
       for (let x = first.x; x <= first.goalX; x += 0.5) {
         if (decked(x) || flown(level, x)) continue;

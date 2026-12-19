@@ -1,5 +1,6 @@
 import { LOAD_STOPS, loadColor } from '../game/themes';
 import { INK, PULL, PUSH, BEND, OK, LOAD, WOOD, STEEL, GROUND, STONE, Frame, Arrow, Label, Bar, Joint, Support, type Figure } from './figure-kit';
+import { CANYON_FIGURES } from './figures-canyon';
 import { SPEED_FIGURES } from './figures-speed';
 
 /** A figure for each lesson, by lesson id. A world that adds lessons keeps their figures in its own `figures-<world>.tsx`, spread in here. */
@@ -235,20 +236,26 @@ const FIGURES: Record<string, Figure> = {
   ),
   arc: () => (
     <Frame>
-      <path d="M40 120Q160 -4 280 120" fill="none" stroke={PUSH} stroke-width="8" stroke-linecap="round" />
-      <Bar x1={30} y1={44} x2={290} y2={44} color="#3b4252" width={7} />
-      {[70, 100, 220, 250].map((x) => {
-        const t = (x - 40) / 240;
-        const y = 120 - 248 * t * (1 - t);
-        return <Bar key={x} x1={x} y1={46} x2={x} y2={y} color={PUSH} width={3.5} />;
+      {/* The hangers first, so that the arch and the deck pass over their ends: each joint of the arch is tied to the deck on either side. */}
+      {[0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8].flatMap((t) => {
+        const x = 40 + 240 * t;
+        const y = 106 - 320 * t * (1 - t);
+        return [-36, 36]
+          .filter((lean) => x + lean > 44 && x + lean < 276)
+          .map((lean) => <line key={`${t}/${lean}`} x1={x} y1={y} x2={x + lean} y2={106} stroke={PULL} stroke-width="1.6" />);
       })}
-      <Arrow x1={40} y1={120} x2={12} y2={138} color={OK} />
-      <Arrow x1={280} y1={120} x2={308} y2={138} color={OK} />
-      <Arrow x1={160} y1={10} x2={160} y2={36} color={LOAD} />
-      <Label x={160} y={84} color={PUSH}>
+      <path d="M40 106Q160 -54 280 106" fill="none" stroke={PUSH} stroke-width="8" stroke-linecap="round" />
+      <Bar x1={30} y1={108} x2={290} y2={108} color="#3b4252" width={7} />
+      <Arrow x1={40} y1={110} x2={14} y2={134} color={OK} />
+      <Arrow x1={280} y1={110} x2={306} y2={134} color={OK} />
+      <Arrow x1={112} y1={78} x2={112} y2={100} color={LOAD} width={3.5} />
+      <Label x={160} y={14} color={PUSH}>
         compression
       </Label>
-      <Label x={160} y={142} color={OK} size={11}>
+      <Label x={160} y={126} color={PULL} size={11}>
+        suspentes croisées
+      </Label>
+      <Label x={160} y={143} color={OK} size={11}>
         l’arc pousse sur ses appuis
       </Label>
     </Frame>
@@ -433,6 +440,7 @@ const FIGURES: Record<string, Figure> = {
       </Frame>
     );
   },
+  ...CANYON_FIGURES,
   superposition: () => {
     // Two lorries meeting at mid-span: what each one asks of the beam, and the sum.
     const lorry = (x: number, dir: 1 | -1, color: string) => (
