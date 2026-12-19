@@ -15,9 +15,12 @@ export const DEVICES = {
   iphone: { width: 852, height: 393, dpr: 2, safe: [0, 59, 21, 59] },
 };
 
-/** Everything unlocked, no sound, and the one-time tips already given unless `tips` says otherwise. */
-export function storage({ tips = ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-floats', 'serie-posts'], unlockAll = true, levels = {} } = {}) {
-  return JSON.stringify({ version: 1, levels, designs: {}, settings: { sound: false, slowMotion: false, unlockAll, seenLessons: [], haptics: false, tips } });
+/**
+ * What the game finds in its storage: everything unlocked, no sound, and the one-time tips already
+ * given, unless said otherwise. `sandbox` is the site of the free-play workshop.
+ */
+export function storage({ tips = ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-floats', 'serie-posts'], unlockAll = true, levels = {}, sandbox } = {}) {
+  return JSON.stringify({ version: 1, levels, designs: {}, settings: { sound: false, slowMotion: false, unlockAll, seenLessons: [], haptics: false, tips, sandbox } });
 }
 
 export async function open({ device = 'ipad', engine = 'chromium', url = 'http://127.0.0.1:5233/', store = storage() } = {}) {
@@ -173,10 +176,14 @@ export async function open({ device = 'ipad', engine = 'chromium', url = 'http:/
       const box = await page.locator(selector).first().boundingBox();
       if (!box) throw new Error('nothing to press: ' + selector);
       if (cdp) {
-        await api.down(box.x + box.width / 2, box.y + box.height / 2, 9);
-        await page.waitForTimeout(30);
-        await api.up(9);
-      } else await page.locator(selector).first().click();
+        // Down and up with nothing in between: on a busy machine a finger that lingers is a long press, and presses nothing.
+        await api.quick('down', box.x + box.width / 2, box.y + box.height / 2, 9);
+        await api.quick('up', 0, 0, 9);
+      } else {
+        // The game takes a click that follows a stroke too closely for the stroke's own: a finger would have come down anew.
+        await page.waitForTimeout(750);
+        await page.locator(selector).first().click();
+      }
       await page.waitForTimeout(120);
     },
     async shot(file) {

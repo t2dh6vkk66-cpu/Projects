@@ -172,6 +172,13 @@ describe('a truss in one stroke', () => {
     // Half a metre deeper: the next chord down.
     const deeper = stroke(editor, 'wood', [0, 0], [under(4, 2), under(8, 2.6)]).plan;
     expect(points(deeper)).not.toBe(points(steady));
+    // However the finger came there, little by little from the deck or straight: where it settles, the chord is the one its depth gives.
+    const creeping: At[] = [];
+    for (let depth = 0.6; depth < 2.0001; depth += 0.05) creeping.push(under(8, depth));
+    expect(points(stroke(editor, 'wood', [0, 0], creeping).plan)).toBe(points(steady));
+    const rising: At[] = [];
+    for (let depth = 3.2; depth > 1.9999; depth -= 0.05) rising.push(under(8, depth));
+    expect(points(stroke(editor, 'wood', [0, 0], rising).plan)).toBe(points(steady));
   });
 
   it('starts its chord at a joint beside the deck, and ends it on the joint under the finger', () => {

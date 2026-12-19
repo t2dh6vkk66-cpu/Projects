@@ -61,6 +61,9 @@ export interface SeriesMemory {
   beside: boolean;
   /** The depth the truss was last given, m: it changes when the finger has clearly moved, not when it wavers. */
   depth: number;
+  /** The depths that give the chord as it was last laid, m, and the side of the deck it was on: while the finger keeps to them, or nearly, the chord stays. */
+  band: [number, number] | null;
+  side: number;
   /** What was last planned, and from what: the same shape is not planned twice. */
   signature: string;
   plan: SeriesPlan | null;
@@ -68,7 +71,7 @@ export interface SeriesMemory {
 }
 
 export function seriesMemory(): SeriesMemory {
-  return { entry: null, beside: false, depth: NaN, signature: '', plan: null, mirror: null };
+  return { entry: null, beside: false, depth: NaN, band: null, side: 0, signature: '', plan: null, mirror: null };
 }
 
 /** The finger is on a deck when it is closer to it than the first, and beside it when it is further than the second, m. */
@@ -80,8 +83,12 @@ const STAY_ON = 1;
 const ON_CHORD = 1;
 /** A truss is never shallower than this, m. */
 const MIN_DEPTH = 1;
-/** The finger must move this far from the depth of the truss for the truss to follow, m. */
+/**
+ * A chord keeps its place while the finger is no further than this beyond the depths that give
+ * it, m; less where those depths are close together (a sloping deck has several chords to the metre).
+ */
 const DEPTH_SLACK = 0.3;
+const DEPTH_SLACK_SHARE = 0.4;
 /** A chord reaches a joint that is no further than this from its last point, across and up or down, m. */
 const END_ACROSS = 2.5;
 const END_UP = 1.5;
@@ -101,6 +108,8 @@ interface Shape {
   shallow?: boolean;
   /** The chord of the truss goes on to the image of its last point in the mirror: it counts on that image being laid. */
   acrossAxis?: boolean;
+  /** The depths of the finger that would all give this chord, m. */
+  band?: [number, number];
 }
 
 const key = (x: number, y: number): string => x + ',' + y;
@@ -319,7 +328,19 @@ function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2
     const joined = units[units.length - 1].lines.some(([, , x2, y2]) => x2 === snap.x && y2 === snap.y);
     if (!joined && across > -1e-9 && across <= END_ACROSS && Math.abs(snap.y - end.y) <= END_UP) units.push({ lines: [[end.x, end.y, snap.x, snap.y]], end: snap });
   }
-  return { kind: 'truss', units, shallow, acrossAxis };
+  // The depths that give these very points: each is within half a metre of the depth asked (see `pointHeight`).
+  let low = -Infinity;
+  let high = Infinity;
+  for (let i = start; i + 1 < order.length && !shallow; i++) {
+    const p = pointOf(i, depth);
+    if (!onDeck && (p.x - from.x) * dir < 0) continue;
+    if ((fx - p.x) * dir < -0.5) break;
+    const [a, b] = [order[i], order[i + 1]];
+    const deep = Math.abs(a.y + ((b.y - a.y) * (p.x - a.x)) / (b.x - a.x) - p.y);
+    low = Math.max(low, deep - 0.5);
+    high = Math.min(high, deep + 0.5);
+  }
+  return { kind: 'truss', units, shallow, acrossAxis, band: low < high ? [low, high] : undefined };
 }
 
 /**
@@ -559,8 +580,15 @@ function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2,
     }
     if (!allow.truss || !bars) return null;
     const deep = Math.max(MIN_DEPTH, Math.abs(offset));
-    if (!(Math.abs(deep - memory.depth) <= DEPTH_SLACK)) memory.depth = deep;
-    return trussShape(editor, decks, chain, from, offset < 0 ? -1 : 1, memory.depth, finger.x, snap, spec.maxLength, axis);
+    const side = offset < 0 ? -1 : 1;
+    // The chord follows the finger, but not its wavering: it stays while the finger keeps to the depths that give it, or nearly.
+    const band = memory.side === side ? memory.band : null;
+    const slack = band ? Math.min(DEPTH_SLACK, DEPTH_SLACK_SHARE * (band[1] - band[0])) : 0;
+    if (!band || deep < band[0] - slack || deep >= band[1] + slack) memory.depth = deep;
+    const shape = trussShape(editor, decks, chain, from, side, memory.depth, finger.x, snap, spec.maxLength, axis);
+    memory.band = shape?.band ?? null;
+    memory.side = side;
+    return shape;
   }
 
   // The stroke began away from the deck. Is it on one now?
