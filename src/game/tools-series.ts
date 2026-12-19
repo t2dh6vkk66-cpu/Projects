@@ -16,7 +16,7 @@
  * lays is exactly what as many strokes of the finger would have laid. Any other stroke is left to
  * the ordinary tool.
  */
-import { memberCost, sameSlot } from '../sim/design';
+import { memberCost, sameSlot, splitLine } from '../sim/design';
 import { MATERIALS, type MaterialId } from '../sim/materials';
 import type { DesignMember, Vec2 } from '../sim/types';
 import type { EditorModel, Plan } from './editor';
@@ -116,6 +116,17 @@ interface Shape {
 
 const key = (x: number, y: number): string => x + ',' + y;
 const same = (a: Vec2, b: Vec2): boolean => a.x === b.x && a.y === b.y;
+
+/**
+ * Can a stroke of a material be laid from one point to another? The tool has no idea of its own
+ * of how far a material goes: it asks the rule by which the game cuts a stroke into pieces. A bar
+ * goes as far as its longest piece, or further from grid point to grid point, in several; a
+ * material that is cut wherever it is drawn (a course of stone, a cable of any length) goes as far
+ * as it is asked.
+ */
+function reaches(editor: EditorModel, mat: MaterialId, x1: number, y1: number, x2: number, y2: number): boolean {
+  return splitLine(mat, x1, y1, x2, y2, (x, y) => editor.hasNode(x, y)) !== null;
+}
 
 /** The decks of a bridge: the joints they run through, and each run from left to right. */
 class Decks {
@@ -246,7 +257,6 @@ function pointHeight(road: number, depth: number, side: 1 | -1): number {
  * `axis`, when the mirror is on and the two halves of a truss meet there.
  */
 function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2, side: 1 | -1, depth: number, fx: number, snap: Vec2 | null, mat: MaterialId, axis?: number): Shape | null {
-  const maxLength = MATERIALS[mat].maxLength;
   const dir = fx >= from.x ? 1 : -1;
   const onDeck = decks.has(from.x, from.y);
   const order = dir > 0 ? chain : chain.slice().reverse();
@@ -310,7 +320,7 @@ function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2
   };
   let units = build(depth);
   if (!units || units.length === 0) return null;
-  const fits = (list: Unit[]): boolean => list[0].lines.every(([x1, y1, x2, y2]) => Math.hypot(x2 - x1, y2 - y1) <= maxLength);
+  const fits = (list: Unit[]): boolean => list[0].lines.every(([x1, y1, x2, y2]) => reaches(editor, mat, x1, y1, x2, y2));
   let shallow = false;
   if (!fits(units)) {
     // A chord that starts where it does has the depth it has: if its bars cannot reach the deck, it is not a truss.
@@ -364,10 +374,11 @@ function fanShape(editor: EditorModel, from: Vec2, joints: Vec2[]): Shape | null
 
 /**
  * A straight piece from every joint of a stretch of deck to the joint right over it or right under
- * it, no further than the material reaches. `side` says which when the stroke has shown it (it came
- * down from a cable); otherwise the side where more joints have one, and the finger's on a tie.
+ * it, where the material can be laid that far (see `reaches`). `side` says which when the stroke
+ * has shown it (it came down from a cable); otherwise the side where more joints have one, and the
+ * finger's on a tie.
  */
-function postsShape(editor: EditorModel, joints: Vec2[], maxLength: number, side: 1 | -1 | 0, lean: number): Shape | null {
+function postsShape(editor: EditorModel, joints: Vec2[], mat: MaterialId, side: 1 | -1 | 0, lean: number): Shape | null {
   const columns = new Map<number, number[]>();
   for (const n of editor.nodes()) {
     const ys = columns.get(n.x);
@@ -378,11 +389,11 @@ function postsShape(editor: EditorModel, joints: Vec2[], maxLength: number, side
     let best: number | null = null;
     for (const y of columns.get(j.x) ?? []) {
       const rise = (y - j.y) * way;
-      if (rise < 1e-6 || rise > maxLength) continue;
+      if (rise < 1e-6) continue;
       if (best === null || rise < (best - j.y) * way) best = y;
     }
-    // Two anchors hold each other already.
-    if (best === null || (editor.isAnchor(j.x, j.y) && editor.isAnchor(j.x, best))) return null;
+    // Two anchors hold each other already; and a joint the material cannot be laid to is out of reach.
+    if (best === null || (editor.isAnchor(j.x, j.y) && editor.isAnchor(j.x, best)) || !reaches(editor, mat, j.x, j.y, j.x, best)) return null;
     return { x: j.x, y: best };
   };
   const up = joints.map((j) => partner(j, 1));
@@ -418,10 +429,10 @@ function tiesAt(editor: EditorModel, chain: Vec2[], at: Vec2, mat: MaterialId): 
  * The same ties from every joint of a stretch of deck as the first of them already has: each
  * joint to the joint that stands as far across, on the same side of the deck; of several, the one
  * nearest the height the first tie reaches. A joint with none gets nothing, nor does one whose tie
- * would be longer than the material reaches. Null unless the ties are repeated somewhere: a joint
- * that hangs from the top of a mast shows nothing to follow.
+ * the material cannot be laid along (see `reaches`). Null unless the ties are repeated somewhere:
+ * a joint that hangs from the top of a mast shows nothing to follow.
  */
-function tiesShape(editor: EditorModel, chain: Vec2[], joints: Vec2[], maxLength: number, ties: { dx: number; dy: number }[]): Shape | null {
+function tiesShape(editor: EditorModel, chain: Vec2[], joints: Vec2[], mat: MaterialId, ties: { dx: number; dy: number }[]): Shape | null {
   const own = new Set(chain.map((j) => key(j.x, j.y)));
   const columns = new Map<number, number[]>();
   for (const n of editor.nodes()) {
@@ -440,7 +451,7 @@ function tiesShape(editor: EditorModel, chain: Vec2[], joints: Vec2[], maxLength
       const side = tie.dy >= 0 ? 1 : -1;
       let best: number | null = null;
       for (const y of columns.get(x) ?? []) {
-        if ((y - road) * side < 1e-6 || Math.hypot(tie.dx, y - j.y) > maxLength) continue;
+        if ((y - road) * side < 1e-6 || !reaches(editor, mat, j.x, j.y, x, y)) continue;
         if (best === null || Math.abs(y - j.y - tie.dy) < Math.abs(best - j.y - tie.dy)) best = y;
       }
       if (best === null || (editor.isAnchor(j.x, j.y) && editor.isAnchor(x, best))) continue;
@@ -647,7 +658,7 @@ function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2,
       const joints = stretch(chain, chain.findIndex((j) => same(j, from)), nearestJoint(chain, finger.x));
       // A joint that already hangs by a cable shows how the others are to hang; otherwise, straight up or down.
       const shown = tiesAt(editor, chain, from, mat);
-      return (shown.length ? tiesShape(editor, chain, joints, spec.maxLength, shown) : null) ?? postsShape(editor, joints, spec.maxLength, 0, offset);
+      return (shown.length ? tiesShape(editor, chain, joints, mat, shown) : null) ?? postsShape(editor, joints, mat, 0, offset);
     }
     if (!allow.truss || !bars) return null;
     const deep = Math.max(MIN_DEPTH, Math.abs(offset));
@@ -676,7 +687,7 @@ function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2,
     const joints = stretch(chain, chain.findIndex((j) => same(j, entry)), nearestJoint(chain, finger.x));
     // Straight down from a joint of a cable, or straight up from a joint of another structure: not a fan, but hangers or posts.
     if (from.x === entry.x && !editor.isAnchor(from.x, from.y) && !joinedUpright(editor, from, entry)) {
-      return allow.posts ? postsShape(editor, joints, spec.maxLength, from.y > entry.y ? 1 : -1, 0) : null;
+      return allow.posts ? postsShape(editor, joints, mat, from.y > entry.y ? 1 : -1, 0) : null;
     }
     return allow.fan ? fanShape(editor, from, joints) : null;
   }

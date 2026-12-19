@@ -60,9 +60,9 @@ export function SeriesTool({ game, level }: { game: Game; level: LevelDef }) {
 
 /**
  * What the player is laying by hand between the deck and what runs over or under it: how many
- * pieces straight up or down from a joint of the deck to a joint of something else, and how many
- * cables that lean the same way from one. The second of either says the player is about to
- * repeat himself, and the tool could do it.
+ * joints of the deck have a piece straight up or down to a joint of something else (a post in
+ * several pieces is one post), and how many cables lean the same way from one. The second of
+ * either says the player is about to repeat himself, and the tool could do it.
  */
 function byHand(game: Game): { upright: number; leaning: number } {
   const editor = game.editor;
@@ -72,7 +72,7 @@ function byHand(game: Game): { upright: number; leaning: number } {
     deck.add(m.x1 + ',' + m.y1);
     deck.add(m.x2 + ',' + m.y2);
   }
-  let upright = 0;
+  const upright = new Set<number>();
   const leans = new Map<number, number>();
   for (const m of editor.members) {
     if (MATERIALS[m.mat].deck) continue;
@@ -84,10 +84,10 @@ function byHand(game: Game): { upright: number; leaning: number } {
     if (!editor.isAnchor(far.x, far.y) && editor.membersAt(far.x, far.y).length < 2) continue;
     const dx = from1 ? m.x2 - m.x1 : m.x1 - m.x2;
     // Straight up, between a deck and anything; leaning, a cable from the deck to something that is not a deck.
-    if (dx === 0) upright++;
+    if (dx === 0) upright.add(m.x1);
     else if (from1 !== from2 && MATERIALS[m.mat].tensionOnly) leans.set(dx, (leans.get(dx) ?? 0) + 1);
   }
-  return { upright, leaning: Math.max(0, ...leans.values()) };
+  return { upright: upright.size, leaning: Math.max(0, ...leans.values()) };
 }
 
 /**

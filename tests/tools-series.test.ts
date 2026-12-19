@@ -4,8 +4,8 @@ import { LEVELS } from '../src/data/levels';
 import { deckOnTruss } from '../src/data/trusses';
 import { EditorModel, type Plan } from '../src/game/editor';
 import { EVERY_SERIES, floatRow, planSeries, seriesMemory, type SeriesAllow, type SeriesPlan } from '../src/game/tools-series';
-import { Blueprint, sameSlot } from '../src/sim/design';
-import type { MaterialId } from '../src/sim/materials';
+import { Blueprint, sameSlot, splitLine } from '../src/sim/design';
+import { MATERIALS, type MaterialId } from '../src/sim/materials';
 import type { DesignMember } from '../src/sim/types';
 
 const base = {
@@ -441,10 +441,46 @@ describe('posts and hangers in one stroke', () => {
     expect(plan.parts.map((p) => p.x1)).toEqual([4, 6, 8, 10]);
   });
 
-  it('refuses a material that cannot reach: wood is four metres long, the decks five apart', () => {
+  it('lays each post as a stroke of the finger would: wood is four metres long, the decks five apart, and a post of wood is two pieces', () => {
     const editor = twoDecks();
-    // Nothing stands within reach over any joint: the stroke is an ordinary one, along the deck.
-    expect(stroke(editor, 'wood', [0, 0], [[8, 0]]).plan).toBeNull();
+    const plan = draw(editor, 'wood', [2, 0], [[8, 0.1]]);
+    expect(plan.series).toBe('posts');
+    expect(plan.count).toBe(4);
+    // What a stroke of wood from one deck to the other lays: four metres, then one.
+    expect(editor.plan('wood', 14, 0, 14, 5).parts.map((p) => [p.y1, p.y2])).toEqual([
+      [0, 4],
+      [4, 5],
+    ]);
+    for (const x of [2, 4, 6, 8]) expect(has(editor.members, 'wood', x, 0, x, 4) && has(editor.members, 'wood', x, 4, x, 5)).toBe(true);
+    expect(editor.members.filter((m) => m.mat === 'wood').length).toBe(8);
+    // One stroke, one step.
+    editor.undo();
+    expect(editor.members.filter((m) => m.mat === 'wood').length).toBe(0);
+  });
+
+  /** A material that the game cuts into pieces wherever it is drawn, if it has one that is not a deck: a course of stone, a cable of any length. */
+  const anywhere = (Object.keys(MATERIALS) as MaterialId[]).find((m) => !MATERIALS[m].deck && splitLine(m, 0, 0.5, 0, 0.5 + 2.5 * MATERIALS[m].maxLength) !== null);
+
+  it.skipIf(!anywhere)('goes as far as the material does: one that is cut wherever it is drawn is laid in as many pieces as it takes', () => {
+    // Two decks, the upper one two and a half lengths of the material over the lower, and off the grid.
+    const high = Math.ceil(2.5 * MATERIALS[anywhere!].maxLength) + 0.5;
+    const level: LevelDef = { ...flat, id: 'tall', anchors: points([0, 0], [16, 0], [0, high], [16, high]), view: viewBox(-8, 24, -10, high + 6), materials: [...new Set<MaterialId>(['road', anywhere!])] };
+    const editor = deck(level, 0, 0, 16, 0);
+    editor.commit([editor.plan('road', 0, high, 16, high)]);
+    const byHand = editor.plan(anywhere!, 2, 0, 2, high);
+    expect(byHand.parts.length).toBeGreaterThan(1);
+    const { plan } = stroke(editor, anywhere!, [2, 0], [[8, 0.1]]);
+    expect(plan?.series).toBe('posts');
+    expect(plan!.ok).toBe(byHand.ok);
+    if (byHand.ok) expect(plan!.parts.length).toBe(4 * byHand.parts.length);
+  });
+
+  it('leaves alone a joint the material cannot be laid to: a bar of wood does not go 4.67 m up to a joint that is off the grid', () => {
+    const { editor, sag } = hung();
+    const plan = draw(editor, 'wood', [2, 0], [[22, 0.1]]);
+    // The cable is 4.667 m over the joints at 4 and 20 m, 2.667 m and 2 m over those between.
+    expect(plan.parts.map((p) => p.x1)).toEqual([8, 12, 16]);
+    expect(editor.plan('wood', 4, 0, 4, sag(4)).issue).toBe('length');
   });
 
   /** A deck of twenty-four metres under a cable that hangs from two towers: its joints stand over every other joint of the deck, off the grid. */
