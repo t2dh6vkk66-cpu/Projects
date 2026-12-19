@@ -7,6 +7,7 @@
  *   npm run build && npm run preview     (in another terminal)
  *   node scripts/layout-check.mjs [--url http://127.0.0.1:4173/] [--engine chromium|webkit]
  *                                 [--device ipad-landscape] [--level le-mat] [--shots shots/layout]
+ *                                 [--menus]   (the menus, the notebook and the workshop only: no level)
  */
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit } from 'playwright';
@@ -20,6 +21,7 @@ const base = opt('url', 'http://127.0.0.1:4173/');
 const engine = opt('engine', 'chromium');
 const shots = opt('shots');
 const onlyLevel = opt('level');
+const menusOnly = args.includes('--menus');
 const PATIENCE = 180000;
 
 // Sizes in points, with the margins each device reserves for its rounded corners, its
@@ -223,7 +225,16 @@ async function run(device) {
     await look('levels');
     await page.evaluate(() => document.querySelector('.page-scroll')?.scrollTo(0, 1e6));
     await look('levels, end of the list', 200);
+    // The same list as a new player sees it: worlds closed, each saying what opens it.
+    const unlockAll = page.locator('.switch-row', { hasText: 'Tout débloquer' }).locator('input');
     await go('#/reglages');
+    await unlockAll.click();
+    await go('#/niveaux');
+    await look('levels, nothing unlocked');
+    await page.evaluate(() => document.querySelector('.page-scroll')?.scrollTo(0, 1e6));
+    await look('levels, nothing unlocked, end of the list', 200);
+    await go('#/reglages');
+    await unlockAll.click();
     await look('settings');
     await page.getByText('Recommencer à zéro').click();
     await look('settings, confirming a reset', 200);
@@ -277,7 +288,7 @@ async function run(device) {
   await page.waitForSelector('.level-card');
   const ids = await page.evaluate(() => [...document.querySelectorAll('.level-card')].map((c, i) => i));
   const materialsSeen = new Set();
-  for (const i of ids) {
+  for (const i of menusOnly ? [] : ids) {
     await go('#/niveaux');
     await page.waitForSelector('.level-card');
     const previous = await page.evaluate(() => window.__game?.level.id ?? '');
