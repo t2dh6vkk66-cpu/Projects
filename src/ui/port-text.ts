@@ -1,5 +1,5 @@
 import type { LevelDef } from '../data/level-types';
-import { decimal, type Cause, type PortVerdict } from '../game/port';
+import { decimal, type Cause, type PortPlan, type PortVerdict } from '../game/port';
 import { HINGE_COST, LOCK_COST, PISTON_PUSH, WEIGHT_COST, type Fitting } from '../sim/fittings';
 import type { BoatId, FailReason, VehicleId } from '../sim/types';
 import { FAIL_TEXT, MATERIAL_NOUN, euros, kilonewtons, percent } from './format';
@@ -35,6 +35,83 @@ export const VEHICLE_THE: Record<VehicleId, string> = {
 
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export const seconds = (t: number) => decimal(t) + '\u00a0s';
+
+// ───────────────────────────── The plan in words ─────────────────────────────
+
+/** A line of the plan in words: an order to a bridge, a boat, a vehicle, at its time; `bad` where it cannot go as planned. */
+export interface PlanLine {
+  t: number;
+  kind: 'bridge' | 'boat' | 'car';
+  title: string;
+  text: string;
+  bad?: boolean;
+}
+
+/** Every order, every boat and every vehicle of a plan, in the order of their times. With several bridges, each is named by its number, counted from the left. */
+export function planLines(plan: PortPlan): PlanLine[] {
+  const several = plan.movers.length > 1;
+  const rows: PlanLine[] = [];
+  plan.movers.forEach((mover, k) => {
+    const name = several ? `Le pont ${k + 1}` : 'Le pont';
+    mover.orders.forEach((o) => {
+      if (!mover.driven) {
+        rows.push({ t: o.t, kind: 'bridge', title: `${name} doit ${o.open ? 's’ouvrir' : 'se refermer'}`, text: 'Rien ne le fait encore bouger : il lui faut un vérin.', bad: true });
+      } else if (o.open && mover.jam) {
+        rows.push({
+          t: o.t,
+          kind: 'bridge',
+          title: `${name} s’ouvre… et coince`,
+          text:
+            mover.jam.kind === 'fold'
+              ? 'Le tablier ne peut pas plier là où le pont tourne : il y faut une charnière.'
+              : mover.jam.kind === 'held'
+                ? 'Il est tenu des deux côtés : il lui faut un verrou là où il doit se détacher.'
+                : mover.jam.kind === 'limp'
+                  ? 'Il plie au lieu de tourner d’un bloc : il lui faut un treillis.'
+                  : mover.jam.kind === 'dead'
+                    ? `À ${percent(mover.jam.u)} de sa course, le vérin arrive à son point mort : il ne fait plus tourner le pont. Touche « Ouvert » pour voir où.`
+                    : `À ${percent(mover.jam.u)} de sa course, le pont bute contre quelque chose. Touche « Ouvert » pour voir où.`,
+          bad: true,
+        });
+      } else {
+        rows.push({
+          t: o.t,
+          kind: 'bridge',
+          title: `${name} ${o.open ? 's’ouvre' : 'se referme'}`,
+          text: o.open ? `Tes vérins mettent ${seconds(mover.opens)} : ouvert en grand à ${seconds(o.t + mover.opens)}.` : `Il lui faut ${seconds(mover.closes)} : fermé et verrouillé à ${seconds(o.t + mover.closes)}.`,
+        });
+      }
+    });
+  });
+  plan.boats.forEach((b) => {
+    rows.push({
+      t: b.enter,
+      kind: 'boat',
+      title: `${capital(BOAT_THE[b.type])} ${b.dir === 1 ? 'arrive' : 's’en va'}`,
+      text:
+        b.mover < 0
+          ? `${BOAT_THE[b.type].startsWith('la ') ? 'Elle' : 'Il'} passe là où le pont ne bouge pas, de ${seconds(b.enter)} à ${seconds(b.leave)} : rien ne doit couper sa silhouette.`
+          : `${BOAT_THE[b.type].startsWith('la ') ? 'Elle' : 'Il'} franchit la ligne du pont${several ? ' ' + (b.mover + 1) : ''} de ${seconds(b.enter)} à ${seconds(b.leave)}.` + (b.clash ? ' À ce moment-là, le pont ne sera ni ouvert en grand, ni fermé.' : ''),
+      bad: b.clash,
+    });
+  });
+  plan.vehicles.forEach((v) => {
+    const clash = v.on.filter((w) => w.clash);
+    // In the order it meets them.
+    const met = [...v.on].sort((a, b) => a.t0 - b.t0).map((w) => `sur le pont ${several ? w.mover + 1 : 'mobile'} de ${seconds(w.t0)} à ${seconds(w.t1)}`);
+    rows.push({
+      t: v.depart,
+      kind: 'car',
+      title: `${capital(VEHICLE_THE[v.type])} démarre${v.dir === -1 ? ', depuis la droite' : ''}`,
+      text:
+        (met.length ? capital(met.join(', puis ')) + '.' : 'Sans passer sur un pont mobile.') +
+        (clash.length === 0 ? '' : several ? ` ${clash.length > 1 ? 'Ces ponts ne seront pas fermés' : `Le pont ${clash[0].mover + 1} ne sera pas fermé`}.` : ' Le pont ne sera pas fermé.'),
+      bad: clash.length > 0,
+    });
+  });
+  rows.sort((a, b) => a.t - b.t);
+  return rows;
+}
 
 // ───────────────────────────── After a test ─────────────────────────────
 
