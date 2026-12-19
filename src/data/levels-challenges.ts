@@ -1,5 +1,5 @@
 import { Blueprint } from '../sim/design';
-import { bounds, bus, car, truck, van } from './level-kit';
+import { bus, car, truck, van } from './level-kit';
 import { ground, points, viewBox, type LevelDef } from './level-types';
 import { groundUnder, roadLine, type Corner } from './road-line';
 import { deckOnTruss } from './trusses';
@@ -244,33 +244,76 @@ function missionLune(): LevelDef {
 }
 
 function leGrandPont(): LevelDef {
-  const anchors = points([0, 0], [30, 0], [10, -2], [20, -2], [0, -3], [30, -3]);
-  const b = new Blueprint(anchors).road(0, 0, 30, 0).steel([10, -2], [10, 0]).steel([20, -2], [20, 0]);
-  b.steel([10, -2], [8, 0]).steel([10, -2], [12, 0]).steel([20, -2], [18, 0]).steel([20, -2], [22, 0]).steel([0, -3], [2, 0]).steel([30, -3], [28, 0]);
-  for (const x0 of [2, 12, 22]) {
-    b.steel([x0, 0], [x0 + 1, 2], [x0 + 3, 2], [x0 + 5, 2], [x0 + 6, 0]).wood([x0 + 1, 2], [x0 + 2, 0], [x0 + 3, 2], [x0 + 4, 0], [x0 + 5, 2]);
+  // The last work: 114 m of bridge in four parts, for a coach of 12.9 t and a car, in the rain and the wind.
+  // A lagoon of 24 m with two rocks in it; a climb of 6 m at 1 in 3; the channel, 36 m wide, where nothing
+  // may stand lower than 2.6 m under the road, between two rocks with a pinnacle behind each; and the way
+  // down to the far quay. The rock rounds every change of slope: the coach is long and low.
+  const corners: Corner[] = [
+    [-70, 1],
+    [0, 1],
+    [24, 1],
+    [27, 1, 6],
+    [30, 2],
+    [48, 8],
+    [51, 9, 6],
+    [54, 9],
+    [90, 9],
+    [93, 9, 6],
+    [96, 8],
+    [114, 2],
+    [117, 1, 6],
+    [220, 1],
+  ];
+  const line = roadLine(corners);
+  const anchors = points([0, 1], [24, 1], [8, -2], [16, -2], [30, 2], [48, 8], [39, 2], [54, 9], [90, 9], [52, 17], [92, 17], [96, 8], [114, 2], [105, 2]);
+  const b = new Blueprint(anchors);
+  // The lagoon: a truss under the deck, set down on the two rocks.
+  deckOnTruss(b, 0, 1, 24, 1, { web: () => 'steel', chord: 'steel' });
+  b.steel([8, -2], [7, -1]).steel([8, -2], [9, -1]).steel([16, -2], [15, -1]).steel([16, -2], [17, -1]);
+  // The climb and the way down: a truss each, set down on the needle under its middle.
+  deckOnTruss(b, 30, 2, 48, 8, { web: () => 'steel', chord: 'steel' });
+  deckOnTruss(b, 96, 8, 114, 2, { web: () => 'steel', chord: 'steel' });
+  b.steel([39, 2], [39, 3]).steel([105, 2], [105, 3]);
+  // The channel: a truss of steel, and four stays from each pinnacle.
+  deckOnTruss(b, 54, 9, 90, 9, { web: () => 'steel', chord: 'steel' });
+  for (const reach of [6, 10, 14, 18]) {
+    b.cable([52, 17], [54 + reach, 9]);
+    if (reach < 18) b.cable([92, 17], [90 - reach, 9]);
   }
+  const spire = (x: number) => points([x - 1.8, 8.4], [x - 0.5, 17.6], [x + 0.5, 17.6], [x + 1.8, 8.4]);
   return {
     id: 'le-grand-pont',
+    rev: 2,
     world: 7,
     name: 'Le grand pont',
     concept: 'Chef-d’œuvre',
     brief:
-      'Trente mètres d’estuaire, deux îlots, du vent, de la houle… et un autobus de 12,9 tonnes suivi d’une voiture. Tout ce que tu as appris va servir. Prends ton temps : c’est ton chef-d’œuvre.',
-    terrain: [ground([0, 0], [0, -3], [1, -8], [8, -8], [9, -2], [11, -2], [12, -8], [18, -8], [19, -2], [21, -2], [22, -8], [29, -8], [30, -3], [30, 0])],
+      'Ton chef-d’œuvre : 114 m de pont, en quatre parties, pour une voiture et un autobus de 12,9 tonnes, sous la pluie et dans le vent. Une lagune de 24 m où deux rochers affleurent ; une rampe qui monte de 6 m ; le chenal, 36 m d’un seul jet, où rien ne doit descendre à plus de 2,60 m sous la route, car les bateaux passent ; et la descente vers le quai d’en face. Deux aiguilles de roche dominent le chenal. Tout ce que tu as appris va servir. Prends ton temps.',
+    terrain: [
+      ground(
+        ...groundUnder(line, [
+          { from: 0, to: 24, bed: [[0, -4], [1, -6], ...spike(8, -2, -6), ...spike(16, -2, -6), [23, -6], [24, -4]] },
+          { from: 30, to: 48, bed: [[30, -4], [31, -7], ...spike(39, 2, -7), [47, -8], [48, 3]] },
+          { from: 54, to: 90, bed: [[54, 1], [56, -10], [88, -10], [90, 1]] },
+          { from: 96, to: 114, bed: [[96, 3], [97, -8], ...spike(105, 2, -7), [113, -7], [114, -4]] },
+        ]),
+      ),
+    ],
+    backdrop: [spire(52), spire(92)],
+    course: line,
     anchors,
-    vehicles: [bus(-8, 46), car(-20, 37)],
-    bounds,
-    view: viewBox(-10, 40, -5, 6),
-    axis: 15,
-    water: { level: -4.5, waveAmp: 0.15, waveLength: 9, wavePeriod: 3 },
+    vehicles: [car(-2, 140), bus(-19, 126)],
+    bounds: { minX: -100, maxX: 240, minY: -50, maxY: 60 },
+    view: viewBox(-26, 148, -9, 21),
+    water: { level: -3, waveAmp: 0.15, waveLength: 9, wavePeriod: 3 },
+    noBuild: [{ x1: 56, y1: -9, x2: 88, y2: 6.4, label: 'Chenal' }],
     materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 25000,
-    expertBudget: 19500,
+    budget: 145000,
+    expertBudget: 129000,
     hints: [
-      'Les deux îlots découpent le pont en trois travées de 10 m. Commence par poser une pile d’acier sur chacun.',
-      'Depuis chaque îlot et chaque ancrage de paroi, des jambes de force en acier raccourcissent encore les travées : il ne reste que 6 m à franchir entre deux appuis.',
-      'Sur chaque îlot : une pile verticale et deux jambes de force vers les joints voisins. Une jambe de force depuis chaque paroi. Puis, au-dessus de chacune des trois travées de 6 m, un treillis : membrure haute en acier à 2 m, diagonales en bois.',
+      'Commence par ce que tu sais faire : un treillis d’acier sous le tablier de la lagune, posé sur les deux rochers ; un autre sous chaque rampe, posé sur l’aiguille qui se dresse sous son milieu. Chaque appui coupe une travée en deux, et une travée deux fois plus courte fatigue quatre fois moins.',
+      'Le chenal est trop large pour un treillis seul : 36 m sans appui. Il porte la voiture, et se déchire dès que l’autobus s’y engage. Aucun appui possible dessous. Mais regarde au-dessus : les deux aiguilles. Des câbles tendus depuis leur sommet jusqu’au tablier le tiennent d’en haut, comme autant d’appuis. Plus ils sont nombreux, moins chacun tire, et plus le treillis peut être léger.',
+      'La lagune : un treillis d’acier sous le tablier (un V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure), et depuis chaque rocher deux barres d’acier vers les deux pointes voisines. Chaque rampe : le même treillis, et une barre d’acier depuis l’aiguille vers la pointe située juste au-dessus. Le chenal : le même treillis encore, et quatre câbles depuis chaque aiguille, vers les joints du tablier situés à 6, 10, 14 et 18 m du bord. Vise une charge maximale de 75 % : c’est ta marge.',
     ],
     solution: b.build(),
     lesson: 'securite',

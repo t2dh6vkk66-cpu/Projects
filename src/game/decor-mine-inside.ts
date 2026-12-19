@@ -220,15 +220,25 @@ export function insideOf(scene: Scene): Inside {
   }
 
   // No two drifts one over the other: a raise from the longest one, towards the surface, as far as the rock allows.
+  if (!inside.shafts.length) {
+    search: for (const d of [...flats].sort((a, b) => b.x2 - b.x1 - (a.x2 - a.x1))) {
+      for (const u of [0.5, 0.35, 0.65, 0.25, 0.75, 0.15, 0.85]) {
+        const x = Math.round(d.x1 + u * (d.x2 - d.x1));
+        // Under the lowest the surface comes within reach, with the rock a shaft needs over it.
+        let low = Infinity;
+        for (let dx = -4; dx <= 4; dx += 0.5) low = Math.min(low, coverAt(x + dx));
+        const up = Math.min(low - 0.4, d.y1 + HEADROOM + 9);
+        if (up - (d.y1 + HEADROOM) < 2.5 || !clearOfSeam(x, d.y1 + HEADROOM, up)) continue;
+        inside.shafts.push({ x, y1: d.y1, y2: up });
+        break search;
+      }
+    }
+  }
+  // Nor room for a raise: a winze, sunk from the floor of the longest drift towards what lies deeper.
   if (!inside.shafts.length && flats.length) {
     const d = [...flats].sort((a, b) => b.x2 - b.x1 - (a.x2 - a.x1))[0];
-    for (const u of [0.5, 0.35, 0.65, 0.25, 0.75]) {
-      const x = Math.round(d.x1 + u * (d.x2 - d.x1));
-      const up = Math.min(coverAt(x) + ROCK - 3.2, d.y1 + HEADROOM + 9);
-      if (up - (d.y1 + HEADROOM) < 3.5 || !clearOfSeam(x, d.y1 + HEADROOM, up)) continue;
-      inside.shafts.push({ x, y1: d.y1, y2: up });
-      break;
-    }
+    const x = Math.round(d.x1 + 0.4 * (d.x2 - d.x1));
+    if (d.y1 - 5 > bottom && clearOfSeam(x, d.y1 - 5, d.y1)) inside.shafts.push({ x, y1: d.y1 - 5 - HEADROOM, y2: d.y1 });
   }
 
   // Lamps under the roof, every seven metres or so; none where a shaft comes through.

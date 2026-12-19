@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../src/data/levels';
 import type { LevelDef } from '../src/data/level-types';
+import { insideOf } from '../src/game/decor-mine-inside';
+import type { Scene } from '../src/game/decor';
+import { Scenery } from '../src/game/scenery';
+import { THEMES } from '../src/game/themes';
+import { weatherLook } from '../src/game/weather-look';
 import { heightLacking } from '../src/sim/coasting';
 import { Blueprint } from '../src/sim/design';
 import { runDesign } from '../src/sim/run';
@@ -612,5 +617,58 @@ describe('the long descent', () => {
     // The loaded one, alone, would have reached it.
     const loaded = descend(alone(1), late);
     expect(loaded.seen[0].to).toBeGreaterThan(33);
+  });
+});
+
+describe('the inside of the mine', () => {
+  const mine = LEVELS.filter((l) => l.world === 9);
+  const inside = (l: LevelDef) => {
+    const scenery = new Scenery(l, THEMES[l.theme], weatherLook(l.weather), true);
+    return { scenery, plan: insideOf({ level: l, scenery, time: 0, simTime: 0, wind: 0, world: null, lite: true } as Scene) };
+  };
+
+  it('is laid out for every level of the mine: beds that dip, a seam among them, drifts, lamps, a shaft or a raise', () => {
+    expect(mine.length).toBe(4);
+    for (const l of mine) {
+      const { plan } = inside(l);
+      expect(Math.abs(plan.dip), l.id).toBeGreaterThan(0.08);
+      expect(Math.abs(plan.dip), l.id).toBeLessThan(0.15);
+      expect(plan.beds.length, l.id).toBeGreaterThan(12);
+      expect(plan.seam, l.id).toBeGreaterThan(0);
+      expect(plan.drifts.length, l.id).toBeGreaterThanOrEqual(3);
+      expect(plan.drifts.some((d) => d.seam), l.id).toBe(true);
+      expect(plan.drifts.some((d) => !d.seam), l.id).toBe(true);
+      expect(plan.lamps.length, l.id).toBeGreaterThanOrEqual(6);
+      expect(plan.shafts.length, l.id).toBeGreaterThanOrEqual(1);
+      // The same level, the same mine: it is laid out once.
+      expect(inside(l).plan).toBe(plan);
+    }
+  });
+
+  it('stays behind the game: every drift and every shaft keeps 2.5 m of rock over it, and clear of every anchor and of the gaps', () => {
+    for (const l of mine) {
+      const { scenery, plan } = inside(l);
+      const ground = (x: number) => scenery.groundAt(x);
+      const clear = (x: number, top: number, what: string) => {
+        // The lowest the surface comes within 3 m on either side: the bed of a gap, if one is near.
+        let low = Infinity;
+        for (let dx = -3; dx <= 3; dx += 0.5) low = Math.min(low, ground(x + dx));
+        expect(low - top, `${l.id} ${what} at ${x.toFixed(1)}`).toBeGreaterThan(2.5);
+        for (const a of l.anchors) expect(Math.hypot(a.x - x, a.y - top), `${l.id} ${what} near the anchor ${a.x},${a.y}`).toBeGreaterThan(2.5);
+      };
+      for (const d of plan.drifts) {
+        for (let x = d.x1; x <= d.x2; x += 0.5) clear(x, d.y1 + d.slope * (x - d.x1) + 2.3, 'drift');
+        // A drift is long enough to read as one, and a seam drift follows the dip of the beds.
+        expect(d.x2 - d.x1, l.id).toBeGreaterThan(8);
+        if (d.seam) expect(Math.abs(d.slope - plan.dip), l.id).toBeLessThan(0.05);
+        else expect(d.slope, l.id).toBe(0);
+      }
+      for (const sh of plan.shafts) clear(sh.x, sh.y2, 'shaft');
+      // Lamps hang in the drifts, under their roof.
+      for (const lamp of plan.lamps) {
+        const d = plan.drifts.find((q) => lamp.x >= q.x1 && lamp.x <= q.x2 && Math.abs(q.y1 + q.slope * (lamp.x - q.x1) + 2.3 - 0.42 - lamp.y) < 0.01);
+        expect(d, `${l.id} lamp at ${lamp.x.toFixed(1)}`).toBeDefined();
+      }
+    }
   });
 });

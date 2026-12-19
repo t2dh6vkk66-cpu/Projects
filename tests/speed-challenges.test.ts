@@ -18,7 +18,7 @@ const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
 
 describe('the challenges rebuilt as long courses', () => {
   it('keep their ids, and say they are no longer the levels a player may have saved a bridge for', () => {
-    for (const id of ['le-saut', 'la-secousse', 'mission-lune']) {
+    for (const id of ['le-saut', 'la-secousse', 'mission-lune', 'le-grand-pont']) {
       const l = level(id);
       expect(l.world).toBe(7);
       expect(l.rev).toBe(2);
@@ -619,5 +619,121 @@ describe('the viaduct in the earthquake', () => {
     expect(stiff.swing).toBeDefined();
     expect(stiff.van.x).toBeGreaterThan(28);
     expect(stiff.van.x).toBeLessThan(58);
+  });
+});
+
+describe('the great bridge', () => {
+  const site = level('le-grand-pont');
+  const part = (m: DesignMember) => (Math.max(m.x1, m.x2) <= 24 ? 'lagoon' : Math.max(m.x1, m.x2) <= 48 ? 'climb' : Math.max(m.x1, m.x2) <= 92 ? 'channel' : 'descent');
+  const PARTS = ['lagoon', 'climb', 'channel', 'descent'];
+  const others = (...not: string[]) => site.solution.members.filter((m) => !not.includes(part(m)));
+  /** The channel on a truss of steel or of wood under the deck, with stays from the two pinnacles to the joints so many metres from each end. */
+  function channel(web: MaterialId, stays: number[]): DesignMember[] {
+    const b = new Blueprint(site.anchors);
+    deckOnTruss(b, 54, 9, 90, 9, { web: () => web, chord: 'steel' });
+    for (const reach of stays) {
+      b.cable([52, 17], [54 + reach, 9]);
+      if (reach < 18) b.cable([92, 17], [90 - reach, 9]);
+    }
+    return b.build().members;
+  }
+  function cross(design: Design) {
+    const world = new World(site, design);
+    let knocks = 0;
+    while (world.status === 'running' && world.time < 90) {
+      world.step();
+      for (const e of world.events) if (e.type === 'impact') knocks++;
+      world.events.length = 0;
+    }
+    const peaks: Record<string, number> = {};
+    for (let m = 0; m < world.nMembers; m++) {
+      const p = part(design.members[world.mSource[m]]);
+      peaks[p] = Math.max(peaks[p] ?? 0, world.mPeak[m]);
+    }
+    const first = world.breaks[0];
+    return { world, status: world.status, peaks, knocks, first, broken: first ? design.members[first.source] : null, car: world.vehicles[0], coach: world.vehicles[1] };
+  }
+
+  it('is 146 m of road in the rain and the wind: a lagoon of 24 m, a climb of 6 m, a channel of 36 m with two pinnacles over it, and the way down', () => {
+    const course = site.course!;
+    const y = (x: number) => courseHeight(course, x);
+    expect(site.vehicles.map((v) => [v.type, v.x, v.goalX])).toEqual([
+      ['car', -2, 140],
+      ['bus', -19, 126],
+    ]);
+    expect(site.weather).toBe('rain');
+    expect(site.grip).toBe(0.6);
+    expect(site.wind!.speed).toBe(10);
+    expect([0, 24, 30, 48, 54, 90, 96, 114, 120].map(y)).toEqual([1, 1, 2, 8, 9, 9, 8, 2, 1]);
+    // One in three up and down, and the rock rounds the four changes of slope over 6 m each.
+    expect(y(42) - y(39)).toBeCloseTo(1, 6);
+    expect(y(99) - y(102)).toBeCloseTo(1, 6);
+    expect(y(27)).toBeGreaterThan(1.2);
+    expect(y(27)).toBeLessThan(1.3);
+    // Nothing may stand in the channel lower than 2.6 m under the road; the pinnacles carry an anchor 8 m over it.
+    expect(site.noBuild).toEqual([{ x1: 56, y1: -9, x2: 88, y2: 6.4, label: 'Chenal' }]);
+    expect(site.anchors.filter((a) => a.y === 17)).toEqual([
+      { x: 52, y: 17 },
+      { x: 92, y: 17 },
+    ]);
+    expect(site.materials).toEqual(['road', 'wood', 'steel', 'cable']);
+    const deck = site.solution.members.filter((m) => m.mat === 'road');
+    expect(PARTS.map((p) => deck.filter((m) => part(m) === p).length)).toEqual([12, 9, 18, 9]);
+    expect(site.solution.members.filter((m) => m.mat === 'cable' && (m.x1 === 52 || m.x1 === 92) && m.y1 === 17).length).toBe(7);
+  });
+
+  it('carries the car and the coach with a quarter of its strength to spare, and the coach, long and low, touches nothing on the way', () => {
+    const run = cross(site.solution);
+    expect(run.status).toBe('success');
+    expect(run.world.breaks.length).toBe(0);
+    expect(run.world.bumps).toBe(0);
+    expect(run.knocks).toBe(0);
+    // The stays nearest the pinnacles work hardest; the parts that stand on rock, at under half.
+    expect(run.peaks.channel).toBeGreaterThan(0.65);
+    expect(run.peaks.channel).toBeLessThan(0.82);
+    for (const p of ['lagoon', 'climb', 'descent']) expect(run.peaks[p], p).toBeLessThan(0.5);
+  });
+
+  it('cannot cross the channel on a truss alone: it carries the car, and tears as the coach comes onto it', () => {
+    const run = cross({ members: [...others('channel'), ...channel('steel', [])], floats: [] });
+    expect(run.status).toBe('failed');
+    expect(part(run.broken!)).toBe('channel');
+    // The car is across by then; the coach has come a few metres onto the span.
+    expect(run.car.x).toBeGreaterThan(90);
+    expect(run.coach.x).toBeGreaterThan(54);
+    expect(run.coach.x).toBeLessThan(80);
+  });
+
+  it('has more than one way across the channel: three stays a side instead of four, or five and a web of wood', () => {
+    const three = cross({ members: [...others('channel'), ...channel('steel', [6, 12, 18])], floats: [] });
+    expect(three.status).toBe('success');
+    expect(three.world.breaks.length).toBe(0);
+    // Fewer stays, each pulling harder: 92 % where four leave 75 %.
+    expect(three.peaks.channel).toBeGreaterThan(0.85);
+    const five = { members: [...others('channel'), ...channel('wood', [4, 8, 12, 16, 18])], floats: [] };
+    const light = cross(five);
+    expect(light.status).toBe('success');
+    expect(light.world.breaks.length).toBe(0);
+    expect(light.peaks.channel).toBeLessThan(0.95);
+    expect(designCost(five)).toBeLessThan(designCost(site.solution) - 10000);
+    // A web of wood under four stays a side holds too, closer to its limit; with no stay at all it does not.
+    const four = cross({ members: [...others('channel'), ...channel('wood', [6, 10, 14, 18])], floats: [] });
+    expect(four.status).toBe('success');
+    expect(four.world.breaks.length).toBe(0);
+    expect(four.peaks.channel).toBeGreaterThan(light.peaks.channel);
+    expect(cross({ members: [...others('channel'), ...channel('wood', [])], floats: [] }).status).toBe('failed');
+  });
+
+  it('leaves room to save elsewhere: the trusses of the ramps span their 18 m without the bar on the needle, at twice the load', () => {
+    const posts = site.solution.members.filter((m) => m.x1 === m.x2 && (m.x1 === 39 || m.x1 === 105) && m.mat === 'steel' && Math.min(m.y1, m.y2) === 2);
+    expect(posts.length).toBe(2);
+    const set = cross(site.solution);
+    const free = cross({ members: site.solution.members.filter((m) => !posts.includes(m)), floats: [] });
+    expect(free.status).toBe('success');
+    expect(free.world.breaks.length).toBe(0);
+    for (const p of ['climb', 'descent']) {
+      expect(free.peaks[p], p).toBeGreaterThan(1.6 * set.peaks[p]);
+      expect(free.peaks[p], p).toBeLessThan(0.95);
+    }
   });
 });
