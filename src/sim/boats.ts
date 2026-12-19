@@ -118,7 +118,7 @@ export const BOAT_SPECS: Record<BoatId, BoatSpec> = {
 };
 
 /** How thick a piece of the bridge is to a boat, by material: half its width as drawn, m. A piece of deck hangs under the line of its joints. */
-const HALF_WIDTH = [0.15, 0.1, 0.085, 0.035, 0.12];
+const HALF_WIDTH = [0.15, 0.1, 0.085, 0.035, 0.07, 0.17, 0.12];
 /** How much of the slope of the waves a boat takes as roll: it is ballasted, and does not lie on the water like a plank. */
 const ROLL_SHARE = 0.6;
 

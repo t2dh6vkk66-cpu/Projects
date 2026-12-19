@@ -131,9 +131,16 @@ class Sfx {
 
   place(mat: MaterialId): void {
     if (mat === 'cable') this.tone(520, 0.18, 'triangle', 0.16, 780);
+    // A thicker rope: the same pluck, an octave lower.
+    else if (mat === 'maincable') this.tone(260, 0.24, 'triangle', 0.2, 390);
     else if (mat === 'steel') {
       this.tone(1240, 0.22, 'sine', 0.12);
       this.tone(1860, 0.16, 'sine', 0.06);
+    } else if (mat === 'girder') {
+      // A heavier piece of steel: the same ring, a fifth lower, and the thud of its weight.
+      this.tone(830, 0.3, 'sine', 0.13);
+      this.tone(1245, 0.22, 'sine', 0.06);
+      this.tone(120, 0.1, 'sine', 0.22, 80);
     } else if (mat === 'road') this.burst(0.09, 300, 1.2, 0.35, 'lowpass');
     else {
       this.burst(0.05, 900, 3, 0.3);
@@ -154,8 +161,11 @@ class Sfx {
     if (mat === 'cable') {
       this.tone(900, 0.35, 'sawtooth', 0.14, 120);
       this.burst(0.08, 3000, 2, 0.2);
-    } else if (mat === 'steel') {
-      this.tone(410, 0.5, 'square', 0.1, 396);
+    } else if (mat === 'maincable') {
+      this.tone(450, 0.5, 'sawtooth', 0.2, 60);
+      this.burst(0.12, 2200, 1.6, 0.3);
+    } else if (mat === 'steel' || mat === 'girder') {
+      this.tone(mat === 'girder' ? 274 : 410, 0.5, 'square', 0.1, mat === 'girder' ? 264 : 396);
       this.tone(977, 0.45, 'sine', 0.12);
       this.tone(1630, 0.3, 'sine', 0.08);
       this.burst(0.06, 2500, 1, 0.3);
@@ -202,10 +212,10 @@ class Sfx {
     const v = Math.min(1, 0.25 + 0.75 * power);
     this.tone(62, 0.34, 'sine', 0.55 * v, 30);
     this.burst(0.16, 200, 0.7, 0.5 * v, 'lowpass');
-    if (on === 'steel') {
+    if (on === 'steel' || on === 'girder') {
       this.tone(523, 0.6, 'sine', 0.14 * v);
       this.tone(1318, 0.45, 'sine', 0.08 * v);
-    } else if (on === 'cable') {
+    } else if (on === 'cable' || on === 'maincable') {
       this.tone(160, 0.5, 'sawtooth', 0.12 * v, 90);
     } else if (on === 'ground') {
       this.burst(0.35, 900, 0.6, 0.22 * v, 'bandpass', 300, 0.02);

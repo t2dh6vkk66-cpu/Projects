@@ -8,7 +8,7 @@ import { WEATHER_NAMES, weatherEffects, weatherFigure, weatherMatters, weatherSu
 import { drawVehicleIcon } from '../game/draw-vehicles';
 import { Game, VEHICLE_NAMES, type Outcome, type Pick } from '../game/game';
 import { LOAD_GRADIENT, THEMES, loadColor, type LoadView } from '../game/themes';
-import { FLOAT_COST, MATERIALS, compressionCapacity, type MaterialId } from '../sim/materials';
+import { FLOAT_COST, MATERIALS, compressionCapacity, reachesAnywhere, type MaterialId } from '../sim/materials';
 import type { VehicleId } from '../sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../sim/vehicles';
 import { countAttempt, firstTime, levelProgress, loadDesign, markLessonSeen, recordResult, revealHint, saveDesign, settings, updateSettings } from '../state/progress';
@@ -63,6 +63,7 @@ import {
 } from './icons';
 import { LessonCard } from './LessonCard';
 import { BoatBadge, JointChip, LookToggle, PistonLive, PistonSheet, PlanSheet, PlanStrip, StrokeRow } from './PortHud';
+import { ConstraintRows, RationLeft } from './Rations';
 import { portFailure } from './port-text';
 import { Sheet } from './Sheet';
 
@@ -396,6 +397,7 @@ function BuildBar({ game, level, barRef, onMaterialInfo, onClear }: { game: Game
                   <IconInfo size={14} />
                 </span>
               )}
+              <RationLeft game={game} level={level} pick={p} />
               <Swatch pick={p} />
               <span class="mat-name">{p === 'float' ? 'Flotteur' : MATERIAL_NAMES[p]}</span>
               <span class="mat-price">{p === 'float' ? euros(FLOAT_COST) : MATERIALS[p].cost + ' €/m'}</span>
@@ -661,6 +663,7 @@ function BriefPanel({ level, number, onClose }: { level: LevelDef; number: numbe
                   <dd>{c}</dd>
                 </div>
               ))}
+              <ConstraintRows level={level} />
             </dl>
           </div>
           <button class="btn primary wide" onClick={close}>
@@ -804,7 +807,7 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
     );
   }
   const mat = MATERIALS[pick as MaterialId];
-  const lengths = pick === 'road' ? [2] : pick === 'cable' ? [] : pick === 'wood' ? [2, 3, 4] : [3, 4, 5];
+  const lengths = pick === 'road' ? [2] : mat.tensionOnly ? [] : pick === 'wood' ? [2, 3, 4] : pick === 'girder' ? [4] : [3, 4, 5];
   return (
     <Sheet class="small" onClose={onClose}>
       {(close) => (
@@ -823,8 +826,8 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
               <dd>{mat.density} kg par mètre</dd>
             </div>
             <div>
-              <dt>Longueur maximale</dt>
-              <dd>{length(mat.maxLength)}</dd>
+              <dt>{reachesAnywhere(mat) ? 'Longueur' : 'Longueur maximale'}</dt>
+              <dd>{mat.vaults ? 'aussi loin qu’on la tire' : mat.tensionOnly ? 'aussi loin qu’on le tire' : length(mat.maxLength)}</dd>
             </div>
             <div>
               <dt>Résistance en traction</dt>
@@ -856,6 +859,26 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
       )}
     </Sheet>
   );
+}
+
+/**
+ * A result sheet whose content fits is not a scrolling box. A scroller laid over a canvas that
+ * moves cost the iOS simulators a quarter to a half of their frames (33 to 46 a second on the
+ * iPad with `overflow: visible`); a sheet that does not fit scrolls as before.
+ */
+const sheetWatch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => entries.forEach((e) => fitOrScroll(e.target)));
+let watchedSheet: Element | null = null;
+
+function fitOrScroll(el: Element): void {
+  el.classList.toggle('fits', el.scrollHeight <= el.clientHeight + 1);
+}
+
+function resultSheet(el: HTMLDivElement | null): void {
+  if (watchedSheet) sheetWatch?.unobserve(watchedSheet);
+  watchedSheet = el;
+  if (!el) return;
+  fitOrScroll(el);
+  sheetWatch?.observe(el);
 }
 
 function ResultPanel({
@@ -924,7 +947,7 @@ function ResultPanel({
   if (outcome.success && sandbox) {
     return (
       <div class={wrap}>
-        <div class="sheet result good plain">
+        <div class="sheet result good plain" ref={resultSheet}>
           <button class="sheet-close" onClick={after(onDismiss)} aria-label="Regarder le pont">
             <IconClose />
           </button>
@@ -960,7 +983,7 @@ function ResultPanel({
     const title = outcome.overBudget ? 'Ça tient… mais c’est trop cher' : count === 3 ? 'Ouvrage parfait !' : 'Traversée réussie !';
     return (
       <div class={wrap}>
-        <div class={'sheet result' + (outcome.overBudget ? ' warn' : ' good')}>
+        <div class={'sheet result' + (outcome.overBudget ? ' warn' : ' good')} ref={resultSheet}>
           <button class="sheet-close" onClick={after(onDismiss)} aria-label="Regarder le pont">
             <IconClose />
           </button>
@@ -1030,7 +1053,7 @@ function ResultPanel({
   const port = outcome.port ? portFailure(outcome.port, level, reason) : null;
   return (
     <div class={wrap}>
-      <div class="sheet result bad">
+      <div class="sheet result bad" ref={resultSheet}>
         <button class="sheet-close" onClick={after(onDismiss)} aria-label="Regarder le pont">
           <IconClose />
         </button>

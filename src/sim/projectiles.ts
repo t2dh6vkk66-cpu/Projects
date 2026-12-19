@@ -53,7 +53,7 @@ export const STRIKE_FATAL = 4;
 /** A contact pressing harder than this many times the boulder's weight is a blow, not a load. */
 const BLOW_WEIGHTS = 5;
 /** Half the thickness of a piece seen from the side, by material, m: a boulder rests on a bar, not in it. The deck is met on its running surface. */
-export const HALF_WIDTH = [0, 0.1, 0.085, 0.035, 0.12];
+export const HALF_WIDTH = [0, 0.1, 0.085, 0.035, 0.07, 0.17, 0.12];
 
 /**
  * A boulder that lies or rolls on the road more slowly than this is no longer in anyone's way:

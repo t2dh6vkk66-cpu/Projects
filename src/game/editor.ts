@@ -1,16 +1,21 @@
 import type { LevelDef } from '../data/level-types';
+import { countsPieces, refusal, within, type Refusal } from '../data/limits';
 import { designCost, memberCost, sameSlot, splitLine } from '../sim/design';
 import { FLOAT_COST, MATERIALS, type MaterialId } from '../sim/materials';
 import { Terrain } from '../sim/terrain';
 import type { Design, DesignMember, Vec2 } from '../sim/types';
 import { Fittings } from './editor-port';
 
-export type PlanIssue = 'length' | 'terrain' | 'zone' | 'bounds' | 'exists' | 'joint';
+export type PlanIssue = 'length' | 'terrain' | 'zone' | 'bounds' | 'exists' | 'joint' | 'limit';
 
 export interface Plan {
   parts: DesignMember[];
   ok: boolean;
   issue?: PlanIssue;
+  /** Under the issue `limit`: what the site rations and how much is left, in words for the player. */
+  refusal?: Refusal;
+  /** Pieces the plan takes away: those of a hanging cable that is pulled further and hangs anew. */
+  drops?: DesignMember[];
   /** Cost the plan would add to the bridge, €. */
   cost: number;
   /** Total length of the new members, m. */
@@ -28,6 +33,48 @@ function gcd(a: number, b: number): number {
   return a;
 }
 
+/**
+ * Members cut wherever they pass over a joint, so that they connect to it; null when there was
+ * nothing to cut. A piece with a joint off the grid (a sloping deck) crosses no grid point that
+ * matters: it stays whole.
+ */
+function cutAtJoints(members: DesignMember[], hasNode: (x: number, y: number) => boolean): DesignMember[] | null {
+  const out: DesignMember[] = [];
+  // The slots taken so far: two pieces never share one (see `sameSlot`).
+  const taken = new Set<string>();
+  const slot = (m: DesignMember): string => {
+    const forward = m.x1 < m.x2 || (m.x1 === m.x2 && m.y1 <= m.y2);
+    return (forward ? `${m.x1},${m.y1},${m.x2},${m.y2}` : `${m.x2},${m.y2},${m.x1},${m.y1}`) + (MATERIALS[m.mat].deck ? 'd' : 's');
+  };
+  let changed = false;
+  for (const m of members) {
+    const dx = m.x2 - m.x1;
+    const dy = m.y2 - m.y1;
+    if (!Number.isInteger(m.x1) || !Number.isInteger(m.y1) || !Number.isInteger(m.x2) || !Number.isInteger(m.y2)) {
+      out.push(m);
+      taken.add(slot(m));
+      continue;
+    }
+    const g = gcd(dx, dy);
+    let start = 0;
+    for (let i = 1; i <= g; i++) {
+      const x = m.x1 + (dx / g) * i;
+      const y = m.y1 + (dy / g) * i;
+      if (i === g || hasNode(x, y)) {
+        const piece: DesignMember = { x1: m.x1 + (dx / g) * start, y1: m.y1 + (dy / g) * start, x2: x, y2: y, mat: m.mat };
+        if (i < g || start > 0) changed = true;
+        const at = slot(piece);
+        if (!taken.has(at)) {
+          taken.add(at);
+          out.push(piece);
+        }
+        start = i;
+      }
+    }
+  }
+  return changed ? out : null;
+}
+
 /** The bridge being drawn, with the rules of what may be built where. */
 export class EditorModel {
   readonly level: LevelDef;
@@ -39,6 +86,8 @@ export class EditorModel {
   cost = 0;
   /** Bumped on every change, so that views know when to refresh. */
   version = 0;
+  /** The site's words for the last change it refused because it rations what was asked; null when the last change asked was not refused for that. */
+  refusal: Refusal | null = null;
 
   private readonly anchors = new Set<string>();
   private readonly presetNodes = new Set<string>();
@@ -58,6 +107,8 @@ export class EditorModel {
     if (saved) {
       this.members = saved.members.filter((m) => MATERIALS[m.mat] && level.materials.includes(m.mat)).map((m) => ({ ...m }));
       this.floats = level.floats ? saved.floats.map((f) => ({ ...f })) : [];
+      // A bridge saved under other rules never comes back larger than the site allows.
+      ({ members: this.members, floats: this.floats } = within(level.limits, this));
       this.fittings.take(saved);
     }
     this.refresh();
@@ -157,14 +208,24 @@ export class EditorModel {
     return this.members.findIndex((q) => sameSlot(q, m));
   }
 
-  /** Works out what dragging from one grid point to another would build. */
-  plan(mat: MaterialId, x1: number, y1: number, x2: number, y2: number): Plan {
+  /**
+   * Works out what dragging from one grid point to another would build. `along` is what the same
+   * gesture builds besides (the mirror image of a plan is planned along with it): the site's
+   * rations are judged on the two together.
+   */
+  plan(mat: MaterialId, x1: number, y1: number, x2: number, y2: number, along: DesignMember[] = []): Plan {
     const base: Plan = { parts: [], ok: false, cost: 0, length: 0, x2, y2 };
     if (x1 === x2 && y1 === y2) return base;
-    const parts = splitLine(mat, x1, y1, x2, y2, (x, y) => this.hasNode(x, y));
+    // A cable that hangs, taken by its free lower end and pulled lower still, hangs anew as a whole
+    // from the joint that holds it: drawn in one stroke or in several, it is the same curve. And a
+    // girder that vaults, taken by its free upper end and pushed higher still, vaults anew as a
+    // whole from the joint it stands on.
+    const hung = MATERIALS[mat].hangs && y2 < y1 ? this.curveTo(mat, x1, y1, 1) : MATERIALS[mat].vaults && y2 > y1 ? this.curveTo(mat, x1, y1, -1) : null;
+    const parts = hung ? splitLine(mat, hung.x, hung.y, x2, y2, (x, y) => this.hasNode(x, y)) : splitLine(mat, x1, y1, x2, y2, (x, y) => this.hasNode(x, y));
     if (!parts) return { ...base, issue: 'length' };
     // A piston is one piece from its first joint to its last: it is not cut where it is too long, nor where it meets a joint on its way.
     if (mat === 'piston' && parts.length > 1) return { ...base, issue: Math.hypot(x2 - x1, y2 - y1) > MATERIALS.piston.maxLength ? 'length' : 'joint' };
+    const drops = hung ? hung.pieces.filter((d) => !parts.some((p) => p.mat === d.mat && sameSlot(p, d))) : [];
     let cost = 0;
     let length = 0;
     const fresh: DesignMember[] = [];
@@ -182,7 +243,65 @@ export class EditorModel {
       fresh.push(p);
     }
     if (fresh.length === 0) return { ...base, parts, issue: 'exists' };
-    return { parts: fresh, ok: true, cost, length, x2, y2 };
+    for (const d of drops) cost -= memberCost(d);
+    const said = this.rationed([...along, ...fresh], drops);
+    if (said) return { ...base, parts, issue: 'limit', refusal: said };
+    return drops.length ? { parts: fresh, ok: true, cost, length, x2, y2, drops } : { parts: fresh, ok: true, cost, length, x2, y2 };
+  }
+
+  /**
+   * The curve of a hanging or a vaulting material that ends freely at (x, y): its pieces, from that
+   * end to the joint that holds it (an anchor, another structure, the place where it stops climbing
+   * or coming down). `towards` is 1 for a cable that comes down to its free end (its pieces are
+   * followed upwards), -1 for a girder that climbs to it (followed downwards). Null when no such
+   * curve ends freely there, or when it is a straight line that would not curve if drawn anew
+   * (a column, a beam).
+   */
+  private curveTo(mat: MaterialId, x: number, y: number, towards: 1 | -1): { x: number; y: number; pieces: DesignMember[] } | null {
+    if (this.isAnchor(x, y) || this.nodeUse.get(key(x, y)) !== 1) return null;
+    const endX = x;
+    const endY = y;
+    const pieces: DesignMember[] = [];
+    let from: DesignMember | null = null;
+    for (;;) {
+      if (from && this.isAnchor(x, y)) break;
+      const onward = this.members.filter((m) => m !== from && m.mat === mat && ((m.x1 === x && m.y1 === y) || (m.x2 === x && m.y2 === y)));
+      if (onward.length !== 1) break;
+      const piece = onward[0];
+      const next = piece.x1 === x && piece.y1 === y ? { x: piece.x2, y: piece.y2 } : { x: piece.x1, y: piece.y1 };
+      if ((next.y - y) * towards <= 0) break;
+      pieces.push(piece);
+      from = piece;
+      ({ x, y } = next);
+    }
+    if (!pieces.length || Math.abs(x - endX) < Math.abs(y - endY)) return null;
+    return { x, y, pieces };
+  }
+
+  /**
+   * Why the site's rations refuse the bridge as it would be with these pieces laid, or null. The
+   * pieces take the place of those in the same slots and of those the plan takes away, and
+   * everything is cut at the joints as a commit would cut it: a ration counted in pieces counts
+   * them as they will be.
+   */
+  private rationed(fresh: DesignMember[], drops: DesignMember[] = []): Refusal | null {
+    if (!this.level.limits) return (this.refusal = null);
+    const members = [...this.members.filter((m) => !drops.includes(m) && !fresh.some((p) => sameSlot(m, p))), ...fresh];
+    const joints = new Set<string>();
+    for (const p of fresh) joints.add(key(p.x1, p.y1)).add(key(p.x2, p.y2));
+    return this.judge(members, this.floats, (x, y) => this.hasNode(x, y) || joints.has(key(x, y)));
+  }
+
+  /**
+   * Why the site's rations refuse to turn the bridge into these pieces and floats, or null; the
+   * answer is kept in `refusal`. `hasNode` says where the joints would be: the pieces are cut there first.
+   */
+  private judge(members: DesignMember[], floats: Vec2[], hasNode: (x: number, y: number) => boolean): Refusal | null {
+    const limits = this.level.limits;
+    if (!limits) return (this.refusal = null);
+    // Cutting leaves every length as it was: only a count of pieces needs it.
+    if (countsPieces(limits)) members = cutAtJoints(members, hasNode) ?? members;
+    return (this.refusal = refusal(limits, this, { members, floats }));
   }
 
   private snapshot(): string {
@@ -230,6 +349,7 @@ export class EditorModel {
   commit(plans: Plan[]): void {
     this.remember();
     for (const plan of plans) {
+      if (plan.drops) this.members = this.members.filter((m) => !plan.drops!.some((d) => d.mat === m.mat && d.x1 === m.x1 && d.y1 === m.y1 && d.x2 === m.x2 && d.y2 === m.y2));
       for (const p of plan.parts) {
         const existing = this.slotIndex(p);
         if (existing >= 0) this.members[existing] = { ...p };
@@ -245,31 +365,9 @@ export class EditorModel {
    * no member ever runs through a joint without being attached.
    */
   private connectThroughJoints(): void {
-    const out: DesignMember[] = [];
-    let changed = false;
-    for (const m of this.members) {
-      const dx = m.x2 - m.x1;
-      const dy = m.y2 - m.y1;
-      // A piece with a joint off the grid (a sloping deck) crosses no grid point that matters: it stays whole.
-      if (!Number.isInteger(m.x1) || !Number.isInteger(m.y1) || !Number.isInteger(m.x2) || !Number.isInteger(m.y2)) {
-        out.push(m);
-        continue;
-      }
-      const g = gcd(dx, dy);
-      let start = 0;
-      for (let i = 1; i <= g; i++) {
-        const x = m.x1 + (dx / g) * i;
-        const y = m.y1 + (dy / g) * i;
-        if (i === g || this.hasNode(x, y)) {
-          const piece: DesignMember = { x1: m.x1 + (dx / g) * start, y1: m.y1 + (dy / g) * start, x2: x, y2: y, mat: m.mat };
-          if (i < g || start > 0) changed = true;
-          if (!out.some((q) => sameSlot(q, piece))) out.push(piece);
-          start = i;
-        }
-      }
-    }
-    if (changed) {
-      this.members = out;
+    const cut = cutAtJoints(this.members, (x, y) => this.hasNode(x, y));
+    if (cut) {
+      this.members = cut;
       this.refresh();
     }
   }
@@ -287,9 +385,14 @@ export class EditorModel {
     return true;
   }
 
-  /** Attaches a float to a joint, or removes it. Returns false if there is no free joint there. */
+  /**
+   * Attaches a float to a joint, or removes it. Returns false if there is no free joint there, or
+   * if the site has no float left to give: `refusal` then says so.
+   */
   toggleFloat(x: number, y: number): boolean {
+    this.refusal = null;
     if (this.isAnchor(x, y) || !this.nodeUse.has(key(x, y))) return false;
+    if (!this.hasFloat(x, y) && this.judge(this.members, [...this.floats, { x, y }], (px, py) => this.hasNode(px, py))) return false;
     this.remember();
     const i = this.floats.findIndex((f) => f.x === x && f.y === y);
     if (i >= 0) this.floats.splice(i, 1);
@@ -345,6 +448,11 @@ export class EditorModel {
       if (Math.hypot(moved.x2 - moved.x1, moved.y2 - moved.y1) > MATERIALS[m.mat].maxLength) return 'length';
       const issue = this.segmentIssue(moved);
       if (issue) return issue;
+    }
+    // A joint that moves lengthens some of its pieces: the site may not have that much to give.
+    if (this.level.limits) {
+      const moved = this.members.map((m) => (m.x1 === x1 && m.y1 === y1 ? { ...m, x1: x2, y1: y2 } : m.x2 === x1 && m.y2 === y1 ? { ...m, x2, y2 } : m));
+      if (this.judge(moved, this.floats, (x, y) => (x === x2 && y === y2) || (this.hasNode(x, y) && !(x === x1 && y === y1)))) return 'limit';
     }
     return null;
   }
@@ -412,8 +520,9 @@ export class EditorModel {
 
   load(design: Design): void {
     this.remember();
-    this.members = design.members.map((m) => ({ ...m }));
-    this.floats = design.floats.map((f) => ({ ...f }));
+    const fit = within(this.level.limits, design);
+    this.members = fit.members.map((m) => ({ ...m }));
+    this.floats = fit.floats.map((f) => ({ ...f }));
     this.fittings.take(design);
     this.refresh();
   }
