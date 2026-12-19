@@ -179,15 +179,38 @@ function tirCroise(): LevelDef {
 }
 
 function leSiege(): LevelDef {
-  // The road goes down to a barbican that stands in the moat, then climbs to the gate: two bridges,
-  // with the foot of a wall under each end of each, and three tower tops to hang things from.
-  const anchors = points([0, 0], [14, -1], [18, -1], [38, 2], [0, -3], [14, -4], [18, -4], [38, -2], [-2, 8], [16, 9], [40, 11]);
-  const catapult: Catapult = { x: -9, y: 3, dir: 1 };
+  // A long road to the castle. First a ravine, with a needle of rock in the middle of it: the road
+  // climbs 3 m across it. Then the ridge the besiegers hold, down to the moat. Then two bridges,
+  // one on each side of a barbican that stands in the water: down 1 m, up 3 m to the gate.
+  const S = 40;
+  const anchors = points(
+    // The ravine: its two banks, the foot of each wall, the ledge of the needle at road level and its tip.
+    [0, 0],
+    [20, 3],
+    [0, -3],
+    [20, 0],
+    [10, 1.5],
+    [10, 9.5],
+    // The moat: the banks of each bridge, the foot of each wall, and three tower tops.
+    [S, 0],
+    [S + 14, -1],
+    [S + 18, -1],
+    [S + 38, 2],
+    [S, -3],
+    [S + 14, -4],
+    [S + 18, -4],
+    [S + 38, -2],
+    [S - 2, 8],
+    [S + 16, 9],
+    [S + 40, 11],
+  );
+  const catapult: Catapult = { x: S - 9, y: 3, dir: 1 };
   const r3 = (v: number) => Math.round(v * 1000) / 1000;
-  const first = (x: number) => r3(-x / 14);
-  const second = (x: number) => r3(-1 + 0.15 * (x - 18));
-  const b = new Blueprint(anchors).road(0, 0, 14, -1).road(18, -1, 38, 2);
-  // A truss under each bridge, which follows its slope by steps of one metre: a V under each piece
+  const ravine = (x: number) => r3(0.15 * x);
+  const first = (x: number) => r3(-(x - S) / 14);
+  const second = (x: number) => r3(-1 + 0.15 * (x - S - 18));
+  const b = new Blueprint(anchors).road(0, 0, 10, 1.5).road(10, 1.5, 20, 3).road(S, 0, S + 14, -1).road(S + 18, -1, S + 38, 2);
+  // A truss under a bridge, which follows its slope by steps of one metre: a V under each piece
   // of deck, the points joined by a chord. `steel` lists the deck joints whose two bars are of steel.
   const truss = (x0: number, x1: number, y: (x: number) => number, depth: number, steel: number[] | 'all') => {
     const low = (x: number) => Math.round(y(x)) - depth;
@@ -195,17 +218,22 @@ function leSiege(): LevelDef {
     for (let x = x0; x < x1; x += 2) b.add(mat(x), x, y(x), x + 1, low(x + 1)).add(mat(x + 2), x + 1, low(x + 1), x + 2, y(x + 2));
     for (let x = x0 + 1; x < x1 - 1; x += 2) b.add(steel === 'all' ? 'steel' : 'wood', x, low(x), x + 2, low(x + 2));
   };
-  // The first bridge is the one the shield covers: wood will do, one metre deep, with steel only
+  // The ravine is out of the catapult's reach: only the ox-cart counts there. A wooden girder
+  // cannot carry it alone, nor can stays alone: the girder hangs from the tip of the needle.
+  truss(0, 20, ravine, 1, []);
+  for (const x of [4, 6, 14, 16]) b.cable([10, 9.5], [x, ravine(x)]);
+  // The first bridge of the moat is the one the shield covers: wood will do, with steel only
   // where the ox-cart's weight goes down into the props.
-  truss(0, 14, first, 1, [2, 4, 10, 12]);
+  truss(S, S + 14, first, 1, [S + 2, S + 4, S + 10, S + 12]);
   // The second takes three boulders: steel all the way, two metres deep.
-  truss(18, 38, second, 2, 'all');
+  truss(S + 18, S + 38, second, 2, 'all');
   // A prop from the foot of each wall shortens each span by three metres at each end.
-  b.steel([0, -3], [3, -1]).steel([14, -4], [11, -2]).steel([18, -4], [21, -3]).steel([38, -2], [35, 0]);
-  // The shield over the first bridge, where the ox-cart is aimed at: a chain that hangs from tower to tower.
-  b.cable([-2, 8], [1, 6], [4, 5], [7, 5], [10, 5], [13, 6], [16, 9]);
+  b.steel([S, -3], [S + 3, -1]).steel([S + 14, -4], [S + 11, -2]).steel([S + 18, -4], [S + 21, -3]).steel([S + 38, -2], [S + 35, 0]);
+  // The shield, where the ox-cart is aimed at: a chain that hangs from tower to tower.
+  b.cable([S - 2, 8], [S + 1, 6], [S + 4, 5], [S + 7, 5], [S + 10, 5], [S + 13, 6], [S + 16, 9]);
   // When each boulder is wanted where it is aimed, in seconds after the start of the test.
   const landing = (seconds: number, to: [number, number], flight: number) => shot(catapult, r3(seconds - 1.4 - flight), to, flight, 0.3);
+  const ground = (...pts: [number, number][]): Vec2[] => pts.map(([x, y]) => ({ x, y }));
   return {
     id: 'le-siege',
     world: 6,
@@ -213,52 +241,41 @@ function leSiege(): LevelDef {
     concept: 'Tout à la fois',
     lesson: 'parabole',
     brief:
-      'Le château est assiégé. Un cavalier ouvre la route à un char à bœufs chargé de pierre de taille, de quoi relever le rempart : 8,6 tonnes, le plus lourd que tu aies eu à faire passer. La route descend jusqu’à la barbacane, au milieu des douves, puis remonte vers la porte : deux ponts à bâtir. Et la catapulte tirera quatre fois. Regarde où tombe chaque boulet, et qui sera là à cet instant.',
+      'Le château est assiégé. Un cavalier ouvre la route à un char à bœufs chargé de pierre de taille, de quoi relever le rempart : 8,6 tonnes, le plus lourd que tu aies eu à faire passer. Trois ponts à bâtir : au-dessus du ravin, autour de son aiguille de roche, puis de part et d’autre de la barbacane, sous le tir de la catapulte. Elle tirera quatre fois. Regarde où tombe chaque boulet, et qui sera là à cet instant.',
     terrain: [
-      earth([0, 0], [0, -4], [1, -9], [12.5, -9]),
-      [
-        { x: 14, y: -1 },
-        { x: 18, y: -1 },
-        { x: 18, y: -4 },
-        { x: 19.5, y: -9 },
-        { x: 19.5, y: -80 },
-        { x: 12.5, y: -80 },
-        { x: 12.5, y: -9 },
-        { x: 14, y: -4 },
-      ],
-      [
-        { x: 19.5, y: -9 },
-        { x: 38, y: -9 },
-        { x: 38, y: -80 },
-        { x: 19.5, y: -80 },
-      ],
-      rampart([38, 2]),
+      ground([-150, 0], [0, 0], [0, -4], [1, -9], [19, -9], [19, -80], [-150, -80]),
+      ground([20, 3], [36, 0], [S, 0], [S, -4], [S + 1, -9], [S + 12.5, -9], [S + 12.5, -80], [19, -80], [19, -9], [20, -4]),
+      ground([S + 14, -1], [S + 18, -1], [S + 18, -4], [S + 19.5, -9], [S + 19.5, -80], [S + 12.5, -80], [S + 12.5, -9], [S + 14, -4]),
+      ground([S + 19.5, -9], [S + 38, -9], [S + 38, -80], [S + 19.5, -80]),
+      rampart([S + 38, 2]),
     ],
-    groundStyles: ['earth', 'masonry', 'earth', 'masonry'],
+    groundStyles: ['earth', 'earth', 'masonry', 'earth', 'masonry'],
+    // The needle of rock in the ravine: the road passes in front of it, on its ledge.
+    backdrop: [ground([7.2, -12], [7.9, -5], [8.5, -1], [8.9, 2.5], [9.3, 6], [9.55, 9.1], [9.8, 9.6], [10.25, 9.6], [10.5, 8.9], [10.9, 5], [11.3, 1.5], [11.9, -3], [12.8, -12])],
     anchors,
-    vehicles: [rider(-3, 52), oxcart(-10, 42)],
+    vehicles: [rider(-3, S + 52), oxcart(-10, S + 42)],
     attacks: [
-      landing(5, [26, second(26)], 2.8),
-      landing(8.7, [30, second(30)], 2.8),
-      landing(10.9, [11.45, 0.6], 2.3),
-      landing(15.3, [34, second(34)], 2.8),
+      landing(11.75, [S + 26, second(S + 26)], 2.8),
+      landing(20, [S + 30, second(S + 30)], 2.8),
+      landing(27.9, [S + 11.45, 0.6], 2.3),
+      landing(32.3, [S + 34, second(S + 34)], 2.8),
     ],
     catapults: [catapult],
-    bounds,
-    view: viewBox(-14.5, 45, -7, 17),
+    bounds: { ...bounds, maxX: 200 },
+    view: viewBox(-14, S + 46, -8, 17),
     water: { level: -4.5, waveAmp: 0.06, waveLength: 10, wavePeriod: 3.6 },
     materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 42000,
-    expertBudget: 35500,
+    budget: 57000,
+    expertBudget: 50500,
     hints: [
-      'Lis le plan, tir après tir. Trois boulets tombent sur le second pont, loin du cavalier comme du char : c’est le pont qu’ils visent. Le troisième tir, lui, vise le char à bœufs pendant qu’il traverse le premier pont : rien de ce que tu mets sous le tablier ne l’arrêtera.',
-      'À chaque pont sa défense. Le second encaisse les chocs : il lui faut de l’acier partout, en triangles profonds de deux mètres. Le premier n’a que le convoi à porter si tu l’abrites : un filet entre la tour de la rive et celle de la barbacane arrête le boulet, et du bois suffit alors dessous. Mais le char à bœufs pèse 8,6 tonnes : prévois une béquille d’acier depuis le pied de chaque mur.',
-      'Premier pont : un treillis de bois d’un mètre de haut, une béquille d’acier depuis le pied de chaque mur jusqu’à sa membrure, et de l’acier pour les deux barres qui montent de chaque béquille au tablier. Second pont : un treillis d’acier de deux mètres de haut, avec ses deux béquilles. Au-dessus du premier, un filet : une chaîne de six câbles d’une tour à l’autre, qui descend jusqu’à 5 m au-dessus de la rive.',
+      'Trois ponts, trois situations. Le ravin est hors de portée de la catapulte : là, seul le poids du char compte. Le pont suivant est celui où le char est visé. Le dernier, qui monte à la porte, reçoit trois boulets, toujours loin du convoi : c’est lui que la catapulte veut briser.',
+      'Au ravin, ni un treillis de bois ni des haubans ne portent le char à eux seuls : il faut les deux, les haubans partant de la pointe de l’aiguille. Sur le deuxième pont, un filet tendu entre les deux tours arrête le boulet, et du bois suffit alors dessous, avec une béquille d’acier au pied de chaque mur. Le dernier encaisse les chocs : de l’acier partout, en triangles profonds de deux mètres.',
+      'Ravin : un treillis de bois d’un mètre de haut sous tout le tablier, et quatre haubans depuis la pointe de l’aiguille, vers les joints situés à 4 et 6 m de part et d’autre. Deuxième pont : un treillis de bois d’un mètre de haut, une béquille d’acier depuis le pied de chaque mur jusqu’à sa membrure, de l’acier pour les deux barres qui montent de chaque béquille au tablier ; au-dessus, un filet de six câbles d’une tour à l’autre, qui descend jusqu’à 5 m au-dessus de la route. Dernier pont : un treillis d’acier de deux mètres de haut, et une béquille depuis le pied de chaque mur.',
     ],
     solution: b.build(),
     failTips: {
-      struck: 'Le boulet a atteint le convoi sur le premier pont. Tends un filet de câbles au-dessus, de la tour de la rive à celle de la barbacane, et laisse-le pendre : il pliera sous le choc sans casser.',
-      blow: 'Un choc secoue toute la travée, pas seulement l’endroit où il tombe : une barre de bois a cédé loin du boulet. Sous le second pont, mets de l’acier partout, en triangles profonds qui relient chaque joint à ses voisins.',
+      struck: 'Le boulet a atteint le char sur le deuxième pont. Tends un filet de câbles au-dessus, d’une tour à l’autre, et laisse-le pendre : il pliera sous le choc sans casser.',
+      blow: 'Un choc secoue toute la travée, pas seulement l’endroit où il tombe : une barre de bois a cédé loin du boulet. Sous le dernier pont, mets de l’acier partout, en triangles profonds qui relient chaque joint à ses voisins.',
     },
     ...sky.clear(),
     theme: 'castledusk',

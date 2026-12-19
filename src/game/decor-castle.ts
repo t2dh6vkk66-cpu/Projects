@@ -119,6 +119,8 @@ function plan(scene: Scene): CastlePlan {
     if (!isFinite(ground)) continue;
     const top = Math.max(...heights);
     if (top - ground < 4) continue;
+    // An anchor on a needle of rock needs nothing built under it.
+    if ((level.backdrop ?? []).some((rock) => within(rock, x, top - 0.6))) continue;
     if (edge !== null && x > edge) {
       if (gateTop === null) {
         gateTop = top - 0.35;
@@ -171,6 +173,17 @@ function plan(scene: Scene): CastlePlan {
   const made: CastlePlan = { dusk: level.theme === 'castledusk', edge: e, front, towers, piers, engines, torches };
   plans.set(level.id, made);
   return made;
+}
+
+/** Is a point inside a polygon? */
+function within(poly: Vec2[], x: number, y: number): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i];
+    const b = poly[j];
+    if (a.y > y !== b.y > y && x < a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x)) inside = !inside;
+  }
+  return inside;
 }
 
 /** A colour of the decor as the hour has it: by day as it is, at dusk sunk into the blue of the evening. */
@@ -457,13 +470,17 @@ function stance(engine: Engine, time: number | null): { lean: number; sling: num
 function mound(ctx: Ctx, cam: Camera, scene: Scene, engine: Engine, dusk: boolean): void {
   const { theme } = scene.scenery;
   const s = cam.scale;
-  const { base, ground } = engine;
+  const { base } = engine;
+  // The ground may slope under it: each foot of the mound comes down to the ground it finds.
+  const left = Math.min(base.y, scene.scenery.groundAt(base.x - 4.6));
+  const right = Math.min(base.y, scene.scenery.groundAt(base.x + 4.6));
+  const ground = Math.min(left, right, engine.ground);
   if (base.y - ground > 0.4) {
     ctx.beginPath();
-    ctx.moveTo(cam.sx(base.x - 4.6), cam.sy(ground));
+    ctx.moveTo(cam.sx(base.x - 4.6), cam.sy(left));
     ctx.quadraticCurveTo(cam.sx(base.x - 3.9), cam.sy(base.y), cam.sx(base.x - 2.9), cam.sy(base.y));
     ctx.lineTo(cam.sx(base.x + 2.9), cam.sy(base.y));
-    ctx.quadraticCurveTo(cam.sx(base.x + 3.9), cam.sy(base.y), cam.sx(base.x + 4.6), cam.sy(ground));
+    ctx.quadraticCurveTo(cam.sx(base.x + 3.9), cam.sy(base.y), cam.sx(base.x + 4.6), cam.sy(right));
     ctx.closePath();
     const soil = ctx.createLinearGradient(0, cam.sy(base.y), 0, cam.sy(ground));
     soil.addColorStop(0, mixHex(theme.soilTop, theme.turf, 0.25));
@@ -484,7 +501,8 @@ function mound(ctx: Ctx, cam: Camera, scene: Scene, engine: Engine, dusk: boolea
   const dir = base.dir;
   for (let i = 0; i < 4; i++) {
     const x = base.x + dir * (3.5 + i * 0.42);
-    const foot = ground + Math.max(0, (base.y - ground) * (1 - (i + 0.6) / 3.2)) * 0.5;
+    const under = (dir > 0 ? right : left);
+    const foot = under + Math.max(0, (base.y - under) * (1 - (i + 0.6) / 3.2)) * 0.5;
     ctx.strokeStyle = tint(i % 2 ? WOOD : WOOD_DARK, dusk);
     ctx.lineWidth = s * 0.16;
     ctx.lineCap = 'butt';
