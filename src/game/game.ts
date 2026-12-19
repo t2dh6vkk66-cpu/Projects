@@ -1229,7 +1229,7 @@ export class Game {
       for (const v of this.preview.vehicles) if (v.dir === -1) drawFarVehicle(ctx, cam, v);
       for (const v of this.preview.vehicles) if (v.dir !== -1) drawVehicle(ctx, cam, v);
       this.drawVehicleTags(ctx);
-      this.siege?.drawPlan(ctx, cam, this.clock, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui);
+      this.siege?.drawPlan(ctx, cam, this.clock, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui, this.insets);
       this.drawGesture(ctx);
     }
 
@@ -1360,12 +1360,18 @@ export class Game {
     const r = Math.max(1.1, Math.min(2.4, cam.scale * 0.055));
     ctx.fillStyle = this.scenery.theme.stars ? 'rgba(255, 255, 255, 0.34)' : 'rgba(20, 40, 70, 0.3)';
     ctx.beginPath();
+    // Seen from far, a long site shows thousands of points a pixel or two across: squares then,
+    // which cost a fraction of what as many circles do and cannot be told from them.
+    const square = r < 1.6;
     for (let i = 0; i < pts.length; i += 2) {
       const x = cam.sx(pts[i]);
       const y = cam.sy(pts[i + 1]);
       if (x < -4 || y < -4 || x > cam.width + 4 || y > cam.height + 4) continue;
-      ctx.moveTo(x + r, y);
-      ctx.arc(x, y, r, 0, Math.PI * 2);
+      if (square) ctx.rect(x - r, y - r, 2 * r, 2 * r);
+      else {
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+      }
     }
     ctx.fill();
     if (g?.kind === 'draw') {

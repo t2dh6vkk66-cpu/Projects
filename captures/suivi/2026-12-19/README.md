@@ -150,9 +150,9 @@ Le test de « La descente au lac » vu de près, à quatre instants : la descent
 
 ## 30
 
-![« Le premier boulet » : le chantier sous la catapulte](30-forteresse-le-premier-boulet.jpg)
+![« Sous la falaise » : une route de 70 m qui monte de 12 m vers le château](30-forteresse-sous-la-falaise-route-de-70-m.jpg)
 
-Le chapitre des ponts attaqués, « La forteresse ». « Le premier boulet » : une catapulte sur la butte, et en pointillés la trajectoire de son boulet, avec l’instant où il tombera.
+Le chapitre des ponts attaqués, « La forteresse ». Son premier niveau, d’abord un pont de 20 m, est devenu « Sous la falaise » : 70 m de route qui montent de 12 m jusqu’au château, par un pont sur un ruisseau puis un viaduc de 40 m posé sur trois rochers. La catapulte est sur un piton, au-dessus de la route ; deux charrettes traversent sous ses tirs.
 
 ## 31
 
@@ -168,9 +168,9 @@ Le filet a arrêté le boulet au-dessus du chariot : les câbles se plient autou
 
 ## 33
 
-![« Tir croisé » sous un ciel gris](33-forteresse-tir-croise-sous-un-ciel-gris.jpg)
+![« Tir croisé » : une route de 96 m, un pont à haubans sous la pluie](33-forteresse-tir-croise-route-de-96-m-sous-la-pluie.jpg)
 
-« Tir croisé » : deux catapultes, une sur chaque rive, et une pile de pierre au milieu de la rivière.
+« Tir croisé », lui aussi reconstruit : 96 m de route, qui descendent de 5 m, franchissent la rivière sur un pont à haubans de 52 m porté par deux piles à mâts, et remontent vers la forteresse. Trois cavaliers, sous la pluie, entre deux catapultes.
 
 ## 34
 

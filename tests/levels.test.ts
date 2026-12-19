@@ -115,8 +115,9 @@ describe('levels', () => {
         // Into the water where the road runs just above it; on a course that starts from a cliff high
         // over a lake, the vehicle has fallen long before it gets wet.
         expect(level.water ? (level.course ? ['water', 'fall'] : ['water']) : ['fall']).toContain(result.world.failReason);
-        // Seconds from the start of the test, on the Moon included, where things fall slowly.
-        expect(result.world.endTime).toBeLessThan(8);
+        // Seconds from the start of the test, on the Moon included, where things fall slowly. A long
+        // course may begin with a road of its own before its first gap: it is given the time to drive it.
+        expect(result.world.endTime).toBeLessThan(level.course ? 20 : 8);
       });
 
       it('lets the player build its reference bridge with the tools provided', () => {
