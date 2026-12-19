@@ -1106,15 +1106,14 @@ export const cityDecor: ThemeDecor = {
   far(ctx, cam, scene) {
     const city = plan(scene);
     drawTower(ctx, cam, city);
-    for (let row = 0; row < 3; row++) {
-      drawRow(ctx, cam, city, row, scene.lite, scene.time);
-      // The haze of the city between one row and the next.
-      const haze = ctx.createLinearGradient(0, cam.height * 0.3, 0, cam.height * 0.8);
-      haze.addColorStop(0, 'rgba(255, 255, 255, 0)');
-      haze.addColorStop(1, city.night ? 'rgba(40, 34, 90, 0.2)' : 'rgba(255, 244, 226, 0.22)');
-      ctx.fillStyle = haze;
-      ctx.fillRect(0, cam.height * 0.3, cam.width, cam.height * 0.7);
-    }
+    for (let row = 0; row < 3; row++) drawRow(ctx, cam, city, row, scene.lite, scene.time);
+    // The haze of the city over its skyline: one veil for the three rows (the far ones are paler by
+    // their own colours). Three veils, one after each row, cost three fills of the whole picture.
+    const haze = ctx.createLinearGradient(0, cam.height * 0.3, 0, cam.height * 0.8);
+    haze.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    haze.addColorStop(1, city.night ? 'rgba(40, 34, 90, 0.34)' : 'rgba(255, 244, 226, 0.38)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, cam.height * 0.3, cam.width, cam.height * 0.7);
     // What lives behind the site: the banks and the piers, drawn next, pass in front of it.
     drawAlong(ctx, cam, city, scene.lite, scene.time);
     for (const c of city.crossings) drawCrossing(ctx, cam, city, c);
