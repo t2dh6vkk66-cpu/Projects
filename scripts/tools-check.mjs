@@ -911,7 +911,6 @@ const scenarios = {
     await t.go('#/jouer/le-ravin');
     same('in the valley, where trusses are laid by hand, there is no such tool', await t.page.locator('.tool-series').count(), 0);
     await t.go('#/jouer/poids-lourd');
-    await t.page.waitForSelector('.toast', { timeout: 5000 });
     same('at the first site of the canyon a line says the tool has come', await toast(t), 'Nouvel outil\u00a0: Série. Avec lui, un trait le long du tablier pose tout un treillis.');
     await t.shot(`${shots}/arrival-1-toast.png`);
     check('its button asks to be tried', (await t.page.locator('.tool-series.untried').count()) === 1);
