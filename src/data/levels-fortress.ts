@@ -154,7 +154,7 @@ function tirCroise(): LevelDef {
     terrain: [earth([0, 0], [0, -4], [1, -9], [27, -9], [28, -4], [28, 0], [148, 0])],
     anchors,
     vehicles: [rider(-3, 44), cart(-8, 38)],
-    attacks: [shot(left, 1.5, [8, 1.3], 2.2, 0.3), shot(right, 4, [20, 1.3], 2.2, 0.3)],
+    attacks: [shot(left, 4.1, [8, 1.33], 2.2, 0.3), shot(right, 6.9, [20, 1.33], 2.2, 0.3)],
     catapults: [left, right],
     bounds,
     view: viewBox(-11, 39, -6, 13),

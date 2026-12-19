@@ -397,12 +397,17 @@ export class Siege {
     return this.jolt * Math.exp(-this.joltAge / 0.09) * Math.cos(this.joltAge * 2 * Math.PI * 16);
   }
 
-  /** The boulders of a test, with their wake; before each lands, what is left of its flight. */
-  drawTest(ctx: Ctx, cam: Camera, world: World, clock: number): void {
+  /**
+   * The boulders of a test, with their wake; before each lands, what is left of its flight.
+   * In two passes: a boulder that can still hurt flies in front of the convoy, one that is spent
+   * lies at the far edge of the road, and the convoy passes in front of it.
+   */
+  drawTest(ctx: Ctx, cam: Camera, world: World, clock: number, front: boolean): void {
     const shots = world.projectiles;
     if (!shots) return;
     const s = cam.scale;
     shots.list.forEach((p, i) => {
+      if (p.live !== front) return;
       const shot = this.shots[i];
       if (shot && !this.landed[i]) {
         // From where the boulder is to where it is expected.

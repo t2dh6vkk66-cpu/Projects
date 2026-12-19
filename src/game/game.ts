@@ -1105,10 +1105,11 @@ export class Game {
 
     if (world) {
       drawWorld(ctx, cam, world, this.view.value, this.selectedSim, this.gain, this.snow, 0.5 + 0.5 * Math.sin(this.clock * 15));
-      this.siege?.drawTest(ctx, cam, world, this.clock);
+      this.siege?.drawTest(ctx, cam, world, this.clock, false);
       // Those that drive from right to left are on the far lane: drawn first, the others pass in front.
       for (const v of world.vehicles) if (v.dir === -1) drawFarVehicle(ctx, cam, v);
       for (const v of world.vehicles) if (v.dir !== -1) drawVehicle(ctx, cam, v);
+      this.siege?.drawTest(ctx, cam, world, this.clock, true);
     } else {
       this.drawGrid(ctx);
       if (this.ghost.value) drawDesign(ctx, cam, level.solution.members, [], level.anchors, { ghost: true });
