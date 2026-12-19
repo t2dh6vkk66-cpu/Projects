@@ -244,9 +244,12 @@ export class Game {
     sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river' || level.theme === 'castle'), water: !!level.water });
     this.preview = new World(level, { members: [], floats: [] });
     this.siege = level.attacks?.length ? new Siege(level, this.preview.terrain, this.effects) : null;
-    this.meeting = !!level.course && level.vehicles.some((v) => v.dir === -1);
     this.port = level.boats?.length || level.stages?.length || level.fittings?.length || level.materials.includes('piston') ? new Port(level) : null;
     this.portView = this.port ? new PortView(this.port, this.effects) : null;
+    // A long road driven both ways: the picture is where the vehicles meet. Not in a harbour nor under
+    // a bombardment: there the thing to watch is the bridge that opens, the boat, the boulder, and only
+    // the whole site shows them.
+    this.meeting = !!level.course && level.vehicles.some((v) => v.dir === -1) && !this.port && !level.attacks?.length;
     this.pick.value = level.materials[0];
     this.symmetry.value = false;
 
@@ -1525,7 +1528,7 @@ export class Game {
       for (const v of this.preview.vehicles) if (v.dir === -1) drawFarVehicle(ctx, cam, v);
       for (const v of this.preview.vehicles) if (v.dir !== -1) drawVehicle(ctx, cam, v);
       this.drawVehicleTags(ctx);
-      this.siege?.drawPlan(ctx, cam, this.clock, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui, this.insets);
+      this.siege?.drawPlan(ctx, cam, this.clock, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui, this.insets, decor?.keepClear?.(scene));
       this.drawGesture(ctx);
     }
     this.portView?.drawPlane(ctx, cam, world, now, this.clock, wind, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui);

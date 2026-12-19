@@ -76,6 +76,38 @@ Le deuxième monde refait en entier : huit niveaux, huit familles de ponts, de 5
   </tr>
 </table>
 
+## Le port : des ponts qui s’ouvrent
+
+Cinq niveaux où le pont doit s’ouvrir pour un bateau, puis se refermer pour les voitures. Les neuf images sont dans le [journal du 19 décembre](suivi/2026-12-19/README.md).
+
+<table>
+  <tr>
+    <td width="50%"><img src="suivi/2026-12-19/82-port-le-pont-levis-le-voilier-passe.jpg" alt="Un voilier passe sous un pont-levis levé par un vérin"><br>« Le pont-levis » : un vérin lève la volée, le voilier passe, la camionnette attend. La frise, en haut, donne l’horaire de la manœuvre.</td>
+    <td width="50%"><img src="suivi/2026-12-19/84-port-les-deux-volees-le-trois-mats.jpg" alt="Un trois-mâts passe entre deux volées levées"><br>« Les deux volées » : vingt-huit mètres d’eau pour un trois-mâts toutes voiles dehors.</td>
+  </tr>
+  <tr>
+    <td><img src="suivi/2026-12-19/86-port-le-pont-levant-la-travee-levee-a-plat.jpg" alt="Une travée levée à plat entre deux pylônes, un chalutier dessous"><br>« Le pont levant » : la travée monte à plat, suspendue à deux balanciers qui multiplient la course des vérins.</td>
+    <td><img src="suivi/2026-12-19/88-port-la-grande-passe-trois-mats-et-chalutier.jpg" alt="Au crépuscule, trois ponts ouverts et trois bateaux"><br>« La grande passe », au crépuscule : trois ponts mobiles, quatre bateaux de quatre hauteurs, et des voitures dans les deux sens.</td>
+  </tr>
+</table>
+
+## La mine, le fleuve, les sommets, les défis
+
+<table>
+  <tr>
+    <td width="50%"><img src="suivi/2026-12-19/70-mine-le-plan-incline-136-m-la-mine-en-coupe.jpg" alt="Une voie de mine qui descend dans un vallon et remonte, la mine dessinée en coupe"><br>« Le plan incliné », dans la mine : un wagonnet sans moteur, 136 m de voie, et la mine en coupe sous la route.</td>
+    <td width="50%"><img src="suivi/2026-12-19/72-mine-le-tremplin-le-wagonnet-en-vol.jpg" alt="Un wagonnet en vol au-dessus d’un ravin"><br>« Le tremplin » : la brèche est trop large pour un pont, le wagonnet la saute.</td>
+  </tr>
+  <tr>
+    <td><img src="suivi/2026-12-19/57-fleuve-le-croisement-dos-d-ane-de-98-m.jpg" alt="Un pont en dos d’âne de 98 m sur quatre piles"><br>« Le croisement », sur le fleuve : 98 m en dos d’âne, deux camions qui se croisent au sommet.</td>
+    <td><img src="suivi/2026-12-19/61-sommets-coup-de-vent-route-haubanee-sur-la-crete.jpg" alt="Une route haubanée par-dessus une crête, sous l’orage"><br>« Coup de vent », dans les sommets : une route suspendue à deux pylônes, que l’orage soulève d’un seul côté.</td>
+  </tr>
+  <tr>
+    <td><img src="suivi/2026-12-19/78-defis-mission-lune-le-pont-pendu-d-un-bord-a-l-autre.jpg" alt="Sur la Lune, un camion sur un pont pendu d’un bord à l’autre d’un cratère"><br>« Mission Lune » : un cratère de 60 m, franchi par un tablier qui pend d’un bord à l’autre.</td>
+    <td><img src="suivi/2026-12-19/79-defis-le-grand-pont-206-pieces.jpg" alt="Un grand pont en quatre parties, sous la pluie"><br>« Le grand pont », le dernier niveau : 206 pièces.</td>
+  </tr>
+</table>
+
 ## Les longs parcours
 
 Des niveaux où la route monte, redescend, et franchit trois ou quatre brèches à la suite. Chacun clôt l’un des cinq premiers mondes.
