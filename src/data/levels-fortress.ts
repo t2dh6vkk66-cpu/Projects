@@ -21,6 +21,9 @@ function earth(...pts: [number, number][]): Vec2[] {
   return [{ x: first[0] - 120, y: first[1] }, ...pts.map(([x, y]) => ({ x, y })), { x: last[0], y: -80 }, { x: first[0] - 120, y: -80 }];
 }
 
+/** An outline of ground, point by point. */
+const outline = (...pts: [number, number][]): Vec2[] => pts.map(([x, y]) => ({ x, y }));
+
 /** The bank the castle stands on: a wall that drops sheer into the moat, and the road on top of it, from left to right. */
 function rampart(...top: [number, number][]): Vec2[] {
   const first = top[0];
@@ -82,13 +85,25 @@ function lePremierBoulet(): LevelDef {
 }
 
 function leBouclier(): LevelDef {
-  const anchors = points([0, 0], [24, 2], [0, -3], [24, -2], [12, -3], [-2, 8], [26, 10]);
+  // The road comes down from the hills: a bridge over a torrent, out of the catapult's reach, the
+  // slope of the hill, then the moat, where the catapult is waiting for the wagon.
+  const anchors = points([0, 0], [24, 2], [0, -3], [24, -2], [12, -3], [-2, 8], [26, 10], [-52, 7], [-36, 5], [-52, 4], [-36, 2]);
   const catapult: Catapult = { x: -9, y: 3, dir: 1 };
-  // The deck climbs two metres to the gate: its joints are two metres apart, each a sixth of a metre above the last.
-  const rise = (x: number) => Math.round((x / 12) * 1000) / 1000;
-  // Under it, a wooden truss whose low chord climbs by steps.
+  const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  // Over the torrent the deck comes down two metres in sixteen; over the moat it climbs two metres to the gate.
+  const torrent = (x: number) => r3(7 - (x + 52) / 8);
+  const rise = (x: number) => r3(x / 12);
+  const b = new Blueprint(anchors).road(-52, 7, -36, 5).road(0, 0, 24, 2);
+  // Over the torrent, a truss above the deck: wood is not enough for its top chord, which the
+  // wagon's weight squeezes hardest, nor for the bars next to the banks, which carry it all.
+  const up = (x: number) => Math.round(torrent(x)) + 2;
+  for (let x = -52; x < -36; x += 2) {
+    const web = x < -48 || x >= -40 ? 'steel' : 'wood';
+    b.add(web, x, torrent(x), x + 1, up(x + 1)).add(web, x + 1, up(x + 1), x + 2, torrent(x + 2));
+  }
+  for (let x = -51; x < -37; x += 2) b.steel([x, up(x)], [x + 2, up(x + 2)]);
+  // Under the deck of the moat, a wooden truss whose low chord climbs by steps.
   const low = (x: number) => (x < 8 ? -2 : x < 16 ? -1 : 0);
-  const b = new Blueprint(anchors).road(0, 0, 24, 2);
   for (let x = 0; x < 24; x += 2) b.wood([x, rise(x)], [x + 1, low(x + 1)], [x + 2, rise(x + 2)]);
   for (let x = 1; x < 23; x += 2) b.wood([x, low(x)], [x + 2, low(x + 2)]);
   b.steel([12, -3], [11, -1]).steel([12, -3], [13, -1]).wood([0, -3], [1, -2]).steel([24, -2], [23, 0]);
@@ -101,23 +116,30 @@ function leBouclier(): LevelDef {
     concept: 'Arrêter en douceur',
     lesson: 'amortir',
     brief:
-      'Cette fois, la catapulte ne vise plus le pont : elle vise le chariot. Le tracé le montre : son boulet tombera sur la bâche, au milieu de la traversée. Le pont n’y peut rien… à moins de tendre un bouclier entre les deux tours. Et la route grimpe : la porte du château est deux mètres plus haut que la rive.',
-    terrain: [earth([0, 0], [0, -4], [1, -8], [10, -8], [11, -3], [13, -3], [14, -8], [24, -8]), rampart([24, 2])],
-    groundStyles: ['earth', 'masonry'],
+      'La route du château descend de la colline : un premier pont sur le torrent, puis la pente jusqu’aux douves. C’est là que la catapulte attend le chariot. Le tracé le montre : son boulet tombera sur la bâche, au milieu de la traversée. Le pont n’y peut rien… à moins de tendre un bouclier entre les deux tours. Et la porte du château est deux mètres plus haut que la rive.',
+    terrain: [
+      outline([-200, 7], [-52, 7], [-52, 3], [-51, -8], [-51, -80], [-200, -80]),
+      outline([-51, -8], [-37, -8], [-37, -80], [-51, -80]),
+      outline([-36, 5], [-14, 0], [0, 0], [0, -4], [1, -8], [10, -8], [11, -3], [13, -3], [14, -8], [24, -8], [24, -80], [-37, -80], [-37, -8], [-36, 1]),
+      rampart([24, 2]),
+    ],
+    groundStyles: ['earth', 'earth', 'earth', 'masonry'],
     anchors,
-    vehicles: [wagon(-8, 36)],
-    attacks: [shot(catapult, 3.2, [10.3, 3.6], 2.4, 0.3)],
+    vehicles: [wagon(-60, 36)],
+    // The road goes down 7 m before it reaches the moat: a vehicle is only lost once in the water.
+    failY: -12,
+    attacks: [shot(catapult, 17.25, [10.3, 3.6], 2.4, 0.3)],
     catapults: [catapult],
-    bounds,
-    view: viewBox(-14.5, 36, -6, 13),
+    bounds: { ...bounds, minX: -120 },
+    view: viewBox(-66, 36, -6, 15),
     water: { level: -4.5, waveAmp: 0.05, waveLength: 9, wavePeriod: 3.4 },
     materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 20500,
-    expertBudget: 17000,
+    budget: 36000,
+    expertBudget: 29000,
     hints: [
-      'Regarde où finit le tracé, et la silhouette en pointillés du chariot à cet instant. Tout ce que tu construis sur le chemin du boulet l’arrête avant : c’est ton bouclier. Il doit passer bien au-dessus du chariot, qui mesure près de 3 m de haut.',
+      'Deux ponts. Le premier, sur le torrent, est hors de portée de la catapulte : il n’a que le chariot à porter, et ses 4,4 tonnes demandent déjà mieux que du bois seul. Pour le second, regarde où finit le tracé, et la silhouette en pointillés du chariot à cet instant. Tout ce que tu construis sur le chemin du boulet l’arrête avant : c’est ton bouclier.',
       'Un câble tendu d’une tour à l’autre arrêterait le boulet net… et casserait. Laisse-lui du mou : un filet qui pend plie sous le choc, arrête le boulet sur un mètre au lieu d’un doigt, et tire d’autant moins sur ses ancrages. Ce qui plie un peu souffre moins.',
-      'Sous le tablier, un treillis de bois dont la membrure basse monte par paliers, deux jambes d’acier sur l’îlot et une jambe depuis chaque paroi. Au-dessus, le filet : une chaîne de quatre câbles d’une tour à l’autre, dont les joints pendent 6 à 7 m au-dessus de la rive.',
+      'Sur le torrent, un treillis au-dessus du tablier : un triangle sur chaque tronçon, pointe à 2 m au-dessus de la route, les pointes reliées par une membrure d’acier ; en acier aussi, les deux triangles les plus proches de chaque rive. Sur les douves, sous le tablier, un treillis de bois dont la membrure basse monte par paliers, deux jambes d’acier sur l’îlot et une jambe depuis chaque paroi. Au-dessus, le filet : une chaîne de quatre câbles d’une tour à l’autre, dont les joints pendent 6 à 7 m au-dessus de la rive.',
     ],
     solution: b.build(),
     failTips: {
@@ -173,7 +195,7 @@ function tirCroise(): LevelDef {
     failTips: {
       blow: 'Là où ce boulet est tombé, le choc n’avait qu’un chemin pour s’en aller, et ce chemin a cédé. Donne-lui-en deux : un treillis tout le long du tablier, qui relie chaque joint à ses voisins, et un hauban vers le joint où tombe le boulet.',
     },
-    ...sky.clear(),
+    ...sky.cloudy(),
     theme: 'castle',
   };
 }
@@ -233,7 +255,6 @@ function leSiege(): LevelDef {
   b.cable([S - 2, 8], [S + 1, 6], [S + 4, 5], [S + 7, 5], [S + 10, 5], [S + 13, 6], [S + 16, 9]);
   // When each boulder is wanted where it is aimed, in seconds after the start of the test.
   const landing = (seconds: number, to: [number, number], flight: number) => shot(catapult, r3(seconds - 1.4 - flight), to, flight, 0.3);
-  const ground = (...pts: [number, number][]): Vec2[] => pts.map(([x, y]) => ({ x, y }));
   return {
     id: 'le-siege',
     world: 6,
@@ -243,15 +264,15 @@ function leSiege(): LevelDef {
     brief:
       'Le château est assiégé. Un cavalier ouvre la route à un char à bœufs chargé de pierre de taille, de quoi relever le rempart : 8,6 tonnes, le plus lourd que tu aies eu à faire passer. Trois ponts à bâtir : au-dessus du ravin, autour de son aiguille de roche, puis de part et d’autre de la barbacane, sous le tir de la catapulte. Elle tirera quatre fois. Regarde où tombe chaque boulet, et qui sera là à cet instant.',
     terrain: [
-      ground([-150, 0], [0, 0], [0, -4], [1, -9], [19, -9], [19, -80], [-150, -80]),
-      ground([20, 3], [36, 0], [S, 0], [S, -4], [S + 1, -9], [S + 12.5, -9], [S + 12.5, -80], [19, -80], [19, -9], [20, -4]),
-      ground([S + 14, -1], [S + 18, -1], [S + 18, -4], [S + 19.5, -9], [S + 19.5, -80], [S + 12.5, -80], [S + 12.5, -9], [S + 14, -4]),
-      ground([S + 19.5, -9], [S + 38, -9], [S + 38, -80], [S + 19.5, -80]),
+      outline([-150, 0], [0, 0], [0, -4], [1, -9], [19, -9], [19, -80], [-150, -80]),
+      outline([20, 3], [36, 0], [S, 0], [S, -4], [S + 1, -9], [S + 12.5, -9], [S + 12.5, -80], [19, -80], [19, -9], [20, -4]),
+      outline([S + 14, -1], [S + 18, -1], [S + 18, -4], [S + 19.5, -9], [S + 19.5, -80], [S + 12.5, -80], [S + 12.5, -9], [S + 14, -4]),
+      outline([S + 19.5, -9], [S + 38, -9], [S + 38, -80], [S + 19.5, -80]),
       rampart([S + 38, 2]),
     ],
     groundStyles: ['earth', 'earth', 'masonry', 'earth', 'masonry'],
     // The needle of rock in the ravine: the road passes in front of it, on its ledge.
-    backdrop: [ground([7.2, -12], [7.9, -5], [8.5, -1], [8.9, 2.5], [9.3, 6], [9.55, 9.1], [9.8, 9.6], [10.25, 9.6], [10.5, 8.9], [10.9, 5], [11.3, 1.5], [11.9, -3], [12.8, -12])],
+    backdrop: [outline([7.2, -12], [7.9, -5], [8.5, -1], [8.9, 2.5], [9.3, 6], [9.55, 9.1], [9.8, 9.6], [10.25, 9.6], [10.5, 8.9], [10.9, 5], [11.3, 1.5], [11.9, -3], [12.8, -12])],
     anchors,
     vehicles: [rider(-3, S + 52), oxcart(-10, S + 42)],
     attacks: [
