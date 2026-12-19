@@ -245,7 +245,8 @@ function pointHeight(road: number, depth: number, side: 1 | -1): number {
  * it, unless something joins them already. So it does to the image of its own last point about
  * `axis`, when the mirror is on and the two halves of a truss meet there.
  */
-function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2, side: 1 | -1, depth: number, fx: number, snap: Vec2 | null, maxLength: number, axis?: number): Shape | null {
+function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2, side: 1 | -1, depth: number, fx: number, snap: Vec2 | null, mat: MaterialId, axis?: number): Shape | null {
+  const maxLength = MATERIALS[mat].maxLength;
   const dir = fx >= from.x ? 1 : -1;
   const onDeck = decks.has(from.x, from.y);
   const order = dir > 0 ? chain : chain.slice().reverse();
@@ -269,7 +270,7 @@ function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2
     if (same(q, p) || decks.has(q.x, q.y)) return null;
     const image = axis !== undefined && q.x === 2 * axis - p.x && q.y === p.y;
     if (!image && !editor.hasNode(q.x, q.y)) return null;
-    const link: DesignMember = { x1: q.x, y1: q.y, x2: p.x, y2: p.y, mat: 'wood' };
+    const link: DesignMember = { x1: q.x, y1: q.y, x2: p.x, y2: p.y, mat };
     if ([...(editor.level.preset ?? []), ...editor.members].some((m) => sameSlot(m, link))) return null;
     if (image && !editor.hasNode(q.x, q.y)) acrossAxis = true;
     return q;
@@ -655,7 +656,7 @@ function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2,
     const band = memory.side === side ? memory.band : null;
     const slack = band ? Math.min(DEPTH_SLACK, DEPTH_SLACK_SHARE * (band[1] - band[0])) : 0;
     if (!band || deep < band[0] - slack || deep >= band[1] + slack) memory.depth = deep;
-    const shape = trussShape(editor, decks, chain, from, side, memory.depth, finger.x, snap, spec.maxLength, axis);
+    const shape = trussShape(editor, decks, chain, from, side, memory.depth, finger.x, snap, mat, axis);
     memory.band = shape?.band ?? null;
     memory.side = side;
     return shape;
@@ -689,7 +690,7 @@ function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2,
       const chain = decks.chain(deck.joint);
       // The finger keeps to the line of the chord: one that makes for the deck is drawing something else.
       const stray = (finger.y - heightAt(chain, finger.x)) * side - depth;
-      if (depth >= OFF_DECK && Math.abs(stray) <= Math.max(ON_CHORD, 1.5 * touch.waver)) return trussShape(editor, decks, chain, from, side, Math.max(MIN_DEPTH, depth), finger.x, snap, spec.maxLength, axis);
+      if (depth >= OFF_DECK && Math.abs(stray) <= Math.max(ON_CHORD, 1.5 * touch.waver)) return trussShape(editor, decks, chain, from, side, Math.max(MIN_DEPTH, depth), finger.x, snap, mat, axis);
     }
   }
   return null;
