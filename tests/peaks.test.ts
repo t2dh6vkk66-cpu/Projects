@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
-import { FOOTBRIDGE_HANGERS, SNOW_ARCH, SNOW_GAPS, footbridgeSag, snowSpan, snowTies } from '../src/data/levels-peaks';
+import { FOOTBRIDGE_HANGERS, SNOW_ARCH, SNOW_GAPS, STORM_GAPS, STORM_ROAD, STORM_TOPS, footbridgeSag, snowSpan, snowTies, stormBridge, stormRoad } from '../src/data/levels-peaks';
 import { peakWindKmh, sky } from '../src/data/weather';
 import { Blueprint, designCost } from '../src/sim/design';
 import { MATERIALS } from '../src/sim/materials';
@@ -383,5 +383,176 @@ describe('first snow: two old bridges and a gorge, under 150 kg of snow per metr
     const fifth = runDesign(road, build((b) => (snowTies(b, 1), snowSpan(b, SNOW_ARCH, 4))), 80);
     expect(fifth.status).toBe('failed');
     expect(fifth.breaks[0].mode).toBe('buckling');
+  });
+});
+
+describe('the gale on the ridge: two ramps hung from two pylons, and a wind that takes sides', () => {
+  const ridge = level('coup-de-vent');
+  const pylons = ridge.preset!;
+  const calm: LevelDef = { ...ridge, ...sky.clear(), wind: undefined, grip: undefined };
+  const fromTheRight: LevelDef = { ...ridge, wind: { ...ridge.wind!, speed: -ridge.wind!.speed } };
+  /** What a piece is, and on which side of the crest: the side the wind comes from (`W`) or the other (`L`). */
+  const kind = (m: DesignMember): string => (m.mat === 'road' ? 'deck' : m.mat === 'steel' ? 'pylon' : Math.max(m.y1, m.y2) > 7.5 ? 'stay' : 'down') + ((m.x1 + m.x2) / 2 < 30 ? 'W' : 'L');
+  const byKind = (d: Design, peaks: ArrayLike<number>) => {
+    const out: Record<string, number> = {};
+    [...pylons, ...d.members].forEach((m, i) => (out[kind(m)] = Math.max(out[kind(m)] ?? 0, peaks[i])));
+    return out;
+  };
+  /** The bridge with nobody on it, for forty seconds of this weather. */
+  const alone = (lv: LevelDef, d: Design) => {
+    const world = new World({ ...lv, vehicles: [] }, d);
+    world.advance(40);
+    const peaks = new Array<number>(pylons.length + d.members.length).fill(0);
+    for (let m = 0; m < world.nMembers; m++) if (!(world.mFlags[m] & F_DEBRIS)) peaks[world.mSource[m]] = Math.max(peaks[world.mSource[m]], world.mPeak[m]);
+    return { breaks: world.breaks, loads: byKind(d, peaks) };
+  };
+  const stays = stormBridge('none');
+
+  it('is a road that climbs seven metres in twenty-eight and comes down again, over four gaps; its two pylons stand already, and only deck and cable are sold', () => {
+    expect(ridge.rev).toBe(2);
+    expect(ridge.materials).toEqual(['road', 'cable']);
+    expect(peakWindKmh(ridge)).toBe(160);
+    expect(STORM_GAPS.map(([a, b]) => b - a)).toEqual([8, 12, 12, 8]);
+    expect(stormRoad(28) - stormRoad(0)).toBe(7);
+    expect(stormRoad(60)).toBe(0);
+    for (let i = 1; i < STORM_ROAD.length; i++) {
+      const slope = (STORM_ROAD[i][1] - STORM_ROAD[i - 1][1]) / (STORM_ROAD[i][0] - STORM_ROAD[i - 1][0]);
+      expect([0.25, 0, -0.25]).toContain(slope);
+    }
+    // Each pylon: six bars of steel from the two ends of the head of its needle to a top eight metres over the road.
+    expect(pylons.length).toBe(12);
+    expect(pylons.every((m) => m.mat === 'steel')).toBe(true);
+    for (const [x, y] of STORM_TOPS) {
+      expect(pylons.filter((m) => (m.x1 === x && m.y1 === y) || (m.x2 === x && m.y2 === y)).length).toBe(2);
+      expect(y - stormRoad(x)).toBeGreaterThan(7);
+    }
+    // The site is its own mirror image: what the storm does to one ramp and not to the other is the wind's doing.
+    const mirrored = (m: DesignMember) => pylons.some((q) => (q.x1 === 60 - m.x1 && q.y1 === m.y1 && q.x2 === 60 - m.x2 && q.y2 === m.y2) || (q.x2 === 60 - m.x1 && q.y2 === m.y1 && q.x1 === 60 - m.x2 && q.y1 === m.y2));
+    expect(pylons.every(mirrored)).toBe(true);
+    expect(ridge.axis).toBe(30);
+    for (const a of ridge.anchors) expect(ridge.anchors.some((q) => q.x === 60 - a.x && q.y === a.y)).toBe(true);
+  });
+
+  it('blows on a ramp as on a wing: pressed three times its weight where it climbs into the wind, lifted three and a half times where it comes down', () => {
+    /** Two metres of deck between two anchors, alone in the storm for a minute: what the wind adds to its weight and takes from it, per metre, in deck weights. */
+    const wing = (rise: number) => {
+      const site = emptyLevel([{ x: 0, y: 0 }, { x: 2, y: rise }], { wind: ridge.wind });
+      const world = new World(site, design([member(0, 0, 2, rise, 'road')]));
+      world.advance(1.4);
+      let most = -Infinity;
+      let least = Infinity;
+      for (let k = 0; k < 2400; k++) {
+        world.advance(0.025);
+        const held = world.ry[0] + world.ry[1];
+        most = Math.max(most, held);
+        least = Math.min(least, held);
+      }
+      const length = Math.hypot(2, rise);
+      const weight = length * MATERIALS.road.density * GRAVITY + 2 * 6 * GRAVITY;
+      const deck = MATERIALS.road.density * GRAVITY;
+      return { pressed: (most - weight) / length / deck, lifted: (weight - least) / length / deck };
+    };
+    const up = wing(0.5);
+    const down = wing(-0.5);
+    const flat = wing(0);
+    expect(up.pressed).toBeGreaterThan(2.8);
+    expect(up.pressed).toBeLessThan(3.3);
+    // Never lifted off: what the gusts take from it is less than it weighs.
+    expect(up.lifted).toBeLessThan(0.7);
+    expect(down.lifted).toBeGreaterThan(3.4);
+    expect(down.lifted).toBeLessThan(3.9);
+    expect(down.pressed).toBeLessThan(0.6);
+    // A level deck gets both, and less of each.
+    expect(flat.lifted).toBeGreaterThan(1.8);
+    expect(flat.lifted).toBeLessThan(down.lifted - 1);
+    expect(flat.pressed).toBeGreaterThan(1.3);
+    expect(flat.pressed).toBeLessThan(up.pressed - 1);
+  });
+
+  it('would do in calm air with a stay to each joint of the deck', () => {
+    expect(stays.members.filter((m) => m.mat === 'cable').length).toBe(16);
+    const run = runDesign(calm, stays, 80);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeLessThan(0.85);
+    // The deck alone does not carry the car.
+    expect(runDesign(calm, { members: stays.members.filter((m) => m.mat === 'road'), floats: [] }, 80).status).toBe('failed');
+  });
+
+  it('lifts the ramp that comes down and no other: its stays go slack, it rises half a metre, falls back and breaks before the car is there', () => {
+    const blown = alone(ridge, stays);
+    expect(blown.breaks.length).toBeGreaterThan(0);
+    const first = [...pylons, ...stays.members][blown.breaks[0].source];
+    expect(first.mat).toBe('road');
+    expect(blown.breaks[0].mode).toBe('bending');
+    expect(Math.min(first.x1, first.x2)).toBeGreaterThanOrEqual(32);
+    // How far the deck moves when nothing can break: a joint of each gap.
+    const world = new World({ ...ridge, vehicles: [] }, stays, { unbreakable: true });
+    world.advance(2);
+    const xs = [8, 22, 38, 52];
+    const nodes = xs.map((x) => world.nodeAt(x, stormRoad(x)));
+    const up = xs.map(() => 0);
+    for (let k = 0; k < 1600; k++) {
+      world.advance(0.025);
+      nodes.forEach((n, i) => (up[i] = Math.max(up[i], world.y[n] - stormRoad(xs[i]))));
+    }
+    expect(up[0]).toBeLessThan(0.05);
+    expect(up[1]).toBeLessThan(0.05);
+    expect(up[2]).toBeGreaterThan(0.4);
+    expect(up[3]).toBeGreaterThan(0.2);
+    // In the test it is the same story: the deck has broken beyond the crest while the car is still climbing.
+    const run = runDesign(ridge, stays, 80);
+    expect(run.status).toBe('failed');
+    expect(run.breaks[0].t).toBeLessThan(7);
+    expect(run.world.vehicles[0].x).toBeGreaterThan(30);
+  });
+
+  it('is held by cables from the rock under that ramp, and gains nothing from cables under the other; with the wind from the other side it is the other ramp', () => {
+    const run = runDesign(ridge, ridge.solution, 80);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeGreaterThan(0.6);
+    expect(run.peakUtil).toBeLessThan(0.8);
+    expect(ridge.solution.members.filter((m) => kind(m) === 'downL').length).toBe(8);
+    expect(ridge.solution.members.some((m) => kind(m) === 'downW')).toBe(false);
+    // Held down on the wrong side: the same end as with no cable under the deck at all.
+    const wrong = runDesign(ridge, stormBridge('wind'), 80);
+    expect(wrong.status).toBe('failed');
+    expect(wrong.breaks[0].t).toBeCloseTo(runDesign(ridge, stays, 80).breaks[0].t, 3);
+    // The wind from the right: the reference bridge fails, its mirror image holds.
+    expect(runDesign(fromTheRight, ridge.solution, 80).status).toBe('failed');
+    const mirror = runDesign(fromTheRight, stormBridge('wind'), 80);
+    expect(mirror.status).toBe('success');
+    expect(mirror.breaks.length).toBe(0);
+  });
+
+  it('weighs on the ramp that faces it: in the storm, with nobody on the bridge, that pylon works two and a half times as hard as the other', () => {
+    const storm = alone(ridge, ridge.solution);
+    expect(storm.breaks.length).toBe(0);
+    expect(storm.loads.pylonW / storm.loads.pylonL).toBeGreaterThan(2);
+    expect(storm.loads.pylonW / storm.loads.pylonL).toBeLessThan(3);
+    expect(storm.loads.stayW / storm.loads.stayL).toBeGreaterThan(2);
+    // In calm air the two pylons carry the same.
+    const still = alone(calm, ridge.solution);
+    expect(still.loads.pylonW / still.loads.pylonL).toBeGreaterThan(0.9);
+    expect(still.loads.pylonW / still.loads.pylonL).toBeLessThan(1.1);
+  });
+
+  it('has a budget that does not pay for cables the wind makes useless, and a third star for holding the deck down at one joint in two', () => {
+    const everywhere = stormBridge('both');
+    expect(runDesign(ridge, everywhere, 80).status).toBe('success');
+    expect(designCost(everywhere)).toBeGreaterThan(ridge.budget);
+    expect(designCost(ridge.solution)).toBeLessThan(ridge.budget);
+    const oneInTwo = stormBridge('lee', 2);
+    expect(oneInTwo.members.filter((m) => kind(m) === 'downL').length).toBe(3);
+    const run = runDesign(ridge, oneInTwo, 80);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeLessThan(0.8);
+    expect(ridge.expertBudget / designCost(oneInTwo)).toBeGreaterThan(1.05);
+    expect(ridge.expertBudget / designCost(oneInTwo)).toBeLessThan(1.08);
+    expect(designCost(ridge.solution)).toBeGreaterThan(ridge.expertBudget);
+    // One in three is one cable for the whole ramp: not enough.
+    expect(runDesign(ridge, stormBridge('lee', 3), 80).status).toBe('failed');
   });
 });

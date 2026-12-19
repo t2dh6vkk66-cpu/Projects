@@ -27,3 +27,19 @@ export const RIVER_LESSONS: Lesson[] = [
     didYouKnow: 'Regarde un vieux pont de chemin de fer en treillis : ses panneaux du milieu portent souvent des croix, et ceux des bouts une seule diagonale. Ses ingénieurs avaient suivi la locomotive d’un appui à l’autre.',
   },
 ];
+
+/** The pages the summits add; they come after the page on the wind. */
+export const PEAKS_LESSONS: Lesson[] = [
+  {
+    id: 'portance',
+    title: 'La portance',
+    summary: 'Un tablier en pente est une aile.',
+    body: [
+      'Le vent ne fait pas que pousser devant lui. Quand il rencontre une surface inclinée, elle le dévie, vers le haut ou vers le bas ; en retour, l’air pousse la surface dans l’autre sens. C’est ainsi qu’une aile porte un avion. Cette force s’appelle la portance.',
+      'Un tablier en pente est une aile malgré lui. S’il monte face au vent, l’air frappe le dessus de la chaussée : le tablier est plaqué vers le bas. S’il descend dans le sens du vent, l’air le prend par en dessous : il est soulevé. Dans le jeu, par un orage à 160 km/h, le vent appuie sur chaque mètre d’une rampe à 25 % jusqu’à trois fois son poids du côté d’où il vient. De l’autre côté de la crête, il le soulève de plus de trois fois et demie son poids.',
+      'Pour un pont à haubans, cela change tout, car un câble ne sait que tirer. Sur la rampe au vent, les haubans restent tendus et le pylône porte davantage : sous l’orage, deux fois et demie ce que porte l’autre. Sur la rampe sous le vent, les haubans se détendent, le tablier monte, puis retombe d’un coup. Il faut le retenir par en dessous, avec des câbles ancrés dans la roche. Et là seulement : de l’autre côté, le vent s’en charge.',
+    ],
+    takeaway: 'Le vent plaque la rampe qui lui fait face et soulève celle qui lui tourne le dos. Retiens vers le bas ce que le vent soulève.',
+    didYouKnow: 'L’aileron d’une voiture de course est une aile montée à l’envers. À pleine vitesse, l’air plaque une Formule 1 au sol avec une force supérieure à son poids.',
+  },
+];

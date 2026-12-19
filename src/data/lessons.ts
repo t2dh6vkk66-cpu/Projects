@@ -1,4 +1,4 @@
-import { RIVER_LESSONS } from './lessons-river';
+import { PEAKS_LESSONS, RIVER_LESSONS } from './lessons-river';
 
 export interface Lesson {
   id: string;
@@ -218,6 +218,7 @@ export const LESSONS: Lesson[] = [
     takeaway: 'Une charge répartie agit partout à la fois. Portée × 2 = effort × 4. Encastre le pont dans ses appuis, et donne-lui de la hauteur là où il est tenu.',
     didYouKnow: 'La neige fraîche pèse environ 100 kg par mètre cube ; mouillée, jusqu’à 500. En montagne, on calcule les toits et les ponts pour en porter plusieurs centaines de kilos par mètre carré.',
   },
+  ...PEAKS_LESSONS,
   {
     id: 'tranchant',
     title: 'L’effort tranchant',

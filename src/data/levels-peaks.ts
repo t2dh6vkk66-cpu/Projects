@@ -1,4 +1,5 @@
 import { Blueprint } from '../sim/design';
+import type { Design } from '../sim/types';
 import { bounds, bus, car, scooter, truck, van } from './level-kit';
 import { ground, points, viewBox, type LevelDef } from './level-types';
 import { deckOnTruss, trussPoint } from './trusses';
@@ -279,34 +280,151 @@ function premiereNeige(): LevelDef {
   };
 }
 
+/**
+ * The road over the ridge, in the storm: up one in four, and down again. It runs on rock at each end,
+ * on the head of a needle half-way up each ramp, and on the crest; between them, four gaps.
+ */
+export const STORM_ROAD: [number, number][] = [
+  [0, 0],
+  [4, 1],
+  [12, 3],
+  [16, 4],
+  [28, 7],
+  [32, 7],
+  [44, 4],
+  [48, 3],
+  [56, 1],
+  [60, 0],
+];
+/** The four gaps of the ridge, from rock to rock. */
+export const STORM_GAPS: [number, number][] = [
+  [4, 12],
+  [16, 28],
+  [32, 44],
+  [48, 56],
+];
+/** The tops of the two pylons, one on each needle. */
+export const STORM_TOPS: [number, number][] = [
+  [14, 11],
+  [46, 11],
+];
+/** The low anchors: in each wall, on both flanks of each needle, on both flanks of the crest. */
+export const STORM_LOW: [number, number][] = [
+  [4, -5],
+  [12, -3],
+  [16, -2],
+  [28, 1],
+  [32, 1],
+  [44, -2],
+  [48, -3],
+  [56, -5],
+];
+/** Height of the road over the ridge. */
+export const stormRoad = (x: number): number => (x <= 28 ? x / 4 : x <= 32 ? 7 : (60 - x) / 4);
+
+/** A pylon in A on each needle: two legs in two pieces, a crossbar between them, and a diagonal under it. */
+function stormPylons(): Blueprint {
+  const b = new Blueprint(points(...STORM_ROAD));
+  for (const X of [(x: number) => x, (x: number) => 60 - x]) {
+    b.steel([X(12), 3], [X(13), 7], [X(14), 11]).steel([X(16), 4], [X(15), 7], [X(14), 11]).steel([X(13), 7], [X(15), 7]).steel([X(12), 3], [X(15), 7]);
+  }
+  return b;
+}
+
+/**
+ * The bridge of the ridge: a deck over each gap, and a stay from the top of the nearer pylon to each
+ * of its joints. `down` says which joints are held down as well, by a cable from the nearest low
+ * anchor of their own gap: those of the ramp the wind lifts (`lee`, beyond the crest), of the ramp it
+ * presses (`wind`), of both, or none; `every` keeps one of them in so many, counted from that anchor.
+ */
+export function stormBridge(down: 'none' | 'lee' | 'wind' | 'both', every = 1): Design {
+  const b = new Blueprint(points(...STORM_ROAD, ...STORM_LOW, ...STORM_TOPS));
+  for (const [from, to] of STORM_GAPS) {
+    b.road(from, stormRoad(from), to, stormRoad(to));
+    for (let x = from + 2; x < to; x += 2) {
+      const nearest = (among: [number, number][]) => among.reduce((best, p) => (Math.abs(p[0] - x) < Math.abs(best[0] - x) ? p : best));
+      b.cable(nearest(STORM_TOPS), [x, stormRoad(x)]);
+      const lee = x > 30;
+      if (down === 'none' || (down === 'lee' && !lee) || (down === 'wind' && lee)) continue;
+      const anchor = nearest(STORM_LOW.filter(([ax]) => ax >= from && ax <= to));
+      if ((Math.abs(anchor[0] - x) / 2) % every === 0) b.cable(anchor, [x, stormRoad(x)]);
+    }
+  }
+  return b.build();
+}
+
 function coupDeVent(): LevelDef {
-  const anchors = points([0, 0], [20, 0], [10, -3], [0, -4], [20, -4]);
-  const b = new Blueprint(anchors).road(0, 0, 20, 0).steel([10, -3], [10, 0], [10, 3], [10, 6]);
-  b.cable([10, 6], [0, 0]).cable([10, 6], [2, 0]).cable([10, 6], [4, 0]).cable([10, 6], [6, 0]).cable([10, 3], [8, 0]).cable([10, 3], [6, 0]);
-  b.cable([0, -4], [4, 0]).cable([10, -3], [6, 0]).cable([0, -4], [2, 0]).cable([10, -3], [8, 0]).mirror(10);
+  const anchors = points(...STORM_ROAD, ...STORM_LOW);
+  /**
+   * A needle of rock whose head carries the road from (x1, y1) to (x2, y2). Its flanks fall sheer to
+   * the low anchors, so that a cable leaves each of them freely, and spread out below.
+   */
+  const head = (x1: number, y1: number, x2: number, y2: number, lean = 0): [number, number][] => {
+    const low = (x: number) => STORM_LOW.find(([ax]) => ax === x)![1];
+    return [
+      [x1 - 3.4 + lean, -34],
+      [x1 - 2.2 + lean, low(x1) - 15],
+      [x1 - 1.3, low(x1) - 7],
+      [x1 - 0.4, low(x1) - 2],
+      [x1, low(x1)],
+      [x1, y1],
+      [x2, y2],
+      [x2, low(x2)],
+      [x2 + 0.5, low(x2) - 2.4],
+      [x2 + 1.2, low(x2) - 8],
+      [x2 + 2 + lean, low(x2) - 16],
+      [x2 + 3.2 + lean, -34],
+    ];
+  };
   return {
     id: 'coup-de-vent',
+    rev: 2,
     world: 4,
     name: 'Coup de vent',
     concept: 'Haubaner dans les deux sens',
     brief:
-      'Tu connais ce site : une aiguille au milieu, vingt mètres à franchir. Mais nous voilà en altitude, en pleine tempête. Un pont à haubans léger s’envolerait. À toi de le retenir… ou de bâtir plus lourd et plus raide.',
-    terrain: [ground([0, 0], [0, -5], [0.5, -9], [0, -34], [8, -34], [9, -3], [11, -3], [12, -34], [20, -34], [19.5, -9], [20, -5], [20, 0])],
-    anchors,
-    vehicles: [car(-5, 32), van(-13, 25)],
-    bounds,
-    view: viewBox(-7, 27, -5, 8),
-    axis: 10,
-    materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 25500,
-    expertBudget: 18500,
-    hints: [
-      'Reprends ton pont à haubans et teste-le : entre deux rafales, le tablier se soulève, les haubans se détendent, puis tout retombe d’un coup.',
-      'Ajoute des câbles qui tirent le tablier vers le bas, depuis les ancrages des parois et le pied du mât. Ou change de famille : un treillis d’acier, lourd et raide, se moque du vent.',
-      'Le pont à haubans du niveau « Le mât », plus huit câbles de retenue : des ancrages bas des parois vers les joints à 2 et 4 m de chaque rive, et du pied du mât vers les joints à 2 et 4 m de part et d’autre.',
+      'La route franchit la crête de dent en dent : sept mètres à monter, sept à redescendre, et quatre brèches. Les deux pylônes sont déjà dressés sur leurs aiguilles ; à toi le tablier et les câbles. Par temps calme, un hauban vers chaque joint du tablier suffirait. Mais l’orage souffle en rafales à 160 km/h, et un tablier en pente est une aile : le vent plaque l’une des deux rampes, et soulève l’autre…',
+    terrain: [
+      ground(
+        [0, 0],
+        [4, 1],
+        [4, -5],
+        [4.5, -8],
+        [3.8, -14],
+        [4.4, -34],
+        ...head(12, 3, 16, 4, -0.4),
+        ...head(28, 7, 32, 7),
+        ...head(44, 4, 48, 3, 0.4),
+        [55.6, -34],
+        [56.2, -14],
+        [55.5, -8],
+        [56, -5],
+        [56, 1],
+        [60, 0],
+      ),
     ],
-    solution: b.build(),
-    lesson: 'vent',
+    course: [[-140, 0], ...STORM_ROAD, [200, 0]],
+    anchors,
+    preset: stormPylons().build().members,
+    presetWords: { label: 'pylône', refusal: 'Cette pièce fait partie d’un pylône : on n’y touche pas.' },
+    vehicles: [car(-5, 76), van(-13, 69)],
+    bounds: { minX: -100, maxX: 180, minY: -60, maxY: 60 },
+    view: viewBox(-12, 74, -8, 14),
+    axis: 30,
+    materials: ['road', 'cable'],
+    budget: 44000,
+    expertBudget: 36500,
+    hints: [
+      'Trace le tablier au-dessus des quatre brèches, puis tends un hauban du sommet du pylône le plus proche vers chaque joint du tablier. Teste, et regarde les deux rampes : elles sont l’image l’une de l’autre dans un miroir, et pourtant une seule s’envole.',
+      'La rampe qui monte face au vent est plaquée vers le bas : ses haubans restent tendus, et travaillent davantage. Celle qui redescend, de l’autre côté de la crête, est prise par en dessous : le vent la soulève de plus de trois fois son poids. Ses haubans se détendent, elle monte, retombe, et casse. Un câble ne sait que tirer : il en faut d’autres, qui tirent vers le bas. Et seulement là où le vent soulève : le budget ne paie pas de retenue inutile.',
+      'Au-delà de la crête, retiens chaque joint du tablier par un câble venu de l’ancrage bas le plus proche : flancs de la crête, flancs de l’aiguille, paroi de la rive. De l’autre côté, rien : le vent s’en charge. Pour l’étoile d’économie : le tablier est raide, il n’a pas besoin d’être retenu à chacun de ses joints…',
+    ],
+    solution: stormBridge('lee'),
+    failTips: {
+      bending:
+        'Le tablier s’est plié jusqu’à se briser. Regarde de quel côté de la crête. Si c’est la rampe qui redescend, le vent l’a soulevée, ses haubans se sont détendus et elle est retombée d’un coup : retiens-la par en dessous, avec des câbles ancrés dans la roche. Si c’est un joint sans hauban, il lui en manque un.',
+    },
+    lesson: 'portance',
     ...sky.storm(26, { vertical: 9 }),
     theme: 'peaks',
   };

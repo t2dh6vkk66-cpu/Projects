@@ -532,7 +532,7 @@ function ProbeChip({ game }: { game: Game }) {
         <Swatch pick={probe.mat} />
         <b>{MATERIAL_NAMES[probe.mat]}</b>
         <span>{metres(probe.length)}</span>
-        <span>{probe.old ? 'vieux pont' : euros(probe.cost)}</span>
+        <span>{probe.old ? (game.level.presetWords?.label ?? 'vieux pont') : euros(probe.cost)}</span>
         {!live && probe.index !== undefined && (
           <button class="btn-mini danger" onClick={() => game.deleteSelected()} aria-label="Supprimer cette barre">
             <IconTrash size={18} />

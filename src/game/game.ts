@@ -725,7 +725,7 @@ export class Game {
       // Said once per stroke of the eraser, not at every point of it.
       const told = g?.kind === 'erase' && g.told;
       if (!told && this.oldNear(wx, wy, reach * 0.6) >= 0) {
-        this.say('Cette pièce fait partie du vieux pont : on n’y touche pas.');
+        this.say(this.level.presetWords?.refusal ?? 'Cette pièce fait partie du vieux pont : on n’y touche pas.');
         if (g?.kind === 'erase') g.told = true;
       }
       return;

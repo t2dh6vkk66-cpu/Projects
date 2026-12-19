@@ -1,5 +1,5 @@
 // The figures of the pages the river adds to the notebook.
-import { INK, OK, PULL, PUSH, WOOD, Frame, Arrow, Bar, Joint, Label, type Figure } from './figure-kit';
+import { GROUND, INK, OK, PULL, PUSH, STEEL, WOOD, Frame, Arrow, Bar, Joint, Label, type Figure } from './figure-kit';
 
 const WATER = '#7cc4ea';
 const FLOAT = '#f5a524';
@@ -92,6 +92,64 @@ export const RIVER_FIGURES: Record<string, Figure> = {
         </Label>
         <line x1={170} y1={132} x2={194} y2={132} stroke={INK} stroke-width="2" stroke-dasharray="4 4" opacity="0.55" />
         <Label x={200} y={136} size={11} anchor="start">
+          détendu
+        </Label>
+      </Frame>
+    );
+  },
+};
+
+/** The figures of the pages the summits add. */
+export const PEAKS_FIGURES: Record<string, Figure> = {
+  portance: () => {
+    // Two ramps over a crest, the wind from the left: the one that faces it is pressed, the other one is lifted.
+    const crest = { x: 160, y: 66 };
+    const left = { x: 34, y: 108 };
+    const right = { x: 286, y: 108 };
+    const on = (from: { x: number; y: number }, to: { x: number; y: number }, u: number) => ({ x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u });
+    return (
+      <Frame>
+        {[24, 40, 56].map((y, i) => (
+          <path key={y} d={`M${10 + i * 5} ${y}h${40 - i * 4}`} stroke="#8fb3d9" stroke-width="3" stroke-linecap="round" />
+        ))}
+        <Arrow x1={64} y1={40} x2={92} y2={40} color={INK} width={2.5} />
+        <Label x={30} y={14} size={11}>
+          vent
+        </Label>
+        <path d={`M${crest.x - 14} 150L${crest.x - 5} ${crest.y + 6}L${crest.x + 5} ${crest.y + 6}L${crest.x + 14} 150z`} fill={GROUND} />
+        {/* The pylon on the crest: its stay to the pressed ramp pulls, the one to the lifted ramp hangs slack. */}
+        <Bar x1={crest.x} y1={crest.y} x2={crest.x} y2={18} color={STEEL} width={5} />
+        <line x1={crest.x} y1={18} x2={on(left, crest, 0.45).x} y2={on(left, crest, 0.45).y} stroke={PULL} stroke-width="3" />
+        <path d={`M${crest.x} 18Q${crest.x + 24} 62 ${on(crest, right, 0.55).x} ${on(crest, right, 0.55).y - 14}`} fill="none" stroke={INK} stroke-width="2" stroke-dasharray="4 4" opacity="0.55" />
+        {/* The lifted ramp, drawn where the wind takes it, and the cable that holds it down. */}
+        <path d={`M${crest.x} ${crest.y}Q${on(crest, right, 0.55).x} ${on(crest, right, 0.55).y - 26} ${right.x} ${right.y}`} fill="none" stroke="#3b4252" stroke-width="7" stroke-linecap="round" />
+        <Bar x1={left.x} y1={left.y} x2={crest.x} y2={crest.y} color="#3b4252" width={7} />
+        {[0.3, 0.55, 0.8].map((u) => {
+          const p = on(left, crest, u);
+          return <Arrow key={u} x1={p.x - 5} y1={p.y - 30} x2={p.x - 1} y2={p.y - 8} color={PUSH} width={3} />;
+        })}
+        {[0.48, 0.66, 0.84].map((u) => {
+          const p = on(crest, right, u);
+          return <Arrow key={u} x1={p.x - 4} y1={p.y + 20} x2={p.x} y2={p.y} color={OK} width={3} />;
+        })}
+        <line x1={171} y1={124} x2={200} y2={70} stroke={PULL} stroke-width="3" />
+        <Joint x={171} y={124} anchor />
+        <Joint x={left.x} y={left.y} anchor />
+        <Joint x={right.x} y={right.y} anchor />
+        <Joint x={crest.x} y={crest.y} anchor />
+        <Label x={76} y={136} size={11} color={PUSH}>
+          plaquée
+        </Label>
+        <Label x={262} y={140} size={11} color={OK}>
+          soulevée
+        </Label>
+        <Label x={182} y={140} size={11} color={PULL} anchor="start">
+          retenue
+        </Label>
+        <Label x={118} y={30} size={11} color={PULL} anchor="end">
+          tendu
+        </Label>
+        <Label x={204} y={30} size={11} anchor="start">
           détendu
         </Label>
       </Frame>
