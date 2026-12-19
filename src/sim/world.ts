@@ -559,6 +559,8 @@ export class World {
     // A cable bent around a boulder is longer than the line between its joints: its force is worked out there.
     const shots = this.projectiles;
     const bent = shots ? shots.wrapped : null;
+    // And the chain of cables that holds a boulder gives back less than it took.
+    const held = shots ? shots.held : null;
     for (let m = 0; m < count; m++) {
       if (mBroken[m]) continue;
       if (bent !== null && bent[m] !== 0 && shots!.pull(m)) continue;
@@ -581,7 +583,9 @@ export class World {
           elastic = 0;
           f = 0;
         } else {
-          f = elastic + mC[m] * ((vx[b] - vx[a]) * ux + (vy[b] - vy[a]) * uy);
+          const rate = (vx[b] - vx[a]) * ux + (vy[b] - vy[a]) * uy;
+          f = elastic + mC[m] * rate;
+          if (held !== null && held[m] !== 0) f -= shots!.give(m, elastic, rate);
           if (f < 0) f = 0;
         }
       } else {

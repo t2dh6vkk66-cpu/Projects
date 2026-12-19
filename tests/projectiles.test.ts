@@ -432,7 +432,7 @@ describe('a boulder against a cable', () => {
     expect(world.breaks.length).toBe(0);
   });
 
-  it('is sent back with all its energy by an ideal cable, and with half its speed by a real one', () => {
+  it('is sent back with all its energy by an ideal cable, and with less than half its speed by a real one', () => {
     const rebound = (conservative: boolean) => {
       const world = single(boulder(5, 8, 0, -9, 0.2), { conservative });
       const p = shot(world);
@@ -442,8 +442,40 @@ describe('a boulder against a cable', () => {
       return Math.hypot(p.vx, p.vy) / speed;
     };
     expect(rebound(true)).toBeCloseTo(1, 2);
-    expect(rebound(false)).toBeGreaterThan(0.35);
-    expect(rebound(false)).toBeLessThan(0.65);
+    // A rope that has caught a boulder gives back about a quarter of what it took, its own damping aside.
+    expect(rebound(false)).toBeGreaterThan(0.25);
+    expect(rebound(false)).toBeLessThan(0.5);
+  });
+
+  it('holds at rest exactly what a cable of that length holds: the loss is only in the recoil', () => {
+    const anchors = [
+      { x: 0, y: 6 },
+      { x: 10, y: 6 },
+    ];
+    const chain = design([member(0, 6, 3, 5, 'cable'), member(3, 5, 7, 5, 'cable'), member(7, 5, 10, 6, 'cable')]);
+    const world = new World(emptyLevel(anchors, { attacks: [boulder(5, 7, 0, 0, 0.3)] }), chain);
+    run(world, SETTLE_TIME + 14);
+    const p = shot(world);
+    expect(Math.hypot(p.vx, p.vy)).toBeLessThan(0.02);
+    // Every cable of the chain is marked as holding the boulder, and each pulls as hard as its stretch says.
+    for (let m = 0; m < 3; m++) {
+      expect(world.projectiles!.held[m]).toBe(1);
+      const ext = Math.max(0, world.mLen[m] - world.mL0[m]);
+      if (world.projectiles!.wrapped[m] === 0) expect(world.mForce[m]).toBeCloseTo(world.mK[m] * ext, -1);
+      expect(world.mForce[m]).toBeGreaterThan(0.5 * p.mass * 9.81);
+    }
+    // The two end cables carry the boulder between them: what they pull down on their anchors
+    // is its weight, and the chain's own.
+    let carried = 0;
+    for (let m = 0; m < 3; m++) {
+      const a = world.ma[m];
+      const b = world.mb[m];
+      if (world.fixed[a]) carried += (world.mForce[m] * (world.y[a] - world.y[b])) / world.mLen[m];
+      else if (world.fixed[b]) carried += (world.mForce[m] * (world.y[b] - world.y[a])) / world.mLen[m];
+    }
+    const chainWeight = MATERIALS.cable.density * (Math.hypot(3, 1) + 4 + Math.hypot(3, 1)) * 9.81;
+    expect(carried).toBeGreaterThan(0.98 * (p.mass * 9.81 + chainWeight));
+    expect(carried).toBeLessThan(1.02 * (p.mass * 9.81 + chainWeight));
   });
 
   it('snaps it when the detour asks more of it than its strength, and goes on', () => {

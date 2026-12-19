@@ -242,7 +242,7 @@ function leSiege(): LevelDef {
     catapults: [catapult],
     bounds,
     view: viewBox(-13, 45, -7, 17),
-    water: { level: -5.5, waveAmp: 0.06, waveLength: 10, wavePeriod: 3.6 },
+    water: { level: -4.5, waveAmp: 0.06, waveLength: 10, wavePeriod: 3.6 },
     materials: ['road', 'wood', 'steel', 'cable'],
     budget: 42000,
     expertBudget: 35500,

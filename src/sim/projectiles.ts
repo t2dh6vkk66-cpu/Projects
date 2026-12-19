@@ -26,15 +26,17 @@ const GROUND_DAMPING = 0.7;
  */
 const WRAP_DAMPING = 0.3;
 /**
- * A cable bent around rough stone is gripped by it, as a rope is by a bollard, all the harder as
- * it is taut. While it recovers its length, part of its pull is spent against that grip: it gives
- * back this much less than it took. The grip comes on as the cable starts to recover and goes as
- * it stops, over the time the engine smooths every force; at rest it does nothing, and the
- * tension is then exactly that of a cable of that length.
+ * A rope that has caught a boulder does not throw it back as a spring would: stretched hard and
+ * bent around rough stone, its strands rub on each other and on the stone, and while it recovers
+ * its length part of its pull is spent in that rubbing. It gives back this much less than it
+ * took, all along the chain of cables that holds the boulder. The loss comes on as a cable starts
+ * to recover and goes as it stops, over the time the engine smooths every force; at rest it does
+ * nothing, and the tension is then exactly that of a cable of that length. What a cable can bear
+ * is not touched: it is judged on its elastic force, at its longest.
  */
-const WRAP_GRIP = 0.6;
+const WRAP_GRIP = 0.75;
 /** How fast a cable recovers, m/s, for the grip to act in full. */
-const GRIP_SPEED = 0.05;
+const GRIP_SPEED = 0.3;
 const GRIP_TAU = 0.025;
 /** Stone on timber, on earth, on stone. */
 const FRICTION = 0.6;
@@ -229,7 +231,11 @@ export class Projectiles {
   readonly list: Projectile[];
   /** For each member, the boulder a cable is bent around (its index + 1), or 0. */
   readonly wrapped: Uint8Array;
-  /** For each cable bent around a boulder, how far the stone's grip on it is engaged, 0 to 1. */
+  /** For each member, 1 if it is a cable of a chain that holds a boulder: see `give`. */
+  readonly held: Uint8Array;
+  /** Set when a cable has caught or let go of a boulder: `held` is then worked out again. */
+  private stale = false;
+  /** For each held cable, how far the rubbing that eats its recoil is engaged, 0 to 1. */
   private readonly grip: Float64Array;
   private readonly gripAlpha: number;
   private readonly world: World;
@@ -246,6 +252,7 @@ export class Projectiles {
     this.world = world;
     const members = world.ma.length;
     this.wrapped = new Uint8Array(members);
+    this.held = new Uint8Array(members);
     this.grip = new Float64Array(members);
     this.gripAlpha = 1 - Math.exp(-world.dt / GRIP_TAU);
     this.list = attacks.map((a, i) => new Projectile(i, a, members, world.conservative));
@@ -304,6 +311,7 @@ export class Projectiles {
         if (h >= R || h <= -R) continue;
         const s = h >= 0 ? 1 : -1;
         wrapped[m] = p.index + 1;
+        this.stale = true;
         p.side[m] = s;
         // How fast it runs into the cable, across it.
         const rvx = p.vx - ((1 - u) * w.vx[a] + u * w.vx[b]);
@@ -314,6 +322,7 @@ export class Projectiles {
         }
       }
     }
+    if (this.stale) this.hold();
   }
 
   /**
@@ -364,7 +373,7 @@ export class Projectiles {
     const turn = span - alphaA - alphaB;
     if (!(turn > 0) || p.gone) {
       this.wrapped[m] = 0;
-      this.grip[m] = 0;
+      this.stale = true;
       p.side[m] = 0;
       return false;
     }
@@ -386,11 +395,7 @@ export class Projectiles {
       // The detour grows as the boulder advances and as the joints give way.
       const rate = -((w.vx[a] - p.vx) * uax + (w.vy[a] - p.vy) * uay) - ((w.vx[b] - p.vx) * ubx + (w.vy[b] - p.vy) * uby);
       f = elastic + w.mC[m] * rate;
-      if (!w.conservative) {
-        const recovering = rate >= 0 ? 0 : rate < -GRIP_SPEED ? 1 : -rate / GRIP_SPEED;
-        this.grip[m] += (recovering - this.grip[m]) * this.gripAlpha;
-        f -= WRAP_GRIP * elastic * this.grip[m];
-      }
+      if (this.held[m] !== 0) f -= this.give(m, elastic, rate);
       if (f < 0) f = 0;
     } else this.grip[m] = 0;
     w.fx[a] += f * uax;
@@ -545,7 +550,61 @@ export class Projectiles {
   /** A member has broken: nothing holds a boulder against it any more. */
   released(m: number): void {
     this.wrapped[m] = 0;
+    this.stale = true;
     for (const p of this.list) p.side[m] = 0;
+  }
+
+  /**
+   * What a held cable keeps of its pull while it recovers its length: `elastic` is its elastic
+   * force, `rate` how fast it lengthens, m/s.
+   */
+  give(m: number, elastic: number, rate: number): number {
+    const recovering = rate >= 0 ? 0 : rate < -GRIP_SPEED ? 1 : -rate / GRIP_SPEED;
+    const grip = this.grip[m] + (recovering - this.grip[m]) * this.gripAlpha;
+    this.grip[m] = grip;
+    return WRAP_GRIP * elastic * grip;
+  }
+
+  /**
+   * Marks the cables that hold a boulder: each cable bent around one, and from there every cable
+   * tied to it end to end through joints where nothing but cable meets, as the links of a net are.
+   */
+  private hold(): void {
+    const w = this.world;
+    const { held, wrapped, grip } = this;
+    const count = Math.min(w.nMembers, held.length);
+    held.fill(0);
+    this.stale = false;
+    if (w.conservative) return;
+    const stack: number[] = [];
+    for (let m = 0; m < count; m++) {
+      if (wrapped[m] !== 0) {
+        held[m] = 1;
+        stack.push(m);
+      }
+    }
+    if (stack.length > 0) {
+      // Joints where a chain ends: an anchor, or one that something other than a cable is tied to.
+      const ends = new Uint8Array(w.x.length);
+      for (let m = 0; m < count; m++) {
+        if (w.mBroken[m] || (w.mFlags[m] & F_TENSION_ONLY && !(w.mFlags[m] & F_DEBRIS))) continue;
+        ends[w.ma[m]] = 1;
+        ends[w.mb[m]] = 1;
+      }
+      while (stack.length > 0) {
+        const m = stack.pop()!;
+        for (const joint of [w.ma[m], w.mb[m]]) {
+          if (ends[joint] || w.fixed[joint]) continue;
+          for (let o = 0; o < count; o++) {
+            if (held[o] || w.mBroken[o] || !(w.mFlags[o] & F_TENSION_ONLY) || w.mFlags[o] & F_DEBRIS) continue;
+            if (w.ma[o] !== joint && w.mb[o] !== joint) continue;
+            held[o] = 1;
+            stack.push(o);
+          }
+        }
+      }
+    }
+    for (let m = 0; m < count; m++) if (!held[m]) grip[m] = 0;
   }
 
   private add(pen: number, nx: number, ny: number, member: number, u: number): void {
