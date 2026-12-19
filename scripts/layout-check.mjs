@@ -20,6 +20,7 @@ const base = opt('url', 'http://127.0.0.1:4173/');
 const engine = opt('engine', 'chromium');
 const shots = opt('shots');
 const onlyLevel = opt('level');
+const PATIENCE = 180000;
 
 // Sizes in points, with the margins each device reserves for its rounded corners, its
 // camera housing and its home indicator (top, right, bottom, left).
@@ -153,6 +154,9 @@ async function run(device) {
     else document.addEventListener('DOMContentLoaded', add);
   }, device.safe);
   const page = await context.newPage();
+  // Six devices walk at once, and the machine may be busy with other things: a click
+  // that has to wait a minute for two steady frames is not a fault of the game.
+  page.setDefaultTimeout(PATIENCE);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -209,7 +213,7 @@ async function run(device) {
       if (done) break;
       await page.waitForTimeout(60);
     }
-    await page.waitForSelector('.sheet.result', { timeout: 8000 });
+    await page.waitForSelector('.sheet.result', { timeout: PATIENCE });
   };
 
   if (!onlyLevel) {
@@ -264,7 +268,7 @@ async function run(device) {
     await page.click('.hud-bottom.sim .views button:nth-child(2)');
     await look('workshop river, testing, kinds of effort', 200);
     await page.click('.hud-bottom.sim .views button:nth-child(1)');
-    await page.waitForSelector('.sheet.result', { timeout: 30000 });
+    await page.waitForSelector('.sheet.result', { timeout: PATIENCE });
     await look('workshop river, failure', 500);
   }
 

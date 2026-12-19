@@ -1,10 +1,11 @@
-import { FLOAT_DROP, FLOAT_RADIUS, MATERIAL_LIST, type MaterialId } from '../sim/materials';
+import { FLOAT_DROP, FLOAT_RADIUS, MATERIALS, MATERIAL_LIST, type MaterialId } from '../sim/materials';
 import type { DesignMember, Vec2 } from '../sim/types';
 import { F_DEBRIS, F_DECK, F_LOCKED, F_TENSION_ONLY, type World } from '../sim/world';
 import type { Camera } from './camera';
 import { LOAD_CRITICAL, MATERIAL_STYLE, loadColor, stressColor, type LoadView } from './themes';
 
-const MATERIAL_IDS: MaterialId[] = ['road', 'wood', 'steel', 'cable'];
+/** The order the materials are drawn in, back to front: cables behind the bars, the deck over everything. */
+const DRAW_ORDER: MaterialId[] = ['cable', 'maincable', 'wood', 'steel', 'girder', 'road'];
 const NODE_FILL = '#f5f7fb';
 const NODE_EDGE = '#232834';
 const ANCHOR = '#ff6b4a';
@@ -60,6 +61,7 @@ export function snowDepth(load: number | undefined): number {
 /** Draws one member between two screen points. */
 export function drawMember(ctx: CanvasRenderingContext2D, scale: number, mat: MaterialId, x1: number, y1: number, x2: number, y2: number, look: MemberLook = {}): void {
   const style = look.old && mat === 'wood' ? { ...MATERIAL_STYLE.wood, ...OLD_WOOD } : MATERIAL_STYLE[mat];
+  const rope = MATERIALS[mat].tensionOnly;
   const width = Math.max(mat === 'cable' ? 1.6 : 3, style.width * scale);
   const edge = Math.max(1.2, scale * 0.03);
   ctx.lineCap = 'round';
@@ -142,7 +144,7 @@ export function drawMember(ctx: CanvasRenderingContext2D, scale: number, mat: Ma
     ctx.strokeStyle = look.stress ?? style.fill;
     ctx.lineWidth = width;
     path();
-    if (!look.stress && mat !== 'cable' && scale > 14) {
+    if (!look.stress && !rope && scale > 14) {
       ctx.strokeStyle = style.accent;
       ctx.lineWidth = Math.max(1, width * 0.22);
       ctx.globalAlpha = (look.alpha ?? 1) * 0.7;
@@ -173,7 +175,9 @@ export function drawNode(ctx: CanvasRenderingContext2D, scale: number, x: number
     ctx.arc(x, y, r * 0.26, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    const r = Math.max(3.2, scale * 0.15);
+    // Never smaller than a dot one can see; but on a long bridge seen whole, where joints stand a
+    // few points apart, small enough not to run into one another like beads on a string.
+    const r = Math.max(Math.min(3.2, scale * 0.36), scale * 0.15);
     ctx.fillStyle = NODE_EDGE;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -239,8 +243,8 @@ export function drawDesign(
     ctx.setLineDash([Math.max(4, s * 0.22), Math.max(4, s * 0.18)]);
     ctx.lineCap = 'round';
     for (const m of members) {
-      ctx.strokeStyle = m.mat === 'cable' ? 'rgba(20, 30, 50, 0.75)' : m.mat === 'road' ? 'rgba(255, 255, 255, 0.95)' : m.mat === 'steel' ? 'rgba(190, 215, 245, 0.95)' : 'rgba(255, 214, 160, 0.95)';
-      ctx.lineWidth = Math.max(2, s * (m.mat === 'road' ? 0.16 : 0.1));
+      ctx.strokeStyle = MATERIALS[m.mat].tensionOnly ? 'rgba(20, 30, 50, 0.75)' : m.mat === 'road' ? 'rgba(255, 255, 255, 0.95)' : m.mat === 'steel' ? 'rgba(190, 215, 245, 0.95)' : m.mat === 'girder' ? 'rgba(150, 226, 236, 0.95)' : 'rgba(255, 214, 160, 0.95)';
+      ctx.lineWidth = Math.max(2, s * (m.mat === 'road' || m.mat === 'maincable' || m.mat === 'girder' ? 0.16 : 0.1));
       line(ctx, cam.sx(m.x1), cam.sy(m.y1), cam.sx(m.x2), cam.sy(m.y2));
     }
     ctx.setLineDash([]);
@@ -249,7 +253,7 @@ export function drawDesign(
   const decks = new Set<string>();
   for (const m of members) if (m.mat === 'road') decks.add(m.x1 + ',' + m.y1 + ',' + m.x2 + ',' + m.y2).add(m.x2 + ',' + m.y2 + ',' + m.x1 + ',' + m.y1);
   for (const f of floats) drawFloat(ctx, s, cam.sx(f.x), cam.sy(f.y), options.alpha);
-  for (const mat of ['cable', 'wood', 'steel', 'road'] as MaterialId[]) {
+  for (const mat of DRAW_ORDER) {
     members.forEach((m, i) => {
       if (m.mat !== mat) return;
       drawMember(ctx, s, mat, cam.sx(m.x1), cam.sy(m.y1), cam.sx(m.x2), cam.sy(m.y2), {
@@ -314,8 +318,8 @@ export function drawWorld(
     if (!mBroken[m] && mFlags[m] & F_DECK && !(mFlags[m] & F_DEBRIS)) decks.add(slotKey(ma[m], mb[m]));
   }
 
-  for (let pass = 0; pass < 4; pass++) {
-    const matIndex = pass === 0 ? 3 : pass === 1 ? 1 : pass === 2 ? 2 : 0;
+  for (const mat of DRAW_ORDER) {
+    const matIndex = MATERIALS[mat].index;
     for (let m = 0; m < world.nMembers; m++) {
       if (mBroken[m] || mMat[m] !== matIndex) continue;
       const a = ma[m];
@@ -341,7 +345,7 @@ export function drawWorld(
       }
       // Snow stays on the deck until the deck gives way.
       if (snow && flags & F_DECK && !(flags & F_DEBRIS)) look.snow = snow;
-      drawMember(ctx, s, MATERIAL_IDS[matIndex], cam.sx(x[a]), cam.sy(y[a]), cam.sx(x[b]), cam.sy(y[b]), look);
+      drawMember(ctx, s, mat, cam.sx(x[a]), cam.sy(y[a]), cam.sx(x[b]), cam.sy(y[b]), look);
     }
   }
   for (let i = 0; i < world.nNodes; i++) {
