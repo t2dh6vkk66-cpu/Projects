@@ -891,6 +891,60 @@ const scenarios = {
     await series(t, false);
   },
 
+  /**
+   * Stays that are not on every joint: the great bridge hangs its channel span from two needles, a
+   * stay every four metres. One stay by hand, and the fan that lands four metres further on keeps
+   * that spacing; landing on the very next joint, it lays every joint.
+   */
+  async spaced(t) {
+    await t.go('#/jouer/le-grand-pont');
+    const needles = await t.game((g) => [52, 92].every((x) => g.editor.isAnchor(x, 17)));
+    if (!needles) {
+      console.log('  skipped: this site has not the two needles of the great bridge');
+      return;
+    }
+    const slot = (await t.game((g) => g.level.materials.indexOf('cable'))) + 1;
+    await t.show(big ? 28 : 15, 72, big ? 12 : 12.6);
+    await t.stroke([[54, 9], [72, 9], [90, 9]]);
+    await pick(t, slot);
+    const wanted = await t.game((g) => g.level.solution.members.filter((m) => m.mat === 'cable').length);
+    /** The cables laid that are of the reference, and those that are not. */
+    const cables = () =>
+      t.game((g) => {
+        const key = (m) => (m.x1 < m.x2 || (m.x1 === m.x2 && m.y1 <= m.y2) ? [m.x1, m.y1, m.x2, m.y2] : [m.x2, m.y2, m.x1, m.y1]).join(',');
+        const want = new Set(g.level.solution.members.filter((m) => m.mat === 'cable').map(key));
+        const got = g.editor.members.filter((m) => m.mat === 'cable').map(key);
+        return { right: got.filter((k) => want.has(k)).length, wrong: got.filter((k) => !want.has(k)).length };
+      });
+    // From the left needle, one stay by hand to the joint six metres from the edge.
+    await t.stroke([[52, 17], [56, 13], [60, 9]]);
+    same('one stay by hand', await cables(), { right: 1, wrong: 0 });
+    await series(t, true);
+    // The fan lands four metres further on, and slides: a stay every four metres, as the first two are.
+    await t.trace([[52, 17], [58, 13], [64, 9], [68, 9.1]]);
+    await t.shot(`${shots}/spaced-1-every-other-joint.png`);
+    await t.move(...(await t.at(72, 9)));
+    await t.up();
+    same('the fan that lands two joints on from a stay keeps that spacing: the stays of the reference, and no other', await cables(), { right: 7, wrong: 0 });
+    // From the right needle, a stay by hand, then a fan that lands on the very next joint: every joint.
+    await series(t, false);
+    await t.stroke([[92, 17], [88, 13], [84, 9]]);
+    await series(t, true);
+    await t.trace([[92, 17], [87, 13], [82, 9], [80, 9.1]]);
+    await t.shot(`${shots}/spaced-2-every-joint.png`);
+    await t.move(...(await t.at(78, 9)));
+    await t.up();
+    const dense = await cables();
+    check('landing on the very next joint, the fan lays every joint', dense.right === 8 + 2 && dense.wrong === 3, JSON.stringify(dense));
+    await t.press('.tools .tool[aria-label="Annuler"]');
+    // And the one the site asks for: landing four metres on.
+    await t.trace([[92, 17], [86, 13], [80, 9], [78, 9.1]]);
+    await t.move(...(await t.at(76, 9)));
+    await t.up();
+    same('the stays of the channel, two by hand and two fans: the reference, cable for cable', [await cables(), wanted], [{ right: wanted, wrong: 0 }, 12]);
+    await series(t, false);
+  },
+
   /** The second post laid by hand between the two decks: a line says the tool would have laid them all. */
   async hint(t) {
     await t.go('#/jouer/deux-etages');
@@ -973,7 +1027,7 @@ const scenarios = {
     await t.page.waitForTimeout(400);
     same('one stay by hand: nothing is said', await t.page.locator('.toast').count(), 0);
     await t.stroke([[-1, 5], [1.5, 2.5], [4, 0]]);
-    same('a second one from the same anchor: a line says the tool lays them all', await toast(t), 'Avec Série\u00a0: pars du même point, rejoins le tablier et glisse le long. Une pièce se pose vers chaque joint.');
+    same('a second one from the same anchor: a line says the tool lays them all', await toast(t), 'Avec Série\u00a0: pars du même point, rejoins le tablier plus loin que ton dernier hauban et glisse. La rangée garde cet écart.');
     await t.shot(`${shots}/learned-2-second-stay-by-hand.png`);
     await t.page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
     await t.press('.tools .tool[aria-label="Annuler"]');
