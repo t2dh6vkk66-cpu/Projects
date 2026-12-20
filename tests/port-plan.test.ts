@@ -167,6 +167,30 @@ describe('the plan in words', () => {
     expect(lines.filter((l) => l.kind === 'bridge').map((l) => l.title)).toEqual(['Le pont 1 s’ouvre', 'Le pont 2 s’ouvre', 'Le pont 2 se referme', 'Le pont 1 se referme']);
   });
 
+  it('speaks of winches where winches drive the bridge, and of a boat that goes under it while it is shut', () => {
+    const goulet = LEVELS.find((l) => l.id === 'le-goulet')!;
+    const plan = planned(goulet.solution, goulet).plan.value;
+    expect(plan.movers[0].motor).toBe('winch');
+    expect(plan.boats.map((b) => [b.type, b.under, b.clash])).toEqual([
+      ['barge', true, false],
+      ['coaster', false, false],
+    ]);
+    const lines = planLines(plan);
+    written(lines);
+    expect(lines.find((l) => l.title === 'Le pont s’ouvre')!.text).toMatch(/^Tes treuils mettent /);
+    expect(lines.find((l) => l.title === 'La péniche arrive')!.text).toMatch(/^Elle passe sous le pont fermé, de /);
+    expect(lines.find((l) => l.title === 'Le caboteur arrive')!.text).toMatch(/^Il franchit la ligne du pont de /);
+    // With nothing drawn yet to move it, the plan asks for what the site has to move it with; elsewhere, for a piston.
+    const bare: Design = { members: goulet.solution.members.filter((m) => m.mat !== 'winch'), floats: [], locks: goulet.solution.locks };
+    const idle = planLines(planned(bare, goulet).plan.value).filter((l) => l.kind === 'bridge');
+    expect(idle.length).toBe(2);
+    expect(idle.every((l) => l.bad && l.text === 'Rien ne le fait encore bouger : il lui faut un treuil.')).toBe(true);
+    const still: Design = { members: level.solution.members.filter((m) => m.mat !== 'piston'), floats: [], locks: level.solution.locks };
+    expect(planLines(planned(still).plan.value).find((l) => l.kind === 'bridge')!.text).toBe('Rien ne le fait encore bouger : il lui faut un vérin.');
+    // A boat that has nothing to go under is no such boat: in the first level the yacht goes through an open bridge.
+    expect(planned(level.solution).plan.value.boats.map((b) => b.under)).toEqual([false]);
+  });
+
   it('says which bridge will not be shut for a vehicle that comes too soon', () => {
     const finale = LEVELS.find((l) => l.id === 'la-grande-passe')!;
     const sooner = (by: number): LevelDef => ({ ...finale, vehicles: finale.vehicles.map((v) => (v.type === 'truck' ? { ...v, delay: (v.delay ?? 0) - by } : v)) });

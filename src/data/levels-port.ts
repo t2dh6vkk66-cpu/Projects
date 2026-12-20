@@ -389,6 +389,92 @@ function lePontLevant(): LevelDef {
   };
 }
 
+function leGoulet(): LevelDef {
+  // The mouth of the outer harbour: twenty metres of water between two quays. No pit, no ring
+  // under the road, no pylon left standing: nothing to push from below, nothing to hang from.
+  // What crosses here is lifted whole, from above, on winches; and what carries the winches is
+  // to be built. On each quay the old crane track has left two blocks of masonry, six and ten
+  // metres back from the edge, and a mooring ring further back still.
+  const side = (x: number): number => 60 - x;
+  const anchors = points(
+    // The pass: the edge of each quay, where the span sits; the two blocks; the ring.
+    [20, 2],
+    [14, 2],
+    [10, 2],
+    [4, 2],
+    [side(20), 2],
+    [side(14), 2],
+    [side(10), 2],
+    [side(4), 2],
+  );
+  const b = new Blueprint(anchors);
+  // The span: a deck and a truss of steel above it, locked on both quays. Nothing under the deck: a barge goes through there.
+  b.road(20, 2, 40, 2);
+  for (let x = 20; x < 40; x += 2) b.steel([x, 2], [x + 1, 4], [x + 2, 2]);
+  b.steel([21, 4], [23, 4], [25, 4], [27, 4], [29, 4], [31, 4], [33, 4], [35, 4], [37, 4], [39, 4]);
+  b.lock(20, 2).lock(40, 2);
+  for (const at of [(x: number) => x, side]) {
+    const p = (x: number, y: number): [number, number] => [at(x), y];
+    // A tower on the two blocks: two legs four metres apart, a rung every three metres, a diagonal in each panel.
+    for (let y = 2, k = 0; y < 14; y += 3, k++) {
+      b.steel(p(10, y), p(10, y + 3)).steel(p(14, y), p(14, y + 3)).steel(p(10, y + 3), p(14, y + 3));
+      if (k % 2 === 0) b.steel(p(10, y), p(14, y + 3));
+      else b.steel(p(14, y), p(10, y + 3));
+    }
+    // Its jib: six metres out from the top of the front leg, as far as over the end of the span.
+    b.steel(p(14, 14), p(17, 14), p(20, 14));
+    // A king post on the front leg, braced from the top of the rear one. From its head a bar holds the middle of the
+    // jib, up and down, and a cable holds its tip, which is only ever pulled down.
+    b.steel(p(14, 14), p(14, 17)).steel(p(10, 14), p(14, 17)).steel(p(14, 17), p(17, 14));
+    b.cable(p(14, 17), p(20, 14));
+    // The winch, straight down from the tip of the jib to the end of the span.
+    b.winch(at(20), 14, at(20), 2, 9.5);
+  }
+  return {
+    id: 'le-goulet',
+    world: 8,
+    name: 'Le goulet',
+    concept: 'Le treuil',
+    lesson: 'treuil',
+    brief:
+      'Le goulet de l’avant-port : vingt mètres d’eau entre deux quais, et rien pour pousser d’en bas. Ni fosse, ni anneau sous la route, ni pylône resté debout. Ici la travée se lève d’un bloc, tirée d’en haut par des treuils : des câbles qui s’enroulent sur un tambour. Encore faut-il de quoi les porter. Sur chaque quai, les grues d’autrefois ont laissé deux massifs de maçonnerie, à six et dix mètres du bord, et un anneau plus loin : à toi d’y dresser ce qu’il faut, aussi haut qu’il le faut. Une péniche sortira d’abord, sous le pont fermé, pendant que le camion le traverse. Puis viendra le caboteur, haut de treize mètres et demi : pour lui, la travée doit monter de neuf mètres au moins, et rester là-haut le temps qu’il passe.',
+    // The hill the road comes down from, the quay, the bed of the pass, the other quay, the headland the road climbs to.
+    terrain: [outline([-200, 6], [-30, 6], [-10, 2], [-10, -80], [-200, -80]), quay(-10, 20, 2), bed(20, 40, -12), quay(40, 70, 2), outline([70, 2], [90, 6], [200, 6], [200, -80], [70, -80])],
+    groundStyles: ['earth', 'masonry', 'earth', 'masonry', 'earth'],
+    // (No course: from its first wheel-turn to its last, the road is the level top of the two quays. This site goes up, not along.)
+    anchors,
+    // The lorry crosses first, over the barge that is going out; the van comes back when the coaster is through.
+    vehicles: [truck(-4, 64), { ...van(64, -4, 38.6), dir: -1 }],
+    finish: 55.6,
+    finishBack: 4.4,
+    stages: [
+      { time: 12.6, open: true },
+      { time: 33, open: false },
+    ],
+    boats: [
+      { type: 'barge', x: 30, time: 4.6 },
+      { type: 'coaster', x: 30, time: 22.8 },
+    ],
+    movers: [{ x1: 20, x2: 40 }],
+    axis: 30,
+    bounds: { minX: -80, maxX: 160, minY: -50, maxY: 60 },
+    view: viewBox(-8, 68, -9, 22),
+    water: { level: -3, waveAmp: 0.07, waveLength: 10, wavePeriod: 3.6 },
+    materials: ['road', 'wood', 'steel', 'cable', 'winch'],
+    fittings: ['lock'],
+    budget: 91000,
+    expertBudget: 48000,
+    hints: [
+      'Un treuil ne sait que tirer, et seulement le long de son câble. Pour soulever la travée, il doit donc se trouver au-dessus d’elle, plus haut que l’endroit où elle doit monter : il te faut une tour sur chaque quai. Et tout ce que le treuil soulève redescend par sa tour : donne-lui deux montants, un sur chaque massif, et des triangles à chaque étage. Des barres mises bout à bout plieraient au premier joint.',
+      'Du haut d’une tour dressée sur ses massifs, le câble part de biais : le bout de la travée est six mètres plus loin. Plus elle monte, plus il penche, plus le treuil force… et il cale avant d’arriver en haut. Deux remèdes. Monter la tour plus haut, pour que le câble penche moins : mais un treuil n’a que seize mètres de câble. Ou, comme une grue, avancer le tambour : une flèche en haut de la tour, jusqu’au-dessus du bout de la travée, tenue par un tirant. Le câble descend alors tout droit. N’oublie ni le verrou à chaque bout de la travée, ni la péniche : rien sous le tablier, le treillis se met au-dessus.',
+      'Travée : tablier d’un quai à l’autre, triangles d’acier au-dessus, pointes à 2 m reliées par une membrure, un verrou à chaque bout. Sur chaque quai, en acier : un montant sur chaque massif, jusqu’à 12 m au-dessus du quai, par barres de 3 m ; une traverse tous les 3 m, et une diagonale dans chaque étage, en zigzag. En haut du montant le plus proche de l’eau : une flèche de deux barres de 3 m, à l’horizontale, jusqu’au-dessus du bout de la travée ; et un poinçon de 3 m, debout, étayé par une barre depuis le sommet de l’autre montant. Du haut du poinçon, une barre jusqu’au milieu de la flèche et un câble jusqu’à sa pointe. Treuil de la pointe de la flèche au bout de la travée, réglé pour enrouler 9,5 m.',
+    ],
+    solution: b.build(),
+    ...sky.clear(),
+    theme: 'port',
+  };
+}
+
 function laGrandePasse(): LevelDef {
   // Evening on the harbour, and the whole of it to cross: the canal the barges use, the great
   // channel, the pass of the marina, two islands between them, and the hill of the lighthouse
@@ -497,4 +583,4 @@ function laGrandePasse(): LevelDef {
 }
 
 /** The levels of this world, in the order the player meets them. */
-export const PORT_LEVELS: LevelDef[] = [lePontLevis(), leContrepoids(), lesDeuxVolees(), lePontLevant(), laGrandePasse()];
+export const PORT_LEVELS: LevelDef[] = [lePontLevis(), leContrepoids(), lesDeuxVolees(), lePontLevant(), leGoulet(), laGrandePasse()];

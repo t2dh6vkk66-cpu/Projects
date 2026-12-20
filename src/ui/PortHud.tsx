@@ -116,7 +116,7 @@ function PlanRows({ plan, now, names }: { plan: PortPlan; now: number | null; na
   // that pass at once would be one bar, and a vehicle on one bridge would seem to be on the other as it opens.
   const several = plan.movers.length > 1;
   const apart = several ? plan.boats.filter((b) => b.mover < 0) : plan.boats;
-  const boat = (b: (typeof plan.boats)[number], i: number) => <i key={'b' + i} class={'plan-span' + (b.clash ? ' clash' : '') + (b.mover < 0 ? ' under' : '')} style={span(b.enter, b.leave)} />;
+  const boat = (b: (typeof plan.boats)[number], i: number) => <i key={'b' + i} class={'plan-span' + (b.clash ? ' clash' : '') + (b.mover < 0 || b.under ? ' under' : '')} style={span(b.enter, b.leave)} />;
   const head = (kind: 'bridge' | 'boat' | 'car', name: string) => (
     <>
       <RowIcon kind={kind} />

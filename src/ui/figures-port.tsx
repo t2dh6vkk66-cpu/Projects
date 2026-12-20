@@ -1,4 +1,4 @@
-import { Arrow, Bar, Frame, INK, Joint, LOAD, Label, OK, PULL, PUSH, STEEL, STONE, type Figure } from './figure-kit';
+import { Arrow, Bar, BEND, Frame, INK, Joint, LOAD, Label, OK, PULL, PUSH, STEEL, STONE, type Figure } from './figure-kit';
 
 /** The figures of the harbour's lessons, by lesson id. */
 export const PORT_FIGURES: Record<string, Figure> = {
@@ -141,6 +141,67 @@ export const PORT_FIGURES: Record<string, Figure> = {
         </Label>
         <Label x={160} y={146} size={11} color={OK}>
           course × 4, effort × 4 : le contrepoids paie la différence
+        </Label>
+      </Frame>
+    );
+  },
+  treuil: () => {
+    // The same load on two winches: one straight above its hook, one that stands back and pulls on a slant.
+    const tower = (x: number) => (
+      <g>
+        <path d={`M${x} 124V26M${x + 14} 124V26`} stroke={STEEL} stroke-width="4" stroke-linecap="round" />
+        <path d={`M${x} 124L${x + 14} 100L${x} 76L${x + 14} 52L${x} 26M${x} 100h14M${x} 76h14M${x} 52h14M${x} 26h14`} fill="none" stroke={STEEL} stroke-width="2.5" stroke-linejoin="round" />
+      </g>
+    );
+    const drum = (x: number, y: number) => (
+      <g>
+        <circle cx={x} cy={y} r={7} fill="#e2a21b" stroke="#5b3d0a" stroke-width="2" />
+        <circle cx={x} cy={y} r={2} fill="#5b3d0a" />
+      </g>
+    );
+    const load = (x: number, y: number) => (
+      <g>
+        <Bar x1={x - 22} y1={y} x2={x + 22} y2={y} color="#3b4252" width={8} />
+        <Arrow x1={x} y1={y + 8} x2={x} y2={y + 34} color={LOAD} width={4} />
+      </g>
+    );
+    return (
+      <Frame>
+        {/* Straight: the jib carries the drum over the hook, and all of the pull lifts. */}
+        {tower(22)}
+        <path d="M36 26H86M36 52L86 26" fill="none" stroke={STEEL} stroke-width="3" stroke-linecap="round" />
+        <path d="M86 26V86" stroke={INK} stroke-width="2" />
+        {drum(86, 26)}
+        {load(86, 90)}
+        <Arrow x1={100} y1={84} x2={100} y2={52} color={PULL} width={4} />
+        <Label x={108} y={72} color={PULL} size={11} anchor="start">
+          tire 1
+        </Label>
+        {/* Leaning: the drum stays on the tower, and the cable pulls more to lift as much. */}
+        {tower(178)}
+        <path d="M192 26L262 82" stroke={INK} stroke-width="2" />
+        {drum(192, 26)}
+        {load(262, 90)}
+        <Arrow x1={262} y1={82} x2={222} y2={50} color={PULL} width={4} />
+        <path d="M262 82V50" stroke={OK} stroke-width="2.5" stroke-dasharray="4 3" />
+        <path d="M262 50H224" stroke={BEND} stroke-width="2.5" stroke-dasharray="4 3" />
+        <Label x={228} y={80} color={PULL} size={11} anchor="end">
+          tire 1,6
+        </Label>
+        <Label x={268} y={68} color={OK} size={10} anchor="start">
+          lève 1
+        </Label>
+        <Label x={256} y={42} color={BEND} size={10}>
+          tire de côté
+        </Label>
+        <Label x={86} y={14} size={10}>
+          au-dessus du crochet
+        </Label>
+        <Label x={250} y={14} size={10}>
+          en retrait
+        </Label>
+        <Label x={160} y={146} size={11} color={OK}>
+          même poids : le câble qui penche force davantage
         </Label>
       </Frame>
     );

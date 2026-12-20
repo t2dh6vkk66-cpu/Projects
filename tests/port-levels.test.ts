@@ -7,7 +7,7 @@ import { Port } from '../src/game/port';
 import { BOAT_SPECS } from '../src/sim/boats';
 import { designCost } from '../src/sim/design';
 import { Blueprint } from '../src/sim/design';
-import { LOCK_TIME, PISTON_PUSH, defaultStroke, strokeOf, travelTime } from '../src/sim/fittings';
+import { LOCK_TIME, PISTON_PUSH, WINCH_LEAST, WINCH_PULL, actuatorOf, defaultStroke, fullPace, strokeOf, travelTime, travelTimeAt } from '../src/sim/fittings';
 import { moverOf } from '../src/sim/hydraulics';
 import { Terrain } from '../src/sim/terrain';
 import type { Counterweight, Design, DesignMember, SimEvent } from '../src/sim/types';
@@ -64,15 +64,22 @@ describe('the harbour', () => {
         expect(long).toBeGreaterThanOrEqual(50);
         expect(level.view.maxX - level.view.minX).toBeGreaterThanOrEqual(60);
         expect(level.view.maxX - level.view.minX).toBeLessThanOrEqual(150);
-        const heights = level.course!.map(([, y]) => y);
-        expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThanOrEqual(3);
-        // Pieces of deck inside a stretch that moves, and pieces outside every one of them.
+        if (level.course) {
+          const heights = level.course.map(([, y]) => y);
+          expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThanOrEqual(3);
+        } else {
+          // A site with a level road is one that is built upwards: its reference stands ten metres and more above its quays.
+          const quay = Math.max(...level.anchors.map((a) => a.y));
+          expect(Math.max(...level.solution.members.flatMap((m) => [m.y1, m.y2])) - quay).toBeGreaterThanOrEqual(10);
+        }
+        // Pieces of deck inside a stretch that moves; and outside every one of them, more deck, or the towers that a span is hauled up.
         const movers = level.movers!;
         const moving = (m: DesignMember) => movers.some((z) => Math.min(m.x1, m.x2) >= z.x1 - 1e-6 && Math.max(m.x1, m.x2) <= z.x2 + 1e-6);
         const deck = level.solution.members.filter((m) => m.mat === 'road');
         expect(deck.some(moving)).toBe(true);
-        expect(deck.some((m) => !moving(m))).toBe(true);
-        expect(level.solution.members.some((m) => m.mat === 'piston')).toBe(true);
+        const beside = level.solution.members.filter((m) => !actuatorOf(m.mat) && !moving(m));
+        expect(deck.some((m) => !moving(m)) || beside.length >= 30).toBe(true);
+        expect(level.solution.members.some((m) => actuatorOf(m.mat))).toBe(true);
       });
 
       it('gives every boat water to float in, a lane inside the view, and room to be seen coming', () => {
@@ -105,14 +112,10 @@ describe('the harbour', () => {
           expect(mine.length, `bridge ${k}`).toBeGreaterThanOrEqual(2);
           // Open first, closed last, turn and turn about.
           mine.forEach((s, i) => expect(s.open).toBe(i % 2 === 0));
-          let stroke = 0;
-          for (const m of level.solution.members) {
-            const mid = 0.5 * (m.x1 + m.x2);
-            // A piston belongs to the nearest stretch that moves, as the engine has it: its machinery may stand beside it.
-            if (m.mat === 'piston' && moverOf(movers, mid) === k) stroke = Math.max(stroke, Math.abs(strokeOf(m)));
-          }
-          expect(stroke, `bridge ${k} has a piston`).toBeGreaterThan(0);
-          for (let i = 1; i < mine.length; i++) expect(mine[i].time - mine[i - 1].time).toBeGreaterThan(travelTime(stroke, mine[i - 1].open) + 0.5);
+          // A piston, or a winch, belongs to the nearest stretch that moves, as the engine has it: its machinery may stand beside it.
+          const drive = level.solution.members.filter((m) => strokeOf(m) !== 0 && moverOf(movers, 0.5 * (m.x1 + m.x2)) === k);
+          expect(drive.length, `bridge ${k} has something to move it`).toBeGreaterThan(0);
+          for (let i = 1; i < mine.length; i++) expect(mine[i].time - mine[i - 1].time).toBeGreaterThan(travelTimeAt(fullPace(drive), mine[i - 1].open) + 0.5);
         });
       });
 
@@ -718,6 +721,232 @@ describe('le-pont-levant: a span hung from two balance beams, lifted whole', () 
     expect(pistons.log[1].done).toBeGreaterThan(close + 6);
     expect(at((e) => e.type === 'arrive' && e.vehicle === 1)).toBeGreaterThan(pistons.log[1].done);
     expect(world.endTime).toBeLessThan(42);
+  });
+});
+
+describe('le-goulet: a span hauled up on two winches, and what has to carry them', () => {
+  const level = byId('le-goulet');
+  const side = (x: number): number => 60 - x;
+  const both = [(x: number) => x, side];
+  function told(d: Design): { world: World; verdict: ReturnType<Port['verdict']>; words: string; plan: Port['plan']['value'] } {
+    const port = new Port(level);
+    port.setDesign(d);
+    for (let i = 0; i < 40000 && !port.settled; i++) port.think(50, 1 / 60);
+    const { world } = story(level.id, d);
+    const verdict = port.verdict(world, d.members);
+    const said = verdict ? portFailure(verdict, level, world.failReason!) : null;
+    return { world, verdict, words: said ? [said.title, said.text, said.why, said.tip].join(' ') : '', plan: port.plan.value };
+  }
+  /** The span of the reference, locked on both quays. */
+  const span = (): Blueprint => {
+    const b = new Blueprint(level.anchors).road(20, 2, 40, 2);
+    for (let x = 20; x < 40; x += 2) b.steel([x, 2], [x + 1, 4], [x + 2, 2]);
+    return b.steel([21, 4], [23, 4], [25, 4], [27, 4], [29, 4], [31, 4], [33, 4], [35, 4], [37, 4], [39, 4]).lock(20, 2).lock(40, 2);
+  };
+  /** A tower on the two blocks of each quay, up to `top`, with or without its diagonals. */
+  const towers = (b: Blueprint, top: number, diagonals = true): Blueprint => {
+    for (const at of both) {
+      const p = (x: number, y: number): [number, number] => [at(x), y];
+      for (let y = 2, k = 0; y < top; k++) {
+        const next = Math.min(top, y + 3);
+        b.steel(p(10, y), p(10, next)).steel(p(14, y), p(14, next)).steel(p(10, next), p(14, next));
+        if (diagonals) b.steel(k % 2 === 0 ? p(10, y) : p(14, y), k % 2 === 0 ? p(14, next) : p(10, next));
+        y = next;
+      }
+    }
+    return b;
+  };
+  /** A winch on each side from the top of the front leg straight to the end of the span: it leans by six metres. */
+  const leaning = (b: Blueprint, top: number, lift: number): Blueprint => {
+    const haul = Math.hypot(6, top - 2) - Math.hypot(6, top - 2 - lift);
+    for (const at of both) b.winch(at(14), top, at(20), 2, haul);
+    return b;
+  };
+  /** The jib of the reference, and a winch straight down from its tip. */
+  const jibs = (b: Blueprint, haul = 9.5): Blueprint => {
+    for (const at of both) {
+      const p = (x: number, y: number): [number, number] => [at(x), y];
+      b.steel(p(14, 14), p(17, 14), p(20, 14)).steel(p(14, 14), p(14, 17)).steel(p(10, 14), p(14, 17)).steel(p(14, 17), p(17, 14)).cable(p(14, 17), p(20, 14));
+      b.winch(at(20), 14, at(20), 2, haul);
+    }
+    return b;
+  };
+  /** The span lifted by the level's own orders with nobody about, and how things stand once it is up. */
+  function lifted(d: Design) {
+    const world = new World({ ...level, vehicles: [], boats: undefined }, d);
+    const h = world.hydraulics!;
+    const [left, right] = [world.nodeAt(20, 2, 1), world.nodeAt(40, 2, 1)];
+    world.advance(SETTLE_TIME + level.stages![0].time - 0.2);
+    let weight = 0;
+    for (let i = 0; i < world.nNodes; i++) if (!world.fixed[i] && world.x[i] > 19.5 && world.x[i] < 40.5 && world.y[i] < 5) weight += world.gmass[i] * GRAVITY;
+    const before = h.pistons.map((p) => world.mForce[p.member]);
+    // Up, and three seconds to come to rest there: well before the order to close.
+    world.advance(0.2 + LOCK_TIME + travelTimeAt(fullPace(d.members), true) + 3);
+    return { world, weight, before, rise: 0.5 * (world.y[left] + world.y[right]) - 2, tilt: Math.abs(world.y[left] - world.y[right]), sway: Math.max(Math.abs(world.x[left] - 20), Math.abs(world.x[right] - 40)), pulls: h.pistons.map((p) => world.mForce[p.member]) };
+  }
+
+  it('is what its briefing says: twenty metres of water, blocks six and ten metres back, a coaster thirteen and a half metres high', () => {
+    const zone = level.movers![0];
+    expect(zone).toEqual({ x1: 20, x2: 40 });
+    expect(level.brief).toContain('vingt mètres');
+    expect(level.brief).toContain('six et dix mètres');
+    expect(level.brief).toContain('treize mètres et demi');
+    expect(BOAT_SPECS.coaster.height).toBe(13.5);
+    // Everything stands on the quays, at their level: the seat of the span, two blocks and a ring on each side. Nothing under the road.
+    expect(level.anchors.every((a) => a.y === 2)).toBe(true);
+    expect(level.anchors.map((a) => a.x).sort((a, b) => a - b)).toEqual([4, 10, 14, 20, 40, 46, 50, 56]);
+    // It offers a winch and no piston: here a bridge is hauled, not pushed.
+    expect(level.materials).toContain('winch');
+    expect(level.materials).not.toContain('piston');
+    expect(level.fittings).toEqual(['lock']);
+    // The barge goes under the shut span while the lorry is on it; the coaster needs the span nine metres up.
+    const [barge, coaster] = level.boats!;
+    expect([barge.type, coaster.type]).toEqual(['barge', 'coaster']);
+    expect(level.water!.level + BOAT_SPECS.barge.height).toBeLessThan(2 - 0.5);
+    expect(level.water!.level + BOAT_SPECS.coaster.height - 2).toBeGreaterThan(8);
+    expect(level.brief).toContain('neuf mètres');
+    // Its winches have cable enough for the lift, and a straight tower high enough for a steep cable would need more than they have.
+    const winch = level.solution.members.find((m) => m.mat === 'winch')!;
+    expect(winch.x1).toBe(winch.x2);
+    expect(strokeOf(winch)).toBe(-9.5);
+    expect(Math.abs(winch.y2 - winch.y1) - 9.5).toBeGreaterThanOrEqual(WINCH_LEAST);
+    expect(Math.hypot(6, 17 - 2)).toBeGreaterThan(16);
+  });
+
+  it('lifts its span level, nine and a half metres for as much cable, each winch carrying half of it', () => {
+    const up = lifted(level.solution);
+    expect(up.world.breaks).toHaveLength(0);
+    expect(up.rise).toBeGreaterThan(9.3);
+    expect(up.rise).toBeLessThan(9.6);
+    expect(up.tilt).toBeLessThan(0.02);
+    expect(up.sway).toBeLessThan(0.1);
+    for (const pull of up.pulls) {
+      expect(pull / (up.weight / 2)).toBeGreaterThan(0.85);
+      expect(pull / (up.weight / 2)).toBeLessThan(1.15);
+      expect(pull).toBeLessThan(0.75 * WINCH_PULL);
+    }
+  });
+
+  it('loads its towers only when it opens: shut, the span sits on its quays and they carry next to nothing of it', () => {
+    const up = lifted(level.solution);
+    // Before the order, each cable is taut beside the seat of the span, and takes a tenth of what comes down there.
+    for (const pull of up.before) expect(pull).toBeLessThan(0.15 * (up.weight / 2));
+    // The foot of the front leg of each tower: what it is pushed down with once the span hangs, against before.
+    const world = new World({ ...level, vehicles: [], boats: undefined }, level.solution);
+    const foot = (() => {
+      for (let m = 0; m < world.nMembers; m++) {
+        const s = level.solution.members[world.mSource[m]];
+        if (s.mat === 'steel' && s.x1 === 14 && s.x2 === 14 && Math.min(s.y1, s.y2) === 2) return m;
+      }
+      return -1;
+    })();
+    expect(foot).toBeGreaterThanOrEqual(0);
+    world.advance(SETTLE_TIME + level.stages![0].time - 0.2);
+    const shut = -world.mForce[foot];
+    world.advance(0.2 + LOCK_TIME + travelTimeAt(fullPace(level.solution.members), true) + 3);
+    const open = -world.mForce[foot];
+    // Shut, that leg carries the tower and its jib. Open, half of the span comes down the tower, and more than that
+    // down its front leg: the jib reaches six metres out from it, and the rear leg is pulled up as a counterpart.
+    expect(open - shut).toBeGreaterThan(up.weight / 2);
+    expect(open / shut).toBeGreaterThan(2.5);
+  });
+
+  it('cannot be hauled up on a cable that leans: from a tower of 12 m on its blocks the winches stall, and the coaster finds the span in its way', () => {
+    const straight = told(leaning(towers(span(), 14), 14, 9.5).build());
+    expect(straight.world.status).toBe('failed');
+    expect(straight.world.failReason).toBe('boat');
+    expect(straight.verdict).toMatchObject({ kind: 'crash', boat: 'coaster', bridge: 'opening', cause: 'stall', motor: 'winch' });
+    expect(straight.words).toContain('treuil a calé');
+    expect(straight.words).toContain('penché');
+    // The plan, which opens the bridge with next to no weight on it, had nothing to object to: it is the test that tells.
+    expect(straight.plan.movers[0].jam).toBeNull();
+    const pistons = straight.world.hydraulics!.pistons;
+    expect(pistons.every((p) => p.stalledAt >= 0)).toBe(true);
+    // They stalled near the end of their stroke, where the cable leans most.
+    for (const p of pistons) expect(p.stalledU).toBeGreaterThan(0.9);
+    // Lower still, it is worse: the towers of a player who builds no higher than the ship.
+    const low = told(leaning(towers(span(), 11), 11, 8.7).build());
+    expect(low.verdict).toMatchObject({ kind: 'crash', cause: 'stall' });
+    for (const p of low.world.hydraulics!.pistons) expect(p.stalledU).toBeLessThan(0.9);
+  });
+
+  it('can be, from two metres higher: a steeper cable, at the very end of what a winch has', () => {
+    const high = told(leaning(towers(span(), 16), 16, 9.5).build());
+    expect(high.world.status).toBe('success');
+    expect(high.verdict).toBeNull();
+    // Harder on its winches than the reference, and no cheaper than it by much.
+    expect(high.world.peakUtil).toBeGreaterThan(0.9);
+    const winch = leaning(towers(span(), 16), 16, 9.5)
+      .build()
+      .members.find((m) => m.mat === 'winch')!;
+    expect(Math.hypot(winch.x2 - winch.x1, winch.y2 - winch.y1)).toBeGreaterThan(15);
+  });
+
+  it('comes down with towers that have no diagonals, and with a jib that nothing holds: the sheet says what gave way', () => {
+    const ladders = told(jibs(towers(span(), 14, false)).build());
+    expect(ladders.world.status).toBe('failed');
+    expect(ladders.verdict).toMatchObject({ kind: 'crash', boat: 'coaster', cause: 'sag' });
+    expect(ladders.words).toContain('triangles');
+    const bare = towers(span(), 14);
+    for (const at of both) bare.steel([at(14), 14], [at(17), 14], [at(20), 14]).winch(at(20), 14, at(20), 2, 9.5);
+    const limp = told(bare.build());
+    expect(limp.verdict).toMatchObject({ kind: 'crash', cause: 'sag' });
+    expect(limp.words).toContain('tirant');
+  });
+
+  it('lets the barge through under the shut span, unless something hangs under the deck', () => {
+    const plan = told(level.solution).plan;
+    expect(plan.boats.map((b) => b.under)).toEqual([true, false]);
+    // A truss under the deck instead of above it: as strong, and in the barge's way.
+    const b = new Blueprint(level.anchors).road(20, 2, 40, 2);
+    for (let x = 20; x < 40; x += 2) b.steel([x, 2], [x + 1, 0], [x + 2, 2]);
+    b.steel([21, 0], [23, 0], [25, 0], [27, 0], [29, 0], [31, 0], [33, 0], [35, 0], [37, 0], [39, 0]).lock(20, 2).lock(40, 2);
+    const under = told(jibs(towers(b, 14)).build());
+    expect(under.world.failReason).toBe('boat');
+    expect(under.verdict).toMatchObject({ kind: 'crash', boat: 'barge', bridge: 'under', cause: null });
+    expect(under.words).toContain('sous ton pont fermé');
+    expect(under.words).toContain('Elle passe');
+    // And a span whose web cannot carry the lorry has given way before the barge is through: the sheet does not blame the manoeuvre.
+    const weak = new Blueprint(level.anchors).road(20, 2, 40, 2);
+    for (let x = 20; x < 40; x += 2) weak.wood([x, 2], [x + 1, 4], [x + 2, 2]);
+    weak.wood([21, 4], [23, 4], [25, 4], [27, 4], [29, 4], [31, 4], [33, 4], [35, 4], [37, 4], [39, 4]).lock(20, 2).lock(40, 2);
+    const fallen = told(jibs(towers(weak, 14)).build());
+    expect(fallen.world.breaks.length).toBeGreaterThan(0);
+    if (fallen.verdict) {
+      expect(fallen.verdict).toMatchObject({ kind: 'crash', cause: 'wreckage' });
+      expect(fallen.words).toContain('avait déjà cédé');
+    }
+  });
+
+  it('wants a lock at each end of its span, and the same haul on both winches', () => {
+    const one = clone(level.solution);
+    one.locks = [one.locks![0]];
+    const held = told(one);
+    expect(held.plan.movers[0].jam).toMatchObject({ kind: 'held' });
+    expect(held.verdict).toMatchObject({ kind: 'crash', cause: 'held', motor: 'winch' });
+    expect(held.words).toContain('verrou sur chaque joint');
+    const uneven = clone(level.solution);
+    uneven.members.filter((m) => m.mat === 'winch')[1].stroke = -6;
+    const tilted = lifted(uneven);
+    expect(tilted.tilt).toBeGreaterThan(3);
+    expect(told(uneven).verdict).toMatchObject({ kind: 'crash', boat: 'coaster', bridge: 'open', cause: null });
+  });
+
+  it('lets a tower stand on the very edge of the quay, where the span is locked: the lock lets go of the span only', () => {
+    const b = towers(span(), 14);
+    for (const at of both) {
+      const p = (x: number, y: number): [number, number] => [at(x), y];
+      // A third leg on the edge, tied to the front leg at every floor, and the winch from its top.
+      b.steel(p(20, 2), p(20, 5), p(20, 8), p(20, 11), p(20, 14));
+      for (let y = 5; y <= 14; y += 3) b.steel(p(14, y), p(17, y), p(20, y));
+      b.steel(p(14, 2), p(17, 5)).steel(p(17, 5), p(20, 2)).steel(p(14, 8), p(17, 5)).steel(p(17, 5), p(20, 8)).steel(p(14, 8), p(17, 11)).steel(p(17, 11), p(20, 8)).steel(p(14, 14), p(17, 11)).steel(p(17, 11), p(20, 14));
+      b.winch(at(20), 14, at(22), 2, 9.4);
+    }
+    const d = b.build();
+    const { world } = story(level.id, d);
+    expect(world.status).toBe('success');
+    expect(world.breaks).toHaveLength(0);
+    expect(world.hydraulics!.shut).toBe(true);
   });
 });
 

@@ -94,7 +94,9 @@ export function planLines(plan: PortPlan): PlanLine[] {
       text:
         b.mover < 0
           ? `${BOAT_THE[b.type].startsWith('la ') ? 'Elle' : 'Il'} passe là où le pont ne bouge pas, de ${seconds(b.enter)} à ${seconds(b.leave)} : rien ne doit couper sa silhouette.`
-          : `${BOAT_THE[b.type].startsWith('la ') ? 'Elle' : 'Il'} franchit la ligne du pont${several ? ' ' + (b.mover + 1) : ''} de ${seconds(b.enter)} à ${seconds(b.leave)}.` + (b.clash ? ' À ce moment-là, le pont ne sera ni ouvert en grand, ni fermé.' : ''),
+          : b.under
+            ? `${BOAT_THE[b.type].startsWith('la ') ? 'Elle' : 'Il'} passe sous le pont fermé, de ${seconds(b.enter)} à ${seconds(b.leave)} : rien ne doit couper sa silhouette.`
+            : `${BOAT_THE[b.type].startsWith('la ') ? 'Elle' : 'Il'} franchit la ligne du pont${several ? ' ' + (b.mover + 1) : ''} de ${seconds(b.enter)} à ${seconds(b.leave)}.` + (b.clash ? ' À ce moment-là, le pont ne sera ni ouvert en grand, ni fermé.' : ''),
       bad: b.clash,
     });
   });
@@ -203,8 +205,24 @@ export function portFailure(verdict: PortVerdict, level: LevelDef, reason: FailR
     const title = 'Collision !';
     const text = `${capital(BOAT_THE[verdict.boat])} a heurté ${INTO[verdict.into]}.`;
     const said = (why: string, tip: string) => ({ title, text, why, tip, blink: false });
+    const it = BOAT_THE[verdict.boat].startsWith('la ') ? 'Elle' : 'Il';
+    if (verdict.cause === 'wreckage') {
+      return said('Le pont avait déjà cédé : ce que le bateau a heurté en était tombé.', 'Cherche d’abord pourquoi il a cédé : relance le test, et suis des yeux la première pièce qui lâche.');
+    }
+    if (verdict.bridge === 'under') {
+      return said(
+        `${it} passe sous ton pont fermé, sans qu’on le lui ouvre : cette pièce était sur son chemin.`,
+        'Sur le chantier, sa silhouette en pointillés montre la place qu’il lui faut sous le pont fermé : rien ne doit la couper. Un treillis posé au-dessus du tablier laisse le dessous libre.',
+      );
+    }
+    if (verdict.cause === 'sag') {
+      return said(
+        'Ce qui porte les treuils a cédé sous le poids du pont : leurs tambours sont descendus avec lui, au lieu de rester en haut.',
+        'Une tour tient par ses triangles : deux montants, et une diagonale à chaque étage. Une flèche se tient d’en dessous par une jambe, ou d’en haut par un tirant.',
+      );
+    }
     if (verdict.bridge === 'fixed') {
-      return said('Il est passé là où ton pont ne bouge pas, et cette pièce était sur son chemin.', 'Sur le chantier, sa silhouette en pointillés montre la place qu’il lui faut : rien ne doit la couper, ni barre, ni flotteur, ni contrepoids.');
+      return said(`${it} est passé${it === 'Elle' ? 'e' : ''} là où ton pont ne bouge pas, et cette pièce était sur son chemin.`, 'Sur le chantier, sa silhouette en pointillés montre la place qu’il lui faut : rien ne doit la couper, ni barre, ni flotteur, ni contrepoids.');
     }
     if (verdict.cause === 'idle') {
       if (winch) return said('Le pont est resté fermé : rien ne le fait bouger.', 'Il lui faut des treuils pour le soulever : trace-les d’un point haut jusqu’à un joint de la partie qui doit monter.' + (offers('lock') ? ' Et un verrou là où elle doit se détacher du quai.' : ''));

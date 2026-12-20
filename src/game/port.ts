@@ -4,6 +4,7 @@ import { BOAT_SPECS, clearance, standOutline, type BoatSpec, type BoatState } fr
 import { LOCK_TIME, actuatorOf, fullPace, strokeOf, travelTimeAt, type Actuator } from '../sim/fittings';
 import { moverOf } from '../sim/hydraulics';
 import { MATERIAL_LIST, type MaterialId } from '../sim/materials';
+import { Terrain } from '../sim/terrain';
 import type { BoatId, BoatPass, BreakMode, Design, DesignMember, LevelSim, Vec2, VehicleId, WaterDef } from '../sim/types';
 import { VEHICLE_SPECS } from '../sim/vehicles';
 import { F_TENSION_ONLY, GRAVITY, PHYSICS_HZ, SETTLE_TIME, World } from '../sim/world';
@@ -73,6 +74,8 @@ export interface BoatPlan {
   mover: number;
   /** The bridge is neither open nor closed for the whole of its passage. */
   clash: boolean;
+  /** It goes through while its bridge is shut, and meant to be: nobody opens for it, it passes underneath. */
+  under: boolean;
 }
 
 export interface VehiclePlan {
@@ -131,14 +134,15 @@ export type PortVerdict = (
       boat: BoatId;
       /** What the boat ran into: a piece of the bridge, a float, a counterweight. */
       into: MaterialId | 'float' | 'weight';
-      /** What the bridge in its lane was doing: `fixed` where it does not move. */
-      bridge: 'fixed' | 'closed' | 'opening' | 'open' | 'closing';
+      /** What the bridge in its lane was doing: `fixed` where it does not move, `under` where it was shut as the plan has it, for a boat that goes underneath. */
+      bridge: 'fixed' | 'under' | 'closed' | 'opening' | 'open' | 'closing';
       /**
        * Why it was not out of the way: a piston that stalled, a shape that jams, a deck with no
        * hinge, a bridge held at both ends, one with nothing to move it, one that fell when its
-       * lock let go of it, or nothing in particular.
+       * lock let go of it, one whose winches came down with what carries them (`sag`), one that
+       * had already given way and lay in the water (`wreckage`), or nothing in particular.
        */
-      cause: Cause | 'idle' | 'dropped' | 'down' | null;
+      cause: Cause | 'idle' | 'dropped' | 'down' | 'sag' | 'wreckage' | null;
       /** How far open it was, from 0 to 1. */
       progress: number;
     }
@@ -182,6 +186,8 @@ const STARTED = 0.12;
 const DEAD = 0.35;
 /** Open with so little lever left to its pistons, a bridge strains everything at the least push. */
 const STRAINED = 0.2;
+/** The drum of a winch that has come down by more than this, m, has not been held up: what carries it has given way. */
+const SAG = 0.6;
 /** Steps of the mechanism between two looks at where its pistons' ends are: a twentieth of a second. */
 const WATCH = 120;
 
@@ -662,8 +668,14 @@ export class Port {
       });
       return { depart, arrive: at(v.goalX), on: on.sort((a, b) => a.t0 - b.t0) };
     });
-    const course = level.course;
-    if (!course || !level.vehicles.length) return;
+    if (!level.vehicles.length) return;
+    // A site that declares no course is one whose road is level from end to end: the line of the ground its first vehicle stands on.
+    const level0 = level.course ? 0 : new Terrain(level.terrain).groundY(level.vehicles[0].x);
+    const course: [number, number][] = level.course ?? [
+      [level.view.minX, level0],
+      [level.view.maxX, level0],
+    ];
+    if (!Number.isFinite(level0)) return;
     const first = course[0];
     const last = course[course.length - 1];
     const ground: Vec2[] = [{ x: first[0] - 400, y: first[1] }, ...course.map(([x, y]) => ({ x, y })), { x: last[0] + 400, y: last[1] }, { x: last[0] + 400, y: -500 }, { x: first[0] - 400, y: -500 }];
@@ -764,12 +776,15 @@ export class Port {
     });
     const boats: BoatPlan[] = this.passages.map((p) => {
       let clash = false;
+      let under = false;
       if (p.mover >= 0 && movers[p.mover].orders.length) {
         const { least, most } = opennessBetween(movers[p.mover].spans, p.enter, p.leave);
         // Neither wide open nor shut for the whole of the passage. A bridge with orders and nothing to carry them out stays shut.
         clash = !(least >= 0.999 || most <= 0.001);
+        // Shut all the while, and not for want of anything to move it: the boat is one that goes underneath.
+        under = most <= 0.001 && movers[p.mover].driven;
       }
-      return { type: p.pass.type, dir: p.dir, enter: p.enter, leave: p.leave, mover: p.mover, clash };
+      return { type: p.pass.type, dir: p.dir, enter: p.enter, leave: p.leave, mover: p.mover, clash, under };
     });
     const vehicles: VehiclePlan[] = level.vehicles.map((v, i) => {
       const drive = this.drives[i];
@@ -836,6 +851,22 @@ export class Port {
     return { ...found.verdict, motor };
   }
 
+  /** Has the drum of a winch of this bridge come down from where it was drawn, by more than a step of a ladder? */
+  private sagged(world: World, members: readonly DesignMember[], mover: number): boolean {
+    const pistons = world.hydraulics;
+    if (!pistons) return false;
+    const all = [...(this.level.preset ?? []), ...members];
+    return pistons.pistons.some((p) => {
+      const source = all[world.mSource[p.member]];
+      if (p.mover !== mover || p.kind !== 'winch' || !source) return false;
+      // Its drum is its higher end, as drawn.
+      const a = world.ma[p.member];
+      const b = world.mb[p.member];
+      const [node, y] = source.y1 >= source.y2 ? [a, source.y1] : [b, source.y2];
+      return y - world.y[node] > SAG;
+    });
+  }
+
   /** The verdict, and the moving bridge it is about (-1 if none). */
   private judge(world: World, members: readonly DesignMember[]): { verdict: PortVerdict; mover: number } | null {
     if (world.status !== 'failed') return null;
@@ -876,7 +907,15 @@ export class Port {
     if (world.failReason === 'boat' && wreck) {
       const passage = this.passages[wreck.index];
       const into: MaterialId | 'float' | 'weight' = wreck.hit >= 0 ? MATERIAL_LIST[world.mMat[wreck.hit]].id : world.hydraulics?.weights.some((w) => Math.hypot(world.x[w.node] - wreck.hitX, world.y[w.node] - wreck.hitY) < w.side + 0.6) ? 'weight' : 'float';
-      if (passage.mover < 0) return { mover: -1, verdict: { kind: 'crash', boat: wreck.spec.id, into, bridge: 'fixed', cause: null, progress: 0 } };
+      // What it struck had already given way there, under a vehicle or under its own weight: the boat only found the pieces.
+      const lane = this.lanes[passage.lane];
+      const fallen = !!first && !!piece && !first.blow && Math.abs(0.5 * (piece.x1 + piece.x2) - lane.x) < lane.half + REACH;
+      if (passage.mover < 0) return { mover: -1, verdict: { kind: 'crash', boat: wreck.spec.id, into, bridge: 'fixed', cause: fallen ? 'wreckage' : null, progress: 0 } };
+      if (fallen) return { mover: passage.mover, verdict: { kind: 'crash', boat: wreck.spec.id, into, bridge: pistons ? pistons.stateAt(passage.mover, first!.t) : 'closed', cause: 'wreckage', progress: pistons?.movers[passage.mover]?.progress ?? 0 } };
+      // Shut, as the plan has it for a boat that goes underneath: nothing was to open for it.
+      if (this.plan.value.boats[wreck.index]?.under && pistons?.stateAt(passage.mover, world.time) === 'closed') {
+        return { mover: passage.mover, verdict: { kind: 'crash', boat: wreck.spec.id, into, bridge: 'under', cause: null, progress: 0 } };
+      }
       const mover = pistons?.movers[passage.mover];
       if (!mover || mover.rate === 0) {
         // Nothing drives it: it has stayed where it was, or fallen when its lock let go of it.
@@ -892,7 +931,10 @@ export class Port {
         }
         return { mover: passage.mover, verdict: { kind: 'crash', boat: wreck.spec.id, into, bridge, cause: wreck.hitY < lowest - 0.5 ? 'down' : null, progress: mover.progress } };
       }
-      return { mover: passage.mover, verdict: { kind: 'crash', boat: wreck.spec.id, into, bridge, cause: cause(passage.mover), progress: mover.progress } };
+      // What carries its winches has come down with them: the cable was reeled in, and the drum did not stay up.
+      const why = cause(passage.mover);
+      const sagged = (why === null || why === 'stall') && this.sagged(world, members, passage.mover);
+      return { mover: passage.mover, verdict: { kind: 'crash', boat: wreck.spec.id, into, bridge, cause: sagged ? 'sag' : why, progress: mover.progress } };
     }
 
     // A vehicle lost on a stretch that was not closed under it.

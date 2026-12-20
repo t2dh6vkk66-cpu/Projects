@@ -82,6 +82,8 @@ interface HarbourPlan {
   towers: { x: number; base: number; top: number; width: number }[];
   /** Dry pits cut into the stone, open at the top: the chamber a counterweight comes down into. */
   pits: { x1: number; x2: number; floor: number; rim: number }[];
+  /** Blocks of masonry set in the paving, where an anchor stands in the middle of a quay; one that stands alone is a mooring ring. */
+  pads: { x: number; y: number; ring: boolean }[];
   lampLights?: Light[];
 }
 
@@ -265,10 +267,18 @@ function plan(scene: Scene): HarbourPlan {
     if (room >= 1.5) towers.push({ x, base, top, width: 2 * room });
     i = j + 1;
   }
+  // An anchor that stands on level ground, with ground on either side of it: a block set in the paving for what is
+  // built there to stand on. Two of them side by side are the feet of one thing; one on its own is a ring to moor to.
+  const pads: HarbourPlan['pads'] = [];
+  for (const a of level.anchors) {
+    if ([-1.2, 0, 1.2].every((dx) => Math.abs(ground.groundY(a.x + dx) - a.y) < 0.05)) pads.push({ x: a.x, y: a.y, ring: false });
+  }
+  for (const p of pads) p.ring = !pads.some((o) => o !== p && o.y === p.y && Math.abs(o.x - p.x) <= 4.5);
   const made: HarbourPlan = {
     dusk,
     towers,
     pits,
+    pads,
     quays,
     bollards,
     lamps,
@@ -566,6 +576,44 @@ function drawBollard(ctx: Ctx, s: number, x: number, y: number, dusk: boolean): 
   ctx.beginPath();
   ctx.ellipse(x - 0.06 * s, y - 0.5 * s, 0.16 * s, 0.05 * s, 0, 0, Math.PI * 2);
   ctx.fill();
+}
+
+/** A block of masonry set flush in the paving of a quay, for what is built there to stand on; or, smaller, the plate of a mooring ring and its ring. */
+function drawPad(ctx: Ctx, s: number, x: number, y: number, ring: boolean, stone: { top: string; bottom: string; joint: string; coping: string; copingEdge: string } | undefined, dusk: boolean): void {
+  const half = (ring ? 0.55 : 0.95) * s;
+  const deep = (ring ? 0.3 : 0.7) * s;
+  const light = shade(stone?.coping ?? '#f1d9b4', dusk, 0.45);
+  const edge = shade(stone?.copingEdge ?? '#a8794f', dusk, 0.45);
+  ctx.fillStyle = light;
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = Math.max(1, 0.05 * s);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.rect(x - half, y, 2 * half, deep);
+  ctx.fill();
+  ctx.stroke();
+  if (ring) {
+    // An iron ring lying on its plate.
+    ctx.strokeStyle = shade(IRON, dusk, 0.3);
+    ctx.lineWidth = Math.max(1.5, 0.09 * s);
+    ctx.beginPath();
+    ctx.ellipse(x, y - 0.1 * s, 0.34 * s, 0.13 * s, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    // The joints of its stones: two courses, broken.
+    ctx.strokeStyle = stone?.joint ?? 'rgba(84, 42, 20, 0.3)';
+    ctx.lineWidth = Math.max(1, 0.035 * s);
+    ctx.beginPath();
+    ctx.moveTo(x - half, y + deep * 0.5);
+    ctx.lineTo(x + half, y + deep * 0.5);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y + deep * 0.5);
+    ctx.moveTo(x - half * 0.5, y + deep * 0.5);
+    ctx.lineTo(x - half * 0.5, y + deep);
+    ctx.moveTo(x + half * 0.5, y + deep * 0.5);
+    ctx.lineTo(x + half * 0.5, y + deep);
+    ctx.stroke();
+  }
 }
 
 /** A gull standing on something, looking one way: it turns its head now and then. */
@@ -968,6 +1016,7 @@ const portDecor: ThemeDecor = {
     const s = cam.scale;
     const lo = cam.wx(0) - 20;
     const hi = cam.wx(cam.width) + 20;
+    for (const pad of p.pads) if (pad.x > lo && pad.x < hi) drawPad(ctx, s, cam.sx(pad.x), cam.sy(pad.y), pad.ring, scene.scenery.theme.masonry, p.dusk);
     for (const t of p.towers) {
       if (t.x < lo - 6 || t.x > hi + 6) continue;
       // A tower of stone up to ten metres; taller, a pylon of riveted steel.

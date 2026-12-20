@@ -51,6 +51,18 @@ export const PORT_LESSONS: Lesson[] = [
     didYouKnow: 'En 1888, à Arles, Van Gogh a peint plusieurs fois le pont de Langlois : un pont-levis à balanciers, comme ceux de sa Hollande natale.',
   },
   {
+    id: 'treuil',
+    title: 'Le treuil',
+    summary: 'Un câble ne sait que tirer, et seulement dans sa direction.',
+    body: [
+      'Un vérin pousse et tire, mais sa tige est courte. Un treuil fait autre chose : son tambour enroule un câble, dix mètres s’il le faut, et ce qui pend au crochet monte d’autant. Il ne sait que tirer. Pour redescendre, il laisse filer son câble : c’est le poids de la charge qui fait le travail, et le treuil se contente de la retenir.',
+      'Un câble tire dans sa propre direction, jamais ailleurs. S’il descend tout droit du tambour au crochet, toute sa force soulève. S’il penche, une part seulement de sa force monte ; le reste tire la charge de côté, vers la tour, et la tour vers la charge. Et plus la charge monte, plus le câble penche : le treuil force de plus en plus pour lever le même poids, jusqu’à caler. Les grutiers le savent : on lève à la verticale, jamais en biais. Le tambour au-dessus du crochet.',
+      'Enfin, ce qui monte par le câble redescend par ce qui porte le tambour. Tant que le pont est fermé, il repose sur ses quais, et la tour ne porte qu’elle-même. Dès qu’il se lève, tout son poids passe par elle. Des barres mises bout à bout plieraient au premier joint : il faut à la tour des triangles, comme à un pont ; et à sa flèche, qui s’avance dans le vide, une jambe en dessous ou un tirant au-dessus.',
+    ],
+    takeaway: 'Un câble tire droit, ou gaspille sa force : le tambour au-dessus du crochet. Et tout ce qu’il soulève pèse sur sa tour.',
+    didYouKnow: 'À Bordeaux, le pont Jacques-Chaban-Delmas, ouvert en 2013, soulève d’un bloc une travée de 117 mètres entre quatre pylônes. Dans chacun, un contrepoids descend quand la travée monte : les moteurs n’ont que la différence à tirer.',
+  },
+  {
     id: 'manoeuvre',
     title: 'L’heure du pont',
     summary: 'Un pont mobile est aussi un horaire.',
