@@ -219,6 +219,19 @@ function build(level: LevelDef, tools: Tools, decksFirst: boolean): Count {
     }
   }
   const wanted = (a: Vec2, b: Vec2): MaterialId | undefined => to.get(key(a.x, a.y))?.get(key(b.x, b.y));
+  /** The stays of the reference, by the joints they join: a straight run of one material from one joint to another, in one piece or in several. */
+  const stays = new Map<string, Map<string, MaterialId>>();
+  for (const run of runs) {
+    if (MATERIALS[run.mat].deck) continue;
+    const [a, b] = [run.joints[0], run.joints[run.joints.length - 1]];
+    for (const [p, q] of [
+      [key(a.x, a.y), key(b.x, b.y)],
+      [key(b.x, b.y), key(a.x, a.y)],
+    ]) {
+      if (!stays.has(p)) stays.set(p, new Map());
+      stays.get(p)!.set(q, run.mat);
+    }
+  }
   const materials = [...new Set(level.solution.members.map((m) => m.mat))].filter((m) => !MATERIALS[m].deck);
 
   /** The bridge as it stands, piece by piece: looked up thousands of times between two changes. */
@@ -309,12 +322,35 @@ function build(level: LevelDef, tools: Tools, decksFirst: boolean): Count {
     );
   };
 
+  /** The joints of the decks of the reference. */
+  const roadJoints = new Set<string>();
+  for (const m of level.solution.members) if (MATERIALS[m.mat].deck) roadJoints.add(key(m.x1, m.y1)).add(key(m.x2, m.y2));
+  /**
+   * With the Série tool, is a stay from a point to a joint of the deck better left for a fan? It is
+   * when the same point holds other stays of the reference on that side: a player draws the one
+   * nearest the point by hand, and lets the fan go on from it at its spacing. The others are drawn
+   * by hand only if no fan lays them.
+   */
+  const waits = (mat: MaterialId, from: Vec2, to: Vec2): boolean => {
+    if (!tools.series || roadJoints.has(key(from.x, from.y)) || !roadJoints.has(key(to.x, to.y))) return false;
+    const side = Math.sign(to.x - from.x);
+    const row = [...(stays.get(key(from.x, from.y)) ?? [])]
+      .filter(([k, m]) => m === mat && roadJoints.has(k))
+      .map(([k]) => ({ x: Number(k.split(',')[0]), y: Number(k.split(',')[1]) }))
+      .filter((j) => Math.sign(j.x - from.x) === side);
+    if (row.length < 2) return false;
+    const built = (j: Vec2): boolean => !editor.plan(mat, from.x, from.y, j.x, j.y).ok;
+    // Once one of the row is there, the fan has something to go by; until then, the nearest comes first.
+    if (row.some(built)) return true;
+    return row.some((j) => Math.abs(j.x - from.x) < Math.abs(to.x - from.x));
+  };
+
   /**
    * A stroke of the Série tool: the finger comes down on a joint and goes through the points given.
    * `approach` is a point the finger of a player goes through first, which says nothing more to the
    * tool: down beside the deck before it runs along it.
    */
-  const series = (what: string, mat: MaterialId, from: Vec2, path: Vec2[], approach?: Vec2): void => {
+  const series = (what: string, mat: MaterialId, from: Vec2, path: Vec2[], approach?: Vec2, exact = false): void => {
     const way = [...(approach ? [approach] : []), ...path].map(xy);
     const run = (mirrored: boolean): { plan: SeriesPlan | null; mirror: Plan | null } => {
       const memory = seriesMemory();
@@ -324,12 +360,15 @@ function build(level: LevelDef, tools: Tools, decksFirst: boolean): Count {
     };
     const first = run(false);
     if (!first.plan?.ok) return;
+    // Asked for what the reference has and nothing else: a stay that is not of the plan is not drawn to be erased.
+    if (exact && !planned(first.plan.parts)) return;
     const label = `Série, ${what} of ${mat} from ${at(from.x, from.y)} to ${at(path[path.length - 1].x, path[path.length - 1].y)}: ${first.plan.parts.length} pieces`;
     offer(label, { pick: mat, series: 'on', mirror: false, from: xy(from), path: way }, worth(first.plan.parts), () => commit([run(false).plan]), first.plan.parts);
     if (axis === undefined) return;
     const both = run(true);
     if (!both.mirror) return;
     const all = [...both.plan!.parts, ...both.mirror.parts];
+    if (exact && !planned(all)) return;
     offer(
       label + ` (and its image: ${both.mirror.parts.length})`,
       { pick: mat, series: 'on', mirror: true, from: xy(from), path: way },
@@ -355,8 +394,10 @@ function build(level: LevelDef, tools: Tools, decksFirst: boolean): Count {
         if (todo && start < 0) start = i;
         if (!todo && start >= 0) {
           const [p, q] = [run.joints[start], run.joints[i]];
-          plain(run.mat, p, q);
-          plain(run.mat, q, p);
+          // A stay of a row of them waits its turn: the one nearest its mast is drawn first, and the fan lays the others.
+          const later = start === 0 && i === run.joints.length - 1 && (waits(run.mat, p, q) || waits(run.mat, q, p));
+          plain(run.mat, p, q, later);
+          plain(run.mat, q, p, later);
           // And piece by piece, for a stretch that no single stroke can lay yet: a chord whose joints
           // the V's have still to make. A player waits for them; piece by piece is the last resort.
           if (i - start > 1) {
@@ -474,22 +515,15 @@ function build(level: LevelDef, tools: Tools, decksFirst: boolean): Count {
 
       // Fans: from a joint that is not on this deck, the stretches of joints the reference ties it to. They come before
       // the posts and the ties: a piece that could be either is laid with the fan it belongs to, as a player would lay it.
-      for (const [from, targets] of to) {
+      // From any joint it ties to another: the fan lays every joint between the two, or those at the spacing of a stay
+      // already there, and is kept only if all it lays is of the plan.
+      for (const [from, targets] of stays) {
         if (onChain.has(from)) continue;
         const [fx, fy] = from.split(',').map(Number);
         if (!editor.hasNode(fx, fy)) continue;
         for (const mat of materials) {
-          const tied = chain.map((j) => targets.get(key(j.x, j.y)) === mat);
-          for (let i = 0; i < tied.length; i++) {
-            if (!tied[i]) continue;
-            let j = i;
-            while (j + 1 < tied.length && tied[j + 1]) j++;
-            if (j > i) {
-              series('a fan', mat, { x: fx, y: fy }, [chain[i], chain[j]]);
-              series('a fan', mat, { x: fx, y: fy }, [chain[j], chain[i]]);
-            }
-            i = j;
-          }
+          const tied = chain.filter((j) => targets.get(key(j.x, j.y)) === mat);
+          for (const a of tied) for (const b of tied) if (a !== b) series('a fan', mat, { x: fx, y: fy }, [a, b], undefined, true);
         }
       }
 
