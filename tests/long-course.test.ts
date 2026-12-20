@@ -289,18 +289,25 @@ describe('crests and dips', () => {
 
 describe('the scenery of a long course', () => {
   it('lays the road wherever the course runs on the ground, and the far wall under the line of the road', () => {
-    const scenery = new Scenery(ridge, THEMES[ridge.theme], weatherLook(ridge.weather), true);
-    // Each stretch of ground between two bridges carries road: the slopes of one in four included.
-    const roadAt = (x: number, y: number) => {
+    const sceneryOf = (level: LevelDef) => new Scenery(level, THEMES[level.theme], weatherLook(level.weather), true);
+    const roadAt = (scenery: Scenery, x: number, y: number) => {
       for (let i = 0; i < scenery.roads.length; i += 4) {
         const [x1, y1, x2, y2] = scenery.roads.slice(i, i + 4);
         if (x >= x1 && x <= x2 && Math.abs(y1 + ((y2 - y1) * (x - x1)) / (x2 - x1) - y) < 0.05) return true;
       }
       return false;
     };
-    for (const x of [-20, -2, 18, 22, 27, 50, 54, 74, 78, 96, 110]) expect(roadAt(x, courseHeight(ridge.course!, x)), `road at ${x}`).toBe(true);
-    // Not at the bottom of the gaps, nor on the rocks that stand in them.
-    expect(roadAt(8, -1)).toBe(false);
-    expect(roadAt(64, 2)).toBe(false);
+    // The ridge road: the two crests carry road, up to the bridge and from it.
+    const crests = sceneryOf(ridge);
+    for (const x of [-60, -20, 92, 110]) expect(roadAt(crests, x, courseHeight(ridge.course!, x)), `road at ${x}`).toBe(true);
+    // Not on the needles of rock the piers stand on, nor at the bottom of the valley.
+    expect(roadAt(crests, 0, -20)).toBe(false);
+    expect(roadAt(crests, 36, -62)).toBe(false);
+    // Each stretch of ground before, between and after the bridges carries road, the slopes of one in four included:
+    // the two ways up to the arch of the canyon.
+    const arch = LEVELS.find((l) => l.id === 'l-arche')!;
+    const canyon = sceneryOf(arch);
+    for (const x of [-60, -40, -30, -10, 60, 70, 80, 100]) expect(roadAt(canyon, x, courseHeight(arch.course!, x)), `road at ${x}`).toBe(true);
+    expect(roadAt(canyon, 28, -52)).toBe(false);
   });
 });
