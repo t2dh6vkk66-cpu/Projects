@@ -421,6 +421,49 @@ describe('a fan in one stroke', () => {
     expect(plan.parts.length).toBe(9);
   });
 
+  it('goes on at the spacing the player has shown: after a stay by hand, the fan that lands two joints further on lays every other joint', () => {
+    const editor = mast();
+    // From the top of the mast, one stay by hand to the joint at 12 m.
+    editor.commit([editor.plan('cable', 10, 6, 12, 0)]);
+    // The fan lands at 16 m, two joints further on, and slides to the end of the deck: the joints at 16 and 20 m.
+    const wide = stroke(editor, 'cable', [10, 6], [[16, 0], [20, 0]]).plan;
+    expect(wide?.series).toBe('fan');
+    expect(wide!.parts.map((p) => p.x2)).toEqual([16, 20]);
+    // Landing on the very next joint, it lays every joint, as a fan does with nothing to go by.
+    const close = stroke(editor, 'cable', [10, 6], [[14, 0], [20, 0]]).plan;
+    expect(close!.parts.map((p) => p.x2)).toEqual([14, 16, 18, 20]);
+    const bare = mast();
+    expect(stroke(bare, 'cable', [10, 6], [[16, 0], [20, 0]]).plan!.parts.map((p) => p.x2)).toEqual([16, 18, 20]);
+  });
+
+  it('takes its spacing from a stay behind it, not from one the finger is on its way to, nor from a mast', () => {
+    const editor = mast();
+    editor.commit([editor.plan('cable', 10, 6, 18, 0)]);
+    // Landing at 14 m and sliding towards the stay at 18 m: behind are the joint at 12 m, which has no stay, and the foot of
+    // the mast, which the mast holds, in steel: nothing to go by, every joint.
+    const plan = stroke(editor, 'cable', [10, 6], [[14, 0], [20, 0]]).plan;
+    expect(plan!.parts.map((p) => p.x2)).toEqual([14, 16, 20]);
+    // Sliding the other way from 14 m, the stay at 18 m is behind, two joints back: every other joint. The foot of the mast,
+    // under its top, is passed over: the mast stands there.
+    const back = stroke(editor, 'cable', [10, 6], [[14, 0], [2, 0]]).plan;
+    expect(back!.parts.map((p) => p.x2)).toEqual([14, 6, 2]);
+  });
+
+  it('counts a stay in two pieces as a stay', () => {
+    const editor = mast();
+    // From the ring on the right bank to the joint at 2 m: 19.6 m, two cables end to end.
+    const long = editor.plan('cable', 21, 5, 2, 0);
+    expect([long.ok, long.parts.length]).toEqual([true, 2]);
+    editor.commit([long]);
+    // The fan from that ring lands at 6 m, two joints on from it, and slides towards the ring: every other joint.
+    const plan = stroke(editor, 'cable', [21, 5], [[6, 0], [14, 0]]).plan;
+    expect(plan?.series).toBe('fan');
+    expect(plan!.count).toBe(3);
+    // Where the stays come down on the deck.
+    const feet = plan!.parts.flatMap((p) => [[p.x1, p.y1], [p.x2, p.y2]]).filter(([, y]) => y === 0).map(([x]) => x);
+    expect(feet.sort((a, b) => a - b)).toEqual([6, 10, 14]);
+  });
+
   it('is not offered before its lesson: the stroke is an ordinary one', () => {
     const editor = mast();
     expect(stroke(editor, 'cable', [10, 6], [[6, 0], [0, 0]], { truss: true, posts: true, fan: false }).plan).toBeNull();

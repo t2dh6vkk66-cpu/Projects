@@ -10,7 +10,9 @@
  *     leans, every joint is hung the same way: the player shows one tie, and the row repeats it
  *     (the net of an arch).
  *   - From a joint that is not on the deck, to the deck and along it: a piece from that joint to
- *     every joint of the stretch (the stays of a mast, the struts of a pier).
+ *     every joint of the stretch (the stays of a mast, the struts of a pier); or, where that joint
+ *     already holds a stay further back, to the joints at the spacing between that stay and the
+ *     place where the stroke reaches the deck.
  *
  * Every piece is planned by the editor as if it had been drawn alone: what a stroke of the tool
  * lays is exactly what as many strokes of the finger would have laid. Any other stroke is left to
@@ -357,18 +359,39 @@ function trussShape(editor: EditorModel, decks: Decks, chain: Vec2[], from: Vec2
 }
 
 /**
- * A piece from one joint to every joint of a stretch of deck. Nothing between two anchors, which
- * would hold nothing; nothing down the mast the fan starts from, whose foot is a joint of the deck
- * like the others.
+ * How far apart the stays of a fan are, in joints of the deck. A fan goes on at the spacing the
+ * player has shown: that between the joint where the stroke reaches the deck and the nearest joint
+ * behind it, away from where the finger goes, that the same point already holds. A stay laid by
+ * hand to every third joint, and the fan that lands three joints further on lays every third.
+ * With no stay behind it, or one on the very next joint, every joint. A stay ahead says nothing:
+ * the finger is on its way to it.
  */
-function fanShape(editor: EditorModel, from: Vec2, joints: Vec2[]): Shape | null {
-  const fixed = editor.isAnchor(from.x, from.y);
-  const units: Unit[] = [];
-  for (const j of joints) {
-    if (same(j, from) || (fixed && editor.isAnchor(j.x, j.y))) continue;
-    if (j.x === from.x && joinedUpright(editor, from, j)) continue;
-    units.push({ lines: [[from.x, from.y, j.x, j.y]], end: j });
+function fanStep(editor: EditorModel, chain: Vec2[], from: Vec2, joints: Vec2[], mat: MaterialId): number {
+  if (joints.length < 2) return 1;
+  const entry = chain.findIndex((j) => same(j, joints[0]));
+  const back = chain.findIndex((j) => same(j, joints[1])) > entry ? -1 : 1;
+  for (let k = 1; chain[entry + back * k]; k++) {
+    if (joinedStraight(editor, from, chain[entry + back * k], mat)) return k;
   }
+  return 1;
+}
+
+/**
+ * A piece from one joint to the joints of a stretch of deck: every one of them, or those at the
+ * spacing the player has shown (see `fanStep`). Nothing between two anchors, which would hold
+ * nothing; nothing down the mast the fan starts from, whose foot is a joint of the deck like the
+ * others.
+ */
+function fanShape(editor: EditorModel, chain: Vec2[], from: Vec2, joints: Vec2[], mat: MaterialId): Shape | null {
+  const fixed = editor.isAnchor(from.x, from.y);
+  const step = fanStep(editor, chain, from, joints, mat);
+  const units: Unit[] = [];
+  joints.forEach((j, n) => {
+    if (n % step !== 0) return;
+    if (same(j, from) || (fixed && editor.isAnchor(j.x, j.y))) return;
+    if (j.x === from.x && joinedUpright(editor, from, j)) return;
+    units.push({ lines: [[from.x, from.y, j.x, j.y]], end: j });
+  });
   return units.length ? { kind: 'fan', units } : null;
 }
 
@@ -462,6 +485,32 @@ function tiesShape(editor: EditorModel, chain: Vec2[], joints: Vec2[], mat: Mate
     units.push({ lines, end: j });
   });
   return repeated ? { kind: 'posts', units } : null;
+}
+
+/**
+ * Are two joints already joined by pieces of a material that run straight from one to the other:
+ * a stay of it, in one piece or in several? To two millimetres, as a long cable is cut. A mast
+ * of steel is no stay of cable.
+ */
+function joinedStraight(editor: EditorModel, a: Vec2, b: Vec2, mat: MaterialId): boolean {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const far = Math.hypot(dx, dy);
+  if (far === 0) return false;
+  /** How far along the line from a to b a point is, if it is on it. */
+  const along = (x: number, y: number): number | null => {
+    if (Math.abs((x - a.x) * dy - (y - a.y) * dx) / far > 2e-3) return null;
+    const t = ((x - a.x) * dx + (y - a.y) * dy) / far;
+    return t < -1e-6 || t > far + 1e-6 ? null : t;
+  };
+  let covered = 0;
+  for (const m of [...(editor.level.preset ?? []), ...editor.members]) {
+    if (m.mat !== mat) continue;
+    const t1 = along(m.x1, m.y1);
+    const t2 = along(m.x2, m.y2);
+    if (t1 !== null && t2 !== null) covered += Math.abs(t2 - t1);
+  }
+  return covered >= far - 1e-3;
 }
 
 /** Are two joints one above the other already joined by pieces that run straight from one to the other? */
@@ -729,7 +778,7 @@ function shapeOf(editor: EditorModel, mat: MaterialId, from: Vec2, finger: Vec2,
     if (from.x === entry.x && !editor.isAnchor(from.x, from.y) && !joinedUpright(editor, from, entry)) {
       return allow.posts ? postsShape(editor, joints, mat, from.y > entry.y ? 1 : -1, 0) : null;
     }
-    return allow.fan ? fanShape(editor, from, joints) : null;
+    return allow.fan ? fanShape(editor, chain, from, joints, mat) : null;
   }
 
   // Beside a deck, at the height of a chord: the chord starts here, and keeps this depth.

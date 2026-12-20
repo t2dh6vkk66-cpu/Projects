@@ -22,7 +22,7 @@ export const IconSeries = () => (
 /** The tips the tool gives of itself, each one once. */
 const TIPS = {
   arrival: 'Nouvel outil : Série. Avec lui, un trait le long du tablier pose tout un treillis.',
-  fan: 'Avec Série : pars du même point, rejoins le tablier et glisse le long. Une pièce se pose vers chaque joint.',
+  fan: 'Avec Série : pars du même point, rejoins le tablier plus loin que ton dernier hauban et glisse. La rangée garde cet écart.',
   floats: 'Avec Série, fais glisser un flotteur le long du tablier : la rangée garde l’écart de tes deux premiers.',
   posts: 'Avec Série, glisse le long du tablier : toutes ces pièces verticales se posent d’un seul trait.',
   ties: 'Avec Série : pars du joint d’où part ton premier câble et glisse le long du tablier. Les autres joints s’accrochent de la même façon.',
