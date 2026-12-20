@@ -2,11 +2,11 @@ import { FLOAT_DROP, FLOAT_RADIUS, MATERIALS, MATERIAL_LIST, type MaterialId } f
 import type { DesignMember, Vec2 } from '../sim/types';
 import { F_DEBRIS, F_DECK, F_LOCKED, F_TENSION_ONLY, type World } from '../sim/world';
 import type { Camera } from './camera';
-import { drawPiston } from './draw-port';
+import { drawPiston, drawWinchGear } from './draw-port';
 import { LOAD_CRITICAL, MATERIAL_STYLE, loadColor, stressColor, type LoadView } from './themes';
 
 /** The order the materials are drawn in, back to front: cables behind the bars, the deck over everything. */
-const DRAW_ORDER: MaterialId[] = ['cable', 'maincable', 'wood', 'steel', 'girder', 'piston', 'damper', 'road'];
+const DRAW_ORDER: MaterialId[] = ['cable', 'maincable', 'winch', 'wood', 'steel', 'girder', 'piston', 'damper', 'road'];
 const NODE_FILL = '#f5f7fb';
 const NODE_EDGE = '#232834';
 const ANCHOR = '#ff6b4a';
@@ -88,6 +88,8 @@ export interface MemberLook {
   /** A piston: the length of its barrel on the screen, and whether it has stalled. */
   barrel?: number;
   stalled?: boolean;
+  /** A winch: how much of its cable is on its drum, m. */
+  reeled?: number;
 }
 
 /** Wood that has stood a hundred years in the weather. */
@@ -104,7 +106,7 @@ export function drawMember(ctx: CanvasRenderingContext2D, scale: number, mat: Ma
   if (mat === 'piston') return drawPiston(ctx, scale, x1, y1, x2, y2, look);
   const style = look.old && mat === 'wood' ? { ...MATERIAL_STYLE.wood, ...OLD_WOOD } : MATERIAL_STYLE[mat];
   const rope = MATERIALS[mat].tensionOnly;
-  const width = Math.max(mat === 'cable' ? 1.6 : 3, style.width * scale);
+  const width = Math.max(mat === 'cable' || mat === 'winch' ? 1.6 : 3, style.width * scale);
   const edge = Math.max(1.2, scale * 0.03);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -187,6 +189,7 @@ export function drawMember(ctx: CanvasRenderingContext2D, scale: number, mat: Ma
     ctx.lineWidth = width;
     path();
     if (mat === 'damper') cylinder(ctx, scale, x1 + ox, y1 + oy, x2 + ox, y2 + oy, look.stress ?? style.fill, style.edge, look.stress ? null : style.accent);
+    else if (mat === 'winch') drawWinchGear(ctx, scale, x1 + ox, y1 + oy, x2 + ox, y2 + oy, look);
     else if (!look.stress && !rope && scale > 14) {
       ctx.strokeStyle = style.accent;
       ctx.lineWidth = Math.max(1, width * 0.22);
@@ -375,7 +378,8 @@ export function drawWorld(
       const look: MemberLook = { highlight: selected === m, old: (flags & F_LOCKED) !== 0 };
       const piston = pistons && pistons.pistonOf[m] ? pistons.pistons[pistons.pistonOf[m] - 1] : null;
       if (piston) {
-        look.barrel = 0.9 * (piston.closed + Math.min(0, piston.stroke)) * s;
+        if (piston.kind === 'winch') look.reeled = -piston.stroke * piston.u;
+        else look.barrel = 0.9 * (piston.closed + Math.min(0, piston.stroke)) * s;
         look.stalled = piston.stalled;
       }
       if (flags & F_TENSION_ONLY) {

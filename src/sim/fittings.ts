@@ -1,9 +1,10 @@
+import type { MaterialId } from './materials';
 import type { Counterweight, Design, DesignMember } from './types';
 
 /**
- * What a bridge that moves is fitted with, beyond its bars: the figures of a piston, of a
- * counterweight, of a lock and of a hinge. Plain data and arithmetic, with no dependency on the
- * engine: the engine, the editor and the screens all read them here.
+ * What a bridge that moves is fitted with, beyond its bars: the figures of a piston, of a winch,
+ * of a counterweight, of a lock and of a hinge. Plain data and arithmetic, with no dependency on
+ * the engine: the engine, the editor and the screens all read them here.
  */
 
 /** What a bridge that moves is fitted with on its joints: a counterweight, a lock, a hinge. */
@@ -32,15 +33,51 @@ export const PISTON_RETRACT = 0.4;
 /** Strokes are set by the decimetre. */
 export const STROKE_STEP = 0.1;
 
-/** The least and the most a piston of a given drawn length can change by, m: whole decimetres. */
-export function strokeLimits(length: number): { min: number; max: number } {
+/**
+ * How fast the cable of a winch is reeled in and paid out at full speed, m/s. Three times the
+ * speed of a piston's rod: a drum turns for as long as it has cable, and a span that has ten
+ * metres to rise cannot take a minute over it.
+ */
+export const WINCH_SPEED = 1.5;
+/**
+ * What a winch can haul with while it turns, N: the torque of its motor on its drum. Asked for
+ * more, it stops where it is. At rest its brake is on, and it is a cable with the strength its
+ * material declares. Paying out, it holds back whatever hangs on it: a cable does nothing else.
+ */
+export const WINCH_PULL = 36e3;
+/** What is left of its cable when a winch has reeled in all it can, m: its block and its hook. */
+export const WINCH_LEAST = 1.5;
+
+/** What moves a bridge: a piston pushes and pulls, a winch hauls. Both are bars whose length at rest changes when the bridge is told to open or to close. */
+export type Actuator = 'piston' | 'winch';
+
+export function actuatorOf(mat: MaterialId): Actuator | null {
+  return mat === 'piston' || mat === 'winch' ? mat : null;
+}
+
+/** How fast it changes length at full speed, m/s. */
+export function actuatorSpeed(kind: Actuator): number {
+  return kind === 'winch' ? WINCH_SPEED : PISTON_SPEED;
+}
+
+/** What it can push or pull with while it moves, N. */
+export function actuatorForce(kind: Actuator): number {
+  return kind === 'winch' ? WINCH_PULL : PISTON_PUSH;
+}
+
+/**
+ * The least and the most a piston of a given drawn length can change by, m: whole decimetres.
+ * A winch only shortens: by all of its cable but what its block and hook take up.
+ */
+export function strokeLimits(length: number, kind: Actuator = 'piston'): { min: number; max: number } {
   // In decimetres, then written as metres: 1.8, not 1.8000000000000003.
+  if (kind === 'winch') return { min: -Math.max(0, Math.floor((length - WINCH_LEAST) * 10 + 1e-9)) / 10 || 0, max: 0 };
   return { min: -Math.floor(length * PISTON_RETRACT * 10 + 1e-9) / 10, max: Math.floor(length * PISTON_EXTEND * 10 + 1e-9) / 10 };
 }
 
-/** A stroke the piston can make: by the decimetre, within its limits. */
-export function clampStroke(length: number, stroke: number): number {
-  const { min, max } = strokeLimits(length);
+/** A stroke the piston, or the winch, can make: by the decimetre, within its limits. */
+export function clampStroke(length: number, stroke: number, kind: Actuator = 'piston'): number {
+  const { min, max } = strokeLimits(length, kind);
   // `|| 0`: a stroke of nothing is 0, never the -0 that rounding a small negative leaves.
   return Math.max(min, Math.min(max, Math.round(stroke * 10) / 10)) || 0;
 }
@@ -48,16 +85,33 @@ export function clampStroke(length: number, stroke: number): number {
 /**
  * What a piston does when it has just been drawn: it lengthens by a quarter of its length. A
  * modest stroke on purpose: it moves what it pushes far enough to be seen, and stays well short
- * of the dead point that a long stroke can drive a linkage to.
+ * of the dead point that a long stroke can drive a linkage to. A winch reels in half of its cable.
  */
-export function defaultStroke(length: number): number {
-  return clampStroke(length, length * 0.25);
+export function defaultStroke(length: number, kind: Actuator = 'piston'): number {
+  return kind === 'winch' ? clampStroke(length, -length / 2, kind) : clampStroke(length, length * 0.25);
 }
 
-/** The stroke of a piston as the design gives it, made sound: a piston with none does not move. */
+/** The stroke of a piston or of a winch as the design gives it, made sound: one with none does not move. */
 export function strokeOf(m: DesignMember): number {
-  if (m.mat !== 'piston' || !m.stroke) return 0;
-  return clampStroke(Math.hypot(m.x2 - m.x1, m.y2 - m.y1), m.stroke);
+  const kind = actuatorOf(m.mat);
+  if (!kind || !m.stroke) return 0;
+  return clampStroke(Math.hypot(m.x2 - m.x1, m.y2 - m.y1), m.stroke, kind);
+}
+
+/**
+ * The full pace of a bridge, in shares of a stroke per second. Everything that moves it sets off
+ * and arrives together, each covering its own stroke: the pace is that of the one that would take
+ * longest at its own full speed, so that none goes faster than it can. Zero if nothing moves it.
+ */
+export function fullPace(members: Iterable<DesignMember>): number {
+  let pace = Infinity;
+  for (const m of members) {
+    const kind = actuatorOf(m.mat);
+    if (!kind) continue;
+    const stroke = Math.abs(strokeOf(m));
+    if (stroke > 0) pace = Math.min(pace, actuatorSpeed(kind) / stroke);
+  }
+  return Number.isFinite(pace) ? pace : 0;
 }
 
 /** Counterweights are cast by the half tonne, from half a tonne to eight. */
@@ -115,7 +169,7 @@ export function fittingsCost(d: Design): number {
 
 /** Does this bridge have anything that moves or lets it move? */
 export function hasFittings(d: Design): boolean {
-  return !!(d.weights?.length || d.locks?.length || d.hinges?.length) || d.members.some((m) => m.mat === 'piston');
+  return !!(d.weights?.length || d.locks?.length || d.hinges?.length) || d.members.some((m) => actuatorOf(m.mat) !== null);
 }
 
 /** The longest stroke among the pistons of a bridge, m: it sets how long the bridge takes to move. */
@@ -168,8 +222,12 @@ export function pistonPace(full: number, clock: number, left: number, opening: b
  */
 export function travelTime(stroke: number, opening: boolean): number {
   const d = Math.abs(stroke);
-  if (d === 0) return 0;
-  const full = PISTON_SPEED / d;
+  return d === 0 ? 0 : travelTimeAt(PISTON_SPEED / d, opening);
+}
+
+/** The same for a bridge whose full pace is `full` shares of a stroke per second (see `fullPace`). */
+export function travelTimeAt(full: number, opening: boolean): number {
+  if (!(full > 0)) return 0;
   const dt = 1 / 240;
   let left = 1;
   let t = 0;

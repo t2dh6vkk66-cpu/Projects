@@ -91,6 +91,87 @@ export function drawPiston(ctx: Ctx, scale: number, x1: number, y1: number, x2: 
   ctx.globalAlpha = 1;
 }
 
+/** Radius of the drum of a winch, m: what it has reeled in turns it by that much. */
+const DRUM = 0.36;
+
+/** What the drawing of a winch adds to its cable. */
+export interface WinchLook {
+  /** How much of its cable is on its drum, m. */
+  reeled?: number;
+  /** Drawn in the colour of its load instead of its own. */
+  stress?: string;
+  alpha?: number;
+  /** It has stopped short of its mark: its hub flashes. */
+  stalled?: boolean;
+}
+
+/**
+ * The gear of a winch, drawn over its cable: a drum at its higher end, where it stands on what
+ * carries it, and a block at its lower end, where it takes what it lifts. The drum has three
+ * spokes that turn as it reels in: a drum at rest and a drum at work are not the same picture.
+ */
+export function drawWinchGear(ctx: Ctx, scale: number, x1: number, y1: number, x2: number, y2: number, look: WinchLook = {}): void {
+  const style = MATERIAL_STYLE.piston;
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  if (len < 0.5) return;
+  // On the screen the higher end is the one with the smaller y.
+  const up = y1 <= y2;
+  const [dx, dy, hx, hy] = up ? [x1, y1, x2, y2] : [x2, y2, x1, y1];
+  const ux = (hx - dx) / len;
+  const uy = (hy - dy) / len;
+  const r = Math.max(4.5, DRUM * scale);
+  const edge = Math.max(1.2, scale * 0.03);
+  if (look.alpha !== undefined) ctx.globalAlpha = look.alpha;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // The drum: its flange, the cable wound on it, its spokes.
+  ctx.fillStyle = style.edge;
+  ctx.beginPath();
+  ctx.arc(dx, dy, r + edge, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = look.stress ?? style.fill;
+  ctx.beginPath();
+  ctx.arc(dx, dy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = look.stress ? style.edge : INK;
+  ctx.lineWidth = Math.max(1.2, r * 0.26);
+  ctx.beginPath();
+  ctx.arc(dx, dy, r * 0.62, 0, Math.PI * 2);
+  ctx.stroke();
+  const turn = (look.reeled ?? 0) / DRUM;
+  ctx.strokeStyle = look.stress ? style.edge : '#fff3c4';
+  ctx.lineWidth = Math.max(1, r * 0.16);
+  ctx.beginPath();
+  for (let k = 0; k < 3; k++) {
+    const a = turn + (k * 2 * Math.PI) / 3;
+    ctx.moveTo(dx, dy);
+    ctx.lineTo(dx + Math.cos(a) * r * 0.5, dy + Math.sin(a) * r * 0.5);
+  }
+  ctx.stroke();
+  if (look.stalled) {
+    ctx.fillStyle = '#ff5a4f';
+    ctx.beginPath();
+    ctx.arc(dx, dy, r * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // The block: a cheek of steel on the cable, just above the joint it lifts.
+  const b = Math.min(len * 0.3, Math.max(5, 0.5 * scale));
+  const bw = Math.max(3, 0.3 * scale);
+  const line = (color: string, w: number, from: number, to: number) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(hx - ux * from, hy - uy * from);
+    ctx.lineTo(hx - ux * to, hy - uy * to);
+    ctx.stroke();
+  };
+  ctx.lineCap = 'butt';
+  line(STEEL_EDGE, bw + edge * 2, b + edge, b * 0.25 - edge);
+  line(look.stress ?? STEEL, bw, b, b * 0.25);
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 1;
+}
+
 /** A counterweight hung under the joint at screen point (x, y): a block of concrete on a short iron strap, its mass written on it. */
 export function drawWeight(ctx: Ctx, scale: number, x: number, y: number, mass: number, alpha = 1, selected = false): void {
   const side = weightSide(mass) * scale;

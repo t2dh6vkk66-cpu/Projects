@@ -1,4 +1,4 @@
-export type MaterialId = 'road' | 'wood' | 'steel' | 'cable' | 'maincable' | 'girder' | 'piston' | 'damper';
+export type MaterialId = 'road' | 'wood' | 'steel' | 'cable' | 'maincable' | 'girder' | 'piston' | 'damper' | 'winch';
 
 export interface Material {
   id: MaterialId;
@@ -226,6 +226,28 @@ export const MATERIALS: Record<MaterialId, Material> = {
     bendMax: 0,
     viscous: 30e3,
   },
+  // A winch: a steel cable on a drum. At rest it is a cable, and like a cable it can only pull. When
+  // the bridge opens its drum reels it in, and pays it out again when the bridge closes: how fast,
+  // and how hard it can haul while it turns, is in `fittings.ts` and `hydraulics.ts`. A little
+  // heavier than a plain cable, for its hook and its block. Only offered by the levels that name it.
+  winch: {
+    id: 'winch',
+    index: 8,
+    density: 5,
+    EA: 3e7,
+    tensionMax: 150e3,
+    crushMax: 0,
+    EI: 0,
+    tensionOnly: true,
+    maxLength: 16.01,
+    cost: 300,
+    damping: 0.06,
+    windWidth: 0.04,
+    bulkDensity: 7800,
+    deck: false,
+    bendEI: 0,
+    bendMax: 0,
+  },
 };
 
 /** Every material, each at the place its `index` says: a new one takes the next line and the next index. */
@@ -238,6 +260,7 @@ export const MATERIAL_LIST: Material[] = [
   MATERIALS.girder,
   MATERIALS.piston,
   MATERIALS.damper,
+  MATERIALS.winch,
 ];
 
 /** Euler's critical load for a pin-ended member: P = π²·E·I / L². */

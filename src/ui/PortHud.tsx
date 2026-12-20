@@ -5,7 +5,7 @@ import type { Game, Probe } from '../game/game';
 import type { PortPlan } from '../game/port';
 import { releaseCanvas } from '../game/release';
 import { BOAT_SPECS } from '../sim/boats';
-import { PISTON_EXTEND, PISTON_PUSH, PISTON_RETRACT, PISTON_SPEED, WEIGHT_MAX, WEIGHT_MIN, WEIGHT_STEP, weightCost, type Fitting } from '../sim/fittings';
+import { PISTON_EXTEND, PISTON_PUSH, PISTON_RETRACT, PISTON_SPEED, WEIGHT_MAX, WEIGHT_MIN, WEIGHT_STEP, WINCH_LEAST, WINCH_PULL, WINCH_SPEED, weightCost, type Fitting } from '../sim/fittings';
 import { MATERIALS } from '../sim/materials';
 import type { BoatId } from '../sim/types';
 import { euros, kilonewtons, length, metres, percent, tonnes } from './format';
@@ -342,11 +342,33 @@ export function JointChip({ game }: { game: Game }) {
   );
 }
 
-/** Under the probe of a piston on the drawing board: what it does when the bridge opens. */
+/** Under the probe of a piston, or of a winch, on the drawing board: what it does when the bridge opens. */
 export function StrokeRow({ game, probe }: { game: Game; probe: Probe }) {
   const stroke = probe.stroke;
   if (!stroke) return null;
   const { value, min, max } = stroke;
+  if (probe.mat === 'winch') {
+    // A winch only reels in: what it is set by is how much, counted up from nothing.
+    const haul = -value || 0;
+    const most = -min || 0;
+    return (
+      <div class="stroke">
+        <div class="stroke-text">
+          <span>Quand le pont s’ouvre, il</span>
+          <b>{haul === 0 ? 'ne bouge pas' : `enroule ${metres(haul)} de câble`}</b>
+        </div>
+        <div class="stroke-slider">
+          <button class="btn-mini" disabled={haul <= 0} onClick={() => game.setStroke(-(haul - 0.1))} aria-label="Dix centimètres de moins">
+            −
+          </button>
+          <input type="range" min={0} max={most} step={0.1} value={haul} aria-label="Câble enroulé par le treuil" onInput={(e) => game.setStroke(-Number((e.target as HTMLInputElement).value))} />
+          <button class="btn-mini" disabled={haul >= most} onClick={() => game.setStroke(-(haul + 0.1))} aria-label="Dix centimètres de plus">
+            +
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div class="stroke">
       <div class="stroke-text">
@@ -374,15 +396,71 @@ export function StrokeRow({ game, probe }: { game: Game; probe: Probe }) {
   );
 }
 
-/** Under the probe of a piston during a test: how far it has got, and how hard it strains. */
+/** Under the probe of a piston, or of a winch, during a test: how far it has got, and how hard it strains. */
 export function PistonLive({ probe }: { probe: Probe }) {
   const piston = probe.piston;
   if (!piston) return null;
+  const winch = probe.mat === 'winch';
+  const most = kilonewtons(winch ? WINCH_PULL : PISTON_PUSH);
   return (
     <div class="probe-caps">
       <span>Course : {percent(Math.max(0, Math.min(1, piston.u)))}</span>
-      <span class={piston.stalled ? 'hot' : ''}>{piston.stalled ? `Calé : il lui faudrait plus de ${kilonewtons(PISTON_PUSH)}` : piston.moving ? `Sa pompe donne ${percent(piston.effort)} de ses ${kilonewtons(PISTON_PUSH)}` : 'À l’arrêt : une barre'}</span>
+      <span class={piston.stalled ? 'hot' : ''}>
+        {piston.stalled ? `Calé : il lui faudrait plus de ${most}` : piston.moving ? `${winch ? 'Son moteur' : 'Sa pompe'} donne ${percent(piston.effort)} de ses ${most}` : winch ? 'À l’arrêt : un câble' : 'À l’arrêt : une barre'}
+      </span>
     </div>
+  );
+}
+
+/** The sheet of the winch, in place of the one every material has. */
+export function WinchSheet({ onClose }: { onClose: () => void }) {
+  const mat = MATERIALS.winch;
+  return (
+    <Sheet class="small" onClose={onClose}>
+      {(close) => (
+        <>
+          <h2>
+            <span class="swatch swatch-winch" /> Treuil
+          </h2>
+          <p>
+            Un câble sur un tambour. Quand le pont s’ouvre, le tambour enroule le câble ; quand il se referme, il le laisse filer, et ce qui pend au crochet redescend par son propre poids. Trace-le comme un câble, d’un point haut jusqu’au joint à soulever, puis touche-le pour régler ce qu’il enroule. Comme tout câble, il ne sait que tirer. En marche, son moteur tire jusqu’à {kilonewtons(WINCH_PULL)} : si le pont lui en demande plus, il cale.
+          </p>
+          <dl class="facts">
+            <div>
+              <dt>Prix</dt>
+              <dd>{mat.cost} € par mètre</dd>
+            </div>
+            <div>
+              <dt>Masse</dt>
+              <dd>{mat.density} kg par mètre</dd>
+            </div>
+            <div>
+              <dt>Longueur maximale</dt>
+              <dd>{length(mat.maxLength)}</dd>
+            </div>
+            <div>
+              <dt>Force en marche</dt>
+              <dd>{kilonewtons(WINCH_PULL)}</dd>
+            </div>
+            <div>
+              <dt>Vitesse du câble</dt>
+              <dd>{String(WINCH_SPEED).replace('.', ',')} m par seconde</dd>
+            </div>
+            <div>
+              <dt>Course</dt>
+              <dd>tout son câble, sauf {String(WINCH_LEAST).replace('.', ',')} m</dd>
+            </div>
+            <div>
+              <dt>À l’arrêt, en traction</dt>
+              <dd>{kilonewtons(mat.tensionMax)}</dd>
+            </div>
+          </dl>
+          <button class="btn primary wide" onClick={close}>
+            Compris
+          </button>
+        </>
+      )}
+    </Sheet>
   );
 }
 

@@ -118,7 +118,7 @@ export const BOAT_SPECS: Record<BoatId, BoatSpec> = {
 };
 
 /** How thick a piece of the bridge is to a boat, by material: half its width as drawn, m. A piece of deck hangs under the line of its joints. */
-const THICKNESS: Record<MaterialId, number> = { road: 0.15, wood: 0.1, steel: 0.085, cable: 0.035, maincable: 0.07, girder: 0.17, piston: 0.12, damper: 0.05 };
+const THICKNESS: Record<MaterialId, number> = { road: 0.15, wood: 0.1, steel: 0.085, cable: 0.035, maincable: 0.07, girder: 0.17, piston: 0.12, damper: 0.05, winch: 0.035 };
 /** The same by the number a material has in the engine, whatever that number is. */
 const HALF_WIDTH = MATERIAL_LIST.map((m) => THICKNESS[m.id]);
 /** How much of the slope of the waves a boat takes as roll: it is ballasted, and does not lie on the water like a plank. */

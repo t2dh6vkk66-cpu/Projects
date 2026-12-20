@@ -1,3 +1,4 @@
+import { WINCH_PULL } from '../sim/fittings';
 import type { MaterialId } from '../sim/materials';
 import type { BreakMode, FailReason } from '../sim/types';
 
@@ -41,6 +42,7 @@ export const MATERIAL_NAMES: Record<MaterialId, string> = {
   girder: 'Poutre',
   piston: 'Vérin',
   damper: 'Amortisseur',
+  winch: 'Treuil',
 };
 
 /** "une barre de bois", "un câble"… for sentences about a member. */
@@ -53,6 +55,7 @@ export const MATERIAL_NOUN: Record<MaterialId, string> = {
   girder: 'une poutre d’acier',
   piston: 'un vérin',
   damper: 'un amortisseur',
+  winch: 'un treuil',
 };
 
 export const MATERIAL_BLURB: Record<MaterialId, string> = {
@@ -67,6 +70,7 @@ export const MATERIAL_BLURB: Record<MaterialId, string> = {
   piston: 'Une barre qui change de longueur quand le pont s’ouvre ou se ferme. En mouvement, il pousse ou tire jusqu’à 90 kN ; au-delà, il cale. À l’arrêt, c’est une barre solide, lourde et chère.',
   damper:
     'Un cylindre plein d’huile et sa tige, comme sous une voiture. Il résiste à ce qui le bouge vite, pas à ce qui le charge lentement : il ne porte rien, mais il freine ce qui se balance. Sous une travée de 30 m secouée à son propre rythme, un seul ramène le rebond de 2 m à 10 cm.',
+  winch: `Un câble sur un tambour : il s’enroule quand le pont s’ouvre, et se déroule quand il se referme. Comme tout câble, il ne sait que tirer : ce qu’il a monté redescend par son propre poids. En marche, son moteur tire jusqu’à ${kilonewtons(WINCH_PULL)} ; au-delà, il cale.`,
 };
 
 export const FAIL_TITLES: Record<FailReason, string> = {

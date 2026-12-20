@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import type { LevelDef } from '../data/level-types';
 import { BOAT_SPECS, clearance, standOutline, type BoatSpec, type BoatState } from '../sim/boats';
-import { LOCK_TIME, PISTON_PUSH, strokeOf, travelTime } from '../sim/fittings';
+import { LOCK_TIME, actuatorOf, fullPace, strokeOf, travelTimeAt, type Actuator } from '../sim/fittings';
 import { moverOf } from '../sim/hydraulics';
 import { MATERIAL_LIST, type MaterialId } from '../sim/materials';
 import type { BoatId, BoatPass, BreakMode, Design, DesignMember, LevelSim, Vec2, VehicleId, WaterDef } from '../sim/types';
@@ -51,8 +51,10 @@ export interface MoverPlan {
   orders: { t: number; open: boolean }[];
   /** How far open it is, from 0 to 1, as straight stretches from one instant to the next. */
   spans: { t0: number; t1: number; from: number; to: number }[];
-  /** It has pistons to carry its orders out. */
+  /** It has pistons, or winches, to carry its orders out. */
   driven: boolean;
+  /** What drives it; for one that nothing drives yet, what the site has to drive it with. */
+  motor: Actuator;
   /** The longest stroke of its pistons, m. */
   stroke: number;
   /** Seconds its pistons take to make their stroke, and to come home: what the bridge takes to open, and to close, if nothing holds them back. */
@@ -123,7 +125,7 @@ export interface Lane {
 }
 
 /** Why a test of a bridge that moves was lost, in terms the result sheet can put into words. */
-export type PortVerdict =
+export type PortVerdict = (
   | {
       kind: 'crash';
       boat: BoatId;
@@ -159,7 +161,11 @@ export type PortVerdict =
       during: 'opening' | 'open' | 'closing';
       mat: MaterialId;
       mode: BreakMode;
-    };
+    }
+) & {
+  /** What drives the bridge concerned: the words are not the same for a piston and for a winch. Unset where nothing of the kind is concerned. */
+  motor?: Actuator;
+};
 
 /** What stops a moving bridge short of its mark: `stall`, a piston without the strength; the others, its own shape (see `Jam`). */
 export type Cause = 'stall' | 'held' | 'dead' | 'block' | 'fold' | 'limp';
@@ -361,9 +367,7 @@ export class Port {
 
   /** How long the mechanism is given to make its stroke before it is held to be stuck, s. */
   private patience(): number {
-    let longest = 0;
-    for (const m of this.design.members) longest = Math.max(longest, Math.abs(strokeOf(m)));
-    return 1.6 * travelTime(longest, false) + 4;
+    return 1.6 * travelTimeAt(fullPace(this.design.members), false) + 4;
   }
 
   private gaps(world: World): Gap[] {
@@ -721,17 +725,19 @@ export class Port {
     const { level } = this;
     const stages = level.stages ?? [];
     const movers: MoverPlan[] = this.zones.map((_, k) => {
+      // What moves this bridge: its pistons and its winches, each with a stroke to make.
+      const movers = this.design.members.filter((m) => strokeOf(m) !== 0 && moverOf(this.zones, 0.5 * (m.x1 + m.x2)) === k);
       let stroke = 0;
-      for (const m of this.design.members) {
-        if (m.mat === 'piston' && moverOf(this.zones, 0.5 * (m.x1 + m.x2)) === k) stroke = Math.max(stroke, Math.abs(strokeOf(m)));
-      }
-      const driven = stroke > 0;
+      for (const m of movers) stroke = Math.max(stroke, Math.abs(strokeOf(m)));
+      const full = fullPace(movers);
+      const driven = full > 0;
+      const motor: Actuator = movers.length ? (movers.some((m) => m.mat === 'piston') ? 'piston' : 'winch') : level.materials.includes('piston') || !level.materials.includes('winch') ? 'piston' : 'winch';
       const jam = this.jam && this.jam.mover === k ? this.jam : null;
       // A bridge that has locks draws them before its pistons push.
       const wait = driven && (this.design.locks ?? []).some((l) => moverOf(this.zones, l.x) === k) ? LOCK_TIME : 0;
-      const run = driven ? travelTime(stroke, true) : 0;
+      const run = driven ? travelTimeAt(full, true) : 0;
       const opens = wait + run;
-      const closes = driven ? travelTime(stroke, false) : 0;
+      const closes = driven ? travelTimeAt(full, false) : 0;
       const orders = stages.filter((s) => s.bridge === undefined || s.bridge === k).map((s) => ({ t: SETTLE_TIME + s.time, open: s.open }));
       const spans: MoverPlan['spans'] = [];
       let value = 0;
@@ -754,7 +760,7 @@ export class Port {
         spans.push({ t0, t1, from: value, to: reached });
         value = reached;
       });
-      return { orders, spans, driven, stroke, opens, closes, jam };
+      return { orders, spans, driven, motor, stroke, opens, closes, jam };
     });
     const boats: BoatPlan[] = this.passages.map((p) => {
       let clash = false;
@@ -822,6 +828,16 @@ export class Port {
 
   /** Why the manoeuvre lost the test, if it did; null when the bridge failed the way any bridge does. */
   verdict(world: World, members: readonly DesignMember[]): PortVerdict | null {
+    const found = this.judge(world, members);
+    if (!found || found.mover < 0) return found?.verdict ?? null;
+    // What drives that bridge in the test: the plan may be that of a bridge drawn since.
+    const kinds = world.hydraulics?.pistons.filter((p) => p.mover === found.mover).map((p) => p.kind) ?? [];
+    const motor: Actuator = kinds.length ? (kinds.includes('piston') ? 'piston' : 'winch') : (this.plan.value.movers[found.mover]?.motor ?? 'piston');
+    return { ...found.verdict, motor };
+  }
+
+  /** The verdict, and the moving bridge it is about (-1 if none). */
+  private judge(world: World, members: readonly DesignMember[]): { verdict: PortVerdict; mover: number } | null {
     if (world.status !== 'failed') return null;
     const pistons = world.hydraulics;
     const cause = (mover: number): Cause | null => {
@@ -849,10 +865,10 @@ export class Port {
         // What stopped the mechanism on the plan, far into its stroke, does not explain a piece that gave way at the start of it.
         const jam = this.jam && this.jam.mover === k ? this.jam : null;
         if (jam && why === jam.kind && jam.kind !== 'held' && state === 'opening' && opennessAt(this.plan.value.movers[k]?.spans ?? [], first.t) < jam.u - EARLY) why = null;
-        if (why !== null && why !== 'stall') return { kind: 'manoeuvre', cause: why, during: state, mat: piece.mat, mode: first.mode };
+        if (why !== null && why !== 'stall') return { mover: k, verdict: { kind: 'manoeuvre', cause: why, during: state, mat: piece.mat, mode: first.mode } };
         // A bridge that pulled its pistons along as it opened did not need lifting: its counterweight is the heavier side.
-        const runaway = pistons.weights.length > 0 && (this.outweighed[k] || (state !== 'closing' && pistons.pistons.some((p) => p.mover === k && p.hauled > OVERWEIGHT * PISTON_PUSH)));
-        return { kind: 'manoeuvre', cause: runaway ? 'overweight' : 'lift', during: state, mat: piece.mat, mode: first.mode };
+        const runaway = pistons.weights.length > 0 && (this.outweighed[k] || (state !== 'closing' && pistons.pistons.some((p) => p.mover === k && p.hauled > OVERWEIGHT * p.push)));
+        return { mover: k, verdict: { kind: 'manoeuvre', cause: runaway ? 'overweight' : 'lift', during: state, mat: piece.mat, mode: first.mode } };
       }
     }
 
@@ -860,23 +876,23 @@ export class Port {
     if (world.failReason === 'boat' && wreck) {
       const passage = this.passages[wreck.index];
       const into: MaterialId | 'float' | 'weight' = wreck.hit >= 0 ? MATERIAL_LIST[world.mMat[wreck.hit]].id : world.hydraulics?.weights.some((w) => Math.hypot(world.x[w.node] - wreck.hitX, world.y[w.node] - wreck.hitY) < w.side + 0.6) ? 'weight' : 'float';
-      if (passage.mover < 0) return { kind: 'crash', boat: wreck.spec.id, into, bridge: 'fixed', cause: null, progress: 0 };
+      if (passage.mover < 0) return { mover: -1, verdict: { kind: 'crash', boat: wreck.spec.id, into, bridge: 'fixed', cause: null, progress: 0 } };
       const mover = pistons?.movers[passage.mover];
       if (!mover || mover.rate === 0) {
         // Nothing drives it: it has stayed where it was, or fallen when its lock let go of it.
         const freed = !!pistons?.locks.some((l) => l.mover === passage.mover && l.freed >= 0);
-        return { kind: 'crash', boat: wreck.spec.id, into, bridge: 'closed', cause: freed ? 'dropped' : 'idle', progress: 0 };
+        return { mover: passage.mover, verdict: { kind: 'crash', boat: wreck.spec.id, into, bridge: 'closed', cause: freed ? 'dropped' : 'idle', progress: 0 } };
       }
       const bridge = doing(passage.mover);
       if (bridge === 'open') {
         // Open on its marks and still in the way. Hit lower than anything of it stood when it was shut, it has opened downwards.
         let lowest = Infinity;
         for (const m of [...(this.level.preset ?? []), ...members]) {
-          if (m.mat !== 'piston' && moverOf(this.zones, 0.5 * (m.x1 + m.x2)) === passage.mover) lowest = Math.min(lowest, m.y1, m.y2);
+          if (!actuatorOf(m.mat) && moverOf(this.zones, 0.5 * (m.x1 + m.x2)) === passage.mover) lowest = Math.min(lowest, m.y1, m.y2);
         }
-        return { kind: 'crash', boat: wreck.spec.id, into, bridge, cause: wreck.hitY < lowest - 0.5 ? 'down' : null, progress: mover.progress };
+        return { mover: passage.mover, verdict: { kind: 'crash', boat: wreck.spec.id, into, bridge, cause: wreck.hitY < lowest - 0.5 ? 'down' : null, progress: mover.progress } };
       }
-      return { kind: 'crash', boat: wreck.spec.id, into, bridge, cause: cause(passage.mover), progress: mover.progress };
+      return { mover: passage.mover, verdict: { kind: 'crash', boat: wreck.spec.id, into, bridge, cause: cause(passage.mover), progress: mover.progress } };
     }
 
     // A vehicle lost on a stretch that was not closed under it.
@@ -901,7 +917,7 @@ export class Port {
             down = !!told && !stalled && due!.t0 >= told.t + (this.plan.value.movers[k]?.closes ?? 0);
           }
           // With nothing to drive it, it has been where its lock dropped it ever since it was told to open.
-          return { kind: 'gap', vehicle: lost.spec.id, bridge: down ? 'unlocked' : bridge, cause: pistons.movers[k].rate === 0 ? 'dropped' : cause(k) };
+          return { mover: k, verdict: { kind: 'gap', vehicle: lost.spec.id, bridge: down ? 'unlocked' : bridge, cause: pistons.movers[k].rate === 0 ? 'dropped' : cause(k) } };
         }
       }
     }

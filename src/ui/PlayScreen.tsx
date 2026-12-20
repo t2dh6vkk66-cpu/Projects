@@ -67,7 +67,7 @@ import {
   IconMoon,
 } from './icons';
 import { LessonCard } from './LessonCard';
-import { BoatBadge, JointChip, LookToggle, PistonLive, PistonSheet, PlanSheet, PlanStrip, StrokeRow } from './PortHud';
+import { BoatBadge, JointChip, LookToggle, PistonLive, PistonSheet, PlanSheet, PlanStrip, StrokeRow, WinchSheet } from './PortHud';
 import { ConstraintRows, RationLeft } from './Rations';
 import { portFailure } from './port-text';
 import { Sheet } from './Sheet';
@@ -795,6 +795,7 @@ function HintsPanel({ level, game, onClose, onLesson }: { level: LevelDef; game:
 
 function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
   if (pick === 'piston') return <PistonSheet onClose={onClose} />;
+  if (pick === 'winch') return <WinchSheet onClose={onClose} />;
   if (pick === 'float') {
     return (
       <Sheet class="small" onClose={onClose}>

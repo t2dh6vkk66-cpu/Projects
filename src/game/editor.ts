@@ -1,6 +1,7 @@
 import type { LevelDef } from '../data/level-types';
 import { countsPieces, refusal, within, type Refusal } from '../data/limits';
 import { designCost, memberCost, sameSlot, splitLine } from '../sim/design';
+import { actuatorOf } from '../sim/fittings';
 import { FLOAT_COST, MATERIALS, type MaterialId } from '../sim/materials';
 import { Terrain } from '../sim/terrain';
 import type { Design, DesignMember, Vec2 } from '../sim/types';
@@ -223,8 +224,8 @@ export class EditorModel {
     const hung = MATERIALS[mat].hangs && y2 < y1 ? this.curveTo(mat, x1, y1, 1) : MATERIALS[mat].vaults && y2 > y1 ? this.curveTo(mat, x1, y1, -1) : null;
     const parts = hung ? splitLine(mat, hung.x, hung.y, x2, y2, (x, y) => this.hasNode(x, y)) : splitLine(mat, x1, y1, x2, y2, (x, y) => this.hasNode(x, y));
     if (!parts) return { ...base, issue: 'length' };
-    // A piston is one piece from its first joint to its last: it is not cut where it is too long, nor where it meets a joint on its way.
-    if (mat === 'piston' && parts.length > 1) return { ...base, issue: Math.hypot(x2 - x1, y2 - y1) > MATERIALS.piston.maxLength ? 'length' : 'joint' };
+    // A piston is one piece from its first joint to its last: it is not cut where it is too long, nor where it meets a joint on its way. So is a winch.
+    if (actuatorOf(mat) && parts.length > 1) return { ...base, issue: Math.hypot(x2 - x1, y2 - y1) > MATERIALS[mat].maxLength ? 'length' : 'joint' };
     const drops = hung ? hung.pieces.filter((d) => !parts.some((p) => p.mat === d.mat && sameSlot(p, d))) : [];
     let cost = 0;
     let length = 0;

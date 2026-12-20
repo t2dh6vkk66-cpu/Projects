@@ -1,4 +1,4 @@
-import { LOCK_DRAW, LOCK_REACH, LOCK_TIME, PISTON_PUSH, PISTON_SPEED, WEIGHT_DENSITY, WEIGHT_DROP, clampWeight, pistonPace, strokeOf, weightSide } from './fittings';
+import { LOCK_DRAW, LOCK_REACH, LOCK_TIME, WEIGHT_DENSITY, WEIGHT_DROP, actuatorForce, actuatorOf, actuatorSpeed, clampWeight, pistonPace, strokeOf, weightSide, type Actuator } from './fittings';
 import type { Design, DesignMember, Stage, Vec2 } from './types';
 import { nodeKey } from './types';
 import { RHO_WATER, SETTLE_TIME, waterSurface, type World } from './world';
@@ -13,6 +13,9 @@ import { RHO_WATER, SETTLE_TIME, waterSurface, type World } from './world';
  *   open or to close. While it moves it can push or pull no harder than its pump allows: asked
  *   for more, it stops where it is. The rest of the time it is a bar like any other, and breaks
  *   like one;
+ * - a winch is the same thing made of cable: it shortens when the bridge opens, faster and
+ *   further than a piston, and like any cable it can only pull. What it has hauled up comes down
+ *   again because it is heavy, as slowly as the winch pays its cable out;
  * - a lock is a joint cut in two. While the bridge is closed a stiff link holds the two sides
  *   together, as a pin would. When the bridge is told to open the link lets go first, easing what
  *   it carried onto the rest of the bridge; then the pistons set off, and nothing holds the two
@@ -69,7 +72,11 @@ export interface LockParts {
  * a chain of members joins it to without passing through a lock or an anchor. If there is none,
  * it is a side of its own: a seat the others rest on, or hang from, while the bridge is closed.
  *
- * On an anchor, a lock frees everything attached to it in one piece: the anchor is what the piece rests on.
+ * On an anchor, a lock frees what rests on it in one piece: the anchor is the seat of the bridge.
+ * Where the deck leaves that anchor one way only, the bridge is what leaves it that way, what
+ * stands upright there as part of it (an end post), and whatever is there to move it (a piston,
+ * the cable of a winch, from wherever they come). The rest stays on the anchor: the leg of a
+ * tower, a strut that goes the other way are not what the lock is there to let go of.
  */
 export function lockParts(anchors: readonly Vec2[], members: readonly DesignMember[], locks: readonly Vec2[]): LockParts | null {
   if (!locks.length) return null;
@@ -81,7 +88,8 @@ export function lockParts(anchors: readonly Vec2[], members: readonly DesignMemb
   const anchored = new Set(anchors.map((a) => nodeKey(a.x, a.y)));
   const cut = (key: string): boolean => anchored.has(key) || lockAt.has(key);
 
-  // Members joined by a joint that is neither a lock nor an anchor are of one piece.
+  // Members joined by a joint that is neither a lock nor an anchor are of one piece. A piston or a
+  // winch joins nothing: it is what moves one piece against another.
   const parent = members.map((_, i) => i);
   const find = (i: number): number => {
     while (parent[i] !== i) {
@@ -92,7 +100,8 @@ export function lockParts(anchors: readonly Vec2[], members: readonly DesignMemb
   };
   const seen = new Map<string, number>();
   const keys = members.map((m) => [nodeKey(m.x1, m.y1), nodeKey(m.x2, m.y2)] as const);
-  members.forEach((_, i) => {
+  members.forEach((m, i) => {
+    if (actuatorOf(m.mat)) return;
     for (const key of keys[i]) {
       if (cut(key)) continue;
       const other = seen.get(key);
@@ -122,8 +131,21 @@ export function lockParts(anchors: readonly Vec2[], members: readonly DesignMemb
     if (lockAt.get(key) !== li) return;
     const list = ends[li];
     if (anchored.has(key)) {
-      for (const e of list) halves[e.member * 2 + e.end] = 1;
-      counts[li] = list.length ? 2 : 1;
+      // Which way the deck leaves the anchor: one way only, and that is the bridge.
+      let way = 0;
+      let both = false;
+      for (const e of list) {
+        if (members[e.member].mat !== 'road' || e.side === 0) continue;
+        if (way !== 0 && way !== e.side) both = true;
+        way = e.side;
+      }
+      let freed = 0;
+      for (const e of list) {
+        const goes = way === 0 || both || e.side === way || actuatorOf(members[e.member].mat) !== null ? true : e.side === -way ? false : list.some((o) => o.side === way && find(o.member) === find(e.member));
+        halves[e.member * 2 + e.end] = goes ? 1 : 0;
+        if (goes) freed++;
+      }
+      counts[li] = freed ? 2 : 1;
       return;
     }
     let n = 0;
@@ -149,10 +171,14 @@ export function lockParts(anchors: readonly Vec2[], members: readonly DesignMemb
   return { halves, counts };
 }
 
-/** A piston of the bridge under test. */
+/** A piston of the bridge under test, or a winch. */
 export interface Piston {
   /** Its member in the world. */
   member: number;
+  /** What it is: a winch is a piston made of cable. */
+  kind: Actuator;
+  /** What it can push or pull with while it moves, N. */
+  push: number;
   /** Its length as drawn, with the bridge closed, m. */
   closed: number;
   /** What it adds to that length once the bridge is open, m: negative if it shortens. */
@@ -234,7 +260,7 @@ export interface Mover {
   open: boolean;
   /** When that order was given, in seconds of the test; -1 before the first. */
   since: number;
-  /** Full speed, in shares of a stroke per second: its longest stroke then travels at `PISTON_SPEED`. */
+  /** Full speed, in shares of a stroke per second: the pace of the slowest of its pistons and winches at their own full speed (see `fullPace`). */
   rate: number;
   /** Every piston is back on its closed mark. */
   home: boolean;
@@ -298,7 +324,7 @@ export class Hydraulics {
    * bridge with nothing that moves.
    */
   static attach(world: World, design: Design, all: readonly DesignMember[], parts: LockParts | null, sumK: Float64Array): Hydraulics | null {
-    if (!parts && !design.weights?.length && !design.hinges?.length && !all.some((m) => m.mat === 'piston')) return null;
+    if (!parts && !design.weights?.length && !design.hinges?.length && !all.some((m) => actuatorOf(m.mat) !== null)) return null;
     return new Hydraulics(world, design, all, parts, sumK);
   }
 
@@ -313,17 +339,16 @@ export class Hydraulics {
     this.pistonOf = new Int32Array(world.ma.length);
     this.socket = new Int32Array(world.nNodes);
 
-    const longest = this.movers.map(() => 0);
     for (let m = 0; m < world.nMembers; m++) {
       const source = all[world.mSource[m]];
-      if (source.mat !== 'piston') continue;
+      const kind = actuatorOf(source.mat);
+      if (!kind) continue;
       const stroke = strokeOf(source);
       const mover = this.moverAt(0.5 * (source.x1 + source.x2));
-      longest[mover] = Math.max(longest[mover], Math.abs(stroke));
       this.pistonOf[m] = this.pistons.length + 1;
-      this.pistons.push({ member: m, closed: world.mL0[m], stroke, mover, u: 0, rate: 0, clock: 0, speed: 0, moving: false, stalled: false, stallTime: 0, stalledAt: -1, stalledU: 0, effort: 0, work: 0, hauled: 0 });
+      this.pistons.push({ member: m, kind, push: actuatorForce(kind), closed: world.mL0[m], stroke, mover, u: 0, rate: 0, clock: 0, speed: 0, moving: false, stalled: false, stallTime: 0, stalledAt: -1, stalledU: 0, effort: 0, work: 0, hauled: 0 });
     }
-    this.movers.forEach((mover, i) => (mover.rate = longest[i] > 0 ? PISTON_SPEED / longest[i] : 0));
+    this.movers.forEach((_, i) => this.pace(i));
 
     for (const w of design.weights ?? []) {
       // On a lock that sits on an anchor, the weight hangs from the side that lifts.
@@ -388,6 +413,13 @@ export class Hydraulics {
     return moverOf(this.zones, x);
   }
 
+  /** Sets the full pace of a moving bridge: everything that moves it arrives together, and none goes faster than it can. */
+  private pace(mover: number): void {
+    let pace = Infinity;
+    for (const p of this.pistons) if (p.mover === mover && p.stroke !== 0) pace = Math.min(pace, actuatorSpeed(p.kind) / Math.abs(p.stroke));
+    this.movers[mover].rate = Number.isFinite(pace) ? pace : 0;
+  }
+
   /**
    * Is this node the free side of a lock, still in the socket the ground has for it? The edge of
    * a quay is cut away where a lock sits: within the reach of the lock, the end of the bridge
@@ -404,6 +436,8 @@ export class Hydraulics {
   private prime(): void {
     const { mass, fixed, ma, mb, mC } = this.world;
     for (const p of this.pistons) {
+      // A winch has no oil to force through a valve: its cable is damped as any cable is.
+      if (p.kind === 'winch') continue;
       const a = ma[p.member];
       const b = mb[p.member];
       const reduced = fixed[a] && fixed[b] ? 0 : fixed[a] ? mass[b] : fixed[b] ? mass[a] : (mass[a] * mass[b]) / (mass[a] + mass[b]);
@@ -454,9 +488,7 @@ export class Hydraulics {
     p.clock = 0;
     p.stalled = false;
     p.stallTime = 0;
-    let longest = 0;
-    for (const o of this.pistons) if (o.mover === p.mover) longest = Math.max(longest, Math.abs(o.stroke));
-    this.movers[p.mover].rate = longest > 0 ? PISTON_SPEED / longest : 0;
+    this.pace(p.mover);
   }
 
   /**
@@ -503,6 +535,9 @@ export class Hydraulics {
       if (left === 0 || p.stroke === 0) {
         p.rate = 0;
         p.effort = 0;
+        // On its mark it is not held back by anything: one that stalled before it had moved at all is home as soon as it is told to close.
+        p.stalled = false;
+        p.stallTime = 0;
         p.moving = left !== 0 && p.stroke !== 0;
         if (p.stroke !== 0) {
           if (p.u !== 0) mover.home = false;
@@ -525,11 +560,11 @@ export class Hydraulics {
         mover.progress = Math.min(mover.progress, p.u);
         continue;
       }
-      // Its force as the last step left it: negative when it is squeezed.
-      const force = mK[m] * (mLen[m] - mL0[m]);
+      // Its force as the last step left it: negative when it is squeezed. A cable that hangs slack carries none.
+      const force = p.kind === 'winch' ? Math.max(0, mK[m] * (mLen[m] - mL0[m])) : mK[m] * (mLen[m] - mL0[m]);
       // What it has to overcome: the squeeze when it lengthens, the pull when it shortens. A load that goes its way is held back, not fought.
       const against = way * p.stroke > 0 ? -force : force;
-      const share = against / PISTON_PUSH;
+      const share = against / p.push;
       const flow = share <= PUSH_KNEE ? 1 : share >= 1 ? 0 : (1 - share) / (1 - PUSH_KNEE);
       // It gets going gently, runs at full speed, and stops gently on its mark (see `pistonPace`);
       // a piston that is held back takes that much longer over all of it.
@@ -655,9 +690,23 @@ export class Hydraulics {
     for (const p of this.pistons) {
       if (p.speed === 0) continue;
       const m = p.member;
-      const back = world.mC[m] * p.speed;
       const a = world.ma[m];
       const b = world.mb[m];
+      if (p.kind === 'winch') {
+        // A cable is damped only while it is taut, and never pushes: what the world gave it is made up to what
+        // it would have given had it damped only the part of the motion that is not the drum's own.
+        const ext = world.mLen[m] - world.mL0[m];
+        if (ext <= 0) continue;
+        const elastic = world.mK[m] * ext;
+        const rate = (vx[b] - vx[a]) * world.mUx[m] + (vy[b] - vy[a]) * world.mUy[m];
+        const more = Math.max(0, elastic + world.mC[m] * (rate - p.speed)) - Math.max(0, elastic + world.mC[m] * rate);
+        fx[a] += more * world.mUx[m];
+        fy[a] += more * world.mUy[m];
+        fx[b] -= more * world.mUx[m];
+        fy[b] -= more * world.mUy[m];
+        continue;
+      }
+      const back = world.mC[m] * p.speed;
       fx[a] -= back * world.mUx[m];
       fy[a] -= back * world.mUy[m];
       fx[b] += back * world.mUx[m];

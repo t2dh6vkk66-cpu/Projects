@@ -227,6 +227,16 @@ export class Blueprint {
     return this;
   }
 
+  /** A winch from one joint to another, which reels in `haul` metres of its cable when the bridge opens. */
+  winch(x1: number, y1: number, x2: number, y2: number, haul: number): this {
+    const before = this.members.length;
+    this.add('winch', x1, y1, x2, y2);
+    if (this.members.length !== before + 1) throw new Error(`a winch runs from one joint to the next, with none on its way: ${x1},${y1} to ${x2},${y2}`);
+    const winch = this.members[before];
+    winch.stroke = clampStroke(memberLength(winch), -Math.abs(haul), 'winch');
+    return this;
+  }
+
   /** A counterweight of `mass` kg hung on a joint. */
   weight(x: number, y: number, mass: number): this {
     this.weights.push({ x, y, mass: clampWeight(mass) });

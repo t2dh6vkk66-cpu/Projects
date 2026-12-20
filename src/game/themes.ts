@@ -532,6 +532,8 @@ export const MATERIAL_STYLE = {
   girder: { fill: '#2f7a86', edge: '#15424a', accent: '#8fd0d8', width: 0.34 },
   piston: { fill: '#e2a21b', edge: '#5b3d0a', accent: '#f3f5f8', width: 0.24 },
   damper: { fill: '#e0b23a', edge: '#7d5f14', accent: '#f7e3a1', width: 0.1 },
+  // A cable, with the amber of what moves on its drum and its hook.
+  winch: { fill: '#2b303b', edge: '#14171d', accent: '#e2a21b', width: 0.07 },
 } as const;
 
 /** What the colours of the bridge say during a test: how loaded each piece is, how it is loaded, or nothing. */

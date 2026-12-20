@@ -1,6 +1,6 @@
 import type { LevelDef } from '../data/level-types';
 import { decimal, type Cause, type PortPlan, type PortVerdict } from '../game/port';
-import { HINGE_COST, LOCK_COST, PISTON_PUSH, WEIGHT_COST, type Fitting } from '../sim/fittings';
+import { HINGE_COST, LOCK_COST, PISTON_PUSH, WEIGHT_COST, WINCH_PULL, type Fitting } from '../sim/fittings';
 import type { BoatId, FailReason, VehicleId } from '../sim/types';
 import { FAIL_TEXT, MATERIAL_NOUN, euros, kilonewtons, percent } from './format';
 
@@ -54,8 +54,9 @@ export function planLines(plan: PortPlan): PlanLine[] {
   plan.movers.forEach((mover, k) => {
     const name = several ? `Le pont ${k + 1}` : 'Le pont';
     mover.orders.forEach((o) => {
+      const winch = mover.motor === 'winch';
       if (!mover.driven) {
-        rows.push({ t: o.t, kind: 'bridge', title: `${name} doit ${o.open ? 's’ouvrir' : 'se refermer'}`, text: 'Rien ne le fait encore bouger : il lui faut un vérin.', bad: true });
+        rows.push({ t: o.t, kind: 'bridge', title: `${name} doit ${o.open ? 's’ouvrir' : 'se refermer'}`, text: `Rien ne le fait encore bouger : il lui faut un ${winch ? 'treuil' : 'vérin'}.`, bad: true });
       } else if (o.open && mover.jam) {
         rows.push({
           t: o.t,
@@ -69,7 +70,9 @@ export function planLines(plan: PortPlan): PlanLine[] {
                 : mover.jam.kind === 'limp'
                   ? 'Il plie au lieu de tourner d’un bloc : il lui faut un treillis.'
                   : mover.jam.kind === 'dead'
-                    ? `À ${percent(mover.jam.u)} de sa course, le vérin arrive à son point mort : il ne fait plus tourner le pont. Touche « Ouvert » pour voir où.`
+                    ? winch
+                      ? `À ${percent(mover.jam.u)} de sa course, le câble du treuil est presque à plat : il ne lève plus le pont, il le tire de côté. Touche « Ouvert » pour voir où.`
+                      : `À ${percent(mover.jam.u)} de sa course, le vérin arrive à son point mort : il ne fait plus tourner le pont. Touche « Ouvert » pour voir où.`
                     : `À ${percent(mover.jam.u)} de sa course, le pont bute contre quelque chose. Touche « Ouvert » pour voir où.`,
           bad: true,
         });
@@ -78,7 +81,7 @@ export function planLines(plan: PortPlan): PlanLine[] {
           t: o.t,
           kind: 'bridge',
           title: `${name} ${o.open ? 's’ouvre' : 'se referme'}`,
-          text: o.open ? `Tes vérins mettent ${seconds(mover.opens)} : ouvert en grand à ${seconds(o.t + mover.opens)}.` : `Il lui faut ${seconds(mover.closes)} : fermé et verrouillé à ${seconds(o.t + mover.closes)}.`,
+          text: o.open ? `Tes ${winch ? 'treuils' : 'vérins'} mettent ${seconds(mover.opens)} : ouvert en grand à ${seconds(o.t + mover.opens)}.` : `Il lui faut ${seconds(mover.closes)} : fermé et verrouillé à ${seconds(o.t + mover.closes)}.`,
         });
       }
     });
@@ -120,8 +123,43 @@ const INTO: Record<string, string> = { ...MATERIAL_NOUN, road: 'le tablier', flo
 const LOOK = 'Touche « Ouvert », en haut à droite du chantier : tu verras ton pont une fois ouvert, et la silhouette du bateau.';
 
 /** Why a moving bridge stopped short of its mark, and what to try: the same words whatever came of it. */
-function because(cause: Cause, level: LevelDef, progress: number): { why: string; tip: string } {
+function because(cause: Cause, level: LevelDef, progress: number, winch: boolean): { why: string; tip: string } {
   const offers = (kind: Fitting) => !!level.fittings?.includes(kind);
+  if (winch) {
+    // A bridge hauled up on cables: nothing turns about an axis, and what moves it can only pull.
+    switch (cause) {
+      case 'held':
+        return {
+          why: 'Le pont n’a pas pu bouger : il est resté attaché au quai, et le treuil a tiré contre ses propres attaches.',
+          tip: offers('lock') ? 'Pose un verrou sur chaque joint où le pont doit se détacher du quai : touche ce joint, puis « Verrou ».' : 'Rien ne doit retenir au quai ce que le treuil soulève.',
+        };
+      case 'dead':
+        return {
+          why: 'Le câble du treuil est arrivé presque à plat : il ne soulève plus le pont, il le tire vers sa tour. Et la tour, vers le pont.',
+          tip: 'Un câble ne lève qu’avec la part de sa force qui monte. Amène la tête de la tour au-dessus du crochet, ou monte-la plus haut. ' + LOOK,
+        };
+      case 'block':
+        return {
+          why: 'Le treuil a tiré le pont contre quelque chose qui ne cède pas : le quai, sa tour, ou une autre pièce du pont.',
+          tip: 'Un câble tire son crochet droit vers son tambour : rien ne doit se trouver sur ce chemin. ' + LOOK,
+        };
+      case 'fold':
+        return {
+          why: 'Le tablier a dû plier là où le pont se soulève. D’un tronçon à l’autre, un tablier est fait pour rester droit : de quelques degrés de trop, il casse.',
+          tip: offers('hinge') ? 'Touche le joint autour duquel le pont tourne, et pose-y une charnière.' : 'Ne prolonge pas le tablier qui se lève par un tablier fixe : fais-le partir d’un ancrage, avec un verrou.',
+        };
+      case 'limp':
+        return {
+          why: 'Soulevé par ses crochets, le pont a plié au lieu de monter d’un bloc : il n’est pas assez raide.',
+          tip: 'Donne-lui un treillis, des triangles d’un bout à l’autre : il montera d’une seule pièce.',
+        };
+      case 'stall':
+        return {
+          why: `Le treuil a calé : pour aller plus haut, il aurait dû tirer plus que ses ${kilonewtons(WINCH_PULL)}. Le pont n’était ouvert qu’à ${percent(progress)}.`,
+          tip: 'Allège ce qu’il soulève, ou ajoute un treuil : ils se partagent le poids. Et regarde ses câbles : penché, un câble tire plus fort pour lever le même poids.',
+        };
+    }
+  }
   switch (cause) {
     case 'held':
       return {
@@ -159,6 +197,8 @@ function because(cause: Cause, level: LevelDef, progress: number): { why: string
 /** What the result sheet says of a manoeuvre that lost the test: its title, what happened, why, and what to try. */
 export function portFailure(verdict: PortVerdict, level: LevelDef, reason: FailReason): { title: string; text: string; why: string; tip: string; blink: boolean } {
   const offers = (kind: Fitting) => !!level.fittings?.includes(kind);
+  // What drives the bridge concerned; for one that nothing drives, what the site has to drive it with.
+  const winch = verdict.motor ? verdict.motor === 'winch' : level.materials.includes('winch') && !level.materials.includes('piston');
   if (verdict.kind === 'crash') {
     const title = 'Collision !';
     const text = `${capital(BOAT_THE[verdict.boat])} a heurté ${INTO[verdict.into]}.`;
@@ -167,25 +207,30 @@ export function portFailure(verdict: PortVerdict, level: LevelDef, reason: FailR
       return said('Il est passé là où ton pont ne bouge pas, et cette pièce était sur son chemin.', 'Sur le chantier, sa silhouette en pointillés montre la place qu’il lui faut : rien ne doit la couper, ni barre, ni flotteur, ni contrepoids.');
     }
     if (verdict.cause === 'idle') {
+      if (winch) return said('Le pont est resté fermé : rien ne le fait bouger.', 'Il lui faut des treuils pour le soulever : trace-les d’un point haut jusqu’à un joint de la partie qui doit monter.' + (offers('lock') ? ' Et un verrou là où elle doit se détacher du quai.' : ''));
       return said('Le pont est resté fermé : rien ne le fait bouger.', offers('lock') ? 'Il lui faut un vérin pour le lever, et un verrou là où il doit se détacher de la rive.' : 'Il lui faut un vérin : trace-le d’un ancrage jusqu’à un joint de la partie qui doit se lever.');
     }
     if (verdict.cause === 'dropped') {
+      if (winch) return said('Quand ses verrous se sont ouverts, plus rien ne retenait le pont : il est tombé au lieu de se lever.', 'Il lui faut des treuils, qui le portent et le soulèvent : trace-les d’un point haut jusqu’à un joint de la partie qui bouge.');
       return said('Quand son verrou s’est ouvert, plus rien ne retenait le pont : il est tombé au lieu de se lever.', 'Il lui faut un vérin, qui le porte et le lève : trace-le d’un ancrage jusqu’à un joint de la partie qui bouge.');
     }
     if (verdict.cause === 'down') {
       return said('Ouvert, ton pont est plus bas que fermé : son vérin l’a fait descendre vers l’eau au lieu de le lever.', 'Un vérin qui s’allonge pousse, un vérin qui se raccourcit tire : vérifie le sens de sa course. ' + LOOK);
     }
     if (verdict.cause) {
-      const { why, tip } = because(verdict.cause, level, verdict.progress);
+      const { why, tip } = because(verdict.cause, level, verdict.progress, winch);
       return said(why, tip);
     }
     if (verdict.bridge === 'open') {
+      if (winch) return said('Le pont était pourtant levé jusqu’au bout de sa course : même là-haut, il reste sur le passage du bateau.', 'Fais enrouler plus de câble à ses treuils. S’ils n’en ont plus à enrouler, ce sont leurs tambours qui sont trop bas. ' + LOOK);
       return said('Le pont était pourtant ouvert en grand : même ouvert, il reste sur le passage du bateau.', 'Donne plus de course au vérin, ou rapproche son attache de l’axe pour que la même course lève davantage. ' + LOOK);
     }
     if (verdict.bridge === 'opening') {
       return said(
         `Le pont n’avait pas fini de s’ouvrir : il en était à ${percent(verdict.progress)} quand le bateau est arrivé.`,
-        'Une course plus courte est plus vite faite. Pour qu’elle lève autant le pont, rapproche l’attache du vérin de l’axe. La frise, en haut, montre quand le pont sera ouvert.',
+        winch
+          ? 'Une course plus courte est plus vite faite : ne lève pas le pont plus haut que le bateau ne le demande. La frise, en haut, montre quand le pont sera ouvert.'
+          : 'Une course plus courte est plus vite faite. Pour qu’elle lève autant le pont, rapproche l’attache du vérin de l’axe. La frise, en haut, montre quand le pont sera ouvert.',
       );
     }
     return said(verdict.bridge === 'closing' ? 'Le pont avait commencé à se refermer avant que le bateau soit passé.' : 'Le pont était fermé quand le bateau est arrivé.', 'La frise, en haut, montre ce que fait le pont à chaque instant, et quand passe le bateau.');
@@ -198,21 +243,24 @@ export function portFailure(verdict: PortVerdict, level: LevelDef, reason: FailR
       return {
         title,
         text,
-        why: `Quand son verrou s’est ouvert, plus rien ne retenait le pont : il est tombé au lieu de se lever, et ${who} n’a plus trouvé de route.`,
-        tip: 'Il lui faut un vérin, qui le porte et le lève : trace-le d’un ancrage jusqu’à un joint de la partie qui bouge.',
+        why: `Quand ${winch ? 'ses verrous se sont ouverts' : 'son verrou s’est ouvert'}, plus rien ne retenait le pont : il est tombé au lieu de se lever, et ${who} n’a plus trouvé de route.`,
+        tip: winch ? 'Il lui faut des treuils, qui le portent et le soulèvent : trace-les d’un point haut jusqu’à un joint de la partie qui bouge.' : 'Il lui faut un vérin, qui le porte et le lève : trace-le d’un ancrage jusqu’à un joint de la partie qui bouge.',
         blink: false,
       };
     }
     if (verdict.cause) {
-      const { why, tip } = because(verdict.cause, level, 0);
-      return { title, text, why: `${capital(who)} a trouvé le pont resté en chemin. ${verdict.cause === 'stall' ? 'Son vérin a calé : il lui aurait fallu forcer plus que ses ' + kilonewtons(PISTON_PUSH) + '.' : why}`, tip, blink: false };
+      const { why, tip } = because(verdict.cause, level, 0, winch);
+      const stalled = winch ? 'Son treuil a calé : il lui aurait fallu tirer plus que ses ' + kilonewtons(WINCH_PULL) + '.' : 'Son vérin a calé : il lui aurait fallu forcer plus que ses ' + kilonewtons(PISTON_PUSH) + '.';
+      return { title, text, why: `${capital(who)} a trouvé le pont resté en chemin. ${verdict.cause === 'stall' ? stalled : why}`, tip, blink: false };
     }
     if (verdict.bridge === 'unlocked') {
       return {
         title,
         text,
-        why: `Le pont était redescendu, mais son verrou n’avait pas repris : ${who} a roulé sur un tablier qui ne tenait que par son vérin.`,
-        tip: 'Un verrou se referme quand ses deux côtés se retrouvent à moins de 30 cm l’un de l’autre. Si le pont plie ou pend trop, raidis-le.',
+        why: `Le pont était redescendu, mais ${winch ? 'ses verrous n’avaient pas repris' : 'son verrou n’avait pas repris'} : ${who} a roulé sur un tablier qui ne tenait que par ${winch ? 'ses câbles' : 'son vérin'}.`,
+        tip: winch
+          ? 'Un verrou se referme quand ses deux côtés se retrouvent à moins de 30 cm l’un de l’autre. Un pont qui se balance au bout de ses câbles, ou qui redescend de travers, ne retombe pas dans ses verrous.'
+          : 'Un verrou se referme quand ses deux côtés se retrouvent à moins de 30 cm l’un de l’autre. Si le pont plie ou pend trop, raidis-le.',
         blink: false,
       };
     }
@@ -235,7 +283,16 @@ export function portFailure(verdict: PortVerdict, level: LevelDef, reason: FailR
       blink: true,
     };
   }
-  if (verdict.cause !== 'lift') return { title, text, ...because(verdict.cause, level, 0), blink: true };
+  if (verdict.cause !== 'lift') return { title, text, ...because(verdict.cause, level, 0, winch), blink: true };
+  if (winch) {
+    return {
+      title,
+      text,
+      why: 'Une fois ses verrous ouverts, le pont ne repose plus sur les quais : il pend à ses câbles. Tout son poids monte par eux jusqu’aux tambours, et redescend par ce qui les porte.',
+      tip: 'Renforce ce qui porte les treuils : des barres courtes, des triangles, des pieds bien écartés. Et accroche chaque câble à un joint solide du treillis.',
+      blink: true,
+    };
+  }
   return {
     title,
     text,

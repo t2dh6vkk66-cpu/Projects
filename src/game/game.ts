@@ -3,7 +3,7 @@ import { sfx } from '../audio/sfx';
 import { haptic, sceneDrawn } from '../native';
 import { finishBackX, finishX, openingView, type LevelDef } from '../data/level-types';
 import { memberCost } from '../sim/design';
-import type { Fitting } from '../sim/fittings';
+import { actuatorOf, type Fitting } from '../sim/fittings';
 import { heightLacking } from '../sim/coasting';
 import { SwingMeter, type Swing } from './swing';
 import { MATERIALS, MATERIAL_LIST, compressionCapacity, reachesAnywhere, type MaterialId } from '../sim/materials';
@@ -74,9 +74,9 @@ export interface Probe {
   index?: number;
   /** A piece of the bridge that was there before the player. */
   old?: boolean;
-  /** A piston on the drawing board: what it changes by when the bridge opens, and the least and the most it can, m. */
+  /** A piston, or a winch, on the drawing board: what it changes by when the bridge opens, and the least and the most it can, m. */
   stroke?: { value: number; min: number; max: number };
-  /** A piston under test: how far it has gone (0 to 1), what it strains with (a share of what its pump can give), and whether it has stalled. */
+  /** A piston under test, or a winch: how far it has gone (0 to 1), what it strains with (a share of what its pump or its motor can give), and whether it has stalled. */
   piston?: { u: number; effort: number; stalled: boolean; moving: boolean };
 }
 
@@ -244,7 +244,7 @@ export class Game {
     sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river' || level.theme === 'castle'), water: !!level.water });
     this.preview = new World(level, { members: [], floats: [] });
     this.siege = level.attacks?.length ? new Siege(level, this.preview.terrain, this.effects) : null;
-    this.port = level.boats?.length || level.stages?.length || level.fittings?.length || level.materials.includes('piston') ? new Port(level) : null;
+    this.port = level.boats?.length || level.stages?.length || level.fittings?.length || level.materials.some((m) => actuatorOf(m)) ? new Port(level) : null;
     this.portView = this.port ? new PortView(this.port, this.effects) : null;
     // A long road driven both ways: the picture is where the vehicles meet. Not in a harbour nor under
     // a bombardment: there the thing to watch is the bridge that opens, the boat, the boulder, and only
@@ -983,7 +983,7 @@ export class Game {
     const mat = MATERIALS[m.mat];
     const length = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
     this.probe.value = { mat: m.mat, length, cost: memberCost(m), tensionMax: mat.tensionMax, compressionMax: compressionCapacity(mat, length), index: i };
-    if (m.mat === 'piston') this.probe.value.stroke = { value: m.stroke ?? 0, ...this.editor.fittings.strokeRange(i) };
+    if (actuatorOf(m.mat)) this.probe.value.stroke = { value: m.stroke ?? 0, ...this.editor.fittings.strokeRange(i) };
   }
 
   /** A joint of the bridge touched without drawing from it: where the level has fittings to offer, it can be given one. */

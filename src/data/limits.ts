@@ -51,6 +51,7 @@ const WORDS: Record<Rationed, { name: string; of: string; one: string; many: str
   girder: { name: 'Poutre', of: 'de poutre', one: 'tronçon de poutre', many: 'tronçons de poutre' },
   piston: { name: 'Vérin', of: 'de vérin', one: 'vérin', many: 'vérins' },
   damper: { name: 'Amortisseur', of: 'd’amortisseur', one: 'amortisseur', many: 'amortisseurs' },
+  winch: { name: 'Treuil', of: 'de treuil', one: 'treuil', many: 'treuils' },
   float: { name: 'Flotteurs', of: 'de flotteur', one: 'flotteur', many: 'flotteurs' },
 };
 

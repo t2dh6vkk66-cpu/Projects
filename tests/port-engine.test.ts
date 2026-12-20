@@ -10,11 +10,17 @@ import {
   PISTON_SPEED,
   WEIGHT_COST,
   WEIGHT_DENSITY,
+  WINCH_LEAST,
+  WINCH_PULL,
+  WINCH_SPEED,
   clampStroke,
   clampWeight,
   defaultStroke,
+  fullPace,
   strokeLimits,
+  strokeOf,
   travelTime,
+  travelTimeAt,
   weightSide,
 } from '../src/sim/fittings';
 import { lockParts } from '../src/sim/hydraulics';
@@ -465,6 +471,267 @@ describe('a piston', () => {
   });
 });
 
+/** A block of `mass` kg on a hook, ten metres under the drum of a winch that is to reel in `haul` metres. */
+function hoist(mass: number, haul: number): { anchors: Vec2[]; design: Design } {
+  const anchors = [{ x: 0, y: 10 }];
+  return { anchors, design: new Blueprint(anchors).winch(0, 10, 0, 0, haul).weight(0, 0, mass).build() };
+}
+
+/**
+ * A span of twelve metres between two quays, locked on the edge of each, under two drums that
+ * stand `lean` metres further out than its ends and `top` metres above them: two winches take
+ * it by its ends and lift it `rise` metres.
+ */
+function liftSpan(rise: number, lean = 0, top = 12): { anchors: Vec2[]; design: Design } {
+  const anchors = [
+    { x: 0, y: 0 },
+    { x: 12, y: 0 },
+    { x: -lean, y: top },
+    { x: 12 + lean, y: top },
+  ];
+  const b = new Blueprint(anchors).road(0, 0, 12, 0);
+  for (let x = 0; x < 12; x += 2) b.steel([x, 0], [x + 1, 2], [x + 2, 0]);
+  b.steel([1, 2], [3, 2], [5, 2], [7, 2], [9, 2], [11, 2]).lock(0, 0).lock(12, 0);
+  // Each cable is shortened by what takes its hook straight up.
+  const haul = Math.hypot(lean, top) - Math.hypot(lean, top - rise);
+  b.winch(-lean, top, 0, 0, haul).winch(12 + lean, top, 12, 0, haul);
+  return { anchors, design: b.build() };
+}
+
+describe('a winch', () => {
+  it('only ever shortens: by all of its cable but the metre and a half of its block and hook', () => {
+    expect(strokeLimits(10, 'winch')).toEqual({ min: -(10 - WINCH_LEAST), max: 0 });
+    expect(strokeLimits(15.03, 'winch')).toEqual({ min: -13.5, max: 0 });
+    // Too short to reel anything in: a stroke of nothing, and no minus sign on it.
+    expect(Object.is(strokeLimits(1.2, 'winch').min, 0)).toBe(true);
+    expect(clampStroke(10, 3, 'winch')).toBe(0);
+    expect(clampStroke(10, -20, 'winch')).toBe(-8.5);
+    expect(clampStroke(10, -6.04, 'winch')).toBe(-6);
+    // Just drawn, it reels in half of its cable.
+    expect(defaultStroke(10, 'winch')).toBe(-5);
+    const b = new Blueprint([{ x: 0, y: 10 }]).winch(0, 10, 0, 0, 6);
+    const d = b.build();
+    expect(d.members[0]).toMatchObject({ mat: 'winch', stroke: -6 });
+    expect(strokeOf(d.members[0])).toBe(-6);
+    // Priced by the metre, as a cable is; and it runs from one joint to the next, with none on its way.
+    expect(designCost(d)).toBe(10 * MATERIALS.winch.cost);
+    expect(() => new Blueprint([{ x: 0, y: 4 }]).winch(0, 10, 0, 0, 6)).toThrow();
+    expect(MATERIALS.winch.tensionOnly).toBe(true);
+  });
+
+  it('is a cable while nothing tells it to move: it carries what hangs on it, and nothing that pushes', () => {
+    const { anchors, design: d } = hoist(2000, 6);
+    const world = new World(site(anchors), d);
+    until(world, 4);
+    const w = world.hydraulics!.pistons[0];
+    expect(w.kind).toBe('winch');
+    expect(w.u).toBe(0);
+    // It carries the block and half of its own cable; the drum carries the other half.
+    const weight = weigh(world).weight;
+    expect(weight).toBeGreaterThan(2000 * g);
+    expect(world.mForce[w.member] / weight).toBeCloseTo(1, 2);
+    // Stood on end under a block, it holds nothing up: the block falls as if nothing were there.
+    const under = [{ x: 0, y: 0 }];
+    const fall = new World(site(under), new Blueprint(under).winch(0, 0, 0, 4, 2).weight(0, 4, 2000).build());
+    const top = fall.nodeAt(0, 4);
+    until(fall, SETTLE_TIME + 0.5);
+    expect(fall.y[top]).toBeLessThan(4 - 0.4 * g * 0.5 * 0.5);
+    expect(fall.mForce[fall.hydraulics!.pistons[0].member]).toBe(0);
+  });
+
+  it('hauls what hangs on it straight up, a metre and a half a second at most; its pull is the weight, its work the weight times the height', () => {
+    const { anchors, design: d } = hoist(2000, 6);
+    const world = new World(site(anchors, [{ time: 1, open: true }]), d);
+    const w = world.hydraulics!.pistons[0];
+    const hook = world.nodeAt(0, 0);
+    until(world, SETTLE_TIME + 1);
+    const weight = weigh(world).weight;
+    const low = world.y[hook];
+    let fastest = 0;
+    let arrived = -1;
+    until(world, SETTLE_TIME + 12, () => {
+      fastest = Math.max(fastest, world.vy[hook]);
+      if (arrived < 0 && w.u === 1) arrived = world.time;
+    });
+    expect(w.stroke).toBe(-6);
+    expect(world.y[hook] - low).toBeCloseTo(6, 2);
+    expect(Math.abs(world.x[hook])).toBeLessThan(1e-6);
+    expect(fastest).toBeGreaterThan(0.97 * WINCH_SPEED);
+    expect(fastest).toBeLessThan(1.05 * WINCH_SPEED);
+    // It takes the time its pace says: no lock to wait for here.
+    expect(world.hydraulics!.movers[0].rate).toBeCloseTo(WINCH_SPEED / 6, 12);
+    expect(arrived - (SETTLE_TIME + 1)).toBeCloseTo(travelTimeAt(WINCH_SPEED / 6, true), 1);
+    expect(travelTimeAt(WINCH_SPEED / 6, true)).toBeLessThan(travelTime(6, true) / 2);
+    // At rest again, it carries the weight, and no more.
+    expect(world.mForce[w.member] / weight).toBeCloseTo(1, 2);
+    expect(world.hydraulics!.work / (weight * 6)).toBeCloseTo(1, 1);
+    expect(world.breaks.length).toBe(0);
+  });
+
+  it('lets down what it has hauled up as fast as it pays out, and no faster: the load does the work', () => {
+    const { anchors, design: d } = hoist(2000, 6);
+    const world = new World(
+      site(anchors, [
+        { time: 1, open: true },
+        { time: 10, open: false },
+      ]),
+      d,
+    );
+    const w = world.hydraulics!.pistons[0];
+    const hook = world.nodeAt(0, 0);
+    let fastest = 0;
+    let closing = 0;
+    let slack = false;
+    until(world, SETTLE_TIME + 22, () => {
+      if (world.hydraulics!.movers[0].open) return;
+      fastest = Math.min(fastest, world.vy[hook]);
+      closing = Math.max(closing, w.effort);
+      if (world.mLen[w.member] < world.mL0[w.member] - 1e-4) slack = true;
+    });
+    expect(w.u).toBe(0);
+    expect(world.y[hook]).toBeCloseTo(0, 1);
+    expect(-fastest).toBeGreaterThan(0.97 * WINCH_SPEED);
+    expect(-fastest).toBeLessThan(1.05 * WINCH_SPEED);
+    // Paying out costs its motor nothing, and the cable never went slack: the block came down on it.
+    expect(closing).toBe(0);
+    expect(slack).toBe(false);
+    // What it gave going up, it took back coming down.
+    expect(Math.abs(world.hydraulics!.work)).toBeLessThan(0.05 * 2000 * g * 6);
+  });
+
+  it('stops where it is when the load is more than its motor can haul: nothing breaks, and the gauge says why', () => {
+    // Four tonnes weigh more than its pull; three and a half are within it, near enough to its limit to slow it down.
+    expect(4000 * g).toBeGreaterThan(WINCH_PULL);
+    expect(3500 * g).toBeLessThan(WINCH_PULL);
+    const heavy = hoist(4000, 6);
+    const world = new World(
+      site(heavy.anchors, [
+        { time: 1, open: true },
+        { time: 8, open: false },
+      ]),
+      heavy.design,
+    );
+    const w = world.hydraulics!.pistons[0];
+    const events = until(world, SETTLE_TIME + 7);
+    const stall = events.find((e) => e.type === 'stall');
+    expect(stall).toBeDefined();
+    expect(w.stalled).toBe(true);
+    expect(w.u).toBeLessThan(0.02);
+    expect(world.breaks.length).toBe(0);
+    expect(world.mPeak[w.member]).toBeGreaterThan(0.99);
+    expect(world.mPeak[w.member]).toBeLessThanOrEqual(1);
+    // Told to close, it is back on its mark, and a cable again.
+    until(world, SETTLE_TIME + 14);
+    expect(w.u).toBe(0);
+    expect(w.stalled).toBe(false);
+
+    const near = hoist(3500, 6);
+    const slow = new World(site(near.anchors, [{ time: 1, open: true }]), near.design);
+    const p = slow.hydraulics!.pistons[0];
+    let arrived = -1;
+    const told = until(slow, SETTLE_TIME + 30, () => {
+      if (arrived < 0 && p.u === 1) arrived = slow.time;
+    });
+    expect(told.some((e) => e.type === 'stall')).toBe(false);
+    expect(arrived).toBeGreaterThan(0);
+    expect(arrived - (SETTLE_TIME + 1)).toBeGreaterThan(1.3 * travelTimeAt(WINCH_SPEED / 6, true));
+    expect(slow.mPeak[p.member]).toBeGreaterThan(0.9);
+  });
+
+  it('lifts a span by its two ends, level, once its locks have let go; sets it down again, and the locks take it back', () => {
+    const { anchors, design: d } = liftSpan(8);
+    const world = new World(
+      site(anchors, [
+        { time: 1, open: true },
+        { time: 14, open: false },
+      ]),
+      d,
+    );
+    const h = world.hydraulics!;
+    const left = world.nodeAt(0, 0, 1);
+    const right = world.nodeAt(12, 0, 1);
+    expect(h.pistons.map((p) => p.stroke)).toEqual([-8, -8]);
+    until(world, SETTLE_TIME + 1);
+    const weight = weigh(world).weight;
+    const settled = world.mForce[h.pistons[0].member];
+    // While its locks let go, the winches wait: they do not haul against them.
+    const events = until(world, SETTLE_TIME + 1 + 0.9 * LOCK_TIME);
+    expect(h.pistons.every((p) => p.u === 0)).toBe(true);
+    let tilt = 0;
+    let sway = 0;
+    let pull = 0;
+    until(world, SETTLE_TIME + 13, () => {
+      tilt = Math.max(tilt, Math.abs(world.y[left] - world.y[right]));
+      sway = Math.max(sway, Math.abs(world.x[left]), Math.abs(world.x[right] - 12));
+      pull = Math.max(pull, world.mForce[h.pistons[0].member], world.mForce[h.pistons[1].member]);
+    });
+    expect(h.movers[0].out).toBe(true);
+    expect(world.y[left]).toBeCloseTo(8, 1);
+    expect(world.y[right]).toBeCloseTo(8, 1);
+    expect(tilt).toBeLessThan(0.01);
+    expect(sway).toBeLessThan(0.05);
+    // Each winch carries half of the span: a little more as it sets off, never half as much again.
+    expect(world.mForce[h.pistons[0].member] / (weight / 2)).toBeCloseTo(1, 1);
+    expect(pull).toBeLessThan(1.5 * (weight / 2));
+    expect(events.filter((e) => e.type === 'lock' && !e.locked)).toHaveLength(2);
+    // Down again: the locks take hold as its ends come within their reach, and carry the span as they did. Each
+    // cable is taut beside a bearing eight times as stiff as it is: it keeps a ninth of what comes down there, as before the lift.
+    const after = until(world, SETTLE_TIME + 30);
+    expect(after.filter((e) => e.type === 'lock' && e.locked)).toHaveLength(2);
+    expect(h.shut).toBe(true);
+    expect(world.y[left]).toBeCloseTo(0, 2);
+    expect(Math.abs(world.x[left])).toBeLessThan(0.005);
+    expect(world.mForce[h.pistons[0].member]).toBeLessThan(0.15 * (weight / 2));
+    expect(world.mForce[h.pistons[0].member] / settled).toBeCloseTo(1, 1);
+    expect(world.breaks.length).toBe(0);
+  });
+
+  it('hauls harder on a cable that leans: only the part of its pull that points up lifts', () => {
+    // The same span under drums that stand three metres further out than its ends, and only ten metres up.
+    const straight = liftSpan(6, 0, 10);
+    const leaning = liftSpan(6, 3, 10);
+    const pulls = (bridge: { anchors: Vec2[]; design: Design }) => {
+      const world = new World(site(bridge.anchors, [{ time: 1, open: true }]), bridge.design);
+      const w = world.hydraulics!.pistons[0];
+      until(world, SETTLE_TIME + 1);
+      const weight = weigh(world).weight;
+      until(world, SETTLE_TIME + 16);
+      expect(world.hydraulics!.movers[0].out).toBe(true);
+      // (To within what the span and its cables stretch under a pull that is no longer straight.)
+      expect(Math.abs(world.y[world.nodeAt(0, 0, 1)] - 6)).toBeLessThan(0.1);
+      return world.mForce[w.member] / (weight / 2);
+    };
+    expect(pulls(straight)).toBeCloseTo(1, 1);
+    // Up there its cable runs three metres out for four metres up: it pulls five to lift four.
+    expect(pulls(leaning)).toBeGreaterThan(1.2);
+    expect(pulls(leaning)).toBeLessThan(1.3);
+  });
+
+  it('arrives together with a piston of its bridge: the pace is that of the one that would take longest', () => {
+    // A winch with six metres to reel in, and a piston with one metre to make: four seconds at a winch's speed, two at a piston's.
+    const anchors = [
+      { x: 0, y: 10 },
+      { x: 6, y: -3 },
+    ];
+    const b = new Blueprint(anchors).winch(0, 10, 0, 0, 6).weight(0, 0, 1000).piston(6, -3, 6, 0, 1).weight(6, 0, 500);
+    const d = b.build();
+    expect(fullPace(d.members)).toBeCloseTo(Math.min(WINCH_SPEED / 6, PISTON_SPEED / 1), 12);
+    const world = new World(site(anchors, [{ time: 1, open: true }]), d);
+    const [first, second] = world.hydraulics!.pistons;
+    expect(world.hydraulics!.movers[0].rate).toBeCloseTo(WINCH_SPEED / 6, 12);
+    let apart = 0;
+    until(world, SETTLE_TIME + 12, () => {
+      apart = Math.max(apart, Math.abs(first.u - second.u));
+    });
+    expect(first.u).toBe(1);
+    expect(second.u).toBe(1);
+    expect(apart).toBeLessThan(1e-9);
+    // With twelve metres to reel in... it cannot: its cable is ten metres long. With a piston of three metres of stroke, the piston sets the pace.
+    const slow = new Blueprint(anchors).winch(0, 10, 0, 0, 6).weight(0, 0, 1000).piston(6, -3, 6, 2, 3).build();
+    expect(fullPace(slow.members)).toBeCloseTo(PISTON_SPEED / 3, 12);
+  });
+});
+
 describe('a counterweight', () => {
   it('is mass on its joint: it weighs, and it has to be set moving', () => {
     const anchors = [{ x: 0, y: 0 }];
@@ -741,6 +1008,84 @@ describe('a lock', () => {
     const end = new World(site([{ x: 8, y: 0 }]), { members: members([[8, 0, 10, 0]]), floats: [], locks: [{ x: 10, y: 0 }] });
     expect(end.hydraulics!.locks.length).toBe(0);
     expect(lockParts([], whole, [])).toBeNull();
+  });
+
+  it('on an anchor, lets go of the bridge and of nothing else: a tower that stands there stays, and so does what goes the other way', () => {
+    // The end of a span on the edge of a quay, and on that same edge the post of a tower that stands on the quay behind it.
+    const anchors = [
+      { x: 10, y: 0 },
+      { x: 6, y: 0 },
+      { x: 10, y: 8 },
+      { x: 12, y: 8 },
+      { x: 8, y: 8 },
+    ];
+    const at = (list: DesignMember[]) => lockParts(anchors, list, [{ x: 10, y: 0 }])!;
+    const site1 = members([
+      [10, 0, 12, 0, 'road'],
+      [10, 0, 11, 2],
+      [11, 2, 12, 0],
+      // The tower: a post on the edge, a leg on the other anchor, a rung and a diagonal between them.
+      [10, 0, 10, 4],
+      [6, 0, 6, 4],
+      [6, 4, 10, 4],
+      [6, 0, 10, 4],
+      // A strut from the edge back up to the leg, and two winches from above: one to each end of the span.
+      [10, 0, 6, 4],
+      [10, 8, 10, 0, 'winch'],
+      [12, 8, 12, 0, 'winch'],
+    ]);
+    const first = at(site1);
+    expect(first.counts).toEqual([2]);
+    // The deck and the diagonal of the span go; the post and the strut stay; the winch goes with what it lifts.
+    expect([first.halves[0], first.halves[2]]).toEqual([1, 1]);
+    expect([first.halves[6], first.halves[14]]).toEqual([0, 0]);
+    expect(first.halves[17]).toBe(1);
+    // And so does one that comes from behind, leaning over the quay.
+    const leaning = at(
+      members([
+        [10, 0, 12, 0, 'road'],
+        [8, 8, 10, 0, 'winch'],
+      ]),
+    );
+    expect(leaning.halves[3]).toBe(1);
+    // An upright that is of one piece with the span is its end post: it goes with it.
+    const post = at(
+      members([
+        [10, 0, 12, 0, 'road'],
+        [10, 0, 10, 2],
+        [10, 2, 12, 2],
+        [12, 2, 12, 0],
+      ]),
+    );
+    expect(post.halves[2]).toBe(1);
+    // With no deck there, or with deck on both sides, nothing says which is the bridge: all of it goes, as one piece.
+    const bare = at(
+      members([
+        [10, 0, 12, 0],
+        [10, 0, 8, 2],
+      ]),
+    );
+    expect([bare.halves[0], bare.halves[2]]).toEqual([1, 1]);
+    const through = at(
+      members([
+        [8, 0, 10, 0, 'road'],
+        [10, 0, 12, 0, 'road'],
+        [10, 0, 10, 3],
+      ]),
+    );
+    expect([through.halves[1], through.halves[2], through.halves[4]]).toEqual([1, 1, 1]);
+    // In the engine: the span hauled up by its two ends leaves the tower standing where it was.
+    const d: Design = { members: site1, floats: [], locks: [{ x: 10, y: 0 }] };
+    d.members[8].stroke = -4;
+    d.members[9].stroke = -4;
+    const world = new World(site(anchors, [{ time: 0.5, open: true }]), d);
+    const top = world.nodeAt(10, 4);
+    const end = world.nodeAt(10, 0, 1);
+    world.advance(10);
+    expect(world.breaks.length).toBe(0);
+    expect(world.hydraulics!.pistons.map((p) => p.u)).toEqual([1, 1]);
+    expect(world.y[end]).toBeCloseTo(4, 1);
+    expect(Math.hypot(world.x[top] - 10, world.y[top] - 4)).toBeLessThan(0.01);
   });
 
   it('is a pin while the bridge is closed: a truss with a lock in it carries what it carried without', () => {

@@ -1,4 +1,4 @@
-import { WEIGHT_DEFAULT, clampStroke, clampWeight, defaultStroke, strokeLimits, type Fitting } from '../sim/fittings';
+import { WEIGHT_DEFAULT, actuatorOf, clampStroke, clampWeight, defaultStroke, strokeLimits, type Fitting } from '../sim/fittings';
 import type { Counterweight, Design, DesignMember, Vec2 } from '../sim/types';
 
 /** Why a fitting cannot go where the player wants it. */
@@ -16,9 +16,10 @@ export interface Board {
 const at = (list: readonly Vec2[], x: number, y: number): number => list.findIndex((f) => f.x === x && f.y === y);
 const length = (m: DesignMember): number => Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
 
-/** A piston as it is when it has just been drawn: the same piece, with the stroke a piston starts with. */
+/** A piston, or a winch, as it is when it has just been drawn: the same piece, with the stroke it starts with. */
 export function freshPiston(m: DesignMember): DesignMember {
-  return m.mat === 'piston' ? { ...m, stroke: defaultStroke(length(m)) } : { ...m };
+  const kind = actuatorOf(m.mat);
+  return kind ? { ...m, stroke: defaultStroke(length(m), kind) } : { ...m };
 }
 
 /**
@@ -87,7 +88,8 @@ export class Fittings {
     this.hinges = this.hinges.filter(used);
     this.locks = this.locks.filter(used);
     for (const m of b.members) {
-      if (m.mat === 'piston') m.stroke = clampStroke(length(m), m.stroke ?? defaultStroke(length(m)));
+      const kind = actuatorOf(m.mat);
+      if (kind) m.stroke = clampStroke(length(m), m.stroke ?? defaultStroke(length(m), kind), kind);
       else if (m.stroke !== undefined) delete m.stroke;
     }
   }
@@ -168,19 +170,21 @@ export class Fittings {
     return true;
   }
 
-  /** Sets what a piston does when the bridge opens: by the decimetre, within what its rod can do. False if that changes nothing. */
+  /** Sets what a piston, or a winch, does when the bridge opens: by the decimetre, within what its rod or its cable can do. False if that changes nothing. */
   setStroke(index: number, stroke: number): boolean {
     const m = this.board.members[index];
-    if (!m || m.mat !== 'piston') return false;
-    const next = clampStroke(length(m), stroke);
+    const kind = m ? actuatorOf(m.mat) : null;
+    if (!m || !kind) return false;
+    const next = clampStroke(length(m), stroke, kind);
     if (m.stroke === next) return false;
     this.board.change(() => (m.stroke = next));
     return true;
   }
 
-  /** The least and the most the piston at `index` can change by, m. */
+  /** The least and the most the piston, or the winch, at `index` can change by, m. */
   strokeRange(index: number): { min: number; max: number } {
     const m = this.board.members[index];
-    return m ? strokeLimits(length(m)) : { min: 0, max: 0 };
+    const kind = m ? actuatorOf(m.mat) : null;
+    return m && kind ? strokeLimits(length(m), kind) : { min: 0, max: 0 };
   }
 }
