@@ -268,10 +268,37 @@ function drawDuck(ctx: Ctx, size: number, young: boolean, paddle: number): void 
  * Ducks on the canal: a mother and her brood in single file, from one bank to the other and back.
  * They ride the waves the water draws, and leave a wake.
  */
+const ponds = new Map<string, [number, number] | null>();
+
+/**
+ * The first stretch of open water between two abscissas: a canal that cuts a boulevard, the arm of a
+ * river before its island. Null where the ground is nowhere under the water.
+ */
+function pond(scene: Scene, from: number, to: number): [number, number] | null {
+  const { level, scenery } = scene;
+  const known = ponds.get(level.id);
+  if (known !== undefined) return known;
+  let found: [number, number] | null = null;
+  for (let x = from; x <= to; x += 0.5) {
+    const wet = scenery.groundAt(x) < level.water!.level - 0.3;
+    if (wet && !found) found = [x, x];
+    else if (wet && found) found[1] = x;
+    else if (found) break;
+  }
+  ponds.set(level.id, found);
+  return found;
+}
+
 export function drawDucks(ctx: Ctx, cam: Camera, scene: Scene, from: number, to: number): void {
   const { level, time, simTime } = scene;
   const water = level.water;
-  if (scene.lite || !water || to - from < 8) return;
+  if (scene.lite || !water) return;
+  // They keep to the water: where it does not reach from bank to bank, to the first of it, clear of its walls.
+  const open = pond(scene, from, to);
+  if (!open) return;
+  if (open[0] > from) from = open[0] + 1.4;
+  if (open[1] < to) to = open[1] - 1.4;
+  if (to - from < 8) return;
   const speed = 0.42;
   const reach = to - from;
   // There and back: a saw-tooth folded in two, eased at the turns.
