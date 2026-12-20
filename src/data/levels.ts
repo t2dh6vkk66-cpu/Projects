@@ -7,6 +7,7 @@ import { PEAKS_LEVELS } from './levels-peaks';
 import { PORT, PORT_LEVELS } from './levels-port';
 import { RIVER_LEVELS } from './levels-river';
 import { MINE, MINE_LEVELS } from './levels-speed';
+import { STONE, STONE_LEVELS } from './levels-stone';
 import { VALLEY_LEVELS } from './levels-valley';
 
 /**
@@ -22,6 +23,7 @@ const CAMPAIGN: [WorldDef, LevelDef[]][] = [
   [{ id: 3, name: 'Le fleuve', subtitle: 'Flotter, enjamber, laisser passer', theme: 'river' }, RIVER_LEVELS.map((level) => level())],
   [MINE, MINE_LEVELS],
   [{ id: 5, name: 'Les sommets', subtitle: 'Tenir face au vent', theme: 'peaks' }, PEAKS_LEVELS.map((level) => level())],
+  [STONE, STONE_LEVELS],
   [{ id: 6, name: 'La ville', subtitle: 'Grands ouvrages : quais, viaducs, métro', theme: 'city' }, CITY_LEVELS.map((level) => level())],
   [PORT, PORT_LEVELS],
   [FORTRESS, FORTRESS_LEVELS],

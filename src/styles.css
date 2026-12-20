@@ -2665,6 +2665,42 @@ dd.with-icon {
   }
 }
 
+/* The builders in stone: limestone. */
+.theme-quarry {
+  --world: #9c7a3c;
+}
+
+.swatch-stone {
+  height: 0.62rem;
+  border-radius: 0.12rem;
+  background: repeating-linear-gradient(90deg, #d8c9a8 0 0.62rem, #8c7c5e 0.62rem 0.7rem);
+  box-shadow: 0 0 0 0.09rem #8c7c5e;
+}
+
+.swatch-ashlar {
+  height: 0.94rem;
+  border-radius: 0.12rem;
+  margin: 0.1rem 0 0.03rem;
+  background: repeating-linear-gradient(90deg, #cbb892 0 0.95rem, #7d6c4e 0.95rem 1.05rem);
+  box-shadow: 0 0 0 0.09rem #7d6c4e;
+}
+
+/* The line of thrust, in the legend of the efforts: white, ringed with ink, as on the stones. */
+.legend i.p {
+  height: 0.2rem;
+  background: #fff;
+  box-shadow: 0 0 0 0.1rem rgba(20, 24, 36, 0.75);
+}
+
+@container (max-width: 59.5rem) {
+  .legend.kinds.four {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 0.7rem;
+    align-content: center;
+  }
+}
+
 /* A material whose name is longer than its button ("Amortisseur"): the button takes the room its name needs, whatever the screen. */
 .mat.wide {
   width: auto !important;

@@ -3,6 +3,7 @@ import type { DesignMember, Vec2 } from '../sim/types';
 import { F_DEBRIS, F_DECK, F_LOCKED, F_TENSION_ONLY, type World } from '../sim/world';
 import type { Camera } from './camera';
 import { drawPiston } from './draw-port';
+import { drawStoneDesign, drawStoneJoint, drawStoneWorld, stoneJoints, stoneOnlyNodes } from './draw-stone';
 import { LOAD_CRITICAL, MATERIAL_STYLE, loadColor, stressColor, type LoadView } from './themes';
 
 /** The order the materials are drawn in, back to front: cables behind the bars, the deck over everything. */
@@ -288,7 +289,8 @@ export function drawDesign(
     for (const m of members) {
       ctx.strokeStyle = MATERIALS[m.mat].tensionOnly ? 'rgba(20, 30, 50, 0.75)' : m.mat === 'road' ? 'rgba(255, 255, 255, 0.95)' : m.mat === 'steel' ? 'rgba(190, 215, 245, 0.95)' : m.mat === 'girder' ? 'rgba(150, 226, 236, 0.95)' : 'rgba(255, 214, 160, 0.95)';
       if (m.mat === 'damper') ctx.strokeStyle = 'rgba(255, 226, 130, 0.95)';
-      ctx.lineWidth = Math.max(2, s * (m.mat === 'road' || m.mat === 'maincable' || m.mat === 'girder' ? 0.16 : 0.1));
+      // A great block is told from a plain stone by the weight of its line.
+      ctx.lineWidth = Math.max(2, s * (m.mat === 'road' || m.mat === 'maincable' || m.mat === 'girder' ? 0.16 : m.mat === 'ashlar' ? 0.3 : 0.1));
       line(ctx, cam.sx(m.x1), cam.sy(m.y1), cam.sx(m.x2), cam.sy(m.y2));
     }
     ctx.setLineDash([]);
@@ -297,6 +299,7 @@ export function drawDesign(
   const decks = new Set<string>();
   for (const m of members) if (m.mat === 'road') decks.add(m.x1 + ',' + m.y1 + ',' + m.x2 + ',' + m.y2).add(m.x2 + ',' + m.y2 + ',' + m.x1 + ',' + m.y1);
   for (const f of floats) drawFloat(ctx, s, cam.sx(f.x), cam.sy(f.y), options.alpha);
+  drawStoneDesign(ctx, cam, members, options);
   for (const mat of DRAW_ORDER) {
     members.forEach((m, i) => {
       if (m.mat !== mat) return;
@@ -313,6 +316,7 @@ export function drawDesign(
   }
   const seen = new Set<string>();
   const isAnchor = new Set(anchors.map((a) => a.x + ',' + a.y));
+  const masonry = stoneJoints(members);
   for (const m of members) {
     for (const [x, y] of [
       [m.x1, m.y1],
@@ -321,7 +325,8 @@ export function drawDesign(
       const key = x + ',' + y;
       if (seen.has(key) || isAnchor.has(key)) continue;
       seen.add(key);
-      drawNode(ctx, s, cam.sx(x), cam.sy(y), false, options.alpha);
+      if (masonry.has(key)) drawStoneJoint(ctx, s, cam.sx(x), cam.sy(y), options.alpha);
+      else drawNode(ctx, s, cam.sx(x), cam.sy(y), false, options.alpha);
     }
   }
 }
@@ -364,6 +369,7 @@ export function drawWorld(
     if (!mBroken[m] && mFlags[m] & F_DECK && !(mFlags[m] & F_DEBRIS)) decks.add(slotKey(ma[m], mb[m]));
   }
 
+  drawStoneWorld(ctx, cam, world, view, loads, selected, gain, beat);
   const pistons = world.hydraulics;
   for (const mat of DRAW_ORDER) {
     const matIndex = MATERIALS[mat].index;
@@ -400,7 +406,9 @@ export function drawWorld(
       drawMember(ctx, s, mat, cam.sx(x[a]), cam.sy(y[a]), cam.sx(x[b]), cam.sy(y[b]), look);
     }
   }
+  const masonry = world.masonry ? stoneOnlyNodes(world) : null;
   for (let i = 0; i < world.nNodes; i++) {
+    if (masonry?.[i]) continue;
     drawNode(ctx, s, cam.sx(x[i]), cam.sy(y[i]), world.fixed[i] === 1);
   }
 }

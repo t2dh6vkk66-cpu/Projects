@@ -4,6 +4,7 @@ import { CANYON_FIGURES } from './figures-canyon';
 import { CANAL_FIGURES, PEAKS_FIGURES, RIVER_FIGURES } from './figures-river';
 import { PORT_FIGURES } from './figures-port';
 import { SPEED_FIGURES } from './figures-speed';
+import { STONE_FIGURES } from './figures-stone';
 
 /** A figure for each lesson, by lesson id. A world that adds lessons keeps their figures in its own `figures-<world>.tsx`, spread in here. */
 const FIGURES: Record<string, Figure> = {
@@ -262,6 +263,7 @@ const FIGURES: Record<string, Figure> = {
       </Label>
     </Frame>
   ),
+  ...STONE_FIGURES,
   'porte-a-faux': () => (
     <Frame>
       <rect x={0} y={0} width={46} height={150} fill={GROUND} opacity="0.55" />

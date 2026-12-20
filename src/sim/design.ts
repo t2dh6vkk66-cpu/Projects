@@ -1,3 +1,5 @@
+
+import { archLine } from './arch';
 import { clampStroke, clampWeight, fittingsCost } from './fittings';
 import { FLOAT_COST, MATERIALS, reachesAnywhere, type MaterialId } from './materials';
 import type { Counterweight, Design, DesignMember, Vec2 } from './types';
@@ -132,6 +134,8 @@ export function splitLine(
   const length = Math.hypot(dx, dy);
   if (length === 0) return null;
   const max = MATERIALS[mat].maxLength;
+  // Stone laid along a slope, for longer than one block, is half an arch: see `archLine`.
+  if (MATERIALS[mat].pressOnly && dx !== 0 && dy !== 0 && length > max) return archLine(mat, x1, y1, x2, y2);
   if (dy !== 0 && Math.abs(dx) >= Math.abs(dy)) {
     if (MATERIALS[mat].hangs) return curveLine(mat, x1, y1, x2, y2, HANG_STEP, 'low');
     if (MATERIALS[mat].vaults) {
@@ -160,6 +164,7 @@ export function splitLine(
   }
   // One end is off the grid, or the grid has no step short enough in this direction.
   if (length <= max) return [{ x1, y1, x2, y2, mat }];
+  // (Stone is among those that reach anywhere: a post stands on a joint of an arch, which is off the grid, and is cut into equal blocks.)
   if (!MATERIALS[mat].deck && !reachesAnywhere(MATERIALS[mat])) return null;
   let pieces = Math.ceil(length / max - 1e-9);
   // Two metres of ground per piece, as on the flat, wherever the slope leaves them short enough.
