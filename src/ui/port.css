@@ -20,6 +20,7 @@
 /* ───────────── The plan, in the top bar ───────────── */
 
 .plan {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   max-width: 32rem;
@@ -183,6 +184,136 @@
   box-shadow: 0 0 0 0.06rem rgba(255, 255, 255, 0.9);
   z-index: 3;
   transition: left 0.1s linear;
+}
+
+/* A touch unfolds the strip into the plan: the sign of it, in its right margin. */
+.plan-more {
+  position: absolute;
+  right: 0.2rem;
+  top: 50%;
+  width: 0.45rem;
+  height: 0.68rem;
+  transform: translateY(-50%);
+  color: var(--ink-soft);
+  opacity: 0.75;
+}
+
+/* ───────────── The plan unfolded: the frieze again, large, then in words ───────────── */
+
+/* Every line with its name, and the seconds along the top. */
+.plan-chart {
+  flex: none;
+  padding: 1.5rem 0.9rem 0.6rem 0.7rem;
+  border-radius: 0.9rem;
+  background: var(--well);
+}
+
+.plan-chart.trouble {
+  box-shadow: inset 0 0 0 0.1rem rgba(229, 72, 77, 0.35);
+}
+
+.plan-chart .plan-body {
+  height: auto;
+  margin-left: 6.2rem;
+  gap: 0.3rem;
+}
+
+.plan-chart .plan-row {
+  flex: none;
+  height: 1.6rem;
+  border-radius: 0.3rem;
+  background: rgba(20, 33, 61, 0.08);
+}
+
+.plan-chart .plan-icon {
+  left: -6.2rem;
+  width: 1.15rem;
+  height: 0.86rem;
+}
+
+.plan-name {
+  position: absolute;
+  left: -4.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.plan-mark small {
+  position: absolute;
+  top: -1.1rem;
+  left: 0;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+
+.plan-chart .plan-order {
+  width: 0.2rem;
+  margin-left: -0.1rem;
+}
+
+.plan-chart .plan-way {
+  height: 0.16rem;
+  margin-top: -0.08rem;
+}
+
+.plan-chart .plan-start {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: -0.25rem 0 0 -0.25rem;
+}
+
+/* What the colours of the frieze stand for. */
+.plan-key {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1rem;
+  margin: -0.15rem 0 0;
+  padding: 0 0.2rem;
+  list-style: none;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.plan-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.plan-key i {
+  width: 1.15rem;
+  height: 0.5rem;
+  border-radius: 0.2rem;
+}
+
+.plan-key .key-open {
+  height: 0.6rem;
+  border-radius: 0;
+  background: var(--ink);
+  clip-path: polygon(0 100%, 32% 0, 68% 0, 100% 100%);
+}
+
+.plan-key .key-boat {
+  background: #17839c;
+}
+
+.plan-key .key-car {
+  background: #f0682a;
+}
+
+.plan-key .key-clash {
+  background: var(--red);
 }
 
 /* The plan in words. */
@@ -389,6 +520,19 @@
 }
 
 /* ───────────── Layouts ───────────── */
+
+/*
+ * Phones, either way up: a site with several bridges would have four lines in the height of a finger, each too thin to
+ * read. The strip keeps the line of each bridge, which tells its whole story (when it is open, the boats that go
+ * through it, the vehicles that are on it). The boats that pass under a stretch that does not move and the vehicles'
+ * departures are in the plan, one touch away, where every line has its name.
+ */
+@media (max-height: 480px), (max-width: 40rem) {
+  .plan.several .plan-row.boats,
+  .plan.several .plan-row.cars {
+    display: none;
+  }
+}
 
 /* Phones held upright: the plan has a line of its own under the bars, and what hangs under them moves down by as much. */
 @media (max-width: 40rem) {
