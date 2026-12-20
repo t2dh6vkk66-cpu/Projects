@@ -5,7 +5,7 @@ import { Port, opennessAt, type PortVerdict } from '../src/game/port';
 import { LOCK_TIME, defaultStroke, travelTime } from '../src/sim/fittings';
 import type { Design, DesignMember } from '../src/sim/types';
 import { World } from '../src/sim/world';
-import { portFailure } from '../src/ui/port-text';
+import { planLines, portFailure } from '../src/ui/port-text';
 
 // Bridges opened and closed, several times over in a test: seconds of computing on a busy machine.
 vi.setConfig({ testTimeout: 120000 });
@@ -118,6 +118,68 @@ describe('the plan of a manoeuvre', () => {
     const closed = pistons.log.find((o) => !o.open)!;
     expect(closed.done).toBeGreaterThan(17.6);
     expect(closed.done).toBeLessThanOrEqual(17.6 + mover.closes + 0.05);
+  });
+});
+
+describe('the plan in words', () => {
+  const written = (lines: ReturnType<typeof planLines>) => {
+    for (const line of lines) {
+      for (const text of [line.title, line.text]) {
+        expect(text.length).toBeGreaterThan(8);
+        expect(text).not.toMatch(/undefined|NaN|\[object/);
+        // Typographic apostrophes, and no space lost before a full stop.
+        expect(text).not.toContain("'");
+        expect(text).not.toMatch(/ \./);
+      }
+      expect(line.text.endsWith('.')).toBe(true);
+    }
+    // In the order of their times.
+    for (let i = 1; i < lines.length; i++) expect(lines[i].t).toBeGreaterThanOrEqual(lines[i - 1].t);
+  };
+
+  it('has a line for every order, every boat and every vehicle, in the order of their times', () => {
+    const lines = planLines(planned(level.solution).plan.value);
+    written(lines);
+    expect(lines.map((l) => l.kind)).toEqual(['car', 'bridge', 'boat', 'car', 'bridge']);
+    expect(lines.map((l) => l.title)).toEqual(['La voiture démarre, depuis la droite', 'Le pont s’ouvre', 'Le voilier arrive', 'La camionnette démarre', 'Le pont se referme']);
+    expect(lines[0].text).toMatch(/^Sur le pont mobile de \d+,\d\u00a0s à \d+,\d\u00a0s\.$/);
+    expect(lines[2].text).toMatch(/^Il franchit la ligne du pont de 14,2\u00a0s à 17,3\u00a0s\.$/);
+    expect(lines.some((l) => l.bad)).toBe(false);
+  });
+
+  it('names each bridge by its number where a site has several, and every bridge a vehicle crosses, in the order it meets them', () => {
+    const finale = LEVELS.find((l) => l.id === 'la-grande-passe')!;
+    const plan = planned(finale.solution, finale).plan.value;
+    expect(plan.movers).toHaveLength(2);
+    const lines = planLines(plan);
+    written(lines);
+    expect(lines.some((l) => l.bad)).toBe(false);
+    const said = (title: string) => lines.find((l) => l.title.startsWith(title))!.text;
+    // The van comes from the left, the car and the truck from the right.
+    expect(said('La camionnette démarre')).toMatch(/^Sur le pont 1 de .+ à .+, puis sur le pont 2 de .+ à .+\.$/);
+    expect(said('La voiture démarre, depuis la droite')).toMatch(/^Sur le pont 2 de .+ à .+, puis sur le pont 1 de .+ à .+\.$/);
+    expect(said('Le camion démarre, depuis la droite')).toMatch(/^Sur le pont 2 de .+ à .+, puis sur le pont 1 de .+ à .+\.$/);
+    // Each boat with the bridge that opens for it; the barge goes where nothing moves, and is a she.
+    expect(said('Le trois-mâts arrive')).toMatch(/^Il franchit la ligne du pont 1 de /);
+    expect(said('Le chalutier arrive')).toMatch(/^Il franchit la ligne du pont 2 de /);
+    expect(said('Le voilier s’en va')).toMatch(/^Il franchit la ligne du pont 2 de /);
+    expect(said('La péniche arrive')).toMatch(/^Elle passe là où le pont ne bouge pas, de /);
+    expect(lines.filter((l) => l.kind === 'bridge').map((l) => l.title)).toEqual(['Le pont 1 s’ouvre', 'Le pont 2 s’ouvre', 'Le pont 2 se referme', 'Le pont 1 se referme']);
+  });
+
+  it('says which bridge will not be shut for a vehicle that comes too soon', () => {
+    const finale = LEVELS.find((l) => l.id === 'la-grande-passe')!;
+    const sooner = (by: number): LevelDef => ({ ...finale, vehicles: finale.vehicles.map((v) => (v.type === 'truck' ? { ...v, delay: (v.delay ?? 0) - by } : v)) });
+    const truck = (by: number) => planLines(planned(finale.solution, sooner(by)).plan.value).find((l) => l.title.startsWith('Le camion'))!;
+    // Four seconds early it finds the second bridge still coming down; eight seconds early, both.
+    expect(truck(4)).toMatchObject({ bad: true });
+    expect(truck(4).text).toMatch(/ Le pont 2 ne sera pas fermé\.$/);
+    expect(truck(8).text).toMatch(/ Ces ponts ne seront pas fermés\.$/);
+    // On a site with one bridge, no number.
+    const early: LevelDef = { ...level, vehicles: level.vehicles.map((v) => (v.type === 'van' ? { ...v, delay: (v.delay ?? 0) - 6 } : v)) };
+    const van = planLines(planned(early.solution, early).plan.value).find((l) => l.title.startsWith('La camionnette'))!;
+    expect(van.bad).toBe(true);
+    expect(van.text).toMatch(/^Sur le pont mobile de .+ à .+\. Le pont ne sera pas fermé\.$/);
   });
 });
 
