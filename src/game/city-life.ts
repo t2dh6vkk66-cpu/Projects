@@ -271,8 +271,9 @@ function drawDuck(ctx: Ctx, size: number, young: boolean, paddle: number): void 
 const ponds = new Map<string, [number, number] | null>();
 
 /**
- * The first stretch of open water between two abscissas: a canal that cuts a boulevard, the arm of a
- * river before its island. Null where the ground is nowhere under the water.
+ * The first stretch of open water between two abscissas: a canal that cuts a boulevard, a river
+ * between its quays. A pier or an island that stands in it does not end it: what swims passes
+ * behind. Null where the ground is nowhere under the water.
  */
 function pond(scene: Scene, from: number, to: number): [number, number] | null {
   const { level, scenery } = scene;
@@ -283,7 +284,8 @@ function pond(scene: Scene, from: number, to: number): [number, number] | null {
     const wet = scenery.groundAt(x) < level.water!.level - 0.3;
     if (wet && !found) found = [x, x];
     else if (wet && found) found[1] = x;
-    else if (found) break;
+    // Ten metres of dry ground and more: a bank, not a pier.
+    else if (found && x - found[1] > 10) break;
   }
   ponds.set(level.id, found);
   return found;
