@@ -13,6 +13,8 @@ export interface Lesson {
   takeaway: string;
   /** A real-world fact that makes the idea stick. */
   didYouKnow?: string;
+  /** For a page that is not the page of any level: the page it opens with, when the level of that one is reached. */
+  opensWith?: string;
 }
 
 export const LESSONS: Lesson[] = [
@@ -250,6 +252,8 @@ export const LESSONS: Lesson[] = [
     ],
     takeaway: 'Au creux, un véhicule pèse plus lourd ; à la bosse, plus léger. Plus il va vite et plus la cassure est vive, plus l’écart est grand.',
     didYouKnow: 'Sur une pente régulière, un véhicule pèse un peu moins qu’à plat : la route ne porte que la part de son poids qui appuie sur elle. À 25 %, il en reste 97 %.',
+    // The ridge road climbs two ramps, and its own page is about its lens: this one opens beside it.
+    opensWith: 'lentille',
   },
   {
     id: 'pente',

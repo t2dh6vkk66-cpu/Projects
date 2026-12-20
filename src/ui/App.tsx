@@ -465,7 +465,7 @@ function Sandbox({ go }: { go: Go }) {
 
 function Notebook({ go, open }: { go: Go; open?: string }) {
   const [current, setCurrent] = useState<string | null>(open ?? null);
-  const unlockedBy = (lessonId: string): LevelDef | undefined => LEVELS.find((l) => l.lesson === lessonId);
+  const unlockedBy = (lesson: { id: string; opensWith?: string }): LevelDef | undefined => LEVELS.find((l) => l.lesson === (lesson.opensWith ?? lesson.id));
   return (
     <main class="page">
       <TopBar title="Carnet de l’ingénieur" go={go} />
@@ -473,7 +473,7 @@ function Notebook({ go, open }: { go: Go; open?: string }) {
         <p class="page-intro">Chaque niveau ouvre une page. Reviens les lire quand un pont te résiste : la réponse y est souvent.</p>
         <div class="lesson-grid">
           {LESSONS.map((lesson) => {
-            const level = unlockedBy(lesson.id);
+            const level = unlockedBy(lesson);
             const available = !level || isUnlocked(level);
             const seen = settings.value.seenLessons.includes(lesson.id);
             return (

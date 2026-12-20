@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LevelDef } from '../src/data/level-types';
+import { LESSONS } from '../src/data/lessons';
 import { LEVELS } from '../src/data/levels';
 import { COL, COL_UPPER, FOOTBRIDGE_HANGERS, RIDGE, SNOW_ARCH, SNOW_GAPS, STORM_GAPS, STORM_ROAD, STORM_TOPS, colBridge, colLower, colRamps, footbridgeSag, ridgeArch, ridgeBridge, ridgeChain, ridgeRoad, snowSpan, snowTies, stormBridge, stormRoad, type RidgeOptions } from '../src/data/levels-peaks';
 import { peakWindKmh, sky } from '../src/data/weather';
@@ -1036,5 +1037,18 @@ describe('the ridge road: a lens on two piers', () => {
     expect(editor.members.length).toBe(wanted.length);
     expect(wanted.filter((w) => !editor.members.some((m) => m.mat === w.mat && sameSlot(m, w)))).toEqual([]);
     expect(editor.cost).toBe(designCost(ridge.solution));
+  });
+  it('opens two pages of the notebook: its own, on the arch and the chain, and beside it the one on crests and dips, whose breaks of slope it has', () => {
+    expect(ridge.lesson).toBe('lentille');
+    const own = LESSONS.findIndex((l) => l.id === 'lentille');
+    const beside = LESSONS.find((l) => l.id === 'profil')!;
+    expect(own).toBeGreaterThan(-1);
+    expect(beside.opensWith).toBe('lentille');
+    expect(LESSONS.indexOf(beside)).toBe(own + 1);
+    // Every page is the page of a level, or opens with one that is.
+    for (const page of LESSONS) expect(LEVELS.some((l) => l.lesson === (page.opensWith ?? page.id)), page.id).toBe(true);
+    // The breaks of slope of the road fall on the two banks and on the heads of the two piers.
+    const turns = ridge.course!.slice(1, -1).map(([x]) => x);
+    expect(turns).toEqual([-ramp, 0, span, span + ramp]);
   });
 });
