@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../src/data/levels';
-import type { LevelDef } from '../src/data/level-types';
+import { ground, type LevelDef } from '../src/data/level-types';
 import { deckOnTruss, trussPoint } from '../src/data/trusses';
 import { Scenery } from '../src/game/scenery';
 import { THEMES } from '../src/game/themes';
 import { weatherLook } from '../src/game/weather-look';
 import { Blueprint, memberLength } from '../src/sim/design';
-import { runDesign } from '../src/sim/run';
 import type { Design } from '../src/sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
 import { GRAVITY, World, courseHeight } from '../src/sim/world';
@@ -191,22 +190,7 @@ describe('the ridge road', () => {
   /** The reference bridge without the pieces that lie between two abscissas. */
   const without = (from: number, to: number): Design => ({ members: ridge.solution.members.filter((m) => Math.max(m.x1, m.x2) <= from || Math.min(m.x1, m.x2) >= to), floats: [] });
 
-  it('is ninety-four metres of road over four gaps: up seven metres, then down six', () => {
-    const deck = ridge.solution.members.filter((m) => m.mat === 'road');
-    const spans = [
-      [0, 16],
-      [28, 48],
-      [56, 72],
-      [80, 94],
-    ];
-    for (const [a, b] of spans) expect(deck.filter((m) => Math.min(m.x1, m.x2) >= a && Math.max(m.x1, m.x2) <= b).length).toBe((b - a) / 2);
-    expect(deck.length).toBe(33);
-    const heights = ridge.course!.map(([, y]) => y);
-    expect(Math.max(...heights) - heights[0]).toBe(7);
-    expect(Math.max(...heights) - heights[heights.length - 1]).toBe(6);
-  });
-
-  it('takes the coach up to the summit and down again, and parks it a metre above where it set off', () => {
+  it('takes the coach up eight metres in two ramps, and parks it on the crest', () => {
     const world = new World(ridge, ridge.solution);
     const coach = world.vehicles[0];
     const start = coach.y;
@@ -216,47 +200,54 @@ describe('the ridge road', () => {
       top = Math.max(top, coach.y);
     }
     expect(world.status).toBe('success');
-    expect(top - start).toBeGreaterThan(6.8);
-    expect(top - start).toBeLessThan(7.3);
-    expect(coach.y - start).toBeGreaterThan(0.8);
-    expect(coach.y - start).toBeLessThan(1.2);
+    expect(top - start).toBeGreaterThan(7.8);
+    expect(top - start).toBeLessThan(8.3);
+    expect(coach.y - start).toBeGreaterThan(7.8);
+    expect(coach.y - start).toBeLessThan(8.2);
   });
 
-  it('stops the coach at whichever gap has no bridge: the fall is judged where it happens', () => {
-    // Nothing at all: the first gap. Without the summit span: the second. Without the last bridge: the fourth.
+  it('stops the coach where the road stops: without the first ramp it falls there, and without the span or the second ramp nothing is left that stands', () => {
+    // A ramp leans on the span beyond its pier: alone on its pier, it gives way under the coach before the coach reaches the gap.
     for (const [from, to] of [
-      [0, 16],
-      [28, 48],
-      [56, 72],
-      [80, 94],
+      [-16, 0],
+      [0, 72],
+      [72, 88],
     ]) {
       const world = new World(ridge, without(from, to));
       const coach = world.vehicles[0];
       while (world.status === 'running' && world.time < 120) world.advance(0.05);
-      expect(world.status, `gap ${from}`).toBe('failed');
-      // Down in the gap, or, where a rock stands close under the edge, jammed between the edge and the rock.
-      expect(['fall', 'stuck'], `gap ${from}`).toContain(world.failReason);
-      expect(coach.x, `gap ${from}`).toBeGreaterThan(from);
-      expect(coach.x, `gap ${from}`).toBeLessThan(to);
+      expect(world.status, `stretch from ${from}`).toBe('failed');
+      expect(world.failReason, `stretch from ${from}`).toBe('fall');
+      expect(coach.x, `stretch from ${from}`).toBeGreaterThan(-16);
+      expect(coach.x, `stretch from ${from}`).toBeLessThan(from === -16 ? 0 : from);
+      expect(world.breaks.length > 0, `stretch from ${from}`).toBe(from !== -16);
     }
   });
+});
 
-  it('needs its stays: the summit span alone gives way under the coach', () => {
-    const noStays: Design = { members: ridge.solution.members.filter((m) => m.mat !== 'cable'), floats: [] };
-    expect(ridge.solution.members.length - noStays.members.length).toBe(10);
-    const run = runDesign(ridge, noStays, 120);
-    expect(run.status).toBe('failed');
-    const first = noStays.members[run.breaks[0].source];
-    expect(first.mat).toBe('road');
-    expect(Math.min(first.x1, first.x2)).toBeGreaterThanOrEqual(28);
-    expect(Math.max(first.x1, first.x2)).toBeLessThanOrEqual(48);
-  });
-
+describe('crests and dips', () => {
   it('weighs a lorry half as much again at the foot of a slope, and half as much over a crest', () => {
-    // What its wheels put on the road, as a share of its weight, by stretch of road.
+    // A road of rock from end to end: up seven metres at one in four, level, and down again. What the wheels of a
+    // lorry put on it, as a share of its weight, by stretch of road.
+    const line: [number, number][] = [
+      [0, 0],
+      [16, 4],
+      [28, 7],
+      [56, 7],
+      [72, 3],
+      [80, 1],
+      [94, 1],
+    ];
+    const road: LevelDef = {
+      ...ridge,
+      terrain: [ground(...line)],
+      course: [[-60, 0], ...line, [160, 1]],
+      anchors: [],
+      preset: undefined,
+      limits: undefined,
+    };
     const weigh = (speed?: number) => {
-      const lorry: LevelDef = { ...ridge, vehicles: [{ type: 'truck', x: -7, goalX: 112, speed }] };
-      const world = new World(lorry, ridge.solution);
+      const world = new World({ ...road, vehicles: [{ type: 'truck', x: -7, goalX: 112, speed }] }, { members: [], floats: [] });
       const v = world.vehicles[0];
       const weight = vehicleMass(v.spec) * GRAVITY;
       const most = new Map<string, number>();

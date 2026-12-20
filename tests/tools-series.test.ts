@@ -794,13 +794,12 @@ describe('the reference bridges', () => {
   const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
   const wood = (m: DesignMember): DesignMember => ({ ...m, mat: m.mat === 'steel' ? 'wood' : m.mat });
 
-  it('the four trusses of the road of the crests: one stroke each, the chord in the steps of the reference', () => {
+  it('the two ramps of the road of the crests: one stroke each, the chord in the steps of the reference', () => {
     const site = level('la-route-des-cretes');
     const editor = new EditorModel(site);
     const spans: [number, number, number, number][] = [
-      [0, 0, 16, 4],
-      [56, 7, 72, 3],
-      [80, 1, 94, 1],
+      [-16, -4, 0, 0],
+      [72, 0, 88, 4],
     ];
     for (const [x1, y1, x2, y2] of spans) {
       editor.commit([editor.plan('road', x1, y1, x2, y2)]);
@@ -808,7 +807,7 @@ describe('the reference bridges', () => {
       draw(editor, 'wood', [x1, y1], [[x2, y2 - 2]]);
     }
     const under = (m: DesignMember): boolean => spans.some(([x1, y1, x2, y2]) => Math.min(m.x1, m.x2) >= x1 && Math.max(m.x1, m.x2) <= x2 && Math.abs((m.x1 + m.x2) / 2 - (x1 + x2) / 2) < (x2 - x1) / 2 && Math.max(m.y1, m.y2) <= Math.max(y1, y2));
-    // The struts from the anchors of the site are laid by hand: everything else of those three bridges is there, all of wood.
+    // Struts from the anchors of the site would be laid by hand (the ramps have none): everything else of the two ramps is there, all of wood.
     const anchors = new Set(site.anchors.map((a) => a.x + ',' + a.y));
     const deckEnds = new Set(spans.flatMap(([x1, y1, x2, y2]) => [x1 + ',' + y1, x2 + ',' + y2]));
     const strut = (m: DesignMember): boolean => [m.x1 + ',' + m.y1, m.x2 + ',' + m.y2].some((k) => anchors.has(k) && !deckEnds.has(k));

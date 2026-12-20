@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
-import { COL, COL_UPPER, FOOTBRIDGE_HANGERS, SNOW_ARCH, SNOW_GAPS, STORM_GAPS, STORM_ROAD, STORM_TOPS, colBridge, colLower, colRamps, footbridgeSag, snowSpan, snowTies, stormBridge, stormRoad } from '../src/data/levels-peaks';
+import { COL, COL_UPPER, FOOTBRIDGE_HANGERS, RIDGE, SNOW_ARCH, SNOW_GAPS, STORM_GAPS, STORM_ROAD, STORM_TOPS, colBridge, colLower, colRamps, footbridgeSag, ridgeArch, ridgeBridge, ridgeChain, ridgeRoad, snowSpan, snowTies, stormBridge, stormRoad, type RidgeOptions } from '../src/data/levels-peaks';
 import { peakWindKmh, sky } from '../src/data/weather';
 import { allowances } from '../src/data/limits';
 import { Blueprint, designCost } from '../src/sim/design';
@@ -13,7 +13,7 @@ import { F_DEBRIS, GRAVITY, World } from '../src/sim/world';
 import { design, emptyLevel, member } from './helpers';
 
 // Long bridges in gusts, followed for most of a minute several times over: seconds of computing, more on a busy machine.
-vi.setConfig({ testTimeout: 60000 });
+vi.setConfig({ testTimeout: 240000 });
 
 const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
 
@@ -803,5 +803,197 @@ describe('the pass: a hairpin, two roads in one gorge', () => {
     expect(Math.min(Math.abs((first.x1 + first.x2) / 2 - 16), Math.abs((first.x1 + first.x2) / 2 - 18))).toBeLessThanOrEqual(1);
     // A column every eight metres is more girder than the site has.
     expect(allowances(pass.limits, colBridge([0, 8, 16, 18, 26, 34]))[0].used).toBeGreaterThan(28);
+  });
+});
+
+describe('the ridge road: a lens on two piers', () => {
+  const ridge = level('la-route-des-cretes');
+  const { span, ramp, climb, pier } = RIDGE;
+  /** Every piece of a test, those the site came with first: what a break refers to. */
+  const pieces = (d: Design): DesignMember[] => [...(ridge.preset ?? []), ...d.members];
+  /**
+   * A test of a bridge, watched: how far the heads of the two piers move apart or together before anything breaks,
+   * what breaks first and when, and where the coach is then.
+   */
+  const watch = (o: RidgeOptions) => {
+    const d = ridgeBridge(o);
+    const world = new World(ridge, d);
+    const node = (x: number, y: number) => {
+      let best = 0;
+      for (let i = 1; i < world.nNodes; i++) if (Math.hypot(world.x[i] - x, world.y[i] - y) < Math.hypot(world.x[best] - x, world.y[best] - y)) best = i;
+      return best;
+    };
+    const [l, r] = [node(0, 0), node(span, 0)];
+    let apart = 0;
+    let together = 0;
+    let coach = NaN;
+    while (world.status === 'running' && world.time < 120) {
+      world.advance(0.05);
+      if (world.breaks.length) {
+        if (Number.isNaN(coach)) coach = world.vehicles[0].x;
+        continue;
+      }
+      const gap = world.x[r] - world.x[l] - span;
+      apart = Math.max(apart, gap);
+      together = Math.max(together, -gap);
+    }
+    const first = world.breaks[0];
+    return { d, status: world.status, breaks: world.breaks.length, bumps: world.bumps, apart, together, coach, first: first ? { piece: pieces(d)[first.source], mode: first.mode, t: first.t } : null };
+  };
+
+  it('is a hundred and four metres of road: a ramp at one in four, seventy-two metres level between two piers, another ramp', () => {
+    expect(ridge.rev).toBe(2);
+    const deck = ridge.solution.members.filter((m) => m.mat === 'road');
+    expect(deck.length).toBe((span + 2 * ramp) / 2);
+    expect(2 * deck.length).toBe(104);
+    for (const m of deck) {
+      expect(m.y1).toBeCloseTo(ridgeRoad(m.x1), 9);
+      expect(m.y2).toBeCloseTo(ridgeRoad(m.x2), 9);
+    }
+    expect(ridgeRoad(-ramp)).toBe(-climb);
+    expect(ridgeRoad(0)).toBe(0);
+    expect(ridgeRoad(span)).toBe(0);
+    expect(ridgeRoad(span + ramp)).toBe(climb);
+    expect(climb / ramp).toBe(0.25);
+    // The coach climbs eight metres in all, and parks on the crest.
+    const heights = ridge.course!.map(([, y]) => y);
+    expect(heights[heights.length - 1] - heights[0]).toBe(2 * climb);
+    expect(ridge.vehicles.map((v) => v.type)).toEqual(['bus', 'car']);
+    // The two piers came with the site: a girder each, twenty metres, on one foot; nothing holds their heads.
+    const piers = ridge.preset!;
+    expect(piers.every((m) => m.mat === 'girder' && m.x1 === m.x2)).toBe(true);
+    expect([...new Set(piers.map((m) => m.x1))]).toEqual([0, span]);
+    expect(piers.reduce((sum, m) => sum + Math.abs(m.y2 - m.y1), 0)).toBe(2 * pier);
+    expect(ridge.anchors.some((a) => a.y === 0)).toBe(false);
+    expect(ridge.anchors.filter((a) => a.y === -pier).map((a) => a.x)).toEqual([0, span]);
+  });
+
+  it('has girder for an arch that rises seven metres and no more, and main cable for one line from pier to pier', () => {
+    expect(ridge.limits).toEqual({ girder: { metres: 74 }, maincable: { metres: 74 } });
+    const [girder, cable] = allowances(ridge.limits, ridge.solution);
+    expect(girder).toMatchObject({ pick: 'girder', metres: true, max: 74 });
+    expect(girder.used).toBeGreaterThan(73.5);
+    expect(girder.used).toBeLessThan(74);
+    expect(cable).toMatchObject({ pick: 'maincable', metres: true, max: 74 });
+    expect(cable.used).toBeGreaterThan(72.5);
+    expect(cable.used).toBeLessThan(73.5);
+    expect(allowances(ridge.limits, ridgeBridge({ rise: 8 }))[0].used).toBeGreaterThan(74);
+    // The arch and the chain are the curves the tools draw: level at mid-span, seven metres above the road and five under it.
+    const rib = ridge.solution.members.filter((m) => m.mat === 'girder');
+    const chain = ridge.solution.members.filter((m) => m.mat === 'maincable');
+    expect(rib.length).toBe(span / 2);
+    expect(chain.length).toBe(span / 4);
+    for (const m of rib) expect([m.y1, m.y2]).toEqual([ridgeArch(m.x1), ridgeArch(m.x2)]);
+    for (const m of chain) expect([m.y1, m.y2]).toEqual([ridgeChain(m.x1), ridgeChain(m.x2)]);
+    expect(ridgeArch(span / 2)).toBe(RIDGE.rise);
+    expect(ridgeChain(span / 2)).toBe(-RIDGE.sag);
+    expect(ridgeArch(0)).toBe(0);
+    expect(ridgeChain(span)).toBe(0);
+  });
+
+  it('holds the heads of its piers still: the arch pushes them apart as hard as the chain pulls them together', () => {
+    const run = watch({});
+    expect(run.status).toBe('success');
+    expect(run.breaks).toBe(0);
+    expect(run.bumps).toBe(0);
+    expect(run.apart).toBeLessThan(0.05);
+    expect(run.together).toBeLessThan(0.05);
+    const test = runDesign(ridge, ridge.solution, 120);
+    expect(test.peakUtil).toBeGreaterThan(0.75);
+    expect(test.peakUtil).toBeLessThan(0.9);
+    // Both curves work, and neither is spent.
+    const worst = (mat: string) => Math.max(...pieces(ridge.solution).map((m, i) => (m.mat === mat ? test.peaks[i] : 0)));
+    expect(worst('girder')).toBeGreaterThan(0.5);
+    expect(worst('girder')).toBeLessThan(0.85);
+    expect(worst('maincable')).toBeGreaterThan(0.5);
+    expect(worst('maincable')).toBeLessThan(0.85);
+  });
+
+  it('pushes the piers apart with an arch alone, and pulls them together with a chain alone: either falls before the coach has moved', () => {
+    const arch = watch({ sag: 0 });
+    expect(arch.status).toBe('failed');
+    expect(arch.apart).toBeGreaterThan(0.2);
+    expect(arch.together).toBeLessThan(0.01);
+    expect(arch.first!.t).toBeLessThan(3);
+    expect(arch.coach).toBeLessThan(-ramp);
+    const chain = watch({ rise: 0 });
+    expect(chain.status).toBe('failed');
+    expect(chain.together).toBeGreaterThan(0.15);
+    expect(chain.apart).toBeLessThan(0.01);
+    expect(chain.first!.t).toBeLessThan(3);
+    expect(chain.coach).toBeLessThan(-ramp);
+    // What gives way is the road, crushed between the two heads that come together.
+    expect(chain.first!.piece.mat).toBe('road');
+    expect(chain.first!.mode).toBe('compression');
+    expect(Math.min(chain.first!.piece.x1, chain.first!.piece.x2)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(chain.first!.piece.x1, chain.first!.piece.x2)).toBeLessThanOrEqual(span);
+  });
+
+  it('needs each of the two to carry: a chain with no post on it pulls on nothing, an arch with no hanger pushes on nothing', () => {
+    const idle = watch({ posts: false });
+    expect(idle.status).toBe('failed');
+    expect(idle.apart).toBeGreaterThan(0.2);
+    expect(idle.first!.t).toBeLessThan(3);
+    const bare = watch({ hangers: 0 });
+    expect(bare.status).toBe('failed');
+    expect(bare.together).toBeGreaterThan(0.15);
+    // That one holds until the coach comes onto the span.
+    expect(bare.first!.t).toBeGreaterThan(5);
+    expect(bare.coach).toBeGreaterThan(0);
+  });
+
+  it('is not held by the main cable pulled straight from pier to pier: the tie stretches, the arch flattens, the road bends at a pier', () => {
+    const tied = watch({ sag: 0, tie: true });
+    expect(tied.status).toBe('failed');
+    expect(tied.apart).toBeGreaterThan(0.1);
+    expect(tied.apart).toBeLessThan(0.25);
+    expect(tied.first!.piece.mat).toBe('road');
+    expect(tied.first!.mode).toBe('bending');
+    expect([0, span].some((x) => tied.first!.piece.x1 === x || tied.first!.piece.x2 === x)).toBe(true);
+    expect(tied.first!.t).toBeLessThan(3);
+    expect(allowances(ridge.limits, tied.d)[1].used).toBe(span);
+  });
+
+  it('needs a deep stiffening truss under the rolling load: none, or two metres of it, and the road bends when the coach comes onto the span', () => {
+    for (const o of [{ truss: null }, { depth: 2 }] as RidgeOptions[]) {
+      const run = watch(o);
+      expect(run.status).toBe('failed');
+      // The heads have not moved: it is not the thrust this time.
+      expect(run.apart).toBeLessThan(0.05);
+      expect(run.together).toBeLessThan(0.05);
+      expect(run.first!.mode).toBe('bending');
+      expect(run.first!.t).toBeGreaterThan(5);
+      expect(run.coach).toBeGreaterThan(-1);
+      expect(run.coach).toBeLessThan(span / 2);
+    }
+    // Four metres deep, over the road or under it: it holds either way.
+    expect(watch({ truss: 'under' }).status).toBe('success');
+  });
+
+  it('is as strong as it is thick: a flatter arch or a shallower chain, and the chain pulls harder', () => {
+    const pull = (o: RidgeOptions) => {
+      const d = ridgeBridge(o);
+      const run = runDesign(ridge, d, 120);
+      expect(run.status).toBe('success');
+      expect(run.breaks.length).toBe(0);
+      return Math.max(...pieces(d).map((m, i) => (m.mat === 'maincable' ? run.peaks[i] : 0)));
+    };
+    const reference = pull({});
+    expect(pull({ rise: 5 })).toBeGreaterThan(reference + 0.05);
+    expect(pull({ sag: 3 })).toBeGreaterThan(reference + 0.03);
+  });
+
+  it('gives its third star for one hanger every eight metres: the stiffening truss holds every joint of the road already', () => {
+    const thrifty = ridgeBridge({ hangers: 8 });
+    const run = runDesign(ridge, thrifty, 120);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeLessThan(0.9);
+    expect(thrifty.members.filter((m) => m.mat === 'cable').length).toBe(span / 8 - 1);
+    expect(ridge.expertBudget / designCost(thrifty)).toBeGreaterThan(1.05);
+    expect(ridge.expertBudget / designCost(thrifty)).toBeLessThan(1.08);
+    expect(designCost(ridge.solution)).toBeGreaterThan(ridge.expertBudget);
+    expect(ridge.budget / designCost(ridge.solution)).toBeGreaterThan(1.1);
+    expect(ridge.budget / designCost(ridge.solution)).toBeLessThan(1.15);
   });
 });
