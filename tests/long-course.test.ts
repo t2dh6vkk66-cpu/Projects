@@ -82,13 +82,17 @@ describe('the height of a course', () => {
 });
 
 describe('every long course', () => {
-  it('there is at least one, and each runs over fifty metres of road', () => {
+  it('there is at least one; each runs over fifty metres of road, but for the small works of the first world, which run over twenty', () => {
     expect(long.length).toBeGreaterThan(0);
+    // A course is the road of a level that has relief. It was first that of the long levels, fifty metres and
+    // more from the first joint of deck to the last. The valley has small ones too: a road that dips to a
+    // river and climbs out, another that climbs to a quarry, with one bridge of twenty metres or so.
+    const small = LEVELS.filter((l) => l.course && l.world === LEVELS[0].world && l !== LEVELS.filter((q) => q.world === LEVELS[0].world).at(-1));
     for (const level of long) {
       const deck = deckOf(level);
       const from = Math.min(...deck.flatMap((m) => [m.x1, m.x2]));
       const to = Math.max(...deck.flatMap((m) => [m.x1, m.x2]));
-      expect(to - from, level.id).toBeGreaterThanOrEqual(50);
+      expect(to - from, level.id).toBeGreaterThanOrEqual(small.includes(level) ? 20 : 50);
     }
   });
 

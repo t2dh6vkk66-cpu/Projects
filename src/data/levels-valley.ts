@@ -98,13 +98,13 @@ function leTriangle(): LevelDef {
 }
 
 function parDessus(): LevelDef {
-  // A river twenty metres wide at the bottom of a shallow valley: the road dips a metre to its banks and
-  // climbs a metre out. Nothing may stand in the water, and the banks carry an anchor each, at the level of
+  // A river twenty metres wide at the bottom of a valley: the road comes down two metres to its bank, at one
+  // in three, and climbs two metres out. Nothing may stand in the water, and the banks carry an anchor each, at the level of
   // the road: the truss goes over the deck, from bank to bank, five times as far as the first bridge.
   // The river is shallow, a metre of water over a flat bed 3 m under the road: what falls in stays in. In
   // deep water the pieces of a broken bridge float, and a car has been seen to cross on the wreck.
   const L = 20;
-  const line = roadLine([[-60, 1], [-7, 1, 3], [-3, 0, 3], [0, 0], [L, 0], [L + 3, 0, 3], [L + 7, 1, 3], [L + 60, 1]]);
+  const line = roadLine([[-60, 2], [-9, 2, 3], [-3, 0, 3], [0, 0], [L, 0], [L + 3, 0, 3], [L + 9, 2, 3], [L + 60, 2]]);
   const anchors = points([0, 0], [L, 0]);
   const b = new Blueprint(anchors).road(0, 0, L, 0);
   // A V turned over on each piece of deck, its point 2 m above the road, and a chord from point to point.
@@ -121,18 +121,18 @@ function parDessus(): LevelDef {
     terrain: [ground(...groundUnder(line, [{ from: 0, to: L, bed: [[0, -1.8], [0.7, -3.2], [L - 0.7, -3.2], [L, -1.8]] }]))],
     course: line,
     anchors,
-    vehicles: [car(-11, L + 11)],
+    vehicles: [car(-13, L + 13)],
     bounds,
-    view: viewBox(-14, L + 14, -5, 8),
+    view: viewBox(-16, L + 16, -5, 9),
     axis: L / 2,
     water: { level: -2, waveAmp: 0.03, waveLength: 7, wavePeriod: 3.2 },
     noBuild: [{ x1: 0.5, y1: -3.2, x2: L - 0.5, y2: -0.5, label: 'Rivière en crue' }],
     materials: ['road', 'wood'],
     budget: 11800,
-    expertBudget: 9800,
+    expertBudget: 10100,
     hints: [
       'Sans rien dessous, le tablier plie et casse bien avant le milieu. Sur chacun de ses tronçons, dresse deux barres de bois qui se rejoignent en pointe au-dessus de la route : un triangle. Puis le suivant, et ainsi de suite, d’une rive à l’autre.',
-      'Des triangles posés côte à côte ne se tiennent pas entre eux : relie toutes leurs pointes par une ligne de barres, la membrure. Et donne-leur de la hauteur : à 1 m, la membrure est écrasée quand la voiture arrive au milieu ; à 2 m, elle travaille deux fois moins.',
+      'Des triangles posés côte à côte ne se tiennent pas entre eux : relie toutes leurs pointes par une ligne de barres, la membrure. Et donne-leur de la hauteur : à 1 m, la membrure est écrasée dès que la voiture s’engage sur le pont ; à 2 m, elle travaille deux fois moins.',
       'Le tablier d’une rive à l’autre. Sur chacun de ses dix tronçons, deux barres de bois qui montent se rejoindre 2 m au-dessus de la route. Puis une membrure horizontale, de la première pointe à la dernière. Avec l’outil Miroir, chaque barre posée à gauche se pose aussi à droite.',
     ],
     solution: b.build(),
@@ -149,18 +149,20 @@ function parDessus(): LevelDef {
 }
 
 function laCamionnette(): LevelDef {
-  // An old quarry, twenty-six metres from rim to rim: on each side a bench 6 m wide, 2 m under the road,
+  // An old quarry on a hillside, twenty-six metres from rim to rim, and the road climbs two metres beyond it,
+  // at one in three. On each side of the quarry a bench 6 m wide, 2 m under the road,
   // with an anchor under each joint of the deck; between them a pit of 14 m with nothing to stand on.
   // Posts on the benches, which are pushed; a truss under the deck over the pit, whose low chord is pulled.
   const L = 26;
   const B = 6;
-  const line = roadLine([[-60, -1], [-7, -1, 3], [-3, 0, 3], [0, 0], [L, 0], [L + 60, 0]]);
+  const line = roadLine([[-60, 0], [0, 0], [L, 0], [L + 3, 0, 3], [L + 9, 2, 3], [L + 60, 2]]);
   const anchors = points([0, 0], [L, 0], [2, -2], [4, -2], [B, -2], [L - B, -2], [L - 4, -2], [L - 2, -2]);
   const b = new Blueprint(anchors).road(0, 0, L, 0);
   for (let x = 2; x <= B; x += 2) b.wood([x, -2], [x, 0]).wood([L - x, -2], [L - x, 0]);
   for (let x = B; x < L - B; x += 2) b.wood([x, 0], [x + 1, -2], [x + 2, 0]);
-  // The low chord, from the corner of one bench to the corner of the other, through the points of the V's.
-  b.wood([B, -2], [L - B, -2]);
+  // The low chord, from the first point to the last. It stops short of the benches: tied to their corners, its
+  // two ends would be pushed, as the feet of an arch are, and a chord that is pulled from end to end is the lesson.
+  b.wood([B + 1, -2], [L - B - 1, -2]);
   return {
     id: 'la-camionnette',
     rev: 2,
@@ -178,17 +180,17 @@ function laCamionnette(): LevelDef {
     ],
     course: line,
     anchors,
-    vehicles: [van(-11.5, L + 10)],
+    vehicles: [van(-7, L + 14)],
     bounds,
-    view: viewBox(-15, L + 13, -11, 7),
+    view: viewBox(-11, L + 17, -11, 8),
     axis: L / 2,
     materials: ['road', 'wood'],
-    budget: 12500,
-    expertBudget: 10400,
+    budget: 12300,
+    expertBudget: 10500,
     hints: [
       'Sous la camionnette, le tablier ne tient plus sur 4 m : il lui faut un appui tous les 2 m. Sur les gradins, dresse un poteau de bois sous chaque joint. Ces poteaux sont poussés : dans la vue Efforts, ils sont rouges.',
       'Au-dessus de la fosse, accroche un V de bois sous chaque tronçon, puis relie les pointes des V par une membrure, d’un gradin à l’autre. Cette membrure du bas est tirée, comme une corde : elle est bleue. Sans elle, les V pendent et ne portent rien. Trop près du tablier, elle est tirée trop fort : place-la 2 m sous la route.',
-      'Le tablier d’un bord à l’autre. Sur chaque gradin, trois poteaux de bois, un sous chaque joint. Au-dessus de la fosse, sept V dont la pointe est à 2 m sous la route. Enfin une membrure horizontale, du coin d’un gradin au coin de l’autre, par toutes les pointes.',
+      'Le tablier d’un bord à l’autre. Sur chaque gradin, trois poteaux de bois, un sous chaque joint. Au-dessus de la fosse, sept V dont la pointe est à 2 m sous la route. Enfin une membrure horizontale, de la première pointe à la dernière.',
     ],
     solution: b.build(),
     failTips: {
@@ -265,8 +267,8 @@ function leRavin(): LevelDef {
     view: viewBox(-8, L + 8, -17, 8),
     axis: c,
     materials: ['road', 'wood'],
-    budget: 13300,
-    expertBudget: 10900,
+    budget: 13800,
+    expertBudget: 11800,
     hints: [
       'Sur les corniches, rien de nouveau : un poteau de 2 m sous chaque joint, et une jambe de force vers le joint suivant. Sur l’aiguille, essaie d’abord deux barres de 4 m : la voiture passe, la camionnette les fait flamber. Elles sont trop longues pour ce qu’on leur demande.',
       'Construis la pile par étages de 2 m. Dans chaque étage, deux barres en croix entre les deux montants : elles tiennent leurs joints sur le côté, et les montants ne peuvent plus plier. En haut, élargis la pile : une barre vers l’extérieur de chaque côté, une traverse, puis des barres courtes en éventail vers les joints du tablier.',
