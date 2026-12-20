@@ -721,10 +721,14 @@ describe('the girder', () => {
     expect(girder.tensionOnly).toBe(false);
   });
 
-  it('is offered by no level but those of the canyon that name it', () => {
-    const offered = LEVELS.filter((l) => l.materials.includes('girder')).map((l) => l.id);
-    for (const id of offered) expect(level(id).world).toBe(2);
-    expect(offered).toContain('l-arche');
+  it('is offered only where the reference bridge is built with it, and never in the first world', () => {
+    // It was the canyon's alone; the summits and the city build with it too. No site lists it for show.
+    const offered = LEVELS.filter((l) => l.materials.includes('girder'));
+    for (const l of offered) {
+      expect(l.solution.members.some((m) => m.mat === 'girder'), l.id).toBe(true);
+      expect(l.world, l.id).toBeGreaterThan(1);
+    }
+    expect(offered.map((l) => l.id)).toContain('l-arche');
   });
 
   it('carries as a beam does: under a load spread along twelve metres, the moment w·L²/8 in its middle and the sag 5·w·L⁴/384·E·I', () => {

@@ -1,8 +1,7 @@
 import { Blueprint } from '../sim/design';
 import type { Design } from '../sim/types';
-import { bounds, bus, car, metro, truck, van } from './level-kit';
+import { bus, car, metro, truck, van } from './level-kit';
 import { points, viewBox, type LevelDef } from './level-types';
-import { deckOnTruss, trussPoint } from './trusses';
 import { sky } from './weather';
 
 // ───────────────────────────── 5. La ville ─────────────────────────────
@@ -162,218 +161,492 @@ const slab = (edge: number, top: number, side: 'left' | 'right'): { x: number; y
 /** A stone pier from its top down into the ground, a little wider at its foot. */
 export const pier = (x1: number, x2: number, top: number, foot: number): { x: number; y: number }[] => points([x1, top], [x2, top], [x2 + 0.5, foot], [x1 - 0.5, foot]);
 
+/** The viaduct: its length, and the three plinths in the valley (abscissa of their axis, height of their top), m. */
+const VIADUCT_SPAN = 120;
+const VIADUCT_PLINTHS: [number, number][] = [
+  [30, -16],
+  [60, -24],
+  [90, -16],
+];
+/** Where a strut leaves each retaining wall, under the road, m. */
+const VIADUCT_WALL = -10;
+
+/** How the viaduct is built: the reference, or the reference with something changed. */
+export interface ViaductPlan {
+  /** Legs of each pier: two, four metres apart, or a single file of bars on the axis of its plinth. */
+  legs?: 1 | 2;
+  /** Height of a panel, m: what a leg is cut into. Four by default; five is what one stroke gives. */
+  panel?: number;
+  /** A rung of steel between the two legs at every joint. */
+  rungs?: boolean;
+  /** Two cables crossed in every panel; `'below'` leaves the top panel of each pier without. */
+  ties?: boolean | 'below';
+  /** From each leg, a strut of girder up to the road: how far it reaches, and how far under the road it leaves the leg (the nearest joint). Six and eight by default: a straight strut; one that reaches further than it rises vaults. */
+  knees?: false | { reach?: number; under?: number };
+  /** From each wall, a strut of girder up to the road this far from the bank: eight metres by default. */
+  walls?: false | number;
+}
+
+/**
+ * Three lattice piers under one girder. Each pier is two legs of steel bars, a rung between them at
+ * every joint, and two cables crossed in every panel. The girder runs along the whole road; a strut
+ * leaves each leg eight metres under it and meets it six metres further, and one leaves each wall,
+ * so that the girder is never more than fourteen metres from a support to the next.
+ */
+export function viaductBridge(anchors: { x: number; y: number }[], plan: ViaductPlan = {}): Blueprint {
+  const L = VIADUCT_SPAN;
+  const panel = plan.panel ?? 4;
+  const b = new Blueprint(anchors).road(0, 0, L, 0);
+  b.add('girder', 0, 0, L, 0);
+  for (const [at, foot] of VIADUCT_PLINTHS) {
+    const legs = plan.legs === 1 ? [at] : [at - 2, at + 2];
+    const levels: number[] = [];
+    for (let y = foot; y < 0; y += panel) levels.push(y);
+    levels.push(0);
+    const panels = levels.length - 1;
+    for (const x of legs) for (let i = 0; i < panels; i++) b.steel([x, levels[i]], [x, levels[i + 1]]);
+    if (legs.length === 2) {
+      const [l, r] = legs;
+      if (plan.rungs !== false) for (const y of levels.slice(1, -1)) b.steel([l, y], [r, y]);
+      const tied = plan.ties === false ? 0 : plan.ties === 'below' ? panels - 1 : panels;
+      for (let i = 0; i < tied; i++) b.cable([l, levels[i]], [r, levels[i + 1]]).cable([r, levels[i]], [l, levels[i + 1]]);
+    }
+    if (plan.knees !== false) {
+      const reach = plan.knees?.reach ?? 6;
+      const under = plan.knees?.under ?? 8;
+      // The joint of the leg nearest to that depth.
+      const from = levels.slice(1, -1).reduce((best, y) => (Math.abs(y + under) < Math.abs(best + under) ? y : best));
+      // From the road down to the leg: a strut that vaults is the same curve as from the leg up, its pieces in the order in which they can be laid one by one.
+      b.add('girder', legs[0] - reach, 0, legs[0], from);
+      b.add('girder', legs[legs.length - 1] + reach, 0, legs[legs.length - 1], from);
+    }
+  }
+  if (plan.walls !== false) {
+    const reach = plan.walls ?? 8;
+    b.add('girder', reach, 0, 0, VIADUCT_WALL);
+    b.add('girder', L - reach, 0, L, VIADUCT_WALL);
+  }
+  return b;
+}
+
 function leViaduc(): LevelDef {
-  const foundations: [number, number][] = [
-    [11, -8],
-    [21, -4],
-    [31, -6],
-  ];
-  const anchors = points([0, 0], [40, 0], [0, -3], [40, -3], ...foundations);
-  const b = new Blueprint(anchors).road(0, 0, 40, 0);
-  for (let x = 0; x < 40; x += 2) b.steel([x, 0], [x + 1, -3], [x + 2, 0]);
-  b.steel([0, -3], ...Array.from({ length: 20 }, (_, i): [number, number] => [2 * i + 1, -3]), [40, -3]);
-  // Each foundation rises to the chord in a single bar: five metres on the left, the longest steel there is.
-  for (const [x, y] of foundations) b.steel([x, y], [x, -3]);
+  const L = VIADUCT_SPAN;
+  const anchors = points([0, 0], [L, 0], [0, VIADUCT_WALL], [L, VIADUCT_WALL], ...VIADUCT_PLINTHS.flatMap(([x, y]): [number, number][] => [[x - 2, y], [x, y], [x + 2, y]]));
   return {
     id: 'le-viaduc',
+    rev: 2,
     world: 5,
     name: 'Le viaduc',
     concept: 'Les piles hautes',
     brief:
-      'Quarante mètres entre deux quartiers, par-dessus une rue et un jardin en terrasse : le plus long ouvrage que tu aies tracé. Trois fondations attendent en bas, à 8, 4 et 6 m sous la route. Un autobus et un camion vont s’y suivre. La rue, elle, doit rester ouverte : rien dans son gabarit.',
-    terrain: [quay(0, 0, 'left'), quay(40, 0, 'right'), points([0, -8], [22, -8], [22, -6], [40, -6], [40, -80], [0, -80]), points([20, -4], [22, -4], [22, -8], [20, -8])],
-    groundStyles: ['masonry', 'masonry', 'earth', 'masonry'],
+      'Cent vingt mètres d’une colline à l’autre, trente mètres au-dessus des toits : le viaduc qui manquait à la ville haute. Trois socles de pierre attendent dans la vallée, entre les maisons. Sur chacun, une pile d’acier à monter : 16 m sur les côtés, 24 m au milieu. Or une barre d’acier ne dépasse pas 5 m : une pile, ce sont des barres mises bout à bout, qui plient à chaque joint si rien ne les tient. La poutre est comptée : 210 m, de quoi doubler le tablier et lancer quelques béquilles, pas de quoi faire les piles. Un autobus et un camion vont s’y suivre.',
+    terrain: [
+      quay(0, 0, 'left'),
+      quay(L, 0, 'right'),
+      // The valley: its floor thirty metres under the road, and two terraces of houses on each side, behind their retaining walls.
+      points([0, -30], [L, -30], [L, -80], [0, -80]),
+      points([0, -16], [20, -16], [20, -22], [42, -22], [42, -30], [0, -30]),
+      points([L, -16], [100, -16], [100, -22], [78, -22], [78, -30], [L, -30]),
+      pier(26, 34, -16, -22),
+      pier(56, 64, -24, -30),
+      pier(86, 94, -16, -22),
+    ],
+    groundStyles: ['masonry', 'masonry', 'masonry', 'masonry', 'masonry', 'masonry', 'masonry', 'masonry'],
     openGap: true,
     anchors,
-    vehicles: [bus(-8, 52), truck(-22, 41)],
-    bounds,
-    view: viewBox(-10, 50, -8.6, 11),
-    noBuild: [{ x1: 12, y1: -8, x2: 20, y2: -3.6, label: 'Gabarit de la rue' }],
-    materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 68000,
-    expertBudget: 50000,
-    hints: [
-      'Quarante mètres d’un seul jet, c’est trop : partage-les. Pose le tablier, puis cherche comment monter de chaque fondation jusqu’à lui. Elles ne sont pas à la même profondeur : la pile de gauche sera la plus haute, donc la plus fragile.',
-      'Une barre d’acier ne dépasse pas 5 m, et plus une barre comprimée est longue, plus elle flambe tôt. Une pile de 8 m en deux morceaux plie à son joint comme un genou, à moins que des triangles ne le tiennent. Autre idée : faire descendre la poutre à la rencontre de la pile.',
-      'Sous le tablier, un treillis d’acier de 3 m de haut : un V sous chaque tronçon, et une membrure qui relie leurs pointes, juste au-dessus du gabarit de la rue, d’un mur à l’autre. Chaque fondation y monte alors par une seule barre verticale : 5 m à gauche, 1 m au milieu, 3 m à droite.',
+    vehicles: [bus(-8, L + 14), truck(-38, L + 3)],
+    bounds: { minX: -80, maxX: L + 80, minY: -44, maxY: 40 },
+    view: viewBox(-12, L + 12, -32, 16),
+    axis: L / 2,
+    noBuild: [
+      { x1: 44, y1: -30, x2: 54, y2: -24.5, label: 'Gabarit du tramway' },
+      { x1: 70, y1: -30, x2: 78, y2: -3, label: 'Clocher classé' },
     ],
-    solution: b.build(),
+    materials: ['road', 'steel', 'cable', 'girder'],
+    limits: { girder: { metres: 210 } },
+    budget: 312000,
+    expertBudget: 262000,
+    hints: [
+      'Pose le tablier et double-le d’une poutre, d’une rive à l’autre. Puis monte une pile d’une seule file de barres sur un socle, et teste : elle plie à ses joints avant même que l’autobus n’arrive. Donne-lui une seconde jambe, à 4 m de la première, et une traverse d’acier à chaque joint : c’est une échelle, et une échelle se couche.',
+      'Dans chaque panneau de l’échelle, tends deux câbles en croix : ce sont eux qui l’empêchent de se coucher, les traverses qui tiennent les jambes écartées. Et monte les jambes par barres de 4 m : une barre de 5 m flambe dès 144 kN, une de 4 m tient 225 kN. Or quand l’autobus passe au-dessus d’une jambe, elle le porte presque seule.',
+      'La poutre ne franchit seule qu’une douzaine de mètres sous un autobus, et il y en a 26 d’une pile à l’autre. De chaque jambe, à 8 m sous la route, lance une poutre vers le joint du tablier situé 6 m plus loin : une béquille, qui vient le soutenir. De chaque mur, à 10 m sous la route, une autre vers le joint situé à 8 m de la rive. Avec le Miroir, la moitié du viaduc se trace toute seule.',
+    ],
+    solution: viaductBridge(anchors).build(),
+    failTips: {
+      buckling:
+        'Une barre a flambé. Si c’est une traverse ou une jambe d’une pile sans croix de câbles, la pile s’est couchée : croise deux câbles dans chaque panneau. Si c’est une jambe de 5 m sous l’autobus, elle est trop longue : monte les jambes par barres de 4 m, tenues à chaque joint.',
+      bending:
+        'La poutre a plié. Si une pile s’est pliée avant elle, comme une chaîne, c’est qu’elle n’a qu’une file de barres, ou pas de croix : deux jambes, une traverse à chaque joint, deux câbles croisés dans chaque panneau. Sinon, la poutre va trop loin d’un appui au suivant : lance une béquille de chaque jambe et de chaque mur.',
+    },
     lesson: 'piles',
     ...sky.cloudy(),
     theme: 'city',
   };
 }
 
+/** The elevated metro: its length, its slope, and how far under the mouth of the tunnel the boulevard lies, m. */
+const METRO_SPAN = 120;
+const METRO_GRADE = 0.05;
+const METRO_STREET = -5;
+/** The street that crosses the boulevard and the canal: from kerb to kerb, from quay to quay, m. */
+const METRO_STREET_CROSSING: [number, number] = [28, 40];
+const METRO_CANAL: [number, number] = [70, 90];
+/** Where a pier may stand: the foundations along the boulevard, clear of the street and of the canal. */
+const METRO_FOUNDATIONS = [4, 10, 16, 24, 44, 50, 56, 62, 66, 94, 100, 106, 112];
+
+/** Height of the track at abscissa x: it climbs five centimetres per metre. */
+export const metroY = (x: number): number => Math.round(METRO_GRADE * x * 1000) / 1000;
+
+/** A pier of the elevated metro: on the foundation at `at`, a column, or two arms that reach the track so many metres behind and ahead. */
+export interface MetroPier {
+  at: number;
+  back: number;
+  ahead: number;
+}
+
+const column = (at: number): MetroPier => ({ at, back: 0, ahead: 0 });
+const vee = (at: number, back = 4, ahead = back): MetroPier => ({ at, back, ahead });
+
+/** The piers of the reference: a V on each side of the street and of the canal, its arm twice as long over the water. */
+const METRO_PIERS: MetroPier[] = [column(10), vee(24), vee(44), column(56), vee(66, 4, 8), vee(94, 8, 4), vee(106)];
+
+/** How the elevated metro is built: the reference, or the reference with something changed. */
+export interface MetroPlan {
+  piers?: MetroPier[];
+  /** The girder under the track, from the tunnel to the station. */
+  girder?: boolean;
+}
+
+/**
+ * One girder under the track, from the mouth of the tunnel to the station, and its piers: columns of
+ * girder, or piers in V whose two arms leave the same foundation and hold the track at two points.
+ */
+export function metroLine(anchors: { x: number; y: number }[], plan: MetroPlan = {}): Blueprint {
+  const L = METRO_SPAN;
+  const b = new Blueprint(anchors).road(0, 0, L, metroY(L));
+  if (plan.girder !== false) b.add('girder', 0, 0, L, metroY(L));
+  for (const p of plan.piers ?? METRO_PIERS) {
+    if (!p.back && !p.ahead) b.add('girder', p.at, METRO_STREET, p.at, metroY(p.at));
+    if (p.back) b.add('girder', p.at, METRO_STREET, p.at - p.back, metroY(p.at - p.back));
+    if (p.ahead) b.add('girder', p.at, METRO_STREET, p.at + p.ahead, metroY(p.at + p.ahead));
+  }
+  return b;
+}
+
 function leMetroAerien(): LevelDef {
-  const anchors = points([0, 0], [36, 0], [0, -2], [36, -2], [17, -2], [19, -2]);
-  const b = new Blueprint(anchors).road(0, 0, 36, 0);
-  for (let x = 0; x < 36; x += 2) b.steel([x, 0], [x + 1, -2], [x + 2, 0]);
-  b.steel([0, -2], ...Array.from({ length: 18 }, (_, i): [number, number] => [2 * i + 1, -2]), [36, -2]);
-  // Where the beam arches its back, the deck is its top chord and is pulled: a steel bar alongside takes the pull.
-  for (const x of [0, 16, 18, 34]) b.steel([x, 0], [x + 2, 0]);
+  const L = METRO_SPAN;
+  const top = metroY(L);
+  const [kerb1, kerb2] = METRO_STREET_CROSSING;
+  const [quay1, quay2] = METRO_CANAL;
+  const anchors = points([0, 0], [L, top], ...METRO_FOUNDATIONS.map((x): [number, number] => [x, METRO_STREET]));
   return {
     id: 'le-metro-aerien',
+    rev: 2,
     world: 5,
     name: 'Le métro aérien',
     concept: 'Le train de charges',
     brief:
-      'La ligne sort de terre et file au-dessus du boulevard, d’une station à l’autre : 36 m, avec une seule pile de pierre au milieu. Une rame de trois voitures, 44 tonnes en tout, va s’y engager : quand elle est sur le pont, elle le charge d’un bout à l’autre. Le boulevard doit rester dégagé sur 5,70 m de haut.',
-    terrain: [slab(0, 0, 'left'), slab(36, 0, 'right'), points([-120, -8], [156, -8], [156, -80], [-120, -80]), pier(17, 19, -2, -8)],
-    groundStyles: ['masonry', 'masonry', 'earth', 'masonry'],
+      'La ligne sort de terre au pied de la butte et grimpe vers la station aérienne : 120 m à 5 %, le long du terre-plein du boulevard, par-dessus une rue, puis le canal. Une rame de trois voitures va s’y engager : 44 tonnes, 36 m de long, elle charge trois travées à la fois. Sous la voie, une poutre d’un seul tenant ; sous la poutre, des piles, là où le terre-plein offre une fondation. Il n’y en a ni dans la rue ni dans le canal. Or, sous la rame, la poutre franchit douze mètres à l’aise, seize de justesse, et casse à vingt.',
+    terrain: [
+      quay(0, 0, 'left'),
+      slab(L, top, 'right'),
+      // The boulevard, five metres under the mouth of the tunnel, and the canal that cuts it.
+      points([0, METRO_STREET], [quay1, METRO_STREET], [quay1, -9], [quay2, -9], [quay2, METRO_STREET], [L + 120, METRO_STREET], [L + 120, -80], [0, -80]),
+    ],
+    groundStyles: ['masonry', 'masonry', 'masonry'],
     openGap: true,
+    course: [
+      [-120, 0],
+      [0, 0],
+      [L, top],
+      [L + 140, top],
+    ],
     anchors,
-    vehicles: [metro(-6.6, 44, 3)],
-    bounds,
-    view: viewBox(-10, 46, -8.6, 11.4),
+    vehicles: [metro(-6.6, L + 44, 3)],
+    finish: L + 6,
+    bounds: { minX: -80, maxX: L + 80, minY: -40, maxY: 40 },
+    view: viewBox(-22, L + 14, -10, 38),
+    water: { level: -6.6, waveAmp: 0.03, waveLength: 8, wavePeriod: 3.6 },
     noBuild: [
-      { x1: 0.5, y1: -8, x2: 16, y2: -2.3, label: 'Gabarit du boulevard' },
-      { x1: 20, y1: -8, x2: 35.5, y2: -2.3, label: 'Gabarit du boulevard' },
+      { x1: kerb1, y1: METRO_STREET, x2: kerb2, y2: 0.7, label: 'Gabarit de la rue' },
+      { x1: quay1, y1: -9, x2: quay2, y2: -3, label: 'Gabarit des péniches' },
     ],
-    materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 50000,
-    expertBudget: 37000,
+    materials: ['road', 'steel', 'cable', 'girder'],
+    budget: 260000,
+    expertBudget: 215000,
     hints: [
-      'Le boulevard doit rester dégagé : rien ne descend à plus de 2 m sous le tablier. Commence par un treillis d’acier de cette hauteur, d’une station à l’autre, posé sur la pile et sur les appuis des stations.',
-      'Teste-le, et regarde le tablier pendant que la rame passe : il vire au rouge au-dessus de la pile, et près des stations. À ces endroits la poutre se cambre vers le haut : le tablier, qui lui sert de membrure haute, est tiré plus qu’il ne peut l’être.',
-      'Une barre peut relier les deux mêmes joints qu’un tronçon de tablier : double le tablier d’une barre d’acier là où il est trop tiré. Les deux tronçons au-dessus de la pile, le premier et le dernier.',
+      'Trace le tablier d’un trait, de la sortie du tunnel à la station, et double-le d’une poutre : elle suit la pente. Puis dresse une colonne de poutre sur les fondations voisines de la rue et du canal, et teste. La poutre casse au-dessus de la rue : vingt mètres d’une colonne à l’autre, c’est trop.',
+      'Pas de fondation dans la rue : c’est à la pile d’écarter les bras. D’une même fondation, lance deux poutres inclinées vers la voie, l’une 4 m en arrière, l’autre 4 m en avant : une pile en V. La voie est soutenue en deux points au lieu d’un, et il ne reste que 12 m à franchir au-dessus de la rue.',
+      'Une pile en V sur chacune des deux fondations qui bordent la rue (à 24 et 44 m du tunnel), et sur les deux qui bordent le canal (à 66 et 94 m) : là, le bras qui s’avance au-dessus de l’eau est deux fois plus long, 8 m, et il ne reste que 12 m entre les deux. Une colonne à 10 m et une à 56 m ; après le canal, un dernier V à 106 m. Nulle part la poutre ne franchit plus de 12 m.',
     ],
-    solution: b.build(),
+    solution: metroLine(anchors).build(),
     failTips: {
-      tension: 'Si c’est le tablier qui a cédé, regarde où : au-dessus d’une pile ou d’un appui, la poutre se cambre et c’est sa membrure haute, le tablier, qui est tirée. Double-le d’une barre d’acier entre les deux mêmes joints.',
+      bending:
+        'La poutre a plié. Regarde où. Au milieu d’une travée : elle va trop loin d’un appui au suivant ; rapproche-les par une pile en V, ou allonge un bras. Au-dessus d’un appui : la rame charge les deux travées voisines à la fois ; raccourcis-les.',
     },
     lesson: 'train',
     ...sky.clear(),
-    theme: 'citynight',
+    theme: 'city',
   };
 }
 
+/** Two decks over the river: its width, the height of the track above the road, the axes of its three piers, m. */
+const DECKS_SPAN = 96;
+const DECKS_HEIGHT = 5;
+const DECKS_PIERS = [24, 48, 72];
+/** Where the road is held: the quays, and each pier at its axis and two metres on either side. */
+export const DECKS_HELD = [0, ...DECKS_PIERS.flatMap((x) => [x - 2, x, x + 2]), DECKS_SPAN];
+
+/** How the bridge of two decks is built: the reference, or the reference with something changed. */
+export interface DecksPlan {
+  /** A post of steel under every joint of the track. */
+  posts?: boolean;
+  /** A cable from every joint of the road up to the joint of the track four metres nearer the closest support. */
+  ties?: boolean;
+  /**
+   * Where a tie stops: at the first support it meets, the edge of a pier (the reference), or, `over`,
+   * four metres on whatever it passes: the ties next to a pier then go over its edge to its axis.
+   */
+  reach?: 'support' | 'over';
+  /** The joints of the road this far from the middle of a span, or less, are tied both ways, m; -1 for none. Two by default. */
+  crossed?: number;
+  /**
+   * Which posts of each pier are held half-way up by a strut from the foot of a neighbour: those on
+   * its `edges` (the reference: two struts from the foot of the post on its axis), the one on its
+   * `axis` (two struts from the feet of the posts on its edges), or `none`.
+   */
+  braced?: 'edges' | 'axis' | 'none';
+  /** Height at which a strut holds its post, m: three by default, three metres of bar under it and two above. */
+  heldAt?: number;
+}
+
+/**
+ * Two decks and what joins them. A post under every joint of the track; from every joint of the
+ * road, a cable up to the joint of the track four metres nearer the closest support, and in the
+ * middle of each span one each way. On each pier, the two posts that stand on its edges, where the
+ * cables of half a span arrive, are held half-way up by a strut from the foot of the post between them.
+ */
+export function twoDecks(anchors: { x: number; y: number }[], plan: DecksPlan = {}): Blueprint {
+  const L = DECKS_SPAN;
+  const H = DECKS_HEIGHT;
+  const b = new Blueprint(anchors).road(0, 0, L, 0).road(0, H, L, H);
+  // The struts first: a post that passes through the head of one is cut there, as the game cuts it when the strut is drawn.
+  if (plan.posts !== false && plan.braced !== 'none') {
+    const at = plan.heldAt ?? 3;
+    for (const x of DECKS_PIERS) {
+      if (plan.braced === 'axis') b.steel([x - 2, 0], [x, at], [x + 2, 0]);
+      else b.steel([x, 0], [x - 2, at]).steel([x, 0], [x + 2, at]);
+    }
+  }
+  if (plan.posts !== false) for (let x = 2; x < L; x += 2) b.steel([x, 0], [x, H]);
+  if (plan.ties === false) return b;
+  const crossed = plan.crossed ?? 2;
+  const mids: number[] = [];
+  for (let i = 0; i + 1 < DECKS_HELD.length; i++) if (DECKS_HELD[i + 1] - DECKS_HELD[i] > 4) mids.push((DECKS_HELD[i] + DECKS_HELD[i + 1]) / 2);
+  for (let x = 2; x < L; x += 2) {
+    if (DECKS_HELD.includes(x)) continue;
+    const support = DECKS_HELD.reduce((a, s) => (Math.abs(s - x) < Math.abs(a - x) ? s : a));
+    const towards = Math.sign(support - x);
+    const ways = mids.some((m) => Math.abs(x - m) <= crossed) ? [towards, -towards] : [towards];
+    for (const way of ways) {
+      const to = x + way * 4;
+      // No further than the support it leans towards; or, over the edge of a pier, no further than a quay.
+      const stop = plan.reach === 'over' ? Math.max(0, Math.min(L, to)) : way === towards && Math.abs(support - x) < 4 ? support : to;
+      b.cable([x, 0], [stop, H]);
+    }
+  }
+  return b;
+}
+
 function deuxEtages(): LevelDef {
-  const piers = [11, 13, 23, 25];
-  const anchors = points([0, 0], [36, 0], [0, 5], [36, 5], [0, -2], [36, -2], ...piers.map((x): [number, number] => [x, -2]));
-  const b = new Blueprint(anchors).road(0, 0, 36, 0).road(0, 5, 36, 5);
-  // A strong bridge under the road, on the piers and the quay walls…
-  for (let x = 0; x < 36; x += 2) b.steel([x, 0], [x + 1, -2], [x + 2, 0]);
-  b.steel([0, -2], ...Array.from({ length: 18 }, (_, i): [number, number] => [2 * i + 1, -2]), [36, -2]);
-  // … and slender posts standing on it, which bring the weight of the train down to it.
-  for (let x = 2; x < 36; x += 2) b.steel([x, 0], [x, 5]);
+  const L = DECKS_SPAN;
+  const H = DECKS_HEIGHT;
+  const anchors = points([0, 0], [L, 0], [0, H], [L, H], ...DECKS_PIERS.flatMap((x): [number, number][] => [[x - 2, 0], [x, 0], [x + 2, 0]]));
   return {
     id: 'deux-etages',
+    rev: 2,
     world: 5,
     name: 'Deux étages',
     concept: 'La descente de charges',
     brief:
-      'Le plus grand chantier de la ville : la route franchit le fleuve d’un quai à l’autre, et le métro passe 5 m au-dessus, d’un viaduc à l’autre. Deux tabliers, deux piles dans l’eau, une rame de 44 tonnes en haut, une camionnette et une voiture en bas. Tout ce poids doit trouver son chemin jusqu’aux piles.',
-    terrain: [quay(0, 0, 'left'), quay(36, 0, 'right'), points([0, -7], [36, -7], [36, -80], [0, -80]), slab(0, 5, 'left'), slab(36, 5, 'right'), pier(11, 13, -2, -7.5), pier(23, 25, -2, -7.5)],
-    groundStyles: ['masonry', 'masonry', 'earth', 'masonry', 'masonry', 'masonry', 'masonry'],
-    anchors,
-    vehicles: [{ ...metro(-6.6, 44, 3, 1.5), y: 5 }, { ...van(-6, 48), y: 0 }, { ...car(-16, 41), y: 0 }],
-    bounds,
-    view: viewBox(-10, 46, -8, 11),
-    water: { level: -3, waveAmp: 0.05, waveLength: 10, wavePeriod: 3.6 },
-    materials: ['road', 'wood', 'steel', 'cable'],
-    budget: 84000,
-    expertBudget: 66000,
-    hints: [
-      'Deux tabliers à poser : la route d’un quai à l’autre, et la voie du métro 5 m plus haut, d’un viaduc à l’autre. Puis une question : par où le poids de la rame descendra-t-il jusqu’aux piles ?',
-      'Le chemin le plus court est le plus droit : des poteaux d’acier debout sur les joints de la route, qui portent la voie. Tout le poids du métro descend alors dans le pont routier : c’est lui qu’il faut bâtir assez fort pour deux.',
-      'Sous la route, un treillis d’acier de 2 m de haut d’un quai à l’autre : un V sous chaque tronçon, et une membrure qui passe par les quatre ancrages des piles et rejoint ceux des quais. Puis un poteau d’acier de 5 m sur chaque joint de la route, jusqu’au joint de la voie juste au-dessus.',
+      'Le plus grand chantier de la ville : la route franchit le fleuve d’un quai à l’autre, 96 m sur trois piles, et le métro passe 5 m au-dessus, d’un viaduc à l’autre. Une rame de 44 tonnes en haut, une camionnette et une voiture en bas ; dessous, rien : les péniches passent. Tout ce poids doit trouver son chemin jusqu’aux piles sans jamais descendre plus bas que la route. Il ne reste qu’un endroit où bâtir : entre les deux tabliers.',
+    terrain: [
+      quay(0, 0, 'left'),
+      quay(L, 0, 'right'),
+      // The river is deep: what shows under the bridge is water, and the lights of the city in it.
+      points([0, -20], [L, -20], [L, -80], [0, -80]),
+      slab(0, H, 'left'),
+      slab(L, H, 'right'),
+      ...DECKS_PIERS.map((x) => pier(x - 3, x + 3, 0, -20.5)),
     ],
-    solution: b.build(),
+    groundStyles: ['masonry', 'masonry', 'earth', 'masonry', 'masonry', 'masonry', 'masonry', 'masonry'],
+    anchors,
+    vehicles: [{ ...metro(-6.6, L + 44, 3, 1.5), y: H }, { ...van(-6, L + 14), y: 0 }, { ...car(-16, L + 7), y: 0 }],
+    boats: [{ type: 'barge', x: 36, time: 9 }],
+    bounds: { minX: -80, maxX: L + 80, minY: -40, maxY: 40 },
+    view: viewBox(-12, L + 12, -10, 26),
+    axis: L / 2,
+    water: { level: -5.5, waveAmp: 0.05, waveLength: 10, wavePeriod: 3.6 },
+    materials: ['road', 'steel', 'cable'],
+    budget: 176000,
+    expertBudget: 158000,
+    hints: [
+      'Trace les deux tabliers, puis un poteau d’acier sous chaque joint de la voie : avec la Série, un seul geste le long de la route suffit. Teste : la route plie avant même qu’un véhicule n’arrive. Les poteaux ont fait descendre le poids de la voie sur la route, et la route n’a rien sous elle.',
+      'Le poids ne peut pas descendre tout droit : il doit aller de côté, jusqu’à une pile. Suspends chaque joint de la route, par un câble, au joint de la voie situé 4 m plus près de l’appui le plus proche. De là un poteau le redescend sur la route, un autre câble le reprend : de câble en poteau, le poids gagne la pile. Trace un câble, et la Série répète le même à chaque joint.',
+      'Trois précisions. Sur les bords des piles, là où arrivent les câbles de toute une demi-travée, le poteau de 5 m flambe : tiens-le à mi-hauteur par une barre d’acier partie du pied du poteau voisin, celui du milieu de la pile. Deux barres courtes valent mieux qu’une longue. Au milieu de chaque travée, croise les câbles : tant que la rame n’est que d’un côté, le poids part vers l’autre. Et à 2 m d’un appui, le câble monte vers lui sans le dépasser.',
+    ],
+    solution: twoDecks(anchors).build(),
+    failTips: {
+      buckling:
+        'Un poteau a flambé. S’il est debout sur une pile, c’est là qu’arrivent les câbles de toute une demi-travée : près de 200 kN, plus qu’une barre d’acier de 5 m n’en tient. Tiens-le à mi-hauteur : une barre d’acier, du pied du poteau voisin jusqu’à lui, à 3 m de haut, en fait deux barres courtes.',
+      bending:
+        'Un tablier a plié : l’un de ses joints n’est tenu par rien. Sous la voie, il faut un poteau à chaque joint. Sur la route, un câble à chaque joint, qui monte vers la voie du côté de l’appui le plus proche ; et au milieu d’une travée, deux, un de chaque côté.',
+    },
     lesson: 'descente',
     ...sky.clear(),
     theme: 'citynight',
   };
 }
 
+/** The elevated line: its length and its slope; the street under the boulevard, and the quays; the river and its island; m. */
+const LINE_SPAN = 200;
+const LINE_GRADE = 0.04;
+const LINE_STREET = -5;
+const LINE_RIVER: [number, number] = [64, 136];
+const LINE_ISLAND = 100;
+/** Height of the springings of the arches: a metre under the quays, on their walls and on the island. */
+const LINE_FOOT = -6;
+/** The street that crosses the boulevard, and the listed front that nothing may touch, from one side to the other. */
+const LINE_STREET_CROSSING: [number, number] = [24, 36];
+const LINE_LISTED: [number, number] = [160, 172];
+/** Where a pier may stand on the two banks. */
+const LINE_FOUNDATIONS = [8, 14, 20, 40, 46, 54, 146, 150, 156, 176, 182, 190];
+
+/** Height of the track of the elevated line at abscissa x: it climbs four centimetres per metre. */
+export const lineY = (x: number): number => Math.round(LINE_GRADE * x * 1000) / 1000;
+
+/** How the elevated line is built: the reference, or the reference with something changed. */
+export interface LinePlan {
+  /** The piers on the two banks; the reference by default. */
+  piers?: MetroPier[];
+  /** The girder under the track, from the tunnel to the station. */
+  girder?: boolean;
+  /** The two arches over the river, from each quay to the island. */
+  arches?: boolean;
+  /** The posts that stand on the arches, wherever they pass no more than five metres under the track. */
+  posts?: boolean;
+  /** What stands on the island: two arms that reach the track four metres on either side (the reference), or a column. */
+  island?: 'vee' | 'column' | 'none';
+  /** A column at each end of the river, from the wall of the quay to the track. */
+  quays?: boolean;
+}
+
+/** The piers of the reference on the two banks: a V on each side of the street, and on each side of the listed front. */
+const LINE_PIERS: MetroPier[] = [column(8), vee(20), vee(40), column(54), column(146), vee(156), vee(176), column(190)];
+
+/**
+ * The elevated line. One girder under the track from end to end. On the banks, columns and piers in
+ * V. Over the river, two arches of girder that spring from the walls of the quays and from the
+ * island and rise to touch the track in the middle of each arm of the river; a post of steel
+ * stands on each of their joints that is no more than five metres under the track. On the island,
+ * a pier in V; at each end of the river, a column on the wall of the quay.
+ */
+export function elevatedLine(anchors: { x: number; y: number }[], plan: LinePlan = {}): Blueprint {
+  const L = LINE_SPAN;
+  const [q1, q2] = LINE_RIVER;
+  const b = new Blueprint(anchors).road(0, 0, L, lineY(L));
+  if (plan.girder !== false) b.add('girder', 0, 0, L, lineY(L));
+  for (const p of plan.piers ?? LINE_PIERS) {
+    if (!p.back && !p.ahead) b.add('girder', p.at, LINE_STREET, p.at, lineY(p.at));
+    if (p.back) b.add('girder', p.at, LINE_STREET, p.at - p.back, lineY(p.at - p.back));
+    if (p.ahead) b.add('girder', p.at, LINE_STREET, p.at + p.ahead, lineY(p.at + p.ahead));
+  }
+  if (plan.quays !== false) for (const x of [q1, q2]) b.add('girder', x, LINE_FOOT, x, lineY(x));
+  if (plan.arches !== false) {
+    for (const [from, to] of [
+      [q1, LINE_ISLAND],
+      [LINE_ISLAND, q2],
+    ]) {
+      const crown = (from + to) / 2;
+      const before = b.members.length;
+      // From the track down to each springing: the same curve as from the springing up, its pieces in the order in which they can be laid one by one.
+      b.add('girder', crown, lineY(crown), from, LINE_FOOT);
+      b.add('girder', crown, lineY(crown), to, LINE_FOOT);
+      if (plan.posts === false) continue;
+      for (const m of b.members.slice(before)) {
+        const gap = lineY(m.x2) - m.y2;
+        if (gap > 0.3 && gap <= 5) b.steel([m.x2, m.y2], [m.x2, lineY(m.x2)]);
+      }
+    }
+  }
+  if (plan.island === 'column') b.add('girder', LINE_ISLAND, LINE_FOOT, LINE_ISLAND, lineY(LINE_ISLAND));
+  else if (plan.island !== 'none') b.add('girder', LINE_ISLAND, LINE_FOOT, LINE_ISLAND - 4, lineY(LINE_ISLAND - 4)).add('girder', LINE_ISLAND, LINE_FOOT, LINE_ISLAND + 4, lineY(LINE_ISLAND + 4));
+  return b;
+}
+
 function laLigneAerienne(): LevelDef {
-  // Three spans of 24 m, each with its stone pier in the middle; the second one climbs two metres.
-  const spans: [number, number, number, number][] = [
-    [0, 0, 24, 0],
-    [30, 0, 54, 2],
-    [60, 2, 84, 2],
-  ];
+  const L = LINE_SPAN;
+  const top = lineY(L);
+  const [q1, q2] = LINE_RIVER;
+  const [kerb1, kerb2] = LINE_STREET_CROSSING;
+  const [front1, front2] = LINE_LISTED;
   const anchors = points(
     [0, 0],
-    [24, 0],
-    [0, -2],
-    [24, -2],
-    [11, -2],
-    [13, -2],
-    [30, 0],
-    [54, 2],
-    [30, -2],
-    [54, 0],
-    [41, -1],
-    [43, -1],
-    [60, 2],
-    [84, 2],
-    [60, 0],
-    [84, 0],
-    [71, 0],
-    [73, 0],
+    [L, top],
+    ...LINE_FOUNDATIONS.map((x): [number, number] => [x, LINE_STREET]),
+    [q1, LINE_FOOT],
+    [LINE_ISLAND, LINE_FOOT],
+    [q2, LINE_FOOT],
   );
-  const b = new Blueprint(anchors);
-  for (const [x1, y1, x2, y2] of spans) {
-    deckOnTruss(b, x1, y1, x2, y2, { web: () => 'steel', chord: 'steel' });
-    // The chord reaches the bearing of each abutment, at the height of its last point.
-    const first = trussPoint(x1, y1, x2, y2, 0);
-    const last = trussPoint(x1, y1, x2, y2, (x2 - x1) / 2 - 1);
-    b.steel([x1, first[1]], first).steel(last, [x2, last[1]]);
-  }
   return {
     id: 'la-ligne-aerienne',
+    rev: 2,
     world: 5,
     name: 'La ligne aérienne',
-    concept: 'Trois travées, une rampe',
+    concept: 'La traversée de la ville',
     brief:
-      'La ligne continue : 84 mètres de viaduc au-dessus des boulevards, de la station du bas à celle du haut, deux mètres plus haut. Trois travées de 24 m, chacune avec sa pile de pierre ; entre elles, deux culées de maçonnerie où la voie se pose. Celle du milieu monte. La rame de 44 tonnes est longue de 36 m : elle roule toujours sur deux travées à la fois.',
+      'La ligne traverse toute la ville : deux cents mètres, de la sortie du tunnel à la station haute, huit mètres plus haut, d’une seule pente à 4 %. Trois quartiers, trois chantiers. Le boulevard, où une rue doit rester ouverte. Le fleuve, soixante-douze mètres d’eau et une île au milieu : aucun appui ailleurs que sur elle et sur les murs des quais. Le vieux quartier, où la voie passe au-dessus d’une façade classée que rien ne doit toucher. Une seule poutre sous la voie, d’un bout à l’autre ; à toi de la porter. La rame de 44 tonnes charge trois travées à la fois.',
     terrain: [
-      slab(0, 0, 'left'),
-      slab(84, 2, 'right'),
-      points([-120, -8], [204, -8], [204, -80], [-120, -80]),
-      pier(11, 13, -2, -8),
-      pier(24, 30, 0, -8),
-      pier(41, 43, -1, -8),
-      pier(54, 60, 2, -8),
-      pier(71, 73, 0, -8),
+      quay(0, 0, 'left'),
+      slab(L, top, 'right'),
+      // The boulevard and the old quarter, five metres under the mouth of the tunnel; the river between them, and its island.
+      points([0, LINE_STREET], [q1, LINE_STREET], [q1, -16], [LINE_ISLAND - 5, -16], [LINE_ISLAND - 4, LINE_FOOT], [LINE_ISLAND + 4, LINE_FOOT], [LINE_ISLAND + 5, -16], [q2, -16], [q2, LINE_STREET], [L + 120, LINE_STREET], [L + 120, -80], [0, -80]),
     ],
-    groundStyles: ['masonry', 'masonry', 'earth', 'masonry', 'masonry', 'masonry', 'masonry', 'masonry'],
+    groundStyles: ['masonry', 'masonry', 'masonry'],
     openGap: true,
     course: [
       [-120, 0],
       [0, 0],
-      [24, 0],
-      [30, 0],
-      [54, 2],
-      [60, 2],
-      [84, 2],
-      [210, 2],
+      [L, top],
+      [L + 140, top],
     ],
     anchors,
-    vehicles: [metro(-6.6, 92, 3)],
-    bounds: { minX: -130, maxX: 220, minY: -40, maxY: 40 },
-    view: viewBox(-10, 94, -8.6, 12),
+    vehicles: [metro(-6.6, L + 44, 3)],
+    boats: [{ type: 'barge', x: 82, time: 14 }],
+    finish: L + 6,
+    bounds: { minX: -80, maxX: L + 80, minY: -40, maxY: 50 },
+    view: viewBox(-22, L + 14, -12, 40),
+    water: { level: -7, waveAmp: 0.04, waveLength: 9, wavePeriod: 3.6 },
     noBuild: [
-      { x1: 0.5, y1: -8, x2: 10.5, y2: -2.3, label: 'Gabarit du boulevard' },
-      { x1: 13.5, y1: -8, x2: 23.5, y2: -2.3, label: 'Gabarit du boulevard' },
-      { x1: 30.5, y1: -8, x2: 40.5, y2: -2.3, label: 'Gabarit du boulevard' },
-      { x1: 43.5, y1: -8, x2: 53.5, y2: -1.3, label: 'Gabarit du boulevard' },
-      { x1: 60.5, y1: -8, x2: 70.5, y2: -0.3, label: 'Gabarit de la rue' },
-      { x1: 73.5, y1: -8, x2: 83.5, y2: -0.3, label: 'Gabarit de la rue' },
+      { x1: kerb1, y1: LINE_STREET, x2: kerb2, y2: 0.7, label: 'Gabarit de la rue' },
+      { x1: front1, y1: LINE_STREET, x2: front2, y2: 4.4, label: 'Façade classée' },
     ],
-    axis: 42,
-    materials: ['road', 'wood', 'steel'],
-    budget: 93000,
-    expertBudget: 66000,
+    materials: ['road', 'steel', 'cable', 'girder'],
+    budget: 505000,
+    expertBudget: 440000,
     hints: [
-      'Trois travées, trois fois le même pont ou presque. Trace les trois tabliers, construis la première travée, teste, puis refais ce qui marche sur les deux autres.',
-      'Sous chaque tablier, un treillis d’acier de 2 m de haut, dont la membrure passe par les deux ancrages de la pile et rejoint ceux des culées. Pour la travée en pente, les pointes des V montent par paliers avec la voie.',
-      'Pour chaque travée : un V d’acier sous chaque tronçon de tablier, pointe à 2 m environ sous la voie ; une membrure d’acier de pointe en pointe, qui passe par les deux ancrages de la pile ; et, à chaque bout, une barre de la dernière pointe à l’ancrage de la culée, au même niveau.',
+      'Trace le tablier d’un trait, du tunnel à la station, et double-le d’une poutre : elle suit la pente. Sur les deux rives, fais comme pour le métro aérien : une pile en V de chaque côté de la rue, et de chaque côté de la façade classée ; une colonne là où il reste plus de 12 m sans appui.',
+      'Au-dessus du fleuve, aucune pile ne peut écarter les bras assez loin : 36 m de chaque quai à l’île. Lance une poutre du pied du mur de quai vers le joint de la voie situé au milieu du bras d’eau, 18 m plus loin : elle se cintre et vient toucher la voie. Une autre depuis l’île : voilà un arc. Puis, avec la Série, un poteau d’acier sur chaque joint de l’arc, jusqu’à la voie.',
+      'Sur les rives : colonnes à 8, 54, 146 et 190 m ; piles en V (4 m de chaque côté) à 20, 40, 156 et 176 m. Sur chaque quai, une colonne du mur jusqu’à la voie. Deux arcs, du quai à l’île et de l’île à l’autre quai, chacun en deux poutres qui se rejoignent sous la voie au milieu de l’eau ; des poteaux là où l’arc passe à moins de 5 m sous la voie. Sur l’île, pas de colonne : une pile en V, elle aussi.',
     ],
-    solution: b.build(),
+    solution: elevatedLine(anchors).build(),
+    failTips: {
+      bending:
+        'La poutre a plié. Au milieu d’une travée : elle va trop loin d’un appui au suivant ; rapproche-les. Au-dessus d’une colonne, entre deux arcs : un appui trop raide, seul entre des appuis qui plient, attire toute la charge ; remplace-le par une pile en V, qui la prend en deux points.',
+    },
     lesson: 'train',
     ...sky.clear(),
-    theme: 'citynight',
+    theme: 'city',
   };
 }
 

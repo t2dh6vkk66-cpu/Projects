@@ -598,28 +598,41 @@ const FIGURES: Record<string, Figure> = {
           <line x1={x - 36} y1={128} x2={x + 36} y2={128} stroke={GROUND} stroke-width="5" stroke-linecap="round" />
         </g>
       ))}
-      <Bar x1={60} y1={128} x2={60} y2={86} color={STEEL} width={7} />
-      <rect x={42} y={34} width={36} height={52} fill={GROUND} opacity="0.55" />
+      {/* One file of bars: it folds at its joints. */}
+      <path d="M60 128L74 97L46 66L60 34" fill="none" stroke={PUSH} stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
       <Joint x={60} y={128} anchor />
-      <Joint x={60} y={86} />
-      <Label x={60} y={146} size={11} color="#1f8a4c">
-        courte : tient
+      <Joint x={74} y={97} />
+      <Joint x={46} y={66} />
+      <Label x={60} y={146} size={11} color={PUSH}>
+        une file : plie
       </Label>
-      <path d="M160 128Q182 104 160 79Q138 54 160 34" fill="none" stroke={PUSH} stroke-width="7" stroke-linecap="round" />
-      <Joint x={160} y={128} anchor />
-      <Joint x={160} y={79} />
+      {/* Two legs and their rungs: a ladder, which lies down. */}
+      {[0, 1, 2].map((k) => (
+        <g key={k}>
+          <Bar x1={146 + k * 7} y1={128 - k * 31} x2={153 + k * 7} y2={97 - k * 31} color={PUSH} width={5} />
+          <Bar x1={174 + k * 7} y1={128 - k * 31} x2={181 + k * 7} y2={97 - k * 31} color={PUSH} width={5} />
+          {k > 0 && <Bar x1={146 + k * 7} y1={128 - k * 31} x2={174 + k * 7} y2={128 - k * 31} color={STEEL} width={4} />}
+        </g>
+      ))}
+      <Joint x={146} y={128} anchor />
+      <Joint x={174} y={128} anchor />
       <Label x={160} y={146} size={11} color={PUSH}>
-        haute : plie au joint
+        une échelle : se couche
       </Label>
-      <Bar x1={260} y1={128} x2={260} y2={34} color={STEEL} width={7} />
-      <Bar x1={232} y1={128} x2={260} y2={81} color={OK} width={4} />
-      <Bar x1={288} y1={128} x2={260} y2={81} color={OK} width={4} />
-      <Joint x={260} y={128} anchor />
-      <Joint x={232} y={128} anchor />
-      <Joint x={288} y={128} anchor />
-      <Joint x={260} y={81} />
+      {/* Two ties crossed in every panel: a tower. */}
+      {[0, 1, 2].map((k) => (
+        <g key={k}>
+          <Bar x1={246} y1={128 - k * 31} x2={274} y2={97 - k * 31} color={PULL} width={2.5} />
+          <Bar x1={274} y1={128 - k * 31} x2={246} y2={97 - k * 31} color={PULL} width={2.5} />
+          {k > 0 && <Bar x1={246} y1={128 - k * 31} x2={274} y2={128 - k * 31} color={STEEL} width={4} />}
+        </g>
+      ))}
+      <Bar x1={246} y1={128} x2={246} y2={34} color={STEEL} width={6} />
+      <Bar x1={274} y1={128} x2={274} y2={34} color={STEEL} width={6} />
+      <Joint x={246} y={128} anchor />
+      <Joint x={274} y={128} anchor />
       <Label x={260} y={146} size={11} color="#1f8a4c">
-        contreventée
+        en croix : tient
       </Label>
     </Frame>
   ),
@@ -627,64 +640,93 @@ const FIGURES: Record<string, Figure> = {
     <Frame>
       {[0, 1, 2].map((i) => (
         <g key={i}>
-          <rect x={46 + i * 78} y={14} width={72} height={20} rx={5} fill="#e9efe9" stroke="#1f5f49" stroke-width="2" />
-          <rect x={48 + i * 78} y={27} width={68} height={6} fill="#2f8f6b" />
-          <circle cx={58 + i * 78} cy={37} r={4} fill={INK} />
-          <circle cx={106 + i * 78} cy={37} r={4} fill={INK} />
+          <rect x={46 + i * 78} y={8} width={72} height={20} rx={5} fill="#e9efe9" stroke="#1f5f49" stroke-width="2" />
+          <rect x={48 + i * 78} y={21} width={68} height={6} fill="#2f8f6b" />
+          <circle cx={58 + i * 78} cy={31} r={4} fill={INK} />
+          <circle cx={106 + i * 78} cy={31} r={4} fill={INK} />
         </g>
       ))}
-      {/* The beam as it bends, much exaggerated: hollow in each span, arched over the pier. */}
-      <path d="M30 62Q95 96 160 58Q225 96 290 62" fill="none" stroke="#3b4252" stroke-width="12" stroke-linecap="round" />
-      <path d="M58 82Q95 96 132 79" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
-      <path d="M188 79Q225 96 262 82" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
-      <path d="M136 61Q160 50 184 61" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
-      <Support x={30} y={70} />
-      <Support x={160} y={66} />
-      <Support x={290} y={70} />
-      <Label x={95} y={108} color={PULL} size={11}>
-        tiré en bas
-      </Label>
-      <Label x={225} y={108} color={PULL} size={11}>
-        tiré en bas
-      </Label>
-      <Label x={160} y={126} color={PULL} size={11}>
-        au-dessus de la pile : tiré en haut
-      </Label>
-      <Label x={160} y={144} size={11}>
-        une rame charge tout le pont à la fois
-      </Label>
-    </Frame>
-  ),
-  descente: () => (
-    <Frame>
-      {/* The track above, the road below, the posts between them, the piers under it all. */}
-      <Bar x1={40} y1={34} x2={280} y2={34} color="#3b4252" width={7} />
-      <Bar x1={40} y1={84} x2={280} y2={84} color="#3b4252" width={7} />
-      {[80, 120, 160, 200, 240].map((x) => (
-        <Bar key={x} x1={x} y1={38} x2={x} y2={80} color={STEEL} width={4} />
+      {/* The beam as it bends, much exaggerated: hollow in each span, arched over the heads of the two piers. */}
+      <path d="M14 52Q42 62 70 50Q95 44 120 50Q160 72 200 50Q225 44 250 50Q278 62 306 52" fill="none" stroke="#3b4252" stroke-width="10" stroke-linecap="round" />
+      {/* Where it is pulled between the two heads of a pier. */}
+      <path d="M74 49Q95 44 116 49" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
+      <path d="M204 49Q225 44 246 49" fill="none" stroke={PULL} stroke-width="4" stroke-linecap="round" />
+      {/* Where it arches its back: over each head. */}
+      {[70, 120, 200, 250].map((x) => (
+        <circle key={x} cx={x} cy={50} r={7} fill="none" stroke={BEND} stroke-width="3" />
       ))}
-      <path d="M40 88L70 104L100 88L130 104L160 88L190 104L220 88L250 104L280 88M70 104H250" fill="none" stroke={STEEL} stroke-width="4" stroke-linejoin="round" />
-      <rect x={92} y={104} width={16} height={34} fill={GROUND} stroke={INK} stroke-width="2" />
-      <rect x={212} y={104} width={16} height={34} fill={GROUND} stroke={INK} stroke-width="2" />
-      <rect x={118} y={14} width={84} height={16} rx={5} fill="#e9efe9" stroke="#1f5f49" stroke-width="2" />
-      <rect x={140} y={70} width={26} height={11} rx={4} fill="#e5484d" />
-      {/* The weight on its way down, thicker at each floor. */}
-      <Arrow x1={160} y1={40} x2={160} y2={60} color={LOAD} width={2.5} />
-      <Arrow x1={136} y1={94} x2={116} y2={101} color={LOAD} width={3.5} />
-      <Arrow x1={184} y1={94} x2={204} y2={101} color={LOAD} width={3.5} />
-      <Arrow x1={100} y1={110} x2={100} y2={130} color={LOAD} width={4.5} />
-      <Arrow x1={220} y1={110} x2={220} y2={130} color={LOAD} width={4.5} />
-      <Label x={286} y={38} anchor="start" size={10}>
-        voie
+      {/* The two piers in V: their arms push. Between them, a street where nothing can be founded. */}
+      <rect x={126} y={104} width={68} height={8} fill={GROUND} opacity="0.45" />
+      {[95, 225].map((x) => (
+        <g key={x}>
+          <Bar x1={x} y1={108} x2={x - 25} y2={56} color={PUSH} width={5} />
+          <Bar x1={x} y1={108} x2={x + 25} y2={56} color={PUSH} width={5} />
+          <line x1={x - 24} y1={112} x2={x + 24} y2={112} stroke={GROUND} stroke-width="5" stroke-linecap="round" />
+          <Joint x={x} y={108} anchor />
+        </g>
+      ))}
+      <Label x={160} y={98} size={10}>
+        rue : pas de fondation
       </Label>
-      <Label x={286} y={88} anchor="start" size={10}>
-        route
+      <Label x={78} y={130} color={PUSH} size={11}>
+        les bras poussent
       </Label>
-      <Label x={160} y={148} size={11} color={LOAD}>
-        le poids s’additionne en descendant
+      <Label x={238} y={130} color={PULL} size={11}>
+        entre leurs têtes : tirée
+      </Label>
+      <Label x={160} y={145} color={BEND} size={11}>
+        sous la rame : cambrée sur chaque appui
       </Label>
     </Frame>
   ),
+  descente: () => {
+    // The joints of the two decks, a quay at each end and a pier under the middle; each joint of the road hangs from the joint of the track next to it on the side of the nearer support.
+    const ties: [number, number, number][] = [
+      [56, 30, 4],
+      [82, 56, 2.5],
+      [108, 134, 2.5],
+      [134, 160, 4],
+      [186, 160, 4],
+      [212, 186, 2.5],
+      [238, 264, 2.5],
+      [264, 290, 4],
+    ];
+    return (
+      <Frame>
+        <rect x={14} y={30} width={16} height={108} fill={GROUND} opacity="0.7" />
+        <rect x={290} y={30} width={16} height={108} fill={GROUND} opacity="0.7" />
+        <rect x={150} y={98} width={20} height={40} fill={GROUND} stroke={INK} stroke-width="2" />
+        {ties.map(([foot, top, width]) => (
+          <Bar key={foot} x1={foot} y1={94} x2={top} y2={34} color={PULL} width={width} />
+        ))}
+        {[56, 82, 108, 134, 186, 212, 238, 264].map((x) => (
+          <Bar key={x} x1={x} y1={38} x2={x} y2={90} color={PUSH} width={x === 82 || x === 108 || x === 212 || x === 238 ? 2.5 : 3.5} />
+        ))}
+        {/* The post that stands on the pier receives half a span from either side. */}
+        <Bar x1={160} y1={38} x2={160} y2={90} color={PUSH} width={7} />
+        <Bar x1={30} y1={34} x2={290} y2={34} color="#3b4252" width={7} />
+        <Bar x1={30} y1={94} x2={290} y2={94} color="#3b4252" width={7} />
+        <rect x={62} y={14} width={84} height={16} rx={5} fill="#e9efe9" stroke="#1f5f49" stroke-width="2" />
+        <rect x={196} y={80} width={26} height={11} rx={4} fill="#e5484d" />
+        <Arrow x1={160} y1={104} x2={160} y2={128} color={LOAD} width={5} />
+        <Label x={232} y={24} size={10}>
+          voie
+        </Label>
+        <Label x={262} y={84} size={10}>
+          route
+        </Label>
+        <Label x={92} y={118} size={11} color={PULL}>
+          les câbles tirent
+        </Label>
+        <Label x={232} y={118} size={11} color={PUSH}>
+          les poteaux poussent
+        </Label>
+        <Label x={160} y={148} size={11} color={LOAD}>
+          de câble en poteau, le poids gagne la pile
+        </Label>
+      </Frame>
+    );
+  },
   ...PORT_FIGURES,
   securite: () => (
     <Frame>
