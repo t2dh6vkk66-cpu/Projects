@@ -645,7 +645,7 @@ function laLigneAerienne(): LevelDef {
     },
     lesson: 'train',
     ...sky.clear(),
-    theme: 'city',
+    theme: 'citydusk',
   };
 }
 

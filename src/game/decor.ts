@@ -55,6 +55,7 @@ export const DECOR: Partial<Record<ThemeId, ThemeDecor>> = {
   canyondusk: canyonDecor,
   city: cityDecor,
   citynight: cityDecor,
+  citydusk: cityDecor,
   castle: castleDecor,
   castledusk: castleDecor,
   river: riverDecor,

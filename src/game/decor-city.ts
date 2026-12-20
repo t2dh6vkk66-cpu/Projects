@@ -45,6 +45,10 @@ interface Slab {
 
 interface CityPlan {
   night: boolean;
+  /** The golden hour: the colours of the evening, and no night yet. */
+  dusk: boolean;
+  /** Windows are lit: at dusk and at night. */
+  lit: boolean;
   /** Far to near rows of the skyline, each a strip that repeats every `period` metres of its own. */
   rows: { period: number; blocks: Building[] }[];
   /** Where the tower stands on the horizon, as a share of the width of the view; null on sites that do not see it. */
@@ -314,6 +318,8 @@ function plan(scene: Scene): CityPlan {
 
   const result: CityPlan = {
     night: level.theme === 'citynight',
+    dusk: level.theme === 'citydusk',
+    lit: level.theme !== 'city',
     rows,
     tower: hashString(level.id) % 3 === 0 ? 0.2 + rnd() * 0.6 : null,
     facades,
@@ -367,6 +373,21 @@ const NIGHT = {
   lit: '#ffd98e',
 };
 
+const DUSK = {
+  wall: ['#cbc4d8', '#d8c8cd', '#e5d1c5'],
+  roof: ['#b3acc8', '#a89fba', '#9d93ac'],
+  glass: ['rgba(255, 220, 150, 0.5)', 'rgba(255, 220, 150, 0.68)', 'rgba(255, 222, 156, 0.85)'],
+  facade: ['#ecd6bf', '#e2c9b0', '#f2dfca'],
+  facadeRoof: '#77718f',
+  trim: 'rgba(96, 70, 58, 0.4)',
+  shop: '#62584f',
+  pane: '#6e7690',
+  lit: '#ffdf9c',
+};
+
+/** The colours of the hour. */
+const palette = (city: CityPlan): typeof DAY => (city.night ? NIGHT : city.dusk ? DUSK : DAY);
+
 /**
  * Whether a window is lit at this moment of the night. Most keep the state the plan gave them;
  * one in twenty lives, slowly: somebody comes home, somebody goes to bed. Across a whole street
@@ -382,7 +403,7 @@ function isLit(b: Building, floor: number, col: number, time: number): boolean {
 
 /** One row of distant buildings: walls, roofs and windows each in a single path. */
 function drawRow(ctx: Ctx, cam: Camera, city: CityPlan, row: number, lite: boolean, time: number): void {
-  const pal = city.night ? NIGHT : DAY;
+  const pal = palette(city);
   const { period, blocks } = city.rows[row];
   // The further the row, the smaller it is drawn and the less it moves when the view does.
   const z = [0.17, 0.25, 0.36][row];
@@ -420,7 +441,7 @@ function drawRow(ctx: Ctx, cam: Camera, city: CityPlan, row: number, lite: boole
       for (let f = 0; f < b.floors; f++) {
         const y = top + (f * FLOOR + 0.8) * s;
         for (let c = 0; c < cols; c++) {
-          if (city.night && !isLit(b, f, c, time)) continue;
+          if (city.lit && !isLit(b, f, c, time)) continue;
           panes.rect(x + pitch * (c + 0.3), y, pitch * 0.4, 1.5 * s);
         }
       }
@@ -443,7 +464,7 @@ function drawTower(ctx: Ctx, cam: Camera, city: CityPlan): void {
   const x = w * city.tower - cam.cx * cam.scale * 0.03;
   const base = h * 0.56 + (cam.sy(0) - h * 0.5) * 0.3;
   const half = height * 0.19;
-  ctx.fillStyle = city.night ? '#2b3361' : '#b4bccf';
+  ctx.fillStyle = city.night ? '#2b3361' : city.dusk ? '#b7a8c6' : '#b4bccf';
   ctx.beginPath();
   ctx.moveTo(x - half, base);
   ctx.quadraticCurveTo(x - half * 0.3, base - height * 0.42, x - height * 0.012, base - height);
@@ -471,7 +492,7 @@ function drawTower(ctx: Ctx, cam: Camera, city: CityPlan): void {
 
 /** The buildings that line the street on each bank, floor by floor. */
 function drawFacades(ctx: Ctx, cam: Camera, city: CityPlan, facades: CityPlan['facades'], lite: boolean, time: number): void {
-  const pal = city.night ? NIGHT : DAY;
+  const pal = palette(city);
   const s = cam.scale;
   const walls = [new Path2D(), new Path2D(), new Path2D()];
   const roofs = new Path2D();
@@ -505,14 +526,14 @@ function drawFacades(ctx: Ctx, cam: Camera, city: CityPlan, facades: CityPlan['f
       const top = eaves + (f * FLOOR + 0.55) * s;
       for (let c = 0; c < cols; c++) {
         const wx = x + pitch * (c + 0.5) - 0.5 * s;
-        (city.night && isLit(b, f, c, time) ? lit : panes).rect(wx, top, 1.0 * s, 1.85 * s);
+        (city.lit && isLit(b, f, c, time) ? lit : panes).rect(wx, top, 1.0 * s, 1.85 * s);
         // The rail of its little balcony.
         trim.rect(wx - 0.12 * s, top + 1.5 * s, 1.24 * s, 0.1 * s);
       }
     }
     for (let c = 0; c < cols; c++) {
       const wx = x + pitch * (c + 0.5) - 0.4 * s;
-      (city.night && isLit(b, b.floors, c, time) ? lit : panes).rect(wx, eaves - ROOF * 0.78 * s, 0.8 * s, 1.0 * s);
+      (city.lit && isLit(b, b.floors, c, time) ? lit : panes).rect(wx, eaves - ROOF * 0.78 * s, 0.8 * s, 1.0 * s);
     }
     // The ground floor: a shop window under its awning, or a carriage door.
     shops.rect(x + 0.5 * s, foot - 3.1 * s, bw - 1.0 * s, 3.1 * s);
@@ -536,16 +557,16 @@ function drawFacades(ctx: Ctx, cam: Camera, city: CityPlan, facades: CityPlan['f
   ctx.fill(shops);
   ctx.fillStyle = pal.pane;
   ctx.fill(panes);
-  if (city.night) {
+  if (city.lit) {
     ctx.fillStyle = pal.lit;
     ctx.fill(lit);
     // The shops are open late.
-    ctx.fillStyle = 'rgba(255, 214, 140, 0.55)';
+    ctx.fillStyle = city.night ? 'rgba(255, 214, 140, 0.55)' : 'rgba(255, 214, 140, 0.38)';
     ctx.fill(shops);
   }
   ctx.fillStyle = pal.trim;
   ctx.fill(trim);
-  ctx.globalAlpha = city.night ? 0.55 : 1;
+  ctx.globalAlpha = city.night ? 0.55 : city.dusk ? 0.9 : 1;
   for (const a of awnings) {
     ctx.fillStyle = a.color;
     ctx.fill(a.path);
@@ -643,7 +664,7 @@ function drawBelfry(ctx: Ctx, cam: Camera, city: CityPlan, time: number): void {
   // The clock: it keeps the time of the game, one turn of the long hand a minute.
   const cy = foot - (foot - eaves) * 0.47;
   const r = 1.25 * s;
-  ctx.fillStyle = city.night ? '#ffe7ad' : '#f7f1df';
+  ctx.fillStyle = city.lit ? '#ffe7ad' : '#f7f1df';
   ctx.beginPath();
   ctx.arc(x, cy, r, 0, Math.PI * 2);
   ctx.fill();
@@ -794,7 +815,7 @@ function drawLamps(ctx: Ctx, cam: Camera, city: CityPlan): void {
     ctx.lineTo(x, y - 0.8 * s);
     ctx.stroke();
     // The lantern: a glass between a cap and a collar.
-    ctx.fillStyle = city.night ? '#ffe7ad' : '#f4ecd2';
+    ctx.fillStyle = city.lit ? '#ffe7ad' : '#f4ecd2';
     ctx.beginPath();
     ctx.moveTo(x - 0.2 * s, y - 4.3 * s);
     ctx.lineTo(x - 0.32 * s, y - 5.0 * s);
@@ -853,7 +874,7 @@ function drawStations(ctx: Ctx, cam: Camera, city: CityPlan, level: LevelDef): v
     const y = cam.sy(st.y);
     const roof = y - 4.9 * s;
     // The glass wall behind the platform.
-    ctx.fillStyle = city.night ? 'rgba(255, 214, 140, 0.22)' : 'rgba(214, 236, 240, 0.4)';
+    ctx.fillStyle = city.lit ? 'rgba(255, 214, 140, 0.22)' : 'rgba(214, 236, 240, 0.4)';
     ctx.fillRect(x1, roof, x2 - x1, y - roof);
     ctx.strokeStyle = iron;
     ctx.lineWidth = Math.max(1, 0.1 * s);
@@ -1031,7 +1052,7 @@ function drawFront(ctx: Ctx, cam: Camera, city: CityPlan): void {
   ctx.fillRect(x1 - 0.4 * s, foot - 0.5 * s, w + 0.8 * s, 0.5 * s);
   ctx.fillStyle = stone[1];
   ctx.fillRect(x1 + 0.3 * s, eaves, w - 0.6 * s, foot - 0.5 * s - eaves);
-  ctx.fillStyle = city.night ? 'rgba(255, 214, 140, 0.75)' : '#5b5348';
+  ctx.fillStyle = city.lit ? 'rgba(255, 214, 140, 0.75)' : '#5b5348';
   ctx.beginPath();
   ctx.roundRect((x1 + x2) / 2 - 0.9 * s, foot - 3.6 * s, 1.8 * s, 3.1 * s, [0.9 * s, 0.9 * s, 0, 0]);
   ctx.fill();
@@ -1052,7 +1073,7 @@ function drawFront(ctx: Ctx, cam: Camera, city: CityPlan): void {
   ctx.strokeStyle = stone[2];
   ctx.lineWidth = Math.max(1, 0.12 * s);
   ctx.stroke();
-  ctx.fillStyle = city.night ? 'rgba(255, 214, 140, 0.8)' : stone[2];
+  ctx.fillStyle = city.lit ? 'rgba(255, 214, 140, 0.8)' : stone[2];
   ctx.beginPath();
   ctx.arc((x1 + x2) / 2, top + (eaves - 0.7 * s - top) * 0.62, Math.min(0.55 * s, (eaves - top) * 0.22), 0, Math.PI * 2);
   ctx.fill();
@@ -1061,7 +1082,7 @@ function drawFront(ctx: Ctx, cam: Camera, city: CityPlan): void {
 /** The buildings that line the boulevard behind the line: walls, roofs and windows only, in the pale colours of what is behind. */
 function drawAlong(ctx: Ctx, cam: Camera, city: CityPlan, lite: boolean, time: number): void {
   if (!city.along.length) return;
-  const pal = city.night ? NIGHT : DAY;
+  const pal = palette(city);
   const s = cam.scale;
   const walls = new Path2D();
   const roofs = new Path2D();
@@ -1087,7 +1108,7 @@ function drawAlong(ctx: Ctx, cam: Camera, city: CityPlan, lite: boolean, time: n
     for (let f = 0; f < b.floors; f++) {
       const top = eaves + (f * FLOOR + 0.55) * s;
       for (let c = 0; c < cols; c++) {
-        if (city.night && !isLit(b, f, c, time)) continue;
+        if (city.lit && !isLit(b, f, c, time)) continue;
         panes.rect(x + pitch * (c + 0.5) - 0.5 * s, top, 1.0 * s, 1.85 * s);
       }
     }
@@ -1096,7 +1117,7 @@ function drawAlong(ctx: Ctx, cam: Camera, city: CityPlan, lite: boolean, time: n
   ctx.fill(walls);
   ctx.fillStyle = pal.roof[2];
   ctx.fill(roofs);
-  ctx.fillStyle = city.night ? 'rgba(255, 214, 140, 0.3)' : 'rgba(78, 90, 114, 0.16)';
+  ctx.fillStyle = city.lit ? 'rgba(255, 214, 140, 0.3)' : 'rgba(78, 90, 114, 0.16)';
   ctx.fill(doors);
   ctx.fillStyle = pal.glass[2];
   ctx.fill(panes);
@@ -1111,7 +1132,7 @@ export const cityDecor: ThemeDecor = {
     // their own colours). Three veils, one after each row, cost three fills of the whole picture.
     const haze = ctx.createLinearGradient(0, cam.height * 0.3, 0, cam.height * 0.8);
     haze.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    haze.addColorStop(1, city.night ? 'rgba(40, 34, 90, 0.34)' : 'rgba(255, 244, 226, 0.38)');
+    haze.addColorStop(1, city.night ? 'rgba(40, 34, 90, 0.34)' : city.dusk ? 'rgba(255, 208, 180, 0.4)' : 'rgba(255, 244, 226, 0.38)');
     ctx.fillStyle = haze;
     ctx.fillRect(0, cam.height * 0.3, cam.width, cam.height * 0.7);
     // What lives behind the site: the banks and the piers, drawn next, pass in front of it.
