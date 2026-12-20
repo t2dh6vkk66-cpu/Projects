@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LevelDef } from '../src/data/level-types';
 import { LEVELS } from '../src/data/levels';
-import { FOOTBRIDGE_HANGERS, SNOW_ARCH, SNOW_GAPS, STORM_GAPS, STORM_ROAD, STORM_TOPS, footbridgeSag, snowSpan, snowTies, stormBridge, stormRoad } from '../src/data/levels-peaks';
+import { COL, COL_UPPER, FOOTBRIDGE_HANGERS, SNOW_ARCH, SNOW_GAPS, STORM_GAPS, STORM_ROAD, STORM_TOPS, colBridge, colLower, colRamps, footbridgeSag, snowSpan, snowTies, stormBridge, stormRoad } from '../src/data/levels-peaks';
 import { peakWindKmh, sky } from '../src/data/weather';
 import { allowances } from '../src/data/limits';
 import { Blueprint, designCost } from '../src/sim/design';
@@ -577,5 +577,231 @@ describe('the gale on the ridge: two ramps hung from two pylons, and a wind that
     expect(designCost(ridge.solution)).toBeGreaterThan(ridge.expertBudget);
     // One in three is one cable for the whole ramp: not enough.
     expect(runDesign(ridge, stormBridge('lee', 3), 80).status).toBe('failed');
+  });
+});
+
+describe('the pass: a hairpin, two roads in one gorge', () => {
+  const pass = level('le-col');
+  /** The lower road alone: its lorry and the car behind it, and the two ramps with no upper road on them. */
+  const low: LevelDef = { ...pass, vehicles: pass.vehicles.filter((v) => v.dir !== -1) };
+  const rampsOnly = (web?: (k: number) => 'wood' | 'steel'): Design => {
+    const b = new Blueprint(pass.anchors);
+    colRamps(b, web);
+    return b.build();
+  };
+  /** A piece of the web of the lower ramps: a leg of a V under the lower road. */
+  const lowerWeb = (m: DesignMember) => m.mat !== 'road' && m.mat !== 'girder' && Math.max(m.y1, m.y2) <= 2.01 && Math.abs(m.x1 - m.x2) === 1;
+  const worst = (d: Design, peaks: ArrayLike<number>, keep: (m: DesignMember) => boolean) => Math.max(...d.members.map((m, i) => (keep(m) ? peaks[i] : 0)));
+
+  it('is a lower road of two ramps over a rock, and eight metres above the banks an upper road of fifty metres, driven the other way', () => {
+    expect(pass.rev).toBe(2);
+    const deck = pass.solution.members.filter((m) => m.mat === 'road');
+    const lower = deck.filter((m) => Math.max(m.y1, m.y2) <= 2);
+    const upper = deck.filter((m) => m.y1 === COL.upper && m.y2 === COL.upper);
+    expect(lower.length).toBe(16);
+    expect(upper.length).toBe(25);
+    const slopes = lower.map((m) => (m.y2 - m.y1) / (m.x2 - m.x1));
+    expect(slopes.filter((q) => Math.abs(q - 1 / 8) < 1e-9).length).toBe(8);
+    expect(slopes.filter((q) => Math.abs(q + 1 / 8) < 1e-9).length).toBe(8);
+    expect(COL.to - COL.from).toBe(50);
+    expect(colLower(17)).toBe(2);
+    // Eighty-two metres of deck in all; the upper road climbs four metres more on its ledge, towards the pass.
+    expect(2 * (lower.length + upper.length)).toBe(82);
+    expect(COL_UPPER[0][1] - COL.upper).toBe(4);
+    // A lorry on each road, the upper one from the right, judged against its own road.
+    const [below, , above] = pass.vehicles;
+    expect([below.type, above.type]).toEqual(['truck', 'truck']);
+    expect(above.dir).toBe(-1);
+    expect(above.y).toBe(COL.upper);
+    expect(above.course).toBe(COL_UPPER);
+    // Girder for four columns and no more: 8 m on each bank, 6 m at each end of the rock.
+    expect(pass.limits).toEqual({ girder: { metres: 28 } });
+    expect(allowances(pass.limits, pass.solution)[0]).toMatchObject({ pick: 'girder', metres: true, max: 28, left: 0 });
+  });
+
+  it('sends the two lorries over the gorge at the same time, one seven metres above the other', () => {
+    const world = new World(pass, pass.solution);
+    const [below, , above] = world.vehicles;
+    let together = 0;
+    let gap = 0;
+    let closest = Infinity;
+    let top = -Infinity;
+    const start = below.y;
+    while (world.status === 'running' && world.time < 60) {
+      world.advance(0.05);
+      top = Math.max(top, below.y);
+      if (below.x > 0 && below.x < COL.width && above.x > 0 && above.x < COL.width) together += 0.05;
+      if (Math.abs(below.x - above.x) < closest) {
+        closest = Math.abs(below.x - above.x);
+        gap = above.y - below.y;
+      }
+    }
+    expect(world.status).toBe('success');
+    expect(world.breaks.length).toBe(0);
+    expect(world.bumps).toBe(0);
+    expect(together).toBeGreaterThan(3);
+    expect(closest).toBeLessThan(0.5);
+    expect(gap).toBeGreaterThan(5.5);
+    expect(gap).toBeLessThan(8.5);
+    // The lower lorry still climbs the rock: nearly two metres, astride its crest.
+    expect(top - start).toBeGreaterThan(1.5);
+    expect(top - start).toBeLessThan(1.95);
+  });
+
+  it('breaks its lower ramps near a support when only the very first V of each is in steel; two at each end hold', () => {
+    const thrifty = rampsOnly((k) => (k === 0 || k === 6 ? 'steel' : 'wood'));
+    const run = runDesign(low, thrifty, 80);
+    expect(run.status).toBe('failed');
+    const first = thrifty.members[run.breaks[0].source];
+    expect(first.mat).toBe('wood');
+    expect(run.breaks[0].mode).toBe('buckling');
+    const x = Math.min(first.x1, first.x2);
+    expect(x <= 4 || (x >= 11 && x <= 22) || x >= 29).toBe(true);
+    expect(runDesign(low, rampsOnly(() => 'wood'), 80).status).toBe('failed');
+    const reference = runDesign(low, rampsOnly(), 80);
+    expect(reference.status).toBe('success');
+    expect(reference.breaks.length).toBe(0);
+  });
+
+  it('works where the lesson says: the diagonals near the supports, the chord in the middle', () => {
+    // All in steel, so that every piece can be compared with every other; one lorry.
+    const steel = rampsOnly(() => 'steel');
+    const alone: LevelDef = { ...pass, vehicles: [pass.vehicles[0]] };
+    const run = runDesign(alone, steel, 80);
+    expect(run.status).toBe('success');
+    const most = (keep: (m: DesignMember) => boolean, from: number, to: number) =>
+      Math.max(...steel.members.map((m, i) => (m.mat === 'steel' && Math.max(m.x1, m.x2) <= 14 && keep(m) && Math.min(m.x1, m.x2) >= from && Math.min(m.x1, m.x2) <= to ? run.peaks[i] : 0)));
+    const web = (m: DesignMember) => Math.abs(m.x1 - m.x2) === 1;
+    const chord = (m: DesignMember) => Math.abs(m.x1 - m.x2) === 2;
+    const middle = most(web, 6, 9);
+    expect(most(web, 1, 3)).toBeGreaterThan(2 * middle);
+    expect(most(web, 10, 12)).toBeGreaterThan(1.5 * middle);
+    expect(most(chord, 5, 7)).toBeGreaterThan(2 * most(chord, 11, 11));
+    expect(most(chord, 5, 7)).toBeGreaterThan(1.5 * most(chord, 3, 3));
+  });
+
+  it('asks the same of the upper road: steel in the two V’s next to every support, and a column is a support', () => {
+    const upperWeb = (m: DesignMember) => m.mat === 'wood' && Math.min(m.y1, m.y2) === COL.upper - 2 && Math.max(m.y1, m.y2) === COL.upper;
+    // The reference: under the upper road, wood only in the four middle V's of each span of sixteen metres.
+    const wood = pass.solution.members.filter(upperWeb);
+    expect(wood.length).toBe(16);
+    expect([...new Set(wood.map((m) => Math.min(m.x1, m.x2)))].sort((p, q) => p - q)).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 22, 23, 24, 25, 26, 27, 28, 29]);
+    for (const cut of [false, true]) {
+      const two = colBridge([0, 16, 18, 34], { cut });
+      const held = runDesign(pass, two, 80);
+      expect(held.status, `two, cut ${cut}`).toBe('success');
+      expect(held.breaks.length).toBe(0);
+      // The most loaded bar of the whole bridge is one of those wooden diagonals: well used, not spent.
+      expect(held.peakUtil).toBeGreaterThan(0.7);
+      expect(held.peakUtil).toBeLessThan(0.88);
+      expect(worst(two, held.peaks, upperWeb)).toBe(held.peakUtil);
+      // Wood in every V of the upper road: the diagonal next to a column buckles when the lorry comes over it.
+      // One V of steel next to each support: the second V from a column buckles.
+      for (const near of [0, 1]) {
+        const d = colBridge([0, 16, 18, 34], { near, cut });
+        const run = runDesign(pass, d, 80);
+        expect(run.status, `near ${near}, cut ${cut}`).toBe('failed');
+        const first = d.members[run.breaks[0].source];
+        expect(run.breaks[0].mode).toBe('buckling');
+        expect(upperWeb(first)).toBe(true);
+        const x = (first.x1 + first.x2) / 2;
+        const toColumn = Math.min(...[0, 16, 18, 34].map((c) => Math.abs(x - c)));
+        expect(toColumn).toBeGreaterThan(2 * near);
+        expect(toColumn).toBeLessThan(2 * near + 2);
+      }
+    }
+  });
+
+  it('does not pay for steel everywhere: on both storeys it holds at half load and costs more than the budget', () => {
+    const steel = () => 'steel' as const;
+    for (const cut of [false, true]) {
+      const everywhere = colBridge([0, 16, 18, 34], { near: 99, ramps: steel, cut });
+      expect(everywhere.members.some((m) => m.mat === 'wood')).toBe(false);
+      expect(designCost(everywhere), `cut ${cut}`).toBeGreaterThan(pass.budget);
+    }
+    const run = runDesign(pass, colBridge([0, 16, 18, 34], { near: 99, ramps: steel }), 80);
+    expect(run.status).toBe('success');
+    expect(run.peakUtil).toBeLessThan(0.6);
+    // Thrift on one storey is enough for the budget; the reference is thrifty on both.
+    expect(designCost(colBridge([0, 16, 18, 34], { near: 99 }))).toBeLessThan(pass.budget);
+    expect(designCost(colBridge([0, 16, 18, 34], { ramps: steel }))).toBeLessThan(pass.budget);
+    expect(pass.budget / designCost(pass.solution)).toBeGreaterThan(1.08);
+    expect(pass.budget / designCost(pass.solution)).toBeLessThan(1.15);
+  });
+
+  it('does not feel the upper road when its columns stand over the supports: the banks and the rock', () => {
+    const run = runDesign(pass, pass.solution, 80);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    // The web of the lower ramps works as hard with the upper road and its lorry as with no upper road at all.
+    const alone = runDesign(low, rampsOnly(), 80);
+    const withUpper = worst(pass.solution, run.peaks, lowerWeb);
+    const without = worst(rampsOnly(), alone.peaks, lowerWeb);
+    expect(Math.abs(withUpper - without)).toBeLessThan(0.03);
+    // Next to the supports is as good as over them.
+    const near = runDesign(pass, colBridge([2, 14, 20, 32]), 80);
+    expect(near.status).toBe('success');
+    expect(worst(colBridge([2, 14, 20, 32]), near.peaks, lowerWeb)).toBeLessThan(without + 0.05);
+  });
+
+  it('loads the wood of a ramp under a column that stands on its middle: it buckles, unless the columns of the rock take most of the road above', () => {
+    const under = (m: DesignMember) => lowerWeb(m) && Math.min(Math.abs((m.x1 + m.x2) / 2 - 8), Math.abs((m.x1 + m.x2) / 2 - 26)) < 1.6;
+    // On the middle of the ramps and nowhere else: a wooden diagonal right under a column buckles, whatever the truss above.
+    // With the rock's columns too, and the truss above cut at each column: the same.
+    for (const [columns, cut] of [
+      [[8, 26], false],
+      [[8, 26], true],
+      [[8, 16, 18, 26], true],
+    ] as [number[], boolean][]) {
+      const d = colBridge(columns, { cut });
+      const run = runDesign(pass, d, 80);
+      expect(run.status, `${columns.join()} cut ${cut}`).toBe('failed');
+      const first = d.members[run.breaks[0].source];
+      expect(first.mat).toBe('wood');
+      expect(run.breaks[0].mode).toBe('buckling');
+      expect(under(first)).toBe(true);
+      // Not before the upper lorry is on the bridge.
+      expect(run.breaks[0].t).toBeGreaterThan(3);
+    }
+    // With the rock's columns and the truss above in one piece, the rock takes most of the upper road: the wood under
+    // the two others holds, and is the most loaded bar of the bridge, well above anything in the reference.
+    const shared = colBridge([8, 16, 18, 26]);
+    const run = runDesign(pass, shared, 80);
+    expect(run.status).toBe('success');
+    expect(worst(shared, run.peaks, under)).toBe(run.peakUtil);
+    expect(run.peakUtil).toBeGreaterThan(0.88);
+    const reference = runDesign(pass, pass.solution, 80);
+    expect(run.peakUtil).toBeGreaterThan(reference.peakUtil + 0.08);
+    // The other remedy: steel in every V of the ramps. It holds with room to spare, and costs more than moving the columns.
+    const steel = colBridge([8, 16, 18, 26], { ramps: () => 'steel', cut: true });
+    const strong = runDesign(pass, steel, 80);
+    expect(strong.status).toBe('success');
+    expect(strong.breaks.length).toBe(0);
+    expect(worst(steel, strong.peaks, under)).toBeLessThan(0.6);
+    expect(designCost(steel)).toBeGreaterThan(designCost(colBridge([0, 16, 18, 34], { cut: true })));
+  });
+
+  it('gives its third star for doing without the columns of the banks: two spans of twenty-four metres, cut over the rock, four V’s of steel at each support', () => {
+    const rock = colBridge([16, 18], { cut: true, near: 4 });
+    const run = runDesign(pass, rock, 80);
+    expect(run.status).toBe('success');
+    expect(run.breaks.length).toBe(0);
+    expect(run.peakUtil).toBeLessThan(0.9);
+    expect(pass.expertBudget / designCost(rock)).toBeGreaterThan(1.05);
+    expect(pass.expertBudget / designCost(rock)).toBeLessThan(1.08);
+    expect(designCost(pass.solution)).toBeGreaterThan(pass.expertBudget);
+    // A longer span brings more to its supports: the two V's of steel of the reference are not enough there.
+    expect(runDesign(pass, colBridge([16, 18], { cut: true }), 80).status).toBe('failed');
+    // In one piece over the rock, the truss arches its back there and tears the deck, its upper chord.
+    const whole = colBridge([16, 18], { near: 4 });
+    const torn = runDesign(pass, whole, 80);
+    expect(torn.status).toBe('failed');
+    const first = whole.members[torn.breaks[0].source];
+    expect(first.mat).toBe('road');
+    expect(torn.breaks[0].mode).toBe('tension');
+    expect(first.y1).toBe(COL.upper);
+    expect(Math.min(Math.abs((first.x1 + first.x2) / 2 - 16), Math.abs((first.x1 + first.x2) / 2 - 18))).toBeLessThanOrEqual(1);
+    // A column every eight metres is more girder than the site has.
+    expect(allowances(pass.limits, colBridge([0, 8, 16, 18, 26, 34]))[0].used).toBeGreaterThan(28);
   });
 });

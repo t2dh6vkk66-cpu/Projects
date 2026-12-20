@@ -16,8 +16,11 @@ function cableCar(ctx: Ctx, cam: Camera, scene: Scene): void {
   // Its stations are far beyond both ends of the site: only the cable and the cabin show.
   const ax = view.minX - 70;
   const bx = view.maxX + 70;
-  const ay = view.maxY - 4;
-  const by = view.maxY + 5.5;
+  // Where a road runs high in the view (a vehicle set down on an upper road), the cable passes well above it.
+  const roof = Math.max(...level.vehicles.map((v) => v.y ?? -Infinity));
+  const lift = Math.max(0, roof + 8 - (view.maxY - 4));
+  const ay = view.maxY - 4 + lift;
+  const by = view.maxY + 5.5 + lift;
   const sag = 4;
   const at = (u: number): [number, number] => [cam.sx(ax + (bx - ax) * u), cam.sy(ay + (by - ay) * u - sag * 4 * u * (1 - u))];
   const sky = scenery.theme.skyBottom;

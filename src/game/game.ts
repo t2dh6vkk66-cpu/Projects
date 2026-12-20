@@ -27,6 +27,7 @@ import { Port, type PortVerdict } from './port';
 import { PortView } from './port-view';
 import { Scenery } from './scenery';
 import { Siege } from './siege';
+import { drawOpenedMark, openedJoint, type OpenedJoint } from './stone-report';
 import { THEMES, type LoadView } from './themes';
 import { WeatherFx } from './weather-fx';
 import { weatherLook, type WeatherLook } from './weather-look';
@@ -51,6 +52,10 @@ export interface Outcome {
    * player, `blow` when it gave way to a boulder.
    */
   firstBreak: { mode: BreakMode; mat: MaterialId; length: number; force: number; capacity: number; old: boolean; blow: boolean; x: number } | null;
+  /** The joint of stone that folded like a hinge before anything broke: what the fall began with. */
+  opened: OpenedJoint | null;
+  /** A joint of the masonry opened on the way, props apart: the work held, but it is not intact. */
+  gaped: boolean;
   /** On a bridge that moves: what went wrong with the manoeuvre, if that is what lost the test. */
   port?: PortVerdict | null;
   /** For a vehicle with no engine that ran out of speed: how much higher its road still climbed ahead of it, m. */
@@ -70,6 +75,8 @@ export interface Probe {
   force?: number;
   util?: number;
   bending?: number;
+  /** For a stone: how near the joint of its that is nearest to opening is to it, 1 = at the edge. */
+  joint?: number;
   /** Index in the player's design while building. */
   index?: number;
   /** A piece of the bridge that was there before the player. */
@@ -182,6 +189,10 @@ export class Game {
   private selectedOld = -1;
   private selectedSim = -1;
   private weakest = -1;
+  /** The joint of stone the last fall began with, on the plan. */
+  private weakJoint: OpenedJoint | null = null;
+  /** Whether the test under way has shown its work of stone beginning to fold. */
+  private foldSeen = false;
   private seenVersion = -1;
   private gridPoints: number[] = [];
   private under: Uint8Array = new Uint8Array(0);
@@ -241,7 +252,7 @@ export class Game {
     this.sunWay = sunDirection(theme.sunX, theme.sunY);
     // Under the black sky of the Moon, shadows are as dark as they get; by moonlight on Earth, faint.
     this.shade = this.look.sun * (level.theme === 'moon' ? 1 : theme.stars ? 0.45 : 1);
-    sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river' || level.theme === 'castle'), water: !!level.water });
+    sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river' || level.theme === 'castle' || level.theme === 'quarry'), water: !!level.water });
     this.preview = new World(level, { members: [], floats: [] });
     this.siege = level.attacks?.length ? new Siege(level, this.preview.terrain, this.effects) : null;
     this.port = level.boats?.length || level.stages?.length || level.fittings?.length || level.materials.includes('piston') ? new Port(level) : null;
@@ -388,6 +399,8 @@ export class Game {
     this.load.value = { now: 0, peak: 0 };
     this.loadTick = 0;
     this.weakest = -1;
+    this.weakJoint = null;
+    this.foldSeen = false;
     this.mode.value = 'sim';
     this.siege?.begin(this.world);
     this.port?.setLook('closed', false);
@@ -571,6 +584,7 @@ export class Game {
     this.selectedOld = -1;
     this.probe.value = null;
     this.weakest = -1;
+    this.weakJoint = null;
     if (this.port) this.port.joint.value = null;
     this.sync();
   }
@@ -785,8 +799,12 @@ export class Game {
     if (g.kind === 'pan') {
       if (g.moved <= 6) this.tapAt(info.x, info.y, this.reach(info.type));
     } else if (g.kind === 'draw') {
-      if (!g.moved) this.touchJoint(g.from.x, g.from.y);
-      else if (g.plan?.ok) {
+      // A touch that went nowhere is a tap. Where the level has fittings to offer, it is the joint that is touched. Elsewhere it picks
+      // the piece under the finger, even next to a joint: a stone is never far from one, and could not be picked otherwise.
+      if (!g.moved) {
+        if (this.port && this.level.fittings?.length) this.touchJoint(g.from.x, g.from.y);
+        else this.tapAt(info.x, info.y, this.reach(info.type));
+      } else if (g.plan?.ok) {
         const plans = [g.plan];
         if (g.mirror?.ok) plans.push(g.mirror);
         this.editor.commit(plans);
@@ -1047,6 +1065,16 @@ export class Game {
       world.events.length = 0;
     }
     this.swing?.sample(world);
+    // A work of stone that begins to fold at a joint makes no noise of breaking: the instant is worth seeing all the same.
+    const joints = world.masonry;
+    if (joints && joints.cause >= 0 && !this.foldSeen) {
+      this.foldSeen = true;
+      const at = joints.j[joints.cause];
+      this.effects.dust(world.x[at], world.y[at], 9, 'rgba(232, 222, 198, 0.75)');
+      sfx.thud(2.5);
+      haptic.heavy();
+      if (this.slowMotion && world.status === 'running') this.slowLeft = Math.max(this.slowLeft, 0.9);
+    }
     if (this.follow) {
       // Fetching the convoy: the view glides to its leader, goes with it, and lets go once back
       // where the player was looking. A fifth of the way each sixtieth of a second: there in a third of a second.
@@ -1118,6 +1146,15 @@ export class Game {
   }
 
   /**
+   * Where vehicles cross both ways, what the view heads for at this instant of the test; null on any
+   * other site, or out of a test. On a small screen two convoys on two storeys fill the picture: the
+   * framing is then that of the whole site, and the view has nowhere closer to go.
+   */
+  meetingTarget(): Framing | null {
+    return this.meeting && this.world ? meetingFraming(this.camera, this.insets, this.world.vehicles, this.homeFraming()) : null;
+  }
+
+  /**
    * On a site wider than the screen, the camera goes with the last vehicle once it nears the right-hand
    * edge: the end of its journey is worth seeing too. It never shows more than the site has.
    */
@@ -1125,7 +1162,7 @@ export class Game {
     const cam = this.camera;
     // Where vehicles cross both ways, the picture is their meeting: the view draws in on it, then opens again.
     if (this.meeting) {
-      const to = meetingFraming(cam, this.insets, world.vehicles, this.homeFraming());
+      const to = this.meetingTarget()!;
       if (!this.chase) this.chase = { home: cam.cx, homeY: cam.cy, homeScale: cam.scale };
       // Eased: a fourteenth of the way each sixtieth of a second.
       const share = eased(0.07, dt);
@@ -1328,10 +1365,18 @@ export class Game {
       if (!(world.mFlags[m] & F_DEBRIS) && world.mPeak[m] > peak) peak = world.mPeak[m];
     }
     const crossed = success && !overBudget;
+    // Masonry that has opened a joint under the convoy has held, and has suffered.
+    const gaped = !!world.masonry && world.masonry.gaped;
     const first = world.breaks[0];
     let firstBreak: Outcome['firstBreak'] = null;
+    const all: DesignMember[] = [...(this.level.preset ?? []), ...this.editor.members];
+    // A work of stone that came down by folding at a joint: that joint is what to show, not what broke after.
+    const opened = success ? null : openedJoint(world, all);
+    if (opened) {
+      this.weakest = -1;
+      this.weakJoint = opened;
+    }
     if (first) {
-      const all: DesignMember[] = [...(this.level.preset ?? []), ...this.editor.members];
       const m = all[first.source];
       const old = first.source < (this.level.preset?.length ?? 0);
       if (m) firstBreak = { mode: first.mode, mat: m.mat, length: Math.hypot(m.x2 - m.x1, m.y2 - m.y1), force: first.force, capacity: first.capacity, old, blow: first.blow, x: (m.x1 + m.x2) / 2 };
@@ -1344,8 +1389,10 @@ export class Game {
       broken: world.breaks.length,
       peak,
       time: world.endTime,
-      stars: { crossed, intact: crossed && world.breaks.length === 0, thrifty: crossed && !sandbox && cost <= this.level.expertBudget },
+      stars: { crossed, intact: crossed && world.breaks.length === 0 && !gaped, thrifty: crossed && !sandbox && cost <= this.level.expertBudget },
       firstBreak,
+      opened,
+      gaped,
       port: this.port?.verdict(world, this.editor.members),
       lacking: world.failReason === 'spent' ? heightLacking(world) : undefined,
       swing: first && firstBreak ? this.swing?.result(firstBreak.x, first.t) : undefined,
@@ -1393,6 +1440,7 @@ export class Game {
       util: world.mUtil[m],
       // The deck bends, and so does a girder: what the probe says must be what the colours show.
       bending: mat.bendMax > 0 ? bending : undefined,
+      joint: mat.pressOnly ? world.masonry?.loadOf(m) : undefined,
     };
     const piston = world.hydraulics?.pistons[world.hydraulics.pistonOf[m] - 1];
     // A piston on its way is as near its limit as its pump is to what it can give.
@@ -1883,6 +1931,7 @@ export class Game {
   }
 
   private drawWeakest(ctx: CanvasRenderingContext2D): void {
+    if (this.weakJoint) drawOpenedMark(ctx, this.camera.sx(this.weakJoint.x), this.camera.sy(this.weakJoint.y), this.camera.scale, this.clock);
     // The first piece to give way: one of the level's own, or one of the player's.
     const own = this.level.preset ?? [];
     const m = this.weakest < own.length ? own[this.weakest] : this.editor.members[this.weakest - own.length];

@@ -2,6 +2,7 @@ import { CANYON_LESSONS } from './lessons-canyon';
 import { CANAL_LESSONS, PEAKS_LESSONS, RIVER_LESSONS } from './lessons-river';
 import { PORT_LESSONS } from './lessons-port';
 import { SPEED_LESSONS } from './lessons-speed';
+import { STONE_LESSONS } from './lessons-stone';
 
 export interface Lesson {
   id: string;
@@ -163,6 +164,7 @@ export const LESSONS: Lesson[] = [
     takeaway: 'L’arc est un câble à l’envers : la traction devient compression, et il pousse sur ses appuis. Mais comprimé, il ne garde pas sa forme tout seul : il doit être raide.',
     didYouKnow: 'Le pont du Gard, bâti par les Romains il y a deux mille ans, tient sans mortier : ses pierres ne travaillent qu’en compression.',
   },
+  ...STONE_LESSONS,
   {
     id: 'porte-a-faux',
     title: 'Le porte-à-faux',
@@ -233,7 +235,7 @@ export const LESSONS: Lesson[] = [
     body: [
       'Pose une poutre sur deux appuis et charge-la. Deux efforts la parcourent. Le premier la fait plier : c’est la flexion, la plus forte au milieu de la portée, nulle aux appuis. Le second cherche à la cisailler, comme une paire de ciseaux : c’est l’effort tranchant, le plus fort près des appuis, presque nul au milieu.',
       'Dans un treillis, chacun a ses pièces. Les membrures, en haut et en bas, reprennent la flexion : elles forcent au milieu. Les diagonales reprennent l’effort tranchant : elles forcent près des appuis. C’est par elles que toute la charge finit par descendre dans le sol.',
-      'L’ingénieur met donc la matière là où est l’effort : des diagonales robustes aux extrémités, plus légères au centre ; des membrures fortes au milieu, plus fines vers les bouts. Le même pont, avec moins de matière.',
+      'L’ingénieur met donc la matière là où est l’effort : des diagonales robustes aux extrémités, plus légères au centre ; des membrures fortes au milieu, plus fines vers les bouts. Le même pont, avec moins de matière. Et il pose ses charges où elles coûtent le moins : une colonne dressée au-dessus d’un appui descend tout droit dans le sol ; la même, au milieu de la travée, fait travailler toutes les diagonales, d’un bout à l’autre.',
     ],
     takeaway: 'Près des appuis, ce sont les diagonales qui forcent ; au milieu, les membrures. Mets la matière où est l’effort.',
     didYouKnow: 'Dans une poutre en béton armé, des cadres d’acier appelés étriers reprennent l’effort tranchant. Sur un chantier, on les voit serrés près des appuis et plus espacés au milieu de la poutre.',
@@ -269,10 +271,10 @@ export const LESSONS: Lesson[] = [
     summary: 'Plus un appui est haut, plus il faut le tenir.',
     body: [
       'Une pile porte le pont en compression, comme une colonne. Courte, il faudrait une charge énorme pour l’écraser. Haute et mince, elle plie bien avant : c’est le flambement, et sa résistance chute comme le carré de sa hauteur. Deux fois plus haute, quatre fois moins forte.',
-      'Dans le jeu, une barre d’acier garde toute sa force jusqu’à 3 m ; à 5 m, sa longueur maximale, il ne lui en reste guère plus du tiers. Et deux barres bout à bout ne font pas une pile : le joint entre elles est une articulation, qui plie au premier effort si rien ne le tient de côté.',
-      'Les bâtisseurs de viaducs ont deux recettes. Raccourcir la pile, en faisant descendre la poutre à sa rencontre. Ou la tenir à mi-hauteur par des triangles, qui la coupent en tronçons courts : c’est le contreventement.',
+      'Dans le jeu, une barre d’acier garde toute sa force, 400 kN, jusqu’à 3 m ; à 4 m il lui en reste 225, et à 5 m, sa longueur maximale, 144 : guère plus du tiers. Et des barres bout à bout ne font pas une pile : chaque joint entre elles est une articulation, qui plie au premier effort si rien ne le tient de côté.',
+      'Une pile de viaduc est donc une tour en treillis. Deux jambes, en barres courtes. Une traverse à chaque joint, qui les tient écartées. Et dans chaque panneau deux tirants en croix, qui empêchent l’échelle de se coucher : de quelque côté qu’elle penche, l’un des deux se tend. Les jambes portent ; traverses et tirants tiennent les joints à leur place. C’est le contreventement.',
     ],
-    takeaway: 'Une pile haute se raccourcit ou se contrevente. Un joint comprimé que rien ne tient de côté est un genou qui plie.',
+    takeaway: 'Une pile haute est une tour : deux jambes en barres courtes, une traverse à chaque joint, deux tirants croisés dans chaque panneau. Un joint comprimé que rien ne tient de côté est un genou qui plie.',
     didYouKnow: 'Les plus hautes piles du viaduc de Garabit, achevé par Gustave Eiffel en 1884, montent à 80 m. Ce sont des tours de fer en treillis, contreventées tous les dix mètres : pas une de leurs barres n’est longue.',
   },
   {
@@ -280,11 +282,11 @@ export const LESSONS: Lesson[] = [
     title: 'Le train de charges',
     summary: 'Une charge aussi longue que le pont.',
     body: [
-      'Une voiture charge un pont en un endroit. Un train le charge d’un bout à l’autre : ce qui compte alors, c’est son poids par mètre. Une rame de 44 tonnes, longue de 36 m, pèse 1,2 tonne sur chaque mètre du pont à la fois.',
-      'Sous une telle charge, une poutre posée sur plusieurs appuis ne plie pas partout dans le même sens. Au milieu de chaque travée, elle se creuse : le bas est tiré, le haut est comprimé. Au-dessus de chaque pile, elle se cambre : là, c’est le haut qui est tiré.',
-      'Or le tablier d’un pont sert aussi de membrure à la poutre qui le porte. Il résiste bien quand on le comprime, moins bien quand on le tire. Au-dessus des piles, on le renforce donc : dans le jeu, une barre d’acier peut doubler un tronçon de tablier, entre les deux mêmes joints.',
+      'Une voiture charge un pont en un endroit. Un train le charge sur toute sa longueur : ce qui compte alors, c’est son poids par mètre. Une rame de 44 tonnes, longue de 36 m, pèse 1,2 tonne sur chaque mètre qu’elle couvre, et elle couvre plusieurs travées à la fois.',
+      'Sous une telle charge, une poutre d’un seul tenant, posée sur plusieurs appuis, ne plie pas partout dans le même sens. Au milieu de chaque travée, elle se creuse. Au-dessus de chaque appui, elle se cambre. Sous une voiture seule, c’est au milieu d’une travée qu’elle souffre le plus ; sous la rame, qui charge en même temps les travées de part et d’autre, c’est au-dessus des appuis.',
+      'Le remède est le même dans les deux cas : rapprocher les appuis. Là où l’on ne peut pas fonder, une rue, un canal, c’est à la pile d’écarter les bras. Une pile en V tient la poutre en deux points depuis une seule fondation. Ses deux bras poussent ; entre leurs têtes, la poutre est tirée : elle ferme le triangle.',
     ],
-    takeaway: 'Au milieu d’une travée, le bas de la poutre est tiré ; au-dessus d’une pile, c’est le haut. Renforce chaque membrure là où elle est tirée.',
+    takeaway: 'Une charge longue fatigue la poutre au-dessus de ses appuis. Rapproche-les : une pile en V en fait deux sur une seule fondation.',
     didYouKnow: 'La ligne 6 du métro de Paris passe près de la moitié de son trajet sur des viaducs. Depuis 1974, ses rames y roulent sur pneus : moins de bruit et de vibrations pour les immeubles qu’elle longe.',
   },
   {
@@ -292,11 +294,11 @@ export const LESSONS: Lesson[] = [
     title: 'La descente de charges',
     summary: 'Suivre le poids, de la route jusqu’au sol.',
     body: [
-      'Un poids ne disparaît jamais : il descend. Du véhicule au tablier, du tablier aux barres, des barres aux piles, des piles au sol. Dessiner un ouvrage, c’est d’abord tracer ce chemin, et vérifier que chaque pièce rencontrée peut porter ce qui lui arrive d’en haut.',
-      'Quand un étage en porte un autre, les charges s’additionnent en descendant. Les poteaux qui tiennent la voie du métro ne portent que la rame. Le pont routier sur lequel ils sont posés porte la rame et les voitures. Les piles portent tout, plus le poids du pont lui-même.',
-      'C’est pourquoi un ouvrage s’épaissit vers le bas : des poteaux fins en haut, une poutre robuste dessous, des piles massives dans l’eau. Et c’est pourquoi le chemin le plus droit est le meilleur : chaque détour ajoute des pièces à charger.',
+      'Un poids ne disparaît jamais : il descend. Du véhicule au tablier, du tablier aux barres, des barres aux piles, des piles au sol. Dessiner un ouvrage, c’est d’abord tracer ce chemin, et vérifier que chaque pièce rencontrée peut porter ce qui lui arrive.',
+      'Entre deux piles, il ne peut pas descendre tout droit : dessous, il n’y a que de l’eau. Il voyage alors de côté, en zigzag. Un poteau le descend d’un tablier à l’autre ; un câble incliné le reprend et le remonte un peu plus près de la pile ; et ainsi de suite. Deux tabliers reliés de cette façon ne font plus qu’une seule poutre, haute de toute la distance qui les sépare.',
+      'Et le poids s’additionne en route. Un câble du milieu d’une travée porte deux fois moins que celui qui atteint la pile : ce dernier ramène tous les joints qui sont derrière lui. Le poteau debout sur le bord de la pile reçoit ainsi toute une demi-travée, près de 200 kN sous la rame : plus qu’une barre d’acier de 5 m n’en tient. C’est pourquoi un ouvrage s’épaissit vers ses appuis.',
     ],
-    takeaway: 'Suis le poids jusqu’au sol : chaque pièce porte tout ce qui est au-dessus d’elle. Plus le chemin est droit, moins il coûte.',
+    takeaway: 'Suis le poids jusqu’au sol : chaque pièce porte tout ce qui vient derrière elle. Les plus chargées sont les plus proches des appuis.',
     didYouKnow: 'À Paris, sur le pont de Bir-Hakeim, le métro roule au-dessus des voitures depuis le début du XXe siècle : sa voie repose sur deux rangées de fines colonnes d’acier, hautes de 6,90 m, debout sur le pont routier.',
   },
   ...PORT_LESSONS,

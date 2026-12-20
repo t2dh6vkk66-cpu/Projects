@@ -1,3 +1,5 @@
+
+import { archLine } from './arch';
 import { clampStroke, clampWeight, fittingsCost } from './fittings';
 import { FLOAT_COST, MATERIALS, reachesAnywhere, type MaterialId } from './materials';
 import type { Counterweight, Design, DesignMember, Vec2 } from './types';
@@ -78,6 +80,25 @@ function curveLine(
 }
 
 /**
+ * The joints that already stand on the straight line between two joints, every two metres along the
+ * ground, as those of a deck that runs there do; null unless every one of them is there.
+ */
+function jointsAlong(x1: number, y1: number, x2: number, y2: number, hasNode?: (x: number, y: number) => boolean): [number, number][] | null {
+  const n = Math.abs(x2 - x1) / 2;
+  if (!hasNode || !Number.isInteger(n) || n < 2) return null;
+  const found: [number, number][] = [];
+  for (let k = 1; k < n; k++) {
+    const x = x1 + ((x2 - x1) * k) / n;
+    const y = mm(y1 + ((y2 - y1) * k) / n);
+    // To the millimetre, give or take the one that two roundings of the same height may differ by.
+    const at = [y, mm(y + 0.001), mm(y - 0.001)].find((c) => hasNode(x, c));
+    if (at === undefined) return null;
+    found.push([x, at]);
+  }
+  return found;
+}
+
+/**
  * Splits the straight line between two joints into members no longer than the material allows.
  *
  * Between two grid points, every joint is on a grid point where the direction has grid points
@@ -95,7 +116,8 @@ function curveLine(
  * heights: it hangs from the higher to the lower, where it arrives level (see `curveLine`). A
  * material that vaults (the rib of an arch) rises from the lower to the higher, where it arrives
  * level. Between two joints at the same height, or steeper than one in one, either is a straight
- * line like any other.
+ * line like any other. And a girder laid along a deck that slopes follows it: where the joints of
+ * a deck already stand on the straight line from end to end, it goes straight through them.
  *
  * Returns null when the line cannot be built.
  */
@@ -112,9 +134,16 @@ export function splitLine(
   const length = Math.hypot(dx, dy);
   if (length === 0) return null;
   const max = MATERIALS[mat].maxLength;
+  // Stone laid along a slope, for longer than one block, is half an arch: see `archLine`.
+  if (MATERIALS[mat].pressOnly && dx !== 0 && dy !== 0 && length > max) return archLine(mat, x1, y1, x2, y2);
   if (dy !== 0 && Math.abs(dx) >= Math.abs(dy)) {
     if (MATERIALS[mat].hangs) return curveLine(mat, x1, y1, x2, y2, HANG_STEP, 'low');
-    if (MATERIALS[mat].vaults) return curveLine(mat, x1, y1, x2, y2, VAULT_STEP, 'high', hasNode);
+    if (MATERIALS[mat].vaults) {
+      const along = jointsAlong(x1, y1, x2, y2, hasNode);
+      if (!along) return curveLine(mat, x1, y1, x2, y2, VAULT_STEP, 'high', hasNode);
+      const stops: [number, number][] = [[x1, y1], ...along, [x2, y2]];
+      return stops.slice(1).map(([x, y], i) => ({ x1: stops[i][0], y1: stops[i][1], x2: x, y2: y, mat }));
+    }
   }
   if (Number.isInteger(x1) && Number.isInteger(y1) && Number.isInteger(x2) && Number.isInteger(y2)) {
     const g = gcd(dx, dy);
@@ -135,6 +164,7 @@ export function splitLine(
   }
   // One end is off the grid, or the grid has no step short enough in this direction.
   if (length <= max) return [{ x1, y1, x2, y2, mat }];
+  // (Stone is among those that reach anywhere: a post stands on a joint of an arch, which is off the grid, and is cut into equal blocks.)
   if (!MATERIALS[mat].deck && !reachesAnywhere(MATERIALS[mat])) return null;
   let pieces = Math.ceil(length / max - 1e-9);
   // Two metres of ground per piece, as on the flat, wherever the slope leaves them short enough.

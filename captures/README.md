@@ -2,16 +2,16 @@
 
 Les images et les vidéos du jeu prises pendant son développement. Elles viennent de deux endroits, et **aucune d’un vrai iPad ou iPhone** :
 
-- `jeu/` et les huit premières vidéos : le jeu piloté dans un navigateur, aux dimensions d’un iPad Pro 13 pouces et d’un iPhone ;
+- `jeu/`, `suivi/` et les neuf premières vidéos : le jeu piloté dans un navigateur, aux dimensions d’un iPad Pro 13 pouces et d’un iPhone ;
 - `application-ios/` et la dernière vidéo : l’application elle-même, dans les simulateurs iOS d’Apple (iPad Pro 13 pouces et iPhone 18 Pro, iOS 27.2), sur un Mac distant.
 
 La plupart montrent un pont qui marche : pour chercher par soi-même, mieux vaut ne pas les regarder de trop près.
 
 Les numéros de niveau cités ici, et ceux qu’on lit sur les images et dans les vidéos, sont ceux que portaient les niveaux le jour de la prise. Des niveaux ont été ajoutés depuis, et les numéros des suivants ont glissé : « Le vieux pont », numéro 8 sur ces images, est aujourd’hui le 9. Les noms, eux, n’ont pas changé.
 
-Des niveaux ont aussi été refaits en bien plus grand sous le même nom. Tout le canyon l’a été : « Le vieux pont » de la vidéo « La charge, du vert au rouge », des images prises sur un écran d’iPhone et des prises dans les simulateurs iOS est l’ancien, une douzaine de mètres de bois ; celui d’aujourd’hui en fait 52, sur trois piles de pierre (voir [Le canyon : huit grands ouvrages](#le-canyon--huit-grands-ouvrages)). Ces prises restent pour ce qu’elles montrent du jeu, la charge de chaque pièce qui passe du vert au rouge jusqu’à la rupture, en attendant d’être refaites.
+Des niveaux ont aussi été refaits en bien plus grand sous le même nom. Tout le canyon l’a été : « Le vieux pont » de la vidéo « La charge, du vert au rouge », des images prises sur un écran d’iPhone et des prises dans les simulateurs iOS est l’ancien, une douzaine de mètres de bois ; celui d’aujourd’hui en fait 52, sur trois piles de pierre (voir [Le canyon : huit grands ouvrages](#le-canyon--huit-grands-ouvrages)). Ces prises restent pour ce qu’elles montrent du jeu, la charge de chaque pièce qui passe du vert au rouge jusqu’à la rupture, en attendant d’être refaites. De même, la vidéo « La ville, de jour et de nuit, puis le col » montre « Le métro aérien », « Deux étages » et « Le col » tels qu’ils étaient, entre 34 et 36 m : ils font aujourd’hui de 96 à 120 m, et « Le col » est un lacet (voir [La ville reconstruite, le col, les bâtisseurs](#la-ville-reconstruite-le-col-les-bâtisseurs)).
 
-Les images de travail, prises au fil des changements pour juger de chacun, sont rangées par jour dans [`suivi/`](suivi/) : journaux du [18 décembre](suivi/2026-12-18/README.md) et du [19 décembre 2026](suivi/2026-12-19/README.md).
+Les images de travail, prises au fil des changements pour juger de chacun, sont rangées par jour dans [`suivi/`](suivi/) : journaux du [18](suivi/2026-12-18/README.md), du [19](suivi/2026-12-19/README.md) et du [20 décembre 2026](suivi/2026-12-20/README.md).
 
 ## Vidéos
 
@@ -22,6 +22,7 @@ Les images de travail, prises au fil des changements pour juger de chacun, sont 
 | [Neige, orage et effondrement](videos/meteo-neige-orage-et-effondrement.mp4) | 58 s | Le niveau 19 sous la neige, le niveau 20 sous l’orage, puis un tablier seul qui cède. |
 | [Pont flottant sous la pluie, puis atelier libre](videos/pont-flottant-sous-la-pluie-puis-atelier-libre.mp4) | 32 s | Niveau 15, « La houle » : un pont sur flotteurs traversé sous la pluie, avec les flèches des forces. Puis la liste des niveaux et l’atelier libre, réglé sur le fleuve sous la neige. |
 | [Le port : un pont-levis, puis la grande passe](videos/le-port-un-pont-levis-puis-la-grande-passe.mp4) | 101 s | « Le pont-levis » : un verrou posé sur le joint où la volée rejoint le quai, un vérin tracé du rocher à la volée, sa course réglée à deux mètres ; le bouton « Ouvert » montre le pont levé avant le test. Puis le test : le voilier passe sous la volée, elle se referme, la camionnette traverse. Après un fondu, « La grande passe », au crépuscule et en accéléré : deux volées pour un trois-mâts, une bascule pour un chalutier et un voilier, des véhicules dans les deux sens. La frise en haut de l’écran suit l’horaire. |
+| [La mine : le tremplin, puis la grande descente](videos/la-mine-le-tremplin-puis-la-grande-descente.mp4) | 57 s | Deux niveaux de la mine, testés avec leur pont de référence. « Le tremplin » : la brèche est trop large pour un pont. Le wagonnet n’a pas de moteur ; il dévale la pente, quitte le tremplin, vole par-dessus le ravin, se reçoit de l’autre côté et remonte sur son élan jusqu’à l’arrivée. Puis « La grande descente », au crépuscule : un wagonnet vide, puis un wagonnet plein, quatre fois plus lourd, sur la même voie. La vue suit le wagonnet de près, en descente comme en montée. |
 | [Le pont suspendu de 100 m](videos/le-pont-suspendu-de-100-m.mp4) | 73 s | « Le pont suspendu », dans le canyon refait. Le tablier d’un seul trait ; le câble porteur tiré du sommet d’une aiguille de roche jusqu’au-dessus du milieu, qui pend de lui-même pendant que le miroir pose l’autre moitié. Puis, les suspentes posées, un premier test : le tablier, tenu seulement tous les quatre mètres, plie sous la première camionnette et le pont tombe ; la fiche dit pourquoi. Enfin le même pont avec son treillis de rigidité, que le convoi traverse. Entre les trois prises, un fondu : la pose des suspentes et du treillis n’est pas montrée. |
 | [Les longs parcours](videos/les-longs-parcours.mp4) | 98 s | Trois des cinq longs niveaux, testés avec leur pont de référence. « La route des crêtes » vue en entier : 94 m, quatre ponts, l’autocar monte de sept mètres, passe la travée suspendue du sommet et redescend. « La descente au lac » vue de près, après un zoom à deux doigts : la vue suit le convoi dans la descente, sur le pont flottant, puis dans la remontée. « La route des collines » : trois ponts de bois. |
 | [La ville, de jour et de nuit, puis le col](videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) | 99 s | Quatre des nouveaux niveaux, testés avec leur pont de référence. « Le canal » : un autobus monte un pont en pente ; dans l’eau, le reflet du pont, une barque, des canards. « Le métro aérien », de nuit : une rame de trois voitures, le faisceau de son phare, la circulation sur le boulevard. « Deux étages » : le métro au-dessus des voitures. « Le col » : la route monte sur un rocher et redescend, l’ombre du pont sur la paroi. |
@@ -46,7 +47,7 @@ Une précision sur la dernière vidéo : l’image y est enregistrée dans le se
   </tr>
   <tr>
     <td><img src="jeu/accueil-ipad.png" alt="L’écran d’accueil sur iPad"><br>L’écran d’accueil, sur iPad.</td>
-    <td><img src="jeu/niveaux-ipad.png" alt="La liste des niveaux sur iPad"><br>Les niveaux, monde par monde. Les neuf mondes et leurs 47 niveaux tiennent sur <a href="jeu/niveaux-les-neuf-mondes.jpg">une seule image</a>.</td>
+    <td><img src="jeu/niveaux-ipad.png" alt="La liste des niveaux sur iPad"><br>Les niveaux, monde par monde. Les dix mondes et leurs 51 niveaux tiennent sur <a href="jeu/niveaux-les-dix-mondes.jpg">une seule image</a>.</td>
   </tr>
   <tr>
     <td><img src="jeu/treillis-au-dessus-du-chenal-iphone.png" alt="Le niveau 16 sur un iPhone tenu en largeur"><br>Niveau 16, « Le chenal », sur un iPhone tenu en largeur.</td>
@@ -89,6 +90,25 @@ Cinq niveaux où le pont doit s’ouvrir pour un bateau, puis se refermer pour l
   <tr>
     <td><img src="suivi/2026-12-19/86-port-le-pont-levant-la-travee-levee-a-plat.jpg" alt="Une travée levée à plat entre deux pylônes, un chalutier dessous"><br>« Le pont levant » : la travée monte à plat, suspendue à deux balanciers qui multiplient la course des vérins.</td>
     <td><img src="suivi/2026-12-19/88-port-la-grande-passe-trois-mats-et-chalutier.jpg" alt="Au crépuscule, trois ponts ouverts et trois bateaux"><br>« La grande passe », au crépuscule : trois ponts mobiles, quatre bateaux de quatre hauteurs, et des voitures dans les deux sens.</td>
+  </tr>
+</table>
+
+## La ville reconstruite, le col, les bâtisseurs
+
+Quatre niveaux de la ville refaits de 96 à 200 m, « Le col » devenu un lacet, et un monde nouveau, « Les bâtisseurs » : quatre ouvrages de pierre. Les quinze images sont dans le [journal du 20 décembre](suivi/2026-12-20/README.md).
+
+<table>
+  <tr>
+    <td width="50%"><img src="suivi/2026-12-20/01-ville-le-viaduc-120-m-sur-trois-piles-en-treillis.jpg" alt="Un viaduc de 120 m sur trois piles d’acier en treillis, au-dessus des toits"><br>« Le viaduc » : 120 m sur trois piles d’acier en treillis, trente mètres au-dessus des toits, d’un clocher classé et du passage d’un tramway.</td>
+    <td width="50%"><img src="suivi/2026-12-20/04-ville-le-metro-aerien-la-rame-sur-les-piles-en-v.jpg" alt="Une rame de métro de trois voitures sur une voie en pente portée par des piles en V"><br>« Le métro aérien » : 120 m à 5 % sur des piles en V, par-dessus une rue et un canal où rien ne peut s’appuyer.</td>
+  </tr>
+  <tr>
+    <td><img src="suivi/2026-12-20/06-ville-la-ligne-aerienne-200-m.jpg" alt="Deux cents mètres de voie aérienne : des piles en V, deux arcs sur un fleuve, une façade classée"><br>« La ligne aérienne » : 200 m à travers toute la ville, un boulevard, un fleuve et son île, un vieux quartier.</td>
+    <td><img src="suivi/2026-12-20/09-sommets-le-col-deux-camions-l-un-au-dessus-de-l-autre.jpg" alt="Deux camions se croisent sur deux routes superposées, dans la montagne"><br>« Le col » : la route fait un lacet et franchit deux fois la même gorge. Un camion sur chaque route, l’un au-dessus de l’autre.</td>
+  </tr>
+  <tr>
+    <td><img src="suivi/2026-12-20/12-batisseurs-les-cinq-voutes.jpg" alt="Un viaduc de pierre de cinq voûtes inégales sur quatre hauts piliers"><br>« Les cinq voûtes », chez les bâtisseurs : 104 m à trente mètres au-dessus du torrent. Sur chaque pilier, deux voûtes doivent pousser autant l’une que l’autre.</td>
+    <td><img src="suivi/2026-12-20/15-batisseurs-le-pont-aux-sept-arches-le-convoi.jpg" alt="Un cavalier, une charrette et un chariot sur un pont de pierre de sept arches"><br>« Le pont aux sept arches », 124 m : la charge se lit bloc par bloc, et un joint qui s’ouvre coûte une étoile.</td>
   </tr>
 </table>
 

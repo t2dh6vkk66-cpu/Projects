@@ -1,4 +1,5 @@
 import type { MaterialId } from '../sim/materials';
+import type { JointPlace } from '../game/stone-report';
 import type { BreakMode, FailReason } from '../sim/types';
 
 /** A plain no-break space: the game's typeface has no narrow one. */
@@ -41,6 +42,8 @@ export const MATERIAL_NAMES: Record<MaterialId, string> = {
   girder: 'Poutre',
   piston: 'Vérin',
   damper: 'Amortisseur',
+  stone: 'Pierre',
+  ashlar: 'Blocs',
 };
 
 /** "une barre de bois", "un câble"… for sentences about a member. */
@@ -53,6 +56,8 @@ export const MATERIAL_NOUN: Record<MaterialId, string> = {
   girder: 'une poutre d’acier',
   piston: 'un vérin',
   damper: 'un amortisseur',
+  stone: 'une pierre',
+  ashlar: 'un gros bloc',
 };
 
 export const MATERIAL_BLURB: Record<MaterialId, string> = {
@@ -67,6 +72,8 @@ export const MATERIAL_BLURB: Record<MaterialId, string> = {
   piston: 'Une barre qui change de longueur quand le pont s’ouvre ou se ferme. En mouvement, il pousse ou tire jusqu’à 90 kN ; au-delà, il cale. À l’arrêt, c’est une barre solide, lourde et chère.',
   damper:
     'Un cylindre plein d’huile et sa tige, comme sous une voiture. Il résiste à ce qui le bouge vite, pas à ce qui le charge lentement : il ne porte rien, mais il freine ce qui se balance. Sous une travée de 30 m secouée à son propre rythme, un seul ramène le rebond de 2 m à 10 cm.',
+  stone: 'Elle supporte un poids énorme, pèse lourd et coûte peu. Mais elle ne sait que pousser : tirée, elle ne tient rien, le joint s’ouvre. Elle se pose pierre par pierre, d’un mètre et demi au plus.',
+  ashlar: 'De gros blocs de pierre, deux fois plus épais. Un joint entre deux blocs résiste bien mieux avant de s’ouvrir ; mais l’ouvrage pèse le double, et pousse d’autant plus fort sur ses appuis.',
 };
 
 export const FAIL_TITLES: Record<FailReason, string> = {
@@ -121,6 +128,33 @@ export function breakSentence(mode: BreakMode, mat: MaterialId, length: number, 
 
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const JOINT_WHERE: Record<JointPlace, string> = {
+  crown: 'près de son sommet',
+  haunch: 'à mi-pente',
+  springing: 'à sa naissance, contre le rocher',
+  impost: 'à sa naissance, sur le pilier',
+  column: 'à mi-hauteur',
+  foot: 'à son pied',
+};
+
+/** A sentence explaining how a work of stone came down with nothing broken: it folded at a joint. */
+export function openedSentence(place: JointPlace): string {
+  if (place === 'column' || place === 'foot') {
+    return `Aucune pierre n’a été écrasée : le pilier a basculé, en s’ouvrant comme une charnière ${JOINT_WHERE[place]}. Son poids ne suffisait plus à retenir ce qui le poussait de côté.`;
+  }
+  return `Aucune pierre n’a été écrasée : la voûte s’est ouverte comme une charnière, ${JOINT_WHERE[place]}. La poussée ne passait plus dans l’épaisseur de la pierre ; le joint a bâillé, et la voûte s’est pliée.`;
+}
+
+/** What to try after a work of stone has folded at a joint, in the terms of what the level offers. */
+export function openedTip(place: JointPlace, mat: MaterialId, level: { materials: MaterialId[] }): string {
+  if (place === 'column' || place === 'foot') {
+    return 'Un pilier de pierre ne tient debout que par son poids. Équilibre ce qui le pousse : une voûte de chaque côté, de même portée et de même hauteur.';
+  }
+  const line = 'Pendant l’essai, la vue « Efforts » trace en blanc le chemin de la poussée : il doit rester dans la pierre.';
+  if (mat === 'stone' && level.materials.includes('ashlar')) return `Donne de l’épaisseur à la voûte : les blocs, deux fois plus épais, laissent deux fois plus de place à la poussée. ${line}`;
+  return `Donne moins de hauteur à la voûte pour la même portée : plus plate, elle pousse plus fort, et ses joints en tiennent mieux. ${line}`;
 }
 
 /** The same sentence for a piece that gave way to a boulder: the blow is named first. */
@@ -189,6 +223,7 @@ export function breakTip(mode: BreakMode, broken: MaterialId, level: { materials
   if (broken === 'girder') return 'Cette poutre est trop poussée ou trop tirée dans son axe. Si c’est un arc, il est trop plat : plus un arc est plat, plus il pousse fort. Donne-lui de la hauteur.';
   const helps: string[] = [];
   if (bars) helps.push('une barre');
+  if (has('stone') || has('ashlar')) helps.push('un poteau de pierre');
   if (has('cable')) helps.push('un câble');
   if (level.floats) helps.push('un flotteur');
   if (!helps.length) return 'Le tablier ne se soutient pas tout seul : fais-le passer au plus court, d’un ancrage à l’autre.';

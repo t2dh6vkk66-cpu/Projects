@@ -1,4 +1,5 @@
-export type MaterialId = 'road' | 'wood' | 'steel' | 'cable' | 'maincable' | 'girder' | 'piston' | 'damper';
+
+export type MaterialId = 'road' | 'wood' | 'steel' | 'cable' | 'maincable' | 'girder' | 'piston' | 'damper' | 'stone' | 'ashlar';
 
 export interface Material {
   id: MaterialId;
@@ -26,6 +27,10 @@ export interface Material {
    * Such a piece needs no joint in particular on its way: it is laid as far as one pulls it.
    */
   vaults?: boolean;
+  /** Stone carries compression only: pulled, the joint between two stones opens instead of holding. */
+  pressOnly?: boolean;
+  /** Depth of a block of stone, m: how far off centre the thrust may pass through a joint (see `masonry.ts`). */
+  depth?: number;
   /** Longest member that can be built, m. */
   maxLength: number;
   /** Price, € per metre. */
@@ -233,6 +238,50 @@ export const MATERIALS: Record<MaterialId, Material> = {
     viscous: 30e3,
     solo: true,
   },
+  // Dressed stone: it bears a great weight and weighs a great deal itself, in short blocks, for
+  // little money. Pulled, it holds nothing: the joint between two blocks opens.
+  stone: {
+    id: 'stone',
+    index: 8,
+    density: 260,
+    EA: 1.2e8,
+    tensionMax: 0,
+    crushMax: 900e3,
+    EI: eulerEI(900e3, 2),
+    tensionOnly: false,
+    pressOnly: true,
+    depth: 0.8,
+    maxLength: 1.65,
+    cost: 45,
+    damping: 0.12,
+    windWidth: 0.5,
+    bulkDensity: 2500,
+    deck: false,
+    bendEI: 0,
+    bendMax: 0,
+  },
+  // Great blocks, twice as deep: a joint between two of them holds four times the moment under
+  // the same thrust per metre of depth, and the work weighs twice as much on what carries it.
+  ashlar: {
+    id: 'ashlar',
+    index: 9,
+    density: 520,
+    EA: 2.4e8,
+    tensionMax: 0,
+    crushMax: 1800e3,
+    EI: eulerEI(1800e3, 2),
+    tensionOnly: false,
+    pressOnly: true,
+    depth: 1.6,
+    maxLength: 1.65,
+    cost: 110,
+    damping: 0.12,
+    windWidth: 0.5,
+    bulkDensity: 2500,
+    deck: false,
+    bendEI: 0,
+    bendMax: 0,
+  },
 };
 
 /** Every material, each at the place its `index` says: a new one takes the next line and the next index. */
@@ -245,6 +294,8 @@ export const MATERIAL_LIST: Material[] = [
   MATERIALS.girder,
   MATERIALS.piston,
   MATERIALS.damper,
+  MATERIALS.stone,
+  MATERIALS.ashlar,
 ];
 
 /** Euler's critical load for a pin-ended member: P = π²·E·I / L². */
@@ -274,7 +325,7 @@ export const FLOAT_WIDTH = 3;
 export const FLOAT_MASS = 110;
 export const FLOAT_COST = 500;
 
-/** Is a line of this material laid as far as one pulls it, whatever the direction? A cable is, and a girder. */
+/** Is a line of this material laid as far as one pulls it, whatever the direction? A cable is, a girder, and stone, block after block. */
 export function reachesAnywhere(mat: Material): boolean {
-  return mat.tensionOnly || !!mat.vaults;
+  return mat.tensionOnly || !!mat.vaults || !!mat.pressOnly;
 }
