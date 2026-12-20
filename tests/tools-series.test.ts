@@ -790,6 +790,26 @@ describe('a material whose strokes have a shape of their own', () => {
   });
 });
 
+describe('a part of a mechanism', () => {
+  /** The materials that say they are put one at a time: a piston, a damper. */
+  const solo = (Object.keys(MATERIALS) as MaterialId[]).filter((m) => MATERIALS[m].solo);
+
+  it.skipIf(solo.length === 0)('is never laid in series: beside the deck, along it or from an anchor, the stroke is the ordinary one', () => {
+    for (const mat of solo) {
+      const level: LevelDef = { ...flat, id: 'machine', anchors: points([0, 0], [16, 0], [0, -3], [16, -3], [-2, 6], [0, 5], [16, 5]), materials: [...flat.materials, mat] };
+      const editor = deck(level, 0, 0, 16, 0);
+      editor.commit([editor.plan('road', 0, 5, 16, 5)]);
+      // Beside the deck, where a bar would be a truss.
+      expect(stroke(editor, mat, [0, 0], [[0.8, -1.4], [6, -2]]).plan, mat).toBeNull();
+      expect(stroke(editor, 'steel', [0, 0], [[0.8, -1.4], [6, -2]]).plan?.series, 'steel').toBe('truss');
+      // Along the deck, where a bar would be a row of posts up to the deck above.
+      expect(stroke(editor, mat, [2, 0], [[8, 0.1]]).plan, mat).toBeNull();
+      // From an anchor to the deck and along it, where a bar would be a fan.
+      expect(stroke(editor, mat, [-2, 6], [[2, 0], [6, 0]]).plan, mat).toBeNull();
+    }
+  });
+});
+
 describe('the reference bridges', () => {
   const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
   const wood = (m: DesignMember): DesignMember => ({ ...m, mat: m.mat === 'steel' ? 'wood' : m.mat });
@@ -827,22 +847,80 @@ describe('the reference bridges', () => {
     expectSame(editor.members, wanted.build().members);
   });
 
-  it('a span of the elevated line, from one abutment to the other: deck, V’s, and the chord through the pier', () => {
+  it('the elevated line: the posts of its two arches, in four strokes along the track', () => {
     const site = level('la-ligne-aerienne');
     const editor = new EditorModel(site);
-    editor.commit([editor.plan('road', 30, 0, 54, 2)]);
-    draw(editor, 'steel', [30, -2], [[31, -2], [42, -1], [54, 0]]);
-    expectSame(editor.members, site.solution.members.filter((m) => Math.min(m.x1, m.x2) >= 30 && Math.max(m.x1, m.x2) <= 54));
+    const track = (x: number): number => Math.round(0.04 * x * 1000) / 1000;
+    const lay = (mat: MaterialId, x1: number, y1: number, x2: number, y2: number) => {
+      const plan = editor.plan(mat, x1, y1, x2, y2);
+      expect(plan.ok, `${mat} from ${x1},${y1} to ${x2},${y2}: ${plan.issue}`).toBe(true);
+      editor.commit([plan]);
+    };
+    lay('road', 0, 0, 200, 8);
+    // The two arches, each in two girders that vault from the track, in the middle of the water, down to a quay and to the island.
+    for (const [crown, foot] of [
+      [82, 64],
+      [82, 100],
+      [118, 100],
+      [118, 136],
+    ]) lay('girder', crown, track(crown), foot, -6);
+    // Along the track over each half of an arch: a post on every joint of the arch that is within reach under it.
+    for (const [from, to, count] of [
+      [70, 76, 4],
+      [86, 94, 5],
+      [106, 114, 5],
+      [122, 128, 4],
+    ]) {
+      const plan = draw(editor, 'steel', [from, track(from)], [[to, track(to)]]);
+      expect(plan.series).toBe('posts');
+      expect(plan.count).toBe(count);
+    }
+    expectSame(
+      editor.members.filter((m) => m.mat === 'steel'),
+      site.solution.members.filter((m) => m.mat === 'steel'),
+    );
   });
 
-  it('the two storeys: two decks, a truss and a row of posts, four strokes in all', () => {
+  it('the two storeys: the posts in one stroke, each half-span of cables from the one that is shown, eighteen strokes with the mirror', () => {
     const site = level('deux-etages');
+    const axis = site.axis!;
     const editor = new EditorModel(site);
-    editor.commit([editor.plan('road', 0, 0, 36, 0)]);
-    editor.commit([editor.plan('road', 0, 5, 36, 5)]);
-    draw(editor, 'steel', [0, -2], [[36, -2]]);
-    draw(editor, 'steel', [0, 0], [[36, 0]]);
+    let strokes = 0;
+    /** An ordinary stroke, and its image in the mirror where it has one. */
+    const line = (mat: MaterialId, from: At, to: At) => {
+      strokes++;
+      const plan = editor.plan(mat, from[0], from[1], to[0], to[1]);
+      expect(plan.ok, `${mat} from ${from} to ${to}: ${plan.issue}`).toBe(true);
+      const image = editor.plan(mat, 2 * axis - from[0], from[1], 2 * axis - plan.x2, plan.y2, plan.parts);
+      editor.commit(image.ok ? [plan, image] : [plan]);
+    };
+    const series = (mat: MaterialId, from: At, path: At[]) => {
+      strokes++;
+      return draw(editor, mat, from, path, EVERY_SERIES, axis);
+    };
+    line('road', [0, 0], [96, 0]);
+    line('road', [0, 5], [96, 5]);
+    // A post under every joint of the track: one stroke along the road as far as the middle, and the mirror lays the rest.
+    expect(series('steel', [2, 0], [[10, 0], [30, 0], [48, 0]]).count).toBe(24);
+    // The struts that hold the posts on the edges of the piers: the posts are cut where they are held.
+    line('steel', [24, 0], [22, 3]);
+    line('steel', [24, 0], [26, 3]);
+    line('steel', [48, 0], [46, 3]);
+    // In each half of a span: the two cables that reach the support, then the second repeated along the road
+    // as far as two metres beyond the middle.
+    for (const [support, dir, far] of [
+      [0, 1, 12],
+      [22, -1, 10],
+      [26, 1, 38],
+      [46, -1, 34],
+    ]) {
+      line('cable', [support + dir * 2, 0], [support, 5]);
+      line('cable', [support + dir * 4, 0], [support, 5]);
+      expect(series('cable', [support + dir * 4, 0], [[support + dir * 8, 0], [far, 0]]).count).toBe(4);
+    }
+    expect(strokes).toBe(18);
     expectSame(editor.members, site.solution.members);
     expect(editor.cost).toBeLessThanOrEqual(site.budget);
   });
+
 });

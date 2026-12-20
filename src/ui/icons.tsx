@@ -316,6 +316,14 @@ export const IconBoulder = (p: IconProps) => (
   </Svg>
 );
 
+/** A boat under sail: the sign of a bridge that has boats to let through. */
+export const IconBoat = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 15.500h18l-2.700 4.500H5.700z" />
+    <path d="M11.500 12.500V3l6.500 9.500z" />
+  </Svg>
+);
+
 /** The pictogram that stands for a kind of weather. */
 export function WeatherIcon({ kind, ...p }: IconProps & { kind: WeatherKind }) {
   switch (kind) {

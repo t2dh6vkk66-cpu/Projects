@@ -10,7 +10,7 @@ import { MATERIALS } from '../sim/materials';
 import type { BoatId } from '../sim/types';
 import { euros, kilonewtons, length, metres, percent, tonnes } from './format';
 import { IconClose } from './icons';
-import { BOAT_THE, FITTING_BLURB, FITTING_NAMES, FITTING_PRICES, VEHICLE_THE, capital, seconds } from './port-text';
+import { FITTING_BLURB, FITTING_NAMES, FITTING_PRICES, planLines, seconds } from './port-text';
 import { Sheet } from './Sheet';
 import './port.css';
 
@@ -102,65 +102,91 @@ export function BoatBadge({ type }: { type: BoatId }) {
 // ───────────────────────────── The plan of the manoeuvre ─────────────────────────────
 
 /**
- * The timeline of a test, in the bar at the top of the screen: what the bridge does, when each
- * boat is in its way, and when each vehicle is on the stretch that moves. Red where two of them
- * cannot both be right. During a test a line runs along it.
+ * The lines of the frieze: what each bridge does, when each boat is in its way, and when each
+ * vehicle is on a stretch that moves. Red where two of them cannot both be right. During a test
+ * a line runs along it. With `names`, each line says in words what it is.
  */
-export function PlanStrip({ game, onOpen }: { game: Game; onOpen: () => void }) {
-  const port = game.port;
-  if (!port) return null;
-  const plan = port.plan.value;
-  const now = game.mode.value === 'sim' ? game.simClock.value : null;
+function PlanRows({ plan, now, names }: { plan: PortPlan; now: number | null; names?: boolean }) {
   const at = (t: number) => (100 * Math.min(plan.end, Math.max(0, t))) / plan.end + '%';
   const span = (t0: number, t1: number) => ({ left: at(t0), width: (100 * Math.max(0, Math.min(plan.end, t1) - Math.max(0, t0))) / plan.end + '%' });
   const marks: number[] = [];
   for (let t = 5; t < plan.end; t += 5) marks.push(t);
-  const trouble = plan.boats.some((b) => b.clash) || plan.vehicles.some((v) => v.on.some((w) => w.clash)) || plan.movers.some((m) => m.jam);
   // With several bridges, each line is the whole story of one of them: when it is open, the boats that go through it
   // (under the time it is open) and the vehicles that are on it (where it is shut). On lines of their own, three boats
   // that pass at once would be one bar, and a vehicle on one bridge would seem to be on the other as it opens.
   const several = plan.movers.length > 1;
   const apart = several ? plan.boats.filter((b) => b.mover < 0) : plan.boats;
   const boat = (b: (typeof plan.boats)[number], i: number) => <i key={'b' + i} class={'plan-span' + (b.clash ? ' clash' : '') + (b.mover < 0 ? ' under' : '')} style={span(b.enter, b.leave)} />;
+  const head = (kind: 'bridge' | 'boat' | 'car', name: string) => (
+    <>
+      <RowIcon kind={kind} />
+      {names && <span class="plan-name">{name}</span>}
+    </>
+  );
   return (
-    <button class={'plan' + (trouble ? ' trouble' : '')} onClick={onOpen} aria-label={'Plan de la manœuvre' + (trouble ? ' : quelque chose ne va pas' : '')}>
-      <div class="plan-body">
-        {marks.map((t) => (
-          <i key={t} class={'plan-mark' + (t % 10 === 0 ? ' ten' : '')} style={{ left: at(t) }} />
-        ))}
-        {plan.movers.map((mover, k) => (
-          <div key={'m' + k} class={'plan-row bridge' + (mover.jam ? ' clash' : '')}>
-            <RowIcon kind="bridge" />
-            {mover.driven && (
-              <svg class="plan-profile" viewBox={`0 0 ${plan.end} 1`} preserveAspectRatio="none" aria-hidden="true">
-                <polygon points={profile(mover.spans, plan.end)} />
-              </svg>
-            )}
-            {mover.orders.map((o, i) => (
-              <i key={i} class={'plan-order' + (o.open ? ' open' : '')} style={{ left: at(o.t) }} />
-            ))}
-            {several && plan.boats.map((b, i) => (b.mover === k ? boat(b, i) : null))}
-            {several && plan.vehicles.map((v, i) => v.on.map((w, j) => (w.mover === k ? <i key={`v${i}-${j}`} class={'plan-span car' + (w.clash ? ' clash' : '')} style={span(w.t0, w.t1)} /> : null)))}
-          </div>
-        ))}
-        {apart.length > 0 && (
-          <div class="plan-row boats">
-            <RowIcon kind="boat" />
-            {apart.map(boat)}
-          </div>
-        )}
-        <div class="plan-row cars">
-          <RowIcon kind="car" />
-          {plan.vehicles.map((v, i) => (
-            <span key={i}>
-              {v.arrive > v.depart && <i class="plan-way" style={span(v.depart, v.arrive)} />}
-              <i class="plan-start" style={{ left: at(v.depart) }} />
-              {!several && v.on.map((w, j) => <i key={j} class={'plan-span' + (w.clash ? ' clash' : '')} style={span(w.t0, w.t1)} />)}
-            </span>
+    <>
+      {marks.map((t) => (
+        <i key={t} class={'plan-mark' + (t % 10 === 0 ? ' ten' : '')} style={{ left: at(t) }}>
+          {names && t % 10 === 0 && <small>{t} s</small>}
+        </i>
+      ))}
+      {plan.movers.map((mover, k) => (
+        <div key={'m' + k} class={'plan-row bridge' + (mover.jam ? ' clash' : '')}>
+          {head('bridge', several ? `Pont ${k + 1}` : 'Pont')}
+          {mover.driven && (
+            <svg class="plan-profile" viewBox={`0 0 ${plan.end} 1`} preserveAspectRatio="none" aria-hidden="true">
+              <polygon points={profile(mover.spans, plan.end)} />
+            </svg>
+          )}
+          {mover.orders.map((o, i) => (
+            <i key={i} class={'plan-order' + (o.open ? ' open' : '')} style={{ left: at(o.t) }} />
           ))}
+          {several && plan.boats.map((b, i) => (b.mover === k ? boat(b, i) : null))}
+          {several && plan.vehicles.map((v, i) => v.on.map((w, j) => (w.mover === k ? <i key={`v${i}-${j}`} class={'plan-span car' + (w.clash ? ' clash' : '')} style={span(w.t0, w.t1)} /> : null)))}
         </div>
-        {now !== null && <i class="plan-now" style={{ left: at(now) }} />}
+      ))}
+      {apart.length > 0 && (
+        <div class="plan-row boats">
+          {head('boat', several ? 'Pont fixe' : apart.length > 1 ? 'Bateaux' : 'Bateau')}
+          {apart.map(boat)}
+        </div>
+      )}
+      <div class="plan-row cars">
+        {head('car', plan.vehicles.length > 1 ? 'Véhicules' : 'Véhicule')}
+        {plan.vehicles.map((v, i) => (
+          <span key={i}>
+            {v.arrive > v.depart && <i class="plan-way" style={span(v.depart, v.arrive)} />}
+            <i class="plan-start" style={{ left: at(v.depart) }} />
+            {!several && v.on.map((w, j) => <i key={j} class={'plan-span' + (w.clash ? ' clash' : '')} style={span(w.t0, w.t1)} />)}
+          </span>
+        ))}
       </div>
+      {now !== null && <i class="plan-now" style={{ left: at(now) }} />}
+    </>
+  );
+}
+
+const troubled = (plan: PortPlan) => plan.boats.some((b) => b.clash) || plan.vehicles.some((v) => v.on.some((w) => w.clash)) || plan.movers.some((m) => m.jam);
+
+/**
+ * The frieze of a test, in the bar at the top of the screen. A touch opens the plan: the same
+ * frieze, large, and every line of it in words. On a phone, where a site with several bridges
+ * would have four lines in the height of a finger, only the lines of the bridges are kept (see port.css).
+ */
+export function PlanStrip({ game, onOpen }: { game: Game; onOpen: () => void }) {
+  const port = game.port;
+  if (!port) return null;
+  const plan = port.plan.value;
+  const now = game.mode.value === 'sim' ? game.simClock.value : null;
+  const trouble = troubled(plan);
+  return (
+    <button class={'plan' + (trouble ? ' trouble' : '') + (plan.movers.length > 1 ? ' several' : '')} onClick={onOpen} aria-label={'Plan de la manœuvre' + (trouble ? ' : quelque chose ne va pas' : '')}>
+      <div class="plan-body">
+        <PlanRows plan={plan} now={now} />
+      </div>
+      <svg class="plan-more" viewBox="0 0 8 12" aria-hidden="true">
+        <path d="M1.5 4.2L4 1.6l2.5 2.6M1.5 7.8L4 10.4l2.5-2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
     </button>
   );
 }
@@ -183,65 +209,9 @@ export function PlanSheet({ game, level, onClose }: { game: Game; level: LevelDe
   if (!port) return null;
   const plan = port.plan.value;
   const several = plan.movers.length > 1;
-  const rows: { t: number; title: string; text: string; bad?: boolean; kind: 'bridge' | 'boat' | 'car' }[] = [];
-  plan.movers.forEach((mover, k) => {
-    const name = several ? `Le pont ${k + 1}` : 'Le pont';
-    mover.orders.forEach((o) => {
-      if (!mover.driven) {
-        rows.push({ t: o.t, kind: 'bridge', title: `${name} doit ${o.open ? 's’ouvrir' : 'se refermer'}`, text: 'Rien ne le fait encore bouger : il lui faut un vérin.', bad: true });
-      } else if (o.open && mover.jam) {
-        rows.push({
-          t: o.t,
-          kind: 'bridge',
-          title: `${name} s’ouvre… et coince`,
-          text:
-            mover.jam.kind === 'fold'
-              ? 'Le tablier ne peut pas plier là où le pont tourne : il y faut une charnière.'
-              : mover.jam.kind === 'held'
-                ? 'Il est tenu des deux côtés : il lui faut un verrou là où il doit se détacher.'
-                : mover.jam.kind === 'limp'
-                  ? 'Il plie au lieu de tourner d’un bloc : il lui faut un treillis.'
-                  : mover.jam.kind === 'dead'
-                    ? `À ${percent(mover.jam.u)} de sa course, le vérin arrive à son point mort : il ne fait plus tourner le pont. Touche « Ouvert » pour voir où.`
-                    : `À ${percent(mover.jam.u)} de sa course, le pont bute contre quelque chose. Touche « Ouvert » pour voir où.`,
-          bad: true,
-        });
-      } else {
-        rows.push({
-          t: o.t,
-          kind: 'bridge',
-          title: `${name} ${o.open ? 's’ouvre' : 'se referme'}`,
-          text: o.open ? `Tes vérins mettent ${seconds(mover.opens)} : ouvert en grand à ${seconds(o.t + mover.opens)}.` : `Il lui faut ${seconds(mover.closes)} : fermé et verrouillé à ${seconds(o.t + mover.closes)}.`,
-        });
-      }
-    });
-  });
-  plan.boats.forEach((b) => {
-    rows.push({
-      t: b.enter,
-      kind: 'boat',
-      title: `${capital(BOAT_THE[b.type])} ${b.dir === 1 ? 'arrive' : 's’en va'}`,
-      text:
-        b.mover < 0
-          ? `Il passe là où le pont ne bouge pas, de ${seconds(b.enter)} à ${seconds(b.leave)} : rien ne doit couper sa silhouette.`
-          : `Il franchit la ligne du pont de ${seconds(b.enter)} à ${seconds(b.leave)}.` + (b.clash ? ' À ce moment-là, le pont ne sera ni ouvert en grand, ni fermé.' : ''),
-      bad: b.clash,
-    });
-  });
-  plan.vehicles.forEach((v) => {
-    const on = v.on[0];
-    const clash = v.on.some((w) => w.clash);
-    rows.push({
-      t: v.depart,
-      kind: 'car',
-      title: `${capital(VEHICLE_THE[v.type])} démarre${v.dir === -1 ? ', depuis la droite' : ''}`,
-      text: (on ? `Sur le pont mobile de ${seconds(on.t0)} à ${seconds(on.t1)}.` : 'Sans passer sur un pont mobile.') + (clash ? ' Le pont ne sera pas fermé.' : ''),
-      bad: clash,
-    });
-  });
-  rows.sort((a, b) => a.t - b.t);
+  const rows = planLines(plan);
   return (
-    <Sheet class="small plan-sheet" onClose={onClose}>
+    <Sheet class="plan-sheet" onClose={onClose}>
       {(close) => (
         <>
           <button class="sheet-close" onClick={close} aria-label="Fermer">
@@ -249,7 +219,32 @@ export function PlanSheet({ game, level, onClose }: { game: Game; level: LevelDe
           </button>
           <div class="eyebrow">{level.name}</div>
           <h2>Le plan de la manœuvre</h2>
-          <p class="muted">Tout se passe à heure fixe, et personne n’attend : ni le pont, ni les bateaux, ni les véhicules. Les secondes se comptent depuis le début du test.</p>
+          <div class={'plan-chart' + (troubled(plan) ? ' trouble' : '')}>
+            <div class="plan-body">
+              <PlanRows plan={plan} now={game.mode.value === 'sim' ? game.simClock.value : null} names />
+            </div>
+          </div>
+          <ul class="plan-key" aria-hidden="true">
+            <li>
+              <i class="key-open" />
+              {several ? 'pont ouvert' : 'le pont s’ouvre'}
+            </li>
+            <li>
+              <i class="key-boat" />
+              bateau dans la passe
+            </li>
+            <li>
+              <i class="key-car" />
+              véhicule sur le pont
+            </li>
+            <li>
+              <i class="key-clash" />
+              ça ne va pas ensemble
+            </li>
+          </ul>
+          <p class="muted">
+            Tout se passe à heure fixe, et personne n’attend : ni le pont, ni les bateaux, ni les véhicules. Les secondes se comptent depuis le début du test.{several ? ' Les ponts se comptent depuis la gauche.' : ''}
+          </p>
           <ul class="effects compact plan-list">
             {rows.map((r, i) => (
               <li key={i} class={r.bad ? 'bad' : ''}>

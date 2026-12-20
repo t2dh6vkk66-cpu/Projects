@@ -131,11 +131,11 @@ function lePremierBoulet(): LevelDef {
     hints: [
       'Construis d’abord ce qu’il faut aux charrettes seules : un treillis de bois sous chaque tablier, et des appuis sur les rochers du ravin, car quarante mètres d’une seule portée ne tiennent pas. Teste. Un boulet ne pèse que 190 kg, huit fois moins qu’une charrette… mais regarde la jauge à l’instant où il frappe.',
       'Un choc n’est pas un poids. Le boulet arrive à près de 70 km/h et s’arrête en deux centièmes de seconde : pendant cet instant, il pousse comme une charge de plus de quinze tonnes. Il lui faut un chemin court, droit et solide jusqu’à la roche. Le premier tombe juste au-dessus d’un rocher. Le second tombe entre deux rochers : rien n’est dessous.',
-      'Sur le ruisseau et sur le ravin, un treillis de bois sous le tablier : un V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure, et une jambe de bois depuis le pied de chaque mur. Sous le premier point de chute, un poteau d’acier d’un seul tenant, du rocher au tablier : en bois, il flamberait. Sous le second, deux béquilles d’acier, une depuis chacun des deux rochers, qui se rejoignent au joint du tablier où tombe le boulet.',
+      'Sur le ruisseau et sur le ravin, un treillis de bois sous le tablier : un V sous chaque tronçon, pointes à 2 m sous la route, reliées par une membrure, et une jambe de bois depuis le pied de chaque mur. Sous le premier point de chute, un poteau d’acier d’un seul tenant, du rocher au tablier : en bois, il flamberait. Sous le second, deux jambes de force en acier, une depuis chacun des deux rochers, qui se rejoignent au joint du tablier où tombe le boulet.',
     ],
     solution: b.build(),
     failTips: {
-      blow: 'Un choc n’est pas un poids : ce boulet de 190 kg a poussé un instant comme une charge de quinze tonnes. Donne-lui un chemin court et solide jusqu’à la roche : un poteau d’acier sous le point de chute, ou deux béquilles d’acier depuis les rochers voisins.',
+      blow: 'Un choc n’est pas un poids : ce boulet de 190 kg a poussé un instant comme une charge de quinze tonnes. Donne-lui un chemin court et solide jusqu’à la roche : un poteau d’acier sous le point de chute, ou deux jambes de force en acier depuis les rochers voisins.',
     },
     ...sky.clear(),
     theme: 'castle',
@@ -392,8 +392,8 @@ function leSiege(): LevelDef {
     expertBudget: 50500,
     hints: [
       'Trois ponts, trois situations. Le ravin est hors de portée de la catapulte : là, seul le poids du char compte. Le pont suivant est celui où le char est visé. Le dernier, qui monte à la porte, reçoit trois boulets, toujours loin du convoi : c’est lui que la catapulte veut briser.',
-      'Au ravin, ni un treillis de bois ni des haubans ne portent le char à eux seuls : il faut les deux, les haubans partant de la pointe de l’aiguille. Sur le deuxième pont, un filet tendu entre les deux tours arrête le boulet, et du bois suffit alors dessous, avec une béquille d’acier au pied de chaque mur. Le dernier encaisse les chocs : de l’acier partout, en triangles profonds de deux mètres.',
-      'Ravin : un treillis de bois d’un mètre de haut sous tout le tablier, et quatre haubans depuis la pointe de l’aiguille, vers les joints situés à 4 et 6 m de part et d’autre. Deuxième pont : un treillis de bois d’un mètre de haut, une béquille d’acier depuis le pied de chaque mur jusqu’à sa membrure, de l’acier pour les deux barres qui montent de chaque béquille au tablier ; au-dessus, un filet de six câbles d’une tour à l’autre, qui descend jusqu’à 5 m au-dessus de la route. Dernier pont : un treillis d’acier de deux mètres de haut, et une béquille depuis le pied de chaque mur.',
+      'Au ravin, ni un treillis de bois ni des haubans ne portent le char à eux seuls : il faut les deux, les haubans partant de la pointe de l’aiguille. Sur le deuxième pont, un filet tendu entre les deux tours arrête le boulet, et du bois suffit alors dessous, avec une jambe de force en acier au pied de chaque mur. Le dernier encaisse les chocs : de l’acier partout, en triangles profonds de deux mètres.',
+      'Ravin : un treillis de bois d’un mètre de haut sous tout le tablier, et quatre haubans depuis la pointe de l’aiguille, vers les joints situés à 4 et 6 m de part et d’autre. Deuxième pont : un treillis de bois d’un mètre de haut, une jambe de force en acier depuis le pied de chaque mur jusqu’à sa membrure, de l’acier pour les deux barres qui montent de chaque jambe de force au tablier ; au-dessus, un filet de six câbles d’une tour à l’autre, qui descend jusqu’à 5 m au-dessus de la route. Dernier pont : un treillis d’acier de deux mètres de haut, et une jambe de force depuis le pied de chaque mur.',
     ],
     solution: b.build(),
     failTips: {

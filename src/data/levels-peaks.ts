@@ -1,6 +1,6 @@
 import { Blueprint } from '../sim/design';
 import type { Design } from '../sim/types';
-import { bounds, bus, car, scooter, truck, van } from './level-kit';
+import { bus, car, scooter, truck, van } from './level-kit';
 import { ground, points, viewBox, type LevelDef } from './level-types';
 import { deckOnTruss, trussPoint } from './trusses';
 import { sky } from './weather';
@@ -435,42 +435,130 @@ function coupDeVent(): LevelDef {
 /** Under each ramp of the pass, the points of the V's climb in steps with the road: the truss stays 1.5 to 2.5 m deep. */
 const COL_POINTS = [-2, -2, -1, -1, -1, -1, 0];
 
-function leCol(): LevelDef {
-  const anchors = points([0, 0], [16, 2], [18, 2], [34, 0], [0, -3], [34, -3], [15, -1], [19, -1], [14, -4], [20, -4]);
-  // The left ramp, then its mirror image. Steel in the two V's nearest each support, wood in the three of the middle.
-  const b = new Blueprint(anchors).road(0, 0, 16, 2);
+/**
+ * The pass: a road in a hairpin. The lower road crosses the gorge from left to right, over a rock
+ * that stands higher than both banks; the upper road, eight metres above the banks, crosses it
+ * again the other way, from ledge to ledge, fifty metres.
+ */
+export const COL = { width: 34, rock: [16, 18] as [number, number], upper: 8, from: -8, to: 42 };
+/** Height of the lower road: up to the rock at one in eight, and down again. */
+export const colLower = (x: number): number => (x <= 16 ? x / 8 : x <= 18 ? 2 : (34 - x) / 8);
+/** The upper road, from far left to far right: it climbs away to the pass on the left. */
+export const COL_UPPER: [number, number][] = [
+  [-160, 12],
+  [-40, 12],
+  [-24, 8],
+  [42, 8],
+  [180, 8],
+];
+
+/** The two ramps of the lower road on their trusses: `web(k)` is the material of the k-th V from a bank (0) to the rock (6). */
+export function colRamps(b: Blueprint, web: (k: number) => 'wood' | 'steel' = (k) => (k <= 1 || k >= 5 ? 'steel' : 'wood')): void {
+  b.road(0, 0, 16, 2);
   const deck = (k: number): [number, number] => [2 * k, 0.25 * k];
   const point = (j: number): [number, number] => [2 * j + 1, COL_POINTS[j]];
-  for (let k = 0; k < 7; k++) {
-    const mat = k <= 1 || k >= 5 ? 'steel' : 'wood';
-    b.add(mat, ...deck(k), ...point(k)).add(mat, ...point(k), ...deck(k + 1));
-  }
+  for (let k = 0; k < 7; k++) b.add(web(k), ...deck(k), ...point(k)).add(web(k), ...point(k), ...deck(k + 1));
   for (let j = 0; j < 6; j++) b.steel(point(j), point(j + 1));
   b.steel([0, -3], point(0)).steel(point(6), [15, -1]).steel(deck(7), [15, -1]).mirror(17);
+}
+
+/**
+ * The upper road: its deck from ledge to ledge, a column of girder under it at each abscissa of
+ * `columns`, standing on the joint of the lower road just below, and a truss under the deck from
+ * ledge to ledge: a V two metres deep under each piece, its legs of steel within `near` V's of a
+ * support (a ledge, a column) and of wood further away, and a chord of steel from point to point,
+ * which `cut` leaves out where it would pass a column.
+ */
+export function colUpper(b: Blueprint, columns: number[], near = 2, cut = false): void {
+  const { from, to, upper } = COL;
+  b.road(from, upper, to, upper);
+  for (const x of columns) b.add('girder', x, colLower(x), x, upper);
+  const supports = [from, ...columns, to];
+  /** How many V's stand between the V that starts at x and the nearest support. */
+  const away = (x: number): number => Math.min(...supports.map((s) => (s <= x ? x - s : s - x - 2) / 2));
+  for (let x = from; x < to; x += 2) {
+    const web = away(x) < near ? 'steel' : 'wood';
+    b.add(web, x, upper, x + 1, upper - 2).add(web, x + 1, upper - 2, x + 2, upper);
+  }
+  for (let x = from + 1; x + 2 < to; x += 2) if (!cut || !columns.includes(x + 1)) b.steel([x, upper - 2], [x + 2, upper - 2]);
+}
+
+/** What the bridge of the pass is made of, beyond where its columns stand. */
+export interface ColOptions {
+  /** Material of the k-th V of a lower ramp, from a bank (0) to the rock (6). */
+  ramps?: (k: number) => 'wood' | 'steel';
+  /** Under the upper road, how many V's next to each support are of steel: two, unless said otherwise. */
+  near?: number;
+  /** The chord of the upper truss stops at each column, instead of running past it. */
+  cut?: boolean;
+}
+
+/** The whole bridge of the pass, with its columns where `columns` says. */
+export function colBridge(columns: number[], o: ColOptions = {}): Design {
+  const b = new Blueprint(points([0, 0], [16, 2], [18, 2], [34, 0], [0, -3], [34, -3], [15, -1], [19, -1], [14, -4], [20, -4], [COL.from, COL.upper], [COL.to, COL.upper]));
+  colRamps(b, o.ramps);
+  colUpper(b, columns, o.near, o.cut);
+  return b.build();
+}
+
+function leCol(): LevelDef {
+  const { from, to, upper } = COL;
+  const anchors = points([0, 0], [16, 2], [18, 2], [34, 0], [0, -3], [34, -3], [15, -1], [19, -1], [14, -4], [20, -4], [from, upper], [to, upper]);
   return {
     id: 'le-col',
+    rev: 2,
     world: 4,
     name: 'Le col',
     concept: 'L’effort tranchant',
     brief:
-      'Un rocher barre la gorge, plus haut que les deux rives : la route doit monter dessus, puis redescendre. Deux rampes de seize mètres, chacune posée sur une rive et sur le rocher. Un tablier se trace d’un seul trait d’un ancrage à l’autre, même en pente. Le budget ne paie pas de l’acier partout : cherche où chaque rampe travaille le plus.',
-    terrain: [ground([0, 0], [0, -5], [0.5, -9], [0, -34], [10, -34], [12, -10], [14, -4], [15, -1], [16, 2], [18, 2], [19, -1], [20, -4], [22, -10], [24, -34], [34, -34], [33.5, -9], [34, -5], [34, 0])],
-    anchors,
-    vehicles: [truck(-7, 50), van(-17, 41)],
-    bounds,
-    view: viewBox(-9, 43, -6, 9),
-    axis: 17,
-    materials: ['road', 'wood', 'steel'],
-    budget: 36500,
-    expertBudget: 30500,
-    hints: [
-      'Trace les deux rampes, puis un treillis tout en bois sous chacune, et teste. Regarde quelles diagonales cassent ou rougissent les premières : où sont-elles, le long de la rampe ?',
-      'Dans une poutre posée sur deux appuis, les diagonales forcent près des appuis, et presque pas au milieu. Pour les membrures, c’est l’inverse. Garde le bois là où ça force peu.',
-      'Sous chaque rampe, sept V dont les pointes montent par paliers avec la route : 2 m sous le niveau de la rive pour les deux premières, 1 m pour les quatre suivantes, au niveau de la rive pour la dernière. Une membrure d’acier de pointe en pointe. En acier aussi, les deux V les plus proches de chaque appui ; en bois, les trois du milieu. Puis trois jambes d’acier : de l’ancrage bas de la rive à la première pointe, et de l’ancrage haut du rocher à la dernière pointe et au dernier joint de la route.',
+      'La route du col fait un lacet : elle franchit deux fois la même gorge. En bas, elle monte sur le rocher qui barre la gorge et redescend. Huit mètres plus haut, après le virage, elle repasse d’une corniche à l’autre : cinquante mètres d’un seul trait, sans rien dessous que le pont du bas. Un camion sur chaque route, en sens inverse : ils passeront l’un au-dessus de l’autre. Le budget ne paie pas de l’acier partout : cherche où chaque étage travaille le plus.',
+    terrain: [
+      ground([0, 0], [0, -5], [0.5, -9], [0, -34], [10, -34], [12, -10], [14, -4], [15, -1], [16, 2], [18, 2], [19, -1], [20, -4], [22, -10], [24, -34], [34, -34], [33.5, -9], [34, -5], [34, 0]),
+      // The ledges of the upper road, cut in the mountainside above the lower one.
+      points([-160, 12], [-40, 12], [-24, upper], [from, upper], [from, upper - 1.6], [-24, upper - 1.6], [-40, 10.4], [-160, 10.4]),
+      points([to, upper], [180, upper], [180, upper - 1.6], [to, upper - 1.6]),
     ],
-    solution: b.build(),
+    // The mountainside behind the lower road, up to the ledges.
+    backdrop: [
+      points([-160, -1], [-6.6, -1], [-7.2, 3], [-8.3, upper - 1.4], [-24, upper - 1.4], [-40, 10.6], [-160, 10.6]),
+      points([40.6, -1], [180, -1], [180, upper - 1.4], [42.3, upper - 1.4], [41.2, 3]),
+    ],
+    course: [
+      [-160, 0],
+      [0, 0],
+      [16, 2],
+      [18, 2],
+      [34, 0],
+      [180, 0],
+    ],
+    anchors,
+    // Each vehicle is told which road it stands on: under a ledge, the highest ground is not the lower road.
+    vehicles: [
+      { ...truck(-7, 50), y: 0 },
+      { ...car(-17, 42.5), y: 0 },
+      { ...truck(50, -18), dir: -1, y: upper, course: COL_UPPER },
+    ],
+    finish: 36,
+    finishBack: -10,
+    bounds: { minX: -100, maxX: 140, minY: -50, maxY: 50 },
+    view: viewBox(-14, 54, -7, 14),
+    axis: 17,
+    materials: ['road', 'wood', 'steel', 'girder'],
+    // Girder for four columns, eight metres on each bank and six at each end of the rock: none to lay along a deck.
+    limits: { girder: { metres: 28 } },
+    budget: 117000,
+    expertBudget: 98000,
+    hints: [
+      'Le pont du bas d’abord : deux rampes, et un treillis sous chacune. Puis le tablier du haut, d’une corniche à l’autre, un treillis dessous, et des colonnes pour le porter : la poutre, tracée debout, ne plie pas. Mets du bois dans tous les V, aux deux étages, et teste. Où sont les diagonales qui cassent les premières ?',
+      'Partout la même règle : les diagonales forcent près des appuis, presque pas au milieu. En bas, les appuis sont les rives et le rocher. En haut, ce sont les corniches… et les colonnes. Car une colonne est un appui pour la route du haut, et une charge pour le pont du bas : dressée au-dessus d’une rive ou du rocher, elle descend tout droit dans la roche ; au milieu d’une rampe, elle pèse sur le bois.',
+      'Quatre colonnes de poutre : une sur chaque rive du pont du bas, une à chaque bout du rocher. Sous chaque rampe, sept V dont les pointes montent par paliers : 2 m sous le niveau de la rive pour les deux premières, 1 m pour les quatre suivantes, au niveau de la rive pour la dernière ; une membrure d’acier de pointe en pointe, et trois jambes d’acier vers les ancrages bas de la rive et du rocher. Sous le tablier du haut, un V par tronçon, pointes à 2 m sous la route, et une membrure d’acier. Aux deux étages, de l’acier dans les deux V voisins de chaque appui, du bois dans tous les autres. Pour l’étoile d’économie : les colonnes des rives sont-elles indispensables ?',
+    ],
+    solution: colBridge([0, 16, 18, 34]),
     failTips: {
-      buckling: 'Une diagonale a flambé. Regarde où elle était : près d’un appui, là où toute la charge de la rampe descend vers le sol. C’est là que les diagonales doivent être en acier.',
+      buckling:
+        'Une diagonale a flambé. Regarde où elle était. Près d’un appui : c’est là que toute la charge descend, il y faut de l’acier ; et sous la route du haut, chaque colonne est un appui. Sous une colonne posée au milieu d’une rampe : elle pèse là où le bois ne portait presque rien ; dresse-la plutôt au-dessus d’une rive ou du rocher.',
+      tension:
+        'Si c’est le tablier du haut qui s’est déchiré au-dessus d’une colonne : un treillis qui passe d’une travée à l’autre se cambre sur son appui, et tire sur le tablier. Des travées plus courtes le soulagent ; un treillis interrompu au-dessus de la colonne aussi.',
     },
     lesson: 'tranchant',
     ...sky.clear(),

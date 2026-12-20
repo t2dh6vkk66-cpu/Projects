@@ -274,6 +274,70 @@ Un monde fermé porte un cadenas à la place de son numéro, et dit ce qu’il m
 
 Cent mètres de pont sur un iPhone tenu en hauteur, c’est moins de quatre points par mètre. Le jeu le dit à chaque ouverture d’un long chantier dans ce sens, et les ancrages des deux bouts ne touchent plus les bords de l’écran.
 
+## 54 à 63 : le fleuve et les sommets en grand
+
+Neuf niveaux refaits, de 56 à 112 m. Les images montrent le pont de référence de chacun (dimensions d’un iPad Pro 13 pouces, dans un navigateur).
+
+![Archimède : deux pontons autour d’une île](54-fleuve-archimede-deux-pontons-autour-d-une-ile.jpg)
+
+« Archimède » : deux pontons de 24 et 32 m autour d’une île, dix flotteurs en tout. Le scooter part de la rive, la voiture de l’île : elle enfonce ses flotteurs jusqu’à déplacer son propre poids d’eau, et il lui en faut deux fois plus.
+
+![La houle : un pont flottant de 64 m sous la pluie](55-fleuve-la-houle-pont-flottant-de-64-m.jpg)
+
+« La houle » : 64 m de pont flottant dans une houle de 1,2 m. Avec des flotteurs posés comme sur une eau calme, le tablier casse près d’une rive sans personne dessus : chaque flotteur suit sa vague. Un treillis d’un mètre de haut en fait une seule poutre.
+
+![Le chenal : une rampe sur béquilles, puis un treillis au-dessus du tablier](56-fleuve-le-chenal-treillis-au-dessus-du-tablier.jpg)
+
+« Le chenal » : une rampe de 24 m sur des béquilles parties des rochers, puis 32 m de treillis au-dessus du tablier, car rien ne doit descendre dans le chenal. Une charge qui roule inverse l’effort dans les panneaux du milieu : c’est là que les câbles doivent se croiser.
+
+![Le croisement : un dos d’âne de 98 m sur quatre piles](57-fleuve-le-croisement-dos-d-ane-de-98-m.jpg)
+
+« Le croisement » : un dos d’âne de 98 m sur quatre piles de pierre, un camion à chaque bout.
+
+![Les deux camions se croisent au sommet](63-fleuve-le-croisement-les-deux-camions-au-sommet.jpg)
+
+Ils se croisent au sommet, et les efforts s’additionnent barre par barre : le treillis qui porte un camion ne suffit que sous cette travée-là.
+
+![La descente au lac : un pont sur pilotis, les pilotis sur des flotteurs](58-fleuve-la-descente-au-lac-pilotis-sur-flotteurs.jpg)
+
+« La descente au lac » : 72 m sur pilotis, les pilotis sur quinze flotteurs. Un flotteur ne tient rien de côté : il faut des triangles, puis une quille de flotteur en flotteur.
+
+![La passerelle : 62 m suspendus, un second câble sous le tablier](59-sommets-la-passerelle-suspendue-de-62-m.jpg)
+
+« La passerelle » : 62 m suspendus dans un coup de vent. Les rafales soulèvent le tablier, les suspentes se détendent, il retombe et le câble casse ; un câble en miroir, sous le tablier, le retient.
+
+![Première neige : 112 m de route vers le col](60-sommets-premiere-neige-112-m-vers-le-col.jpg)
+
+« Première neige » : 112 m de route vers le col, sous 150 kg de neige par mètre. Deux vieux ponts de bois sont déjà là : celui de 16 m casse où celui de 12 m tient. Puis une gorge de 36 m, pour un arc.
+
+![Coup de vent : une route haubanée par-dessus une crête](61-sommets-coup-de-vent-route-haubanee-sur-la-crete.jpg)
+
+« Coup de vent » : 60 m par-dessus une crête, suspendus à deux pylônes, sous un orage à 160 km/h. Le vent plaque la rampe qui monte vers lui et soulève celle qui redescend : c’est celle-là qu’il faut retenir, et le budget ne paie pas pour les deux.
+
+![Le canal : un pont de 56 m qui monte, suspendu à deux tours de pierre](62-ville-le-canal-pont-suspendu-a-deux-tours.jpg)
+
+« Le canal », en ville : 56 m qui montent d’un quai à l’autre, suspendus à deux tours de pierre. Sous l’autobus, le milieu descend de dix centimètres sans qu’aucun câble soit près de sa limite : un câble long et plat s’allonge, il en faut un second.
+
+## 64 à 67 : l’outil « Série »
+
+Les grands ouvrages demandaient des dizaines de traits : le pont suspendu de 100 m, 65 avec le miroir, dont cinquante diagonales une par une. Un nouvel outil, à côté du miroir, pose une série d’un seul glissement du doigt. Les images sont prises le doigt encore posé, avant de lâcher.
+
+![Le treillis du pont suspendu, d’un seul trait](64-outil-serie-le-treillis-du-pont-suspendu-en-un-trait.jpg)
+
+Le bois en main, un glissement deux mètres sous le tablier, d’un bout à l’autre : cinquante V et leur membrure, 149 pièces, 321,6 m de bois.
+
+![Une suspente sous chaque joint du câble porteur](65-outil-serie-une-suspente-sous-chaque-joint.jpg)
+
+Le câble en main, un glissement le long d’une moitié du tablier : une suspente sous chaque joint du câble porteur, et le miroir pose les autres. Le pont entier demande 4 traits au lieu de 65.
+
+![Le filet de l’arche](66-outil-serie-le-filet-de-l-arche.jpg)
+
+Sur « L’arche », on pose un premier câble incliné à la main ; un glissement le long du tablier le répète de joint en joint, et le miroir pose l’autre inclinaison.
+
+![Sur un écran d’iPhone, un éventail qui demande plus de câbles que le chantier n’en accorde](67-iphone-outil-serie-pas-assez-de-cable.jpg)
+
+Sur un chantier rationné, c’est le trait entier ou rien : l’éventail qui demande plus de câbles qu’il n’en reste s’affiche en rouge, rien n’est posé, et le chantier dit combien il en faudrait.
+
 ## 68 et 69 : une progression qui se transporte
 
 ![Les Réglages sur iPad : la progression exportée sous la forme d’un code](68-reglages-exporter-la-progression.jpg)
@@ -284,7 +348,99 @@ Le jeu peut tourner à plusieurs endroits — une adresse d’essai, une autre, 
 
 « Importer », ailleurs, l’ajoute à ce qui s’y trouve : rien de gagné n’est perdu, et le même code une seconde fois n’apporte rien de plus.
 
+## 70 à 74 : la mine
+
+Un monde nouveau, le quatrième : des wagonnets sans moteur, qui n’ont pour avancer que la hauteur d’où ils partent.
+
+![Le plan incliné : la voie descend dans le vallon et remonte aux trémies](70-mine-le-plan-incline-136-m-la-mine-en-coupe.jpg)
+
+« Le plan incliné », 136 m : le wagonnet part du carreau, 25 m au-dessus du vallon, et doit remonter seul jusqu’aux trémies. Sous la route, la mine est dessinée en coupe, avec ses galeries et leurs lampes.
+
+![Le wagonnet remonte vers les trémies](71-mine-le-plan-incline-le-wagonnet-remonte.jpg)
+
+Une pente qui tourne d’un coup lui prend sa vitesse dans un choc : elle doit tourner peu à peu, et c’est le pont qui fait la courbe.
+
+![Le tremplin : le wagonnet en vol au-dessus du ravin](72-mine-le-tremplin-le-wagonnet-en-vol.jpg)
+
+« Le tremplin » : la brèche est trop large pour un pont, il faut la sauter. Trop court, le tremplin laisse tomber le wagonnet dans le ravin ; trop long, il le fait retomber à plat.
+
+![La réception : un pont qui descend avec le vol](73-mine-la-reception-descendre-avec-le-vol.jpg)
+
+« La réception » : ici c’est la roche qui fait tremplin, et la rive d’en face est 7,5 m plus bas. Sur un pont à plat, le wagonnet s’écraserait : la réception descend avec son vol.
+
+![La grande descente, au crépuscule](74-mine-la-grande-descente-au-crepuscule.jpg)
+
+« La grande descente » : deux wagonnets, le vide puis le plein, quatre fois plus lourd. Ils ne retombent pas au même endroit.
+
+## 75 à 80 : les quatre défis, refaits
+
+![Le saut : 150 m, un tremplin, un creux, une crête](75-defis-le-saut-150-m.jpg)
+
+« Le saut », 150 m : après le tremplin, un creux où la voiture pèse bien plus que son poids, puis une crête où elle pèse bien moins.
+
+![La secousse : trois travées à reposer sur les piles d’un viaduc](76-defis-la-secousse-trois-travees-sur-les-piles-du-viaduc.jpg)
+
+« La secousse », 144 m : trois travées de 24, 30 et 18 m à reposer sur les piles d’un viaduc, avec un cinquième matériau, l’amortisseur.
+
+![La secousse à l’essai](77-defis-la-secousse-a-l-essai.jpg)
+
+Pendant que la camionnette approche, la terre tremble. La travée qui casse n’est pas la plus longue : c’est celle qui se balance au rythme du sol, et la fiche de résultat le dit.
+
+![Mission Lune : un pont pendu d’un bord à l’autre d’un cratère](78-defis-mission-lune-le-pont-pendu-d-un-bord-a-l-autre.jpg)
+
+« Mission Lune » : un cratère de 60 m sans un appui, et du bois pour tout matériau. Le tablier pend d’un bord à l’autre et porte en étant tiré ; sur Terre, le même pont se déchirerait sous son propre poids.
+
+![Le grand pont : 206 pièces](79-defis-le-grand-pont-206-pieces.jpg)
+
+« Le grand pont », le dernier niveau : une lagune, une rampe, un chenal de 36 m où les bateaux passent, une descente, sous la pluie et dans le vent.
+
+![La voiture sous les haubans du chenal](80-defis-le-grand-pont-sous-les-haubans.jpg)
+
+Au-dessus du chenal, un treillis seul porte la voiture et se déchire sous l’autobus : des haubans tirés des deux aiguilles de roche le tiennent.
+
+## 81 à 89 : le port, des ponts qui s’ouvrent
+
+Un monde nouveau, le septième. Le pont n’a plus seulement à tenir : il doit s’ouvrir pour un bateau, puis se refermer pour les voitures. La frise en haut de l’écran donne l’horaire : quand le pont s’ouvre, quand chaque bateau passe, quand chaque véhicule roule.
+
+![Le pont-levis montré ouvert, avant le test](81-port-le-pont-levis-montre-ouvert-avant-le-test.jpg)
+
+« Le pont-levis » : un vérin, une barre qui s’allonge, et un verrou. Le bouton « Ouvert » fait voir le pont levé avant même de tester ; le mât du voilier dépasse la route de huit mètres.
+
+![Le voilier passe sous le pont levé](82-port-le-pont-levis-le-voilier-passe.jpg)
+
+Pendant le test : le voilier passe, la camionnette attend.
+
+![Le caboteur passe sous la bascule](83-port-le-contrepoids-le-caboteur-sous-la-bascule.jpg)
+
+« Le contrepoids » : une volée d’acier de vingt mètres, bien trop lourde pour le vérin. Un contrepoids suspendu de l’autre côté de l’axe, au-dessus d’une fosse, l’équilibre ; trop lourd, il emporte le pont, et la fiche le dit.
+
+![Le trois-mâts entre les deux volées](84-port-les-deux-volees-le-trois-mats.jpg)
+
+« Les deux volées » : vingt-huit mètres d’eau pour un trois-mâts toutes voiles dehors. Une seule volée, deux fois plus longue, pèserait deux fois plus, deux fois plus loin de son axe : il en faut deux, qui se rejoignent au milieu.
+
+![Les deux volées refermées, la voiture passe](85-port-les-deux-volees-refermees-pour-la-voiture.jpg)
+
+Refermées et verrouillées l’une à l’autre, elles portent la voiture.
+
+![La travée levée à plat par deux balanciers](86-port-le-pont-levant-la-travee-levee-a-plat.jpg)
+
+« Le pont levant » : la travée de dix-huit mètres monte à plat, suspendue à deux balanciers. Un vérin ne change de longueur que de deux ou trois mètres : le levier multiplie sa course.
+
+![La grande passe : le plan, au crépuscule](87-port-la-grande-passe-le-plan-au-crepuscule.jpg)
+
+« La grande passe », le dernier niveau du port : un pont-canal, deux volées, une bascule, et quatre bateaux de quatre hauteurs dont les silhouettes sont dessinées sur le plan, là où ils passeront.
+
+![Le trois-mâts et le chalutier passent en même temps](88-port-la-grande-passe-trois-mats-et-chalutier.jpg)
+
+Pendant le test, chaque pont obéit à son propre horaire.
+
+![Le même instant sur un écran d’iPhone](89-iphone-port-la-grande-passe.jpg)
+
+Le même niveau sur un écran d’iPhone tenu en largeur.
+
 ## Les films du jour
+
+[Le port : un pont-levis, puis la grande passe](../../videos/le-port-un-pont-levis-puis-la-grande-passe.mp4) (101 s) : un verrou et un vérin posés au doigt, le pont montré ouvert, le test ; puis tout le port au crépuscule, en accéléré.
 
 [Le pont suspendu de 100 m](../../videos/le-pont-suspendu-de-100-m.mp4) (73 s) : le câble porteur posé d’un trait, un premier test qui échoue faute de poutre de rigidité, puis le pont complet.
 

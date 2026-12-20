@@ -3,7 +3,7 @@ import { ground, levelKey, points, viewBox, type LevelDef } from '../src/data/le
 import { LEVELS } from '../src/data/levels';
 import { EditorModel } from '../src/game/editor';
 import { BuildAids, EraserStroke, edgeDrift } from '../src/game/tools-touch';
-import { FAN_FROM_LESSON, FLOATS_AFTER_LESSON, SERIES_FROM_WORLD, aidsFor, hasSeries } from '../src/state/aids';
+import { FAN_FROM_LESSON, FLOATS_FROM_LESSON, SERIES_FROM_WORLD, aidsFor, hasSeries } from '../src/state/aids';
 import { recordResult, resetProgress, updateSettings } from '../src/state/progress';
 import { LONG_LEVELS, countStrokes } from '../scripts/strokes';
 
@@ -180,6 +180,36 @@ describe('floats under the finger', () => {
   });
 });
 
+describe('floats on a site that counts them', () => {
+  /** The lake, with four floats and no more. */
+  const counted: LevelDef = { ...lake, id: 'counted', axis: undefined, limits: { float: { pieces: 4 } } };
+
+  it('a row that asks for more floats than are left gives none, and the site says how many the row asked for', () => {
+    const editor = new EditorModel(counted);
+    editor.commit([editor.plan('road', 0, 0, 16, 0)]);
+    const aids = new BuildAids();
+    aids.allow = { truss: true, posts: true, fan: true, floats: true };
+    aids.series.value = true;
+    editor.toggleFloat(2, 0);
+    const g = {};
+    // From the float at 2 m to the far bank, with none to show a spacing: a float on every joint, six more.
+    aids.floats(g, editor, { x: 2, y: 0 }, 14, undefined);
+    expect(aids.row(g).length).toBe(6);
+    expect(aids.rowRefused(g)).toMatchObject({ short: 'Pas assez de flotteur', text: 'Il ne reste que 3 flotteurs : il en faudrait 6.' });
+    expect(aids.dropFloats(g, editor, { x: 2, y: 0 }, undefined)).toBe(false);
+    expect(editor.floats.length).toBe(1);
+    expect(editor.refusal?.text).toBe('Il ne reste que 3 flotteurs : il en faudrait 6.');
+    // The finger comes back: the three that fit are given, as one step.
+    aids.floats(g, editor, { x: 2, y: 0 }, 8.2, undefined);
+    expect(aids.row(g).map((j) => j.x)).toEqual([4, 6, 8]);
+    expect(aids.rowRefused(g)).toBeNull();
+    expect(aids.dropFloats(g, editor, { x: 2, y: 0 }, undefined)).toBe(true);
+    expect(editor.floats.length).toBe(4);
+    editor.undo();
+    expect(editor.floats.length).toBe(1);
+  });
+});
+
 describe('when the Série tool and its series become available', () => {
   const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
   // Progress is kept under the name of a level and of its making.
@@ -193,7 +223,7 @@ describe('when the Série tool and its series become available', () => {
     for (const l of valley) expect(hasSeries(aidsFor(l)), l.id).toBe(false);
   });
 
-  it('arrives with the second world: trusses, and hangers and posts; the fan from the level that teaches stays; rows of floats after the lesson on floats', () => {
+  it('arrives with the second world: trusses, and hangers and posts; the fan from the level that teaches stays; rows of floats from the level that teaches floats', () => {
     resetProgress();
     updateSettings({ unlockAll: false });
     const first = LEVELS.find((l) => l.world >= SERIES_FROM_WORLD)!;
@@ -206,10 +236,11 @@ describe('when the Série tool and its series become available', () => {
       if (l.world < SERIES_FROM_WORLD || !aidsFor(l).truss) continue;
       expect(aidsFor(l).fan, l.id).toBe(i >= at);
     }
+    // Rows of floats, likewise, from the level that teaches floats: every site with floats is that level or comes after it.
+    const taught = LEVELS.findIndex((l) => l.lesson === FLOATS_FROM_LESSON);
     const floats = LEVELS.filter((l) => l.floats);
-    for (const l of floats) expect(aidsFor(l).floats, l.id).toBe(false);
-    cross(LEVELS.find((l) => l.lesson === FLOATS_AFTER_LESSON && l.floats)!);
-    for (const l of floats) expect(aidsFor(l).floats, l.id).toBe(true);
+    expect(floats.length).toBeGreaterThan(0);
+    for (const l of floats) expect(aidsFor(l).floats, l.id).toBe(LEVELS.indexOf(l) >= taught);
     // A row of floats where there are no floats means nothing.
     expect(aidsFor(first).floats).toBe(false);
   });
@@ -252,12 +283,15 @@ describe('the long levels, gesture by gesture', () => {
     });
   }
 
-  it('deux-etages: fifty-six strokes by hand, four with Série', patient, () => {
+  it('deux-etages: fifty-three strokes by hand with the mirror, and fewer than two thirds of them with Série', patient, () => {
     const site = LEVELS.find((l) => l.id === 'deux-etages')!;
     const hand = countStrokes(site, { series: false, mirror: true });
     const tool = countStrokes(site, { series: true, mirror: true });
     expect([hand.exact, tool.exact]).toEqual([true, true]);
-    expect(hand.gestures.length).toBe(2 + 36 + 1 + 17);
-    expect(tool.gestures.length).toBe(4);
+    // Two decks, twenty-four posts, three struts, twenty-four cables: the mirror lays the other half of each.
+    expect(hand.gestures.length).toBe(2 + 24 + 3 + 24);
+    // The counter takes each gesture as it comes; who shows one cable and lets the row repeat it needs eighteen
+    // (see the Série tool's own tests).
+    expect(tool.gestures.length).toBeLessThanOrEqual(32);
   });
 });

@@ -118,7 +118,7 @@ function lePlanIncline(): LevelDef {
     hints: [
       'Le wagonnet n’a que son élan. Regarde comment la voie arrive au bord du vallon : elle descend. Et comment elle repart en face : elle monte. Un tablier tout droit d’un bord à l’autre la casserait deux fois, et chaque cassure prise à 60 km/h est un choc qui lui prend de la vitesse.',
       'Fais descendre le tablier dans le vallon, puis remonter, en changeant de pente peu à peu. Un trait de 8 m qui descend de 3 m, le suivant de 2 m, puis de 1 m : chaque fois, la pente ne change que d’un huitième. Les six aiguilles sont là où il faut, deux mètres sous chaque changement de pente.',
-      'Dans le plan incliné : un tablier d’un bord à l’autre, un poteau et deux béquilles de bois depuis l’aiguille, une béquille depuis chaque paroi. Dans le vallon, sept traits de tablier de 8 m : il descend de 3 m, de 2 m, de 1 m, reste à plat, puis remonte de 1, 2 et 3 m. Sur chaque aiguille, un poteau de bois de 2 m, deux béquilles de bois vers les joints voisins, et deux béquilles d’acier vers les joints situés 4 m plus loin. Une béquille de bois et une d’acier depuis chaque paroi.',
+      'Dans le plan incliné : un tablier d’un bord à l’autre, un poteau et deux jambes de force en bois depuis l’aiguille, une jambe depuis chaque paroi. Dans le vallon, sept traits de tablier de 8 m : il descend de 3 m, de 2 m, de 1 m, reste à plat, puis remonte de 1, 2 et 3 m. Sur chaque aiguille, un poteau de bois de 2 m, deux jambes en bois vers les joints voisins, et deux jambes en acier vers les joints situés 4 m plus loin. Une jambe en bois et une en acier depuis chaque paroi.',
     ],
     solution: b.build(),
     failTips: {
@@ -194,9 +194,9 @@ function leTremplin(): LevelDef {
     budget: 12500,
     expertBudget: 9800,
     hints: [
-      'Sans tremplin, le wagonnet quitte le bord en descendant déjà, et tombe dans la brèche. Prolonge la voie au-dessus du vide par un tablier qui continue de monter. En l’air, il garde sa vitesse vers l’avant pendant que la pesanteur le ramène vers le bas : plus il part vite, haut et de loin, plus il va loin.',
+      'Sans tremplin, le wagonnet quitte le bord en descendant déjà, et tombe dans la brèche. Prolonge la voie au-dessus du vide par un tablier qui continue de monter. En l’air, il garde sa vitesse vers l’avant pendant que son poids le ramène vers le bas : plus il part vite, haut et de loin, plus il va loin.',
       'Regarde où il retombe. Trop court, il heurte le sommet de la butte. Trop long ou trop haut, il dépasse la pente et s’écrase là où la colline s’aplatit : ce choc lui prend son élan, et il cale avant les trémies. Vise la pente, là où la colline descend comme lui. Et ne casse pas la voie au pied du tremplin : garde-lui la pente qu’elle a déjà.',
-      'Dans le plan incliné : un tablier d’un bord à l’autre, un poteau et une béquille de bois depuis l’aiguille, une béquille de bois depuis chaque paroi. Au bord du ravin, le tremplin : un trait de tablier de 6 m qui monte de 1,5 m, dans le prolongement de la voie. Dessous, en bois : depuis l’ancrage bas, une membrure qui monte de 1 m tous les 2 m jusqu’au bout du tremplin, un montant sous chaque joint du tablier, et deux diagonales qui descendent vers la paroi. Dans la montée : un tablier, un poteau et une béquille de bois depuis l’aiguille, une béquille d’acier vers le joint d’en haut, une béquille de bois depuis chaque paroi.',
+      'Dans le plan incliné : un tablier d’un bord à l’autre, un poteau et une jambe de force en bois depuis l’aiguille, une jambe en bois depuis chaque paroi. Au bord du ravin, le tremplin : un trait de tablier de 6 m qui monte de 1,5 m, dans le prolongement de la voie. Dessous, en bois : depuis l’ancrage bas, une membrure qui monte de 1 m tous les 2 m jusqu’au bout du tremplin, un montant sous chaque joint du tablier, et deux diagonales qui descendent vers la paroi. Dans la montée : un tablier, un poteau et une jambe en bois depuis l’aiguille, une jambe en acier vers le joint d’en haut, une jambe en bois depuis chaque paroi.',
     ],
     solution: b.build(),
     failTips: {
@@ -267,14 +267,14 @@ function laReception(): LevelDef {
     hints: [
       'Regarde comment il arrive : après une seconde de vol, il descend presque autant qu’il avance. Sur un tablier à plat, toute cette vitesse de chute doit s’arrêter d’un coup : un choc de dix-sept fois son poids. Sur un tablier qui descend avec lui, il ne reste à arrêter que la petite part de sa vitesse qui traverse la pente.',
       'Pars du sommet de la grande aiguille, juste sous sa trajectoire, et descends droit jusqu’à la rive : 1 m tous les 2 m. Puis regarde où il se pose, aux deux tiers de la descente : c’est là que tombe le choc, plus de quatre fois son poids. Le bois n’y suffit pas.',
-      'Dans le plan incliné : un tablier d’un bord à l’autre, un poteau et une béquille de bois depuis l’aiguille, une béquille de bois depuis chaque paroi. La réception : un trait de tablier du sommet de la grande aiguille jusqu’à la rive. Depuis l’ancrage situé 3 m sous ce sommet, une béquille de bois vers le premier joint et une d’acier vers le deuxième. Sur la petite aiguille, un poteau d’acier de 3 m et deux béquilles d’acier vers les joints voisins. Depuis l’ancrage de la rive, une béquille d’acier vers l’avant-dernier joint. Dans la montée : un tablier, un poteau et une béquille de bois depuis l’aiguille, une béquille d’acier vers le joint d’en haut, une béquille de bois depuis chaque paroi.',
+      'Dans le plan incliné : un tablier d’un bord à l’autre, un poteau et une jambe de force en bois depuis l’aiguille, une jambe en bois depuis chaque paroi. La réception : un trait de tablier du sommet de la grande aiguille jusqu’à la rive. Depuis l’ancrage situé 3 m sous ce sommet, une jambe en bois vers le premier joint et une en acier vers le deuxième. Sur la petite aiguille, un poteau d’acier de 3 m et deux jambes en acier vers les joints voisins. Depuis l’ancrage de la rive, une jambe en acier vers l’avant-dernier joint. Dans la montée : un tablier, un poteau et une jambe en bois depuis l’aiguille, une jambe en acier vers le joint d’en haut, une jambe en bois depuis chaque paroi.',
     ],
     solution: b.build(),
     failTips: {
       spent:
         'Il s’est écrasé en se recevant, et y a laissé son élan. Sur un tablier à plat, toute sa vitesse de chute s’arrête d’un coup. Fais descendre la réception avec lui : du sommet de la grande aiguille jusqu’à la rive.',
       bending: 'Regarde où le wagonnet s’est posé : c’est là que le tablier a cédé. À cet endroit, la réception reçoit plus de quatre fois son poids : il lui faut un appui d’acier sous chaque joint.',
-      buckling: 'Regarde où le wagonnet s’est posé : la béquille qui a flambé était juste dessous. À cet endroit, la réception reçoit plus de quatre fois son poids : passe à l’acier.',
+      buckling: 'Regarde où le wagonnet s’est posé : la jambe de force qui a flambé était juste dessous. À cet endroit, la réception reçoit plus de quatre fois son poids : passe à l’acier.',
     },
     lesson: 'reception',
     ...sky.clear(),
@@ -347,14 +347,14 @@ function laGrandeDescente(): LevelDef {
     hints: [
       'Essaie d’abord un tablier nu dans le plan incliné, et regarde : le wagonnet vide le traverse comme sur un ruban, le plein le casse. Même pente, même vitesse ou presque, mais quatre fois plus de poids sur le pont. C’est le plus lourd qui décide de la solidité d’un ouvrage.',
       'Ils ne retombent pas au même endroit. Le vide quitte le bord à 43 km/h, le plein à 47 : il faut faire tourner les roues et pousser l’air, et cela coûte plus cher à celui qui a le moins de poids pour le tirer. Le vide se pose donc 3,5 m plus tôt. Ta réception doit partir du sommet de la grande aiguille pour le cueillir ; et c’est plus bas, là où se pose le plein, qu’elle reçoit le grand choc : près de quatre fois 1,4 t.',
-      'Dans le plan incliné : un tablier d’un bord à l’autre, un poteau et deux béquilles de bois depuis l’aiguille, une béquille de bois depuis chaque paroi. La réception : un trait de tablier du sommet de la grande aiguille jusqu’à la rive, à 1 m tous les 2 m. Une béquille de bois depuis l’ancrage sous ce sommet ; sur chacune des deux petites aiguilles, un poteau et deux béquilles de bois, sauf une : la béquille qui monte de la seconde aiguille vers le haut de la pente, en acier, car c’est là que se pose le plein ; une béquille de bois depuis la rive. Au fond : un tablier, un poteau et deux béquilles de bois depuis l’aiguille, une béquille de bois depuis chaque bord. Le bois y suffit : sur un pont plat et droit, même à 73 km/h, un wagonnet ne pèse guère plus que son poids.',
+      'Dans le plan incliné : un tablier d’un bord à l’autre, un poteau et deux jambes de force en bois depuis l’aiguille, une jambe en bois depuis chaque paroi. La réception : un trait de tablier du sommet de la grande aiguille jusqu’à la rive, à 1 m tous les 2 m. Une jambe en bois depuis l’ancrage sous ce sommet ; sur chacune des deux petites aiguilles, un poteau et deux jambes en bois, sauf une : la jambe qui monte de la seconde aiguille vers le haut de la pente, en acier, car c’est là que se pose le plein ; une jambe en bois depuis la rive. Au fond : un tablier, un poteau et deux jambes en bois depuis l’aiguille, une jambe en bois depuis chaque bord. Le bois y suffit : sur un pont plat et droit, même à 73 km/h, un wagonnet ne pèse guère plus que son poids.',
     ],
     solution: b.build(),
     failTips: {
       spent:
         'Regarde où il s’est arrêté. Au pied de ta réception ? Il est retombé avant elle : le wagonnet vide vole moins loin que le plein, fais partir le tablier du sommet de la grande aiguille. Dans la montée ? Il a laissé trop d’élan en route : une réception qui descend avec lui, des tabliers bien soutenus.',
       bending: 'Le wagonnet plein pèse quatre fois le vide : un pont qui porte le premier qui passe peut céder sous le second. Donne un appui à chaque joint du tablier, et regarde où le plein se pose : c’est là que tombe le plus grand choc.',
-      buckling: 'Une béquille a flambé. Si c’est à la réception, regarde où se pose le wagonnet plein : il y pèse près de quatre fois son poids, et une longue béquille de bois n’y suffit pas. Là, passe à l’acier.',
+      buckling: 'Une jambe de force a flambé. Si c’est à la réception, regarde où se pose le wagonnet plein : il y pèse près de quatre fois son poids, et une longue jambe en bois n’y suffit pas. Là, passe à l’acier.',
     },
     lesson: 'chute',
     ...sky.clear(),

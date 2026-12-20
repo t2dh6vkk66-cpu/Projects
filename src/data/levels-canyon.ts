@@ -1,6 +1,7 @@
 import { Blueprint } from '../sim/design';
 import { bus, car, scooter, truck, van } from './level-kit';
 import { ground, points, viewBox, type LevelDef } from './level-types';
+import { roundedCorner } from './road-line';
 import { sky } from './weather';
 
 // ───────────────────────────── 2. Le canyon ─────────────────────────────
@@ -36,6 +37,9 @@ function poidsLourd(): LevelDef {
     (x) => fromNeedle(x) <= 5 || x <= 3 || x >= L - 3,
     (x) => fromNeedle(x) > 2,
   );
+  // The foot of the climb beyond the far rim, rounded by the rock over 8 m: where the road went at once from
+  // level to three in ten, the nose of the lorry came down onto it.
+  const foot = roundedCorner([L, 0], [L + 6, 0], [L + 40, 10], 8);
   /** A needle of rock that rises from the floor of the canyon to the road. */
   const rock = (x: number): [number, number][] => [
     [x - 2.4, -46],
@@ -53,15 +57,8 @@ function poidsLourd(): LevelDef {
     concept: 'Choisir ses matériaux',
     brief:
       'Quatre-vingts mètres d’un bord à l’autre du canyon, et quatre aiguilles de roche où se poser : la mine veut un pont d’un seul tenant : un treillis au-dessus de la route, comme sur un pont de chemin de fer. Son camion de 9,6 tonnes casserait du bois seul. Voici l’acier : cinq fois plus solide, mais trois fois plus lourd et trois fois plus cher, et la mine n’en livre que 190 mètres. Trouve où il est indispensable, et où le bois suffit. Après le pont, la route grimpe de dix mètres jusqu’au carreau de la mine.',
-    terrain: [ground([0, 0], [0, -5], [0.6, -12], [0, -46], ...GIRDER_NEEDLES.flatMap(rock), [L, -46], [L - 0.6, -12], [L, -5], [L, 0], [L + 6, 0], [L + 40, 10])],
-    course: [
-      [-100, 0],
-      [0, 0],
-      [L, 0],
-      [L + 6, 0],
-      [L + 40, 10],
-      [L + 120, 10],
-    ],
+    terrain: [ground([0, 0], [0, -5], [0.6, -12], [0, -46], ...GIRDER_NEEDLES.flatMap(rock), [L, -46], [L - 0.6, -12], [L, -5], [L, 0], ...foot, [L + 40, 10])],
+    course: [[-100, 0], [0, 0], [L, 0], ...foot, [L + 40, 10], [L + 120, 10]],
     anchors,
     vehicles: [truck(-7, L + 62)],
     bounds: { minX: -90, maxX: L + 130, minY: -60, maxY: 50 },
@@ -115,6 +112,10 @@ function leVieuxPont(): LevelDef {
   // What saves it: nine bars of steel, each from an anchor left unused to a joint of the low chord.
   const added = new Blueprint(anchors).steel([0, -3], [3, -2]).steel([19, -6], [19, -2]).steel([L, -3], [L - 3, -2]);
   for (const x of OLD_PIERS) added.steel([x - 1, -5], [x - 4, -2]).steel([x + 1, -5], [x + 4, -2]);
+  // The feet of the two slopes, rounded by the rock over 8 m each: where the road went at once from three in ten
+  // to level, and back, the nose of the lorry came down onto it.
+  const down = roundedCorner([-30, 6], [-10, 0], [0, 0], 8);
+  const up = roundedCorner([L, 0], [L + 6, 0], [L + 26, 6], 8);
   return {
     id: 'le-vieux-pont',
     rev: 2,
@@ -126,19 +127,10 @@ function leVieuxPont(): LevelDef {
     // The piers first: the bed of the ravine is drawn over their feet.
     terrain: [
       ...OLD_PIERS.map((x) => pier(x, -2)),
-      ground([-30, 6], [-10, 0], [0, 0], [0, -4], [1.4, -9], [7, -12.4], [17.2, -13], [18.1, -6], [19.9, -6], [20.8, -13], [34, -13.6], [46, -12.2], [50.6, -9], [L, -4], [L, 0], [L + 6, 0], [L + 26, 6]),
+      ground([-30, 6], ...down, [0, 0], [0, -4], [1.4, -9], [7, -12.4], [17.2, -13], [18.1, -6], [19.9, -6], [20.8, -13], [34, -13.6], [46, -12.2], [50.6, -9], [L, -4], [L, 0], ...up, [L + 26, 6]),
     ],
     groundStyles: ['masonry', 'masonry', 'masonry', 'earth'],
-    course: [
-      [-100, 6],
-      [-30, 6],
-      [-10, 0],
-      [0, 0],
-      [L, 0],
-      [L + 6, 0],
-      [L + 26, 6],
-      [L + 100, 6],
-    ],
+    course: [[-100, 6], [-30, 6], ...down, [0, 0], [L, 0], ...up, [L + 26, 6], [L + 100, 6]],
     anchors,
     vehicles: [truck(-36, L + 32)],
     bounds: { minX: -90, maxX: L + 90, minY: -40, maxY: 50 },
@@ -509,6 +501,8 @@ export function archBridge(anchors: { x: number; y: number }[], plan: ArchPlan =
 function lArche(): LevelDef {
   const L = ARCH_SPAN;
   const anchors = points([0, 0], [L, 0]);
+  // The foot of the climb beyond the arch, rounded by the rock over 8 m: the nose of the lorry came down onto it.
+  const foot = roundedCorner([L, 0], [L + 8, 0], [L + 34, 8], 8);
   return {
     id: 'l-arche',
     rev: 2,
@@ -517,17 +511,8 @@ function lArche(): LevelDef {
     concept: 'L’arc',
     brief:
       'Cinquante-six mètres d’un bord à l’autre, et rien au fond où s’appuyer. Mais la roche des deux rives est solide : c’est le terrain rêvé pour un arc, qui renvoie tout le poids vers ses deux pieds, en compression. Le chantier a reçu une poutre d’acier de 66 mètres, en tronçons : lancée d’un pied vers le ciel, elle se cintre toute seule. Ni bois ni barres cette fois : l’arc, du câble pour y suspendre le tablier, et c’est tout. Un camion de 9,6 tonnes et une camionnette montent vers le plateau.',
-    terrain: [ground([-46, -6], [-22, 0], [0, 0], [0, -5], [0.6, -13], [0, -52], [L, -52], [L - 0.6, -13], [L, -5], [L, 0], [L + 8, 0], [L + 34, 8])],
-    course: [
-      [-120, -6],
-      [-46, -6],
-      [-22, 0],
-      [0, 0],
-      [L, 0],
-      [L + 8, 0],
-      [L + 34, 8],
-      [L + 140, 8],
-    ],
+    terrain: [ground([-46, -6], [-22, 0], [0, 0], [0, -5], [0.6, -13], [0, -52], [L, -52], [L - 0.6, -13], [L, -5], [L, 0], ...foot, [L + 34, 8])],
+    course: [[-120, -6], [-46, -6], [-22, 0], [0, 0], [L, 0], ...foot, [L + 34, 8], [L + 140, 8]],
     anchors,
     vehicles: [truck(-50, L + 46), van(-61, L + 37)],
     bounds: { minX: -90, maxX: L + 130, minY: -60, maxY: 50 },
@@ -763,6 +748,11 @@ function laTraverseeDuCanyon(): LevelDef {
     [x2, y],
   ];
   const wall = gap(third.x1, third.x2, third.y);
+  // The feet of the two slopes at the bottom of the canyon, each two metres from the bridge: rounded by the rock
+  // over the four metres there are, up to the anchor. Where the road went at once from three in ten to level, and
+  // back, the nose of the lorry came down onto it.
+  const descent = roundedCorner([bare.x2 + 2, 0], [towers.x1 - 2, towers.y], [towers.x1, towers.y], 4).slice(0, -1);
+  const climb = roundedCorner([towers.x2, towers.y], [towers.x2 + 2, towers.y], [third.x1 - 2, 0], 4).slice(1);
   return {
     id: 'la-traversee-du-canyon',
     rev: 2,
@@ -777,9 +767,9 @@ function laTraverseeDuCanyon(): LevelDef {
         [-6, 0],
         ...gap(bare.x1, bare.x2, bare.y),
         [bare.x2 + 2, 0],
-        [towers.x1 - 2, towers.y],
+        ...descent,
         ...gap(towers.x1, towers.x2, towers.y),
-        [towers.x2 + 2, towers.y],
+        ...climb,
         [third.x1 - 2, 0],
         ...wall.slice(0, 4),
         [mid - 5, -64],
@@ -801,10 +791,10 @@ function laTraverseeDuCanyon(): LevelDef {
       [bare.x1, 0],
       [bare.x2, 0],
       [bare.x2 + 2, 0],
-      [towers.x1 - 2, towers.y],
+      ...descent,
       [towers.x1, towers.y],
       [towers.x2, towers.y],
-      [towers.x2 + 2, towers.y],
+      ...climb,
       [third.x1 - 2, 0],
       [third.x1, 0],
       [third.x2, 0],

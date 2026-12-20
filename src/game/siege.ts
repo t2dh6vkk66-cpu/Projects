@@ -289,7 +289,7 @@ export class Siege {
   }
 
   /** The plan of the bombardment, over the bridge being drawn. */
-  drawPlan(ctx: Ctx, cam: Camera, clock: number, pill: Pill, ui: number, free: { top: number; bottom: number }): void {
+  drawPlan(ctx: Ctx, cam: Camera, clock: number, pill: Pill, ui: number, free: { top: number; bottom: number }, clear: readonly { x1: number; x2: number; y1: number; y2: number }[] = []): void {
     for (const shot of this.shots) {
       for (const g of shot.ghosts ?? shot.was ?? []) this.outline(ctx, cam, g, g.index === shot.victim);
     }
@@ -298,6 +298,10 @@ export class Siege {
     const taken: { x: number; y: number; half: number; tall: number }[] = this.level.anchors.map((a) => ({ x: cam.sx(a.x), y: cam.sy(a.y), half: 10 * ui, tall: 10 * ui }));
     const flag = finishX(this.level);
     taken.push({ x: cam.sx(flag) + 0.4 * cam.scale, y: cam.sy(this.terrain.groundY(flag) + 1.6), half: 0.9 * cam.scale, tall: 1.1 * cam.scale });
+    // And what the place asks to be left in sight: a torch, the archway of a gate.
+    for (const box of clear) {
+      taken.push({ x: cam.sx((box.x1 + box.x2) / 2), y: cam.sy((box.y1 + box.y2) / 2), half: ((box.x2 - box.x1) / 2) * cam.scale, tall: ((box.y2 - box.y1) / 2) * cam.scale });
+    }
     const high = 12 * ui;
     this.shots.forEach((shot, i) => {
       this.dots(ctx, cam, shot.arc, 0, clock, 1);

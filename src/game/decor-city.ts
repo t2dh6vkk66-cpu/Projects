@@ -50,6 +50,8 @@ interface CityPlan {
   /** Where the tower stands on the horizon, as a share of the width of the view; null on sites that do not see it. */
   tower: number | null;
   facades: (Building & { y: number })[];
+  /** The houses of a valley that a viaduct crosses: they stand behind its plinths, under its road. */
+  valley: (Building & { y: number })[];
   lamps: Lamp[];
   trees: Tree[];
   slabs: Slab[];
@@ -63,6 +65,21 @@ interface CityPlan {
   basin: { x1: number; x2: number; quay: number } | null;
   /** Streets that pass under the bridge, seen in section: from kerb to kerb, at the height of their surface. */
   carriageways: { x1: number; x2: number; y: number }[];
+  /**
+   * Where a line comes out of the ground instead of leaving a station: the face of the mouth of its
+   * tunnel, the height of the track, and the trees of the hill it comes out of.
+   */
+  tunnel: { x: number; y: number; trees: Tree[] } | null;
+  /** The buildings that line the boulevard behind a line that follows it: seen through the haze, behind the piers. */
+  along: (Building & { y: number })[];
+  /** Where the boulevard crosses water on a bridge of its own, behind the line: an arch from one bank to the next, at the height of the street. */
+  crossings: { x1: number; x2: number; y: number }[];
+  /** A listed front that the line passes over: a pavilion of stone, from one side to the other, its foot and its top. */
+  front: { x1: number; x2: number; foot: number; top: number } | null;
+  /** A tramway that crosses under the bridge, seen head-on at its stop: the axis of its track, the height of its rails. */
+  tram: { x: number; y: number } | null;
+  /** A listed bell tower that the bridge passes over: its axis, its foot, the tip of its spire. */
+  belfry: { x: number; foot: number; top: number } | null;
   /** The lanterns of the lamp posts as lights, once somebody has asked for them. */
   lampLights?: Light[];
 }
@@ -150,8 +167,51 @@ function plan(scene: Scene): CityPlan {
       x += w;
     }
   };
-  row(left, scenery.gapMin - 5);
+  // No buildings on a bank that a line comes out of by a tunnel: it is a hill.
+  const burrows = level.vehicles.some((v) => v.type === 'metro' && (v.dir ?? 1) > 0) && !slabs.some((sl) => scenery.gapMin - 2.5 >= sl.x1 && scenery.gapMin - 2.5 <= sl.x2);
+  if (!burrows) row(left, scenery.gapMin - 5);
   row(scenery.gapMax + 5, right);
+  // Under a viaduct, a valley of roofs: a row of houses on every terrace that lies deep enough, their
+  // chimneys well under the road. They stand behind the plinths, and leave open the streets that
+  // cross the valley and the square of a listed tower.
+  const valley: CityPlan['valley'] = [];
+  const road = scenery.groundAt(scenery.gapMin - 1);
+  const listed = (level.noBuild ?? []).find((z) => /clocher/i.test(z.label ?? ''));
+  if (!level.water && isFinite(road)) {
+    // The terraces are those of the valley itself: a plinth standing on one does not interrupt it.
+    const terrace = (x: number): number => {
+      let y = -Infinity;
+      level.terrain.forEach((poly, i) => {
+        if (level.groundStyles?.[i] === 'masonry' && Math.max(...poly.map((p) => p.x)) - Math.min(...poly.map((p) => p.x)) < 12) return;
+        for (let k = 0; k < poly.length; k++) {
+          const a: Vec2 = poly[k];
+          const b: Vec2 = poly[(k + 1) % poly.length];
+          if (a.x === b.x || x < Math.min(a.x, b.x) || x > Math.max(a.x, b.x)) continue;
+          y = Math.max(y, a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y));
+        }
+      });
+      return y;
+    };
+    const open = (x1: number, x2: number, y: number): boolean => !(level.noBuild ?? []).some((z) => z.x2 > x1 + 0.2 && z.x1 < x2 - 0.2 && z.y1 < y + 3);
+    let x = scenery.gapMin + 0.2;
+    while (x < scenery.gapMax - 5) {
+      const y = terrace(x + 0.2);
+      // How far the terrace runs from here.
+      let end = x;
+      while (end < scenery.gapMax - 0.2 && Math.abs(terrace(end + 0.7) - y) < 0.3) end += 0.5;
+      const floors = Math.min(5, Math.floor((road - y - 10.6) / FLOOR));
+      if (isFinite(y) && floors >= 1) {
+        let at = x;
+        while (at < end - 5) {
+          const w = 6.5 + rnd() * 4.5;
+          const width = end - at - w < 5 ? end - at : w;
+          if (open(at, at + width, y)) valley.push({ ...building(rnd, at, width - 0.25, Math.max(1, floors - 2), floors), y });
+          at += width;
+        }
+      }
+      x = end + 0.5;
+    }
+  }
   const furnish = (from: number, to: number) => {
     let k = 0;
     for (let x = from + 2 + rnd() * 3; x < to; x += 5.5 + rnd() * 1.5, k++) {
@@ -166,7 +226,8 @@ function plan(scene: Scene): CityPlan {
   furnish(scenery.gapMax + 2.2, right);
   // The street at the bottom of a dry gap has its lamps and its trees too, clear of the carriageway
   // that passes under the bridge and of the foundations.
-  const carriageways = (level.noBuild ?? []).filter((z) => Math.abs(z.y1 - scenery.groundAt((z.x1 + z.x2) / 2)) < 0.4);
+  const drowned = (x: number): boolean => !!level.water && scenery.groundAt(x) < level.water.level + 0.3;
+  const carriageways = (level.noBuild ?? []).filter((z) => Math.abs(z.y1 - scenery.groundAt((z.x1 + z.x2) / 2)) < 0.4 && !drowned((z.x1 + z.x2) / 2));
   {
     let k = 0;
     for (let x = scenery.gapMin + 2.5 + rnd() * 2; x < scenery.gapMax - 2; x += 6 + rnd() * 2, k++) {
@@ -180,42 +241,103 @@ function plan(scene: Scene): CityPlan {
     }
   }
 
-  // A train waits under the roof of its station, and pulls in under another.
+  // A train waits under the roof of its station, and pulls in under another. Where the bank it waits
+  // on is not a viaduct but solid ground, it has no station there: the line comes out of a tunnel.
   const stations: CityPlan['stations'] = [];
+  let tunnel: CityPlan['tunnel'] = null;
+  const onSlab = (x: number): boolean => slabs.some((sl) => x >= sl.x1 && x <= sl.x2);
   for (const v of level.vehicles) {
     if (v.type !== 'metro') continue;
     const dir = v.dir ?? 1;
-    for (const [near, far] of [
+    const ends: [number, number][] = [
       [dir > 0 ? scenery.gapMin - 1.5 : scenery.gapMax + 1.5, dir > 0 ? left : right],
       [dir > 0 ? scenery.gapMax + 1.5 : scenery.gapMin - 1.5, dir > 0 ? right : left],
-    ]) {
-      const y = scenery.groundAt(near - Math.sign(near - far) * 1);
-      if (isFinite(y)) stations.push({ x1: Math.min(near, far), x2: Math.max(near, far), y });
+    ];
+    ends.forEach(([near, far], leaving) => {
+      const out = Math.sign(near - far);
+      const y = scenery.groundAt(near - out * 1);
+      if (!isFinite(y)) return;
+      if (leaving === 0 && dir > 0 && !onSlab(near - out * 1)) {
+        // The mouth stands just behind the leading car, which waits in the open.
+        const face = near - 11.5;
+        const wood: Tree[] = [];
+        for (let x = face - 3.5 - rnd() * 2; x > left - 10; x -= 4.5 + rnd() * 3.5) wood.push({ x, y: y + hillHeight(face - x), h: 3.6 + rnd() * 2.2, phase: rnd() * 6.28 });
+        tunnel = { x: face, y, trees: wood };
+        return;
+      }
+      stations.push({ x1: Math.min(near, far), x2: Math.max(near, far), y });
+    });
+  }
+  const mouth = tunnel as CityPlan['tunnel'];
+
+  // Where the water is: a canal may cut a boulevard, a river may have an island, and the rest of the gap is dry.
+  const wets: { x1: number; x2: number }[] = [];
+  if (level.water) {
+    let open: { x1: number; x2: number } | null = null;
+    for (let x = scenery.gapMin + 0.25; x < scenery.gapMax; x += 0.5) {
+      if (scenery.groundAt(x) >= level.water.level) {
+        open = null;
+        continue;
+      }
+      if (!open) wets.push((open = { x1: x - 0.25, x2: x + 0.25 }));
+      open.x2 = x + 0.25;
     }
   }
-
+  const wet = wets.length ? wets[0] : null;
   // A line that runs on a viaduct follows a boulevard: its traffic passes behind the site, at the foot of the piers.
   let boulevard: number | null = null;
-  if (stations.length && !level.water) {
+  if (stations.length || mouth) {
     boulevard = Infinity;
-    for (let x = scenery.gapMin + 0.5; x < scenery.gapMax; x += 1) boulevard = Math.min(boulevard, scenery.groundAt(x));
+    for (let x = scenery.gapMin + 0.5; x < scenery.gapMax; x += 1) if (!drowned(x)) boulevard = Math.min(boulevard, scenery.groundAt(x));
     if (!isFinite(boulevard)) boulevard = null;
   }
-  const basin = level.water ? { x1: scenery.gapMin, x2: scenery.gapMax, quay: scenery.groundAt(scenery.gapMin - 1) } : null;
+  const basin = wet ? { x1: wet.x1, x2: wet.x2, quay: scenery.groundAt(wet.x1 - 1) } : null;
+  const carriage = boulevard;
+  const crossings = carriage !== null ? wets.map((w) => ({ x1: w.x1, x2: w.x2, y: carriage })) : [];
+  // The boulevard is lined with buildings, behind the line: none where a street or the canal opens a view between them.
+  const along: CityPlan['along'] = [];
+  if (boulevard !== null && mouth) {
+    const front = (level.noBuild ?? []).filter((z) => /façade/i.test(z.label ?? '')).map((z) => [z.x1 - 1, z.x2 + 1]);
+    // The water, from its first bank to its last: an island is no place for a row of buildings.
+    const river = wets.length ? [[wets[0].x1 - 3, wets[wets.length - 1].x2 + 3]] : [];
+    const open = [...carriageways.map((z) => [z.x1 - 1, z.x2 + 1]), ...front, ...river].sort((a, b) => a[0] - b[0]);
+    let x = scenery.gapMin + 1;
+    for (const [from, to] of [...open, [scenery.gapMax - 1, Infinity]]) {
+      while (x < from - 7) {
+        const w = from - x < 20 ? (from - x < 13 ? from - x : (from - x) / 2) : 9 + rnd() * 5;
+        along.push({ ...building(rnd, x, w - 0.3, 4, 6), y: boulevard });
+        x += w;
+      }
+      x = to;
+    }
+  }
 
   const result: CityPlan = {
     night: level.theme === 'citynight',
     rows,
     tower: hashString(level.id) % 3 === 0 ? 0.2 + rnd() * 0.6 : null,
     facades,
-    lamps: lamps.filter((l) => !stations.some((s) => l.x > s.x1 && l.x < s.x2)),
-    trees: trees.filter((t) => !stations.some((s) => t.x > s.x1 - 2 && t.x < s.x2 + 2)),
+    valley,
+    lamps: lamps.filter((l) => !stations.some((s) => l.x > s.x1 && l.x < s.x2) && !(mouth && l.x < mouth.x + 1.5)),
+    trees: trees.filter((t) => !stations.some((s) => t.x > s.x1 - 2 && t.x < s.x2 + 2) && !(mouth && t.x < mouth.x + 2.5)),
     slabs,
     street,
     stations,
+    tunnel: mouth,
+    along,
+    crossings,
+    front: (() => {
+      const z = (level.noBuild ?? []).find((q) => /façade/i.test(q.label ?? ''));
+      return z ? { x1: z.x1 + 0.8, x2: z.x2 - 0.8, foot: scenery.groundAt((z.x1 + z.x2) / 2), top: z.y2 - 0.5 } : null;
+    })(),
     boulevard,
     basin,
     carriageways: carriageways.map((z) => ({ x1: z.x1, x2: z.x2, y: scenery.groundAt((z.x1 + z.x2) / 2) })),
+    tram: (() => {
+      const z = carriageways.find((c) => /tram/i.test(c.label ?? ''));
+      return z ? { x: (z.x1 + z.x2) / 2, y: scenery.groundAt((z.x1 + z.x2) / 2) } : null;
+    })(),
+    belfry: listed ? { x: (listed.x1 + listed.x2) / 2, foot: scenery.groundAt((listed.x1 + listed.x2) / 2), top: listed.y2 - 0.5 } : null,
   };
   plans.set(level.id, result);
   return result;
@@ -348,7 +470,7 @@ function drawTower(ctx: Ctx, cam: Camera, city: CityPlan): void {
 }
 
 /** The buildings that line the street on each bank, floor by floor. */
-function drawFacades(ctx: Ctx, cam: Camera, city: CityPlan, lite: boolean, time: number): void {
+function drawFacades(ctx: Ctx, cam: Camera, city: CityPlan, facades: CityPlan['facades'], lite: boolean, time: number): void {
   const pal = city.night ? NIGHT : DAY;
   const s = cam.scale;
   const walls = [new Path2D(), new Path2D(), new Path2D()];
@@ -358,7 +480,7 @@ function drawFacades(ctx: Ctx, cam: Camera, city: CityPlan, lite: boolean, time:
   const lit = new Path2D();
   const shops = new Path2D();
   const awnings: { path: Path2D; color: string }[] = [];
-  for (const b of city.facades) {
+  for (const b of facades) {
     const x = cam.sx(b.x);
     const bw = b.w * s;
     if (x + bw < -4 || x > cam.width + 4) continue;
@@ -479,6 +601,158 @@ function drawArcades(ctx: Ctx, cam: Camera, city: CityPlan, level: LevelDef): vo
       ctx.fillRect(x1 - 0.1 * s, foot - 0.5 * s, 2 * pier + 0.2 * s - pier + 0.0, 0.5 * s);
     }
   }
+}
+
+/**
+ * The listed bell tower in the valley: a square tower of stone with its clock and its louvres, and a
+ * slate spire that stops just under the bridge.
+ */
+function drawBelfry(ctx: Ctx, cam: Camera, city: CityPlan, time: number): void {
+  const b = city.belfry;
+  if (!b) return;
+  const s = cam.scale;
+  const x = cam.sx(b.x);
+  if (x < -6 * s || x > cam.width + 6 * s) return;
+  const foot = cam.sy(b.foot);
+  const tip = cam.sy(b.top);
+  const height = foot - tip;
+  // Two thirds of stone, one third of slate.
+  const eaves = foot - height * 0.66;
+  const half = 2.3 * s;
+  const stone = city.night ? ['#55526f', '#45425f', '#2d2b45'] : ['#e2d8c3', '#cfc4ad', '#9c927e'];
+  const slate = city.night ? '#262a4b' : '#6f7c95';
+  ctx.fillStyle = stone[0];
+  ctx.fillRect(x - half, eaves, half * 2, foot - eaves);
+  // The shaded side, the base, the string courses.
+  ctx.fillStyle = stone[1];
+  ctx.fillRect(x + half * 0.45, eaves, half * 0.55, foot - eaves);
+  ctx.fillStyle = stone[2];
+  ctx.fillRect(x - half - 0.25 * s, foot - 1.1 * s, half * 2 + 0.5 * s, 1.1 * s);
+  for (const share of [0.3, 0.62, 0.98]) ctx.fillRect(x - half - 0.18 * s, foot - (foot - eaves) * share, half * 2 + 0.36 * s, 0.22 * s);
+  // The door, the louvres of the bell chamber.
+  ctx.fillStyle = city.night ? '#17172c' : '#5b5348';
+  ctx.beginPath();
+  ctx.roundRect(x - 0.8 * s, foot - 2.9 * s, 1.6 * s, 2.9 * s, [0.8 * s, 0.8 * s, 0, 0]);
+  ctx.fill();
+  const bells = foot - (foot - eaves) * 0.8;
+  for (const dx of [-0.95, 0.95]) {
+    ctx.beginPath();
+    ctx.roundRect(x + dx * s - 0.55 * s, bells - 1.2 * s, 1.1 * s, 2.6 * s, [0.55 * s, 0.55 * s, 0, 0]);
+    ctx.fill();
+  }
+  // The clock: it keeps the time of the game, one turn of the long hand a minute.
+  const cy = foot - (foot - eaves) * 0.47;
+  const r = 1.25 * s;
+  ctx.fillStyle = city.night ? '#ffe7ad' : '#f7f1df';
+  ctx.beginPath();
+  ctx.arc(x, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = city.night ? '#17172c' : '#4a4337';
+  ctx.lineWidth = Math.max(1, 0.14 * s);
+  ctx.stroke();
+  ctx.lineCap = 'round';
+  const minute = (time / 60) * Math.PI * 2;
+  const hour = 1.9 + minute / 12;
+  ctx.beginPath();
+  ctx.moveTo(x, cy);
+  ctx.lineTo(x + Math.sin(minute) * r * 0.78, cy - Math.cos(minute) * r * 0.78);
+  ctx.moveTo(x, cy);
+  ctx.lineTo(x + Math.sin(hour) * r * 0.5, cy - Math.cos(hour) * r * 0.5);
+  ctx.stroke();
+  // The spire, its light side and its dark side, and the cock on its tip.
+  ctx.fillStyle = slate;
+  ctx.beginPath();
+  ctx.moveTo(x - half - 0.3 * s, eaves);
+  ctx.lineTo(x - 0.1 * s, tip + 0.9 * s);
+  ctx.lineTo(x + 0.1 * s, tip + 0.9 * s);
+  ctx.lineTo(x + half + 0.3 * s, eaves);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = city.night ? 'rgba(10, 10, 30, 0.3)' : 'rgba(30, 36, 60, 0.22)';
+  ctx.beginPath();
+  ctx.moveTo(x + 0.3 * s, eaves);
+  ctx.lineTo(x + 0.1 * s, tip + 0.9 * s);
+  ctx.lineTo(x + half + 0.3 * s, eaves);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = city.night ? '#15162b' : '#3a3f4f';
+  ctx.lineWidth = Math.max(1, 0.1 * s);
+  ctx.beginPath();
+  ctx.moveTo(x, tip + 0.9 * s);
+  ctx.lineTo(x, tip);
+  ctx.moveTo(x - 0.35 * s, tip + 0.3 * s);
+  ctx.lineTo(x + 0.35 * s, tip + 0.3 * s);
+  ctx.stroke();
+}
+
+/**
+ * The tramway that crosses the valley, seen head-on at its stop: two rails, the wire overhead
+ * between two posts, and the car itself, cream over green, its lamp lit at night.
+ */
+function drawTram(ctx: Ctx, cam: Camera, city: CityPlan, time: number): void {
+  const t = city.tram;
+  if (!t) return;
+  const s = cam.scale;
+  const x = cam.sx(t.x);
+  if (x < -8 * s || x > cam.width + 8 * s) return;
+  const y = cam.sy(t.y);
+  const iron = city.night ? '#15162b' : '#2f3a36';
+  // The posts and the wire.
+  ctx.strokeStyle = iron;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(1.2, 0.14 * s);
+  ctx.beginPath();
+  for (const dx of [-3.6, 3.6]) {
+    ctx.moveTo(x + dx * s, y);
+    ctx.lineTo(x + dx * s, y - 5.2 * s);
+  }
+  ctx.stroke();
+  ctx.lineWidth = Math.max(1, 0.07 * s);
+  ctx.beginPath();
+  ctx.moveTo(x - 3.6 * s, y - 5.1 * s);
+  ctx.quadraticCurveTo(x, y - 4.75 * s, x + 3.6 * s, y - 5.1 * s);
+  ctx.stroke();
+  // The rails, in section.
+  ctx.fillStyle = city.night ? '#8a86a3' : '#8f949c';
+  for (const dx of [-0.72, 0.72]) ctx.fillRect(x + dx * s - 0.07 * s, y - 0.16 * s, 0.14 * s, 0.16 * s);
+  // The car: it idles at its stop, and sways a little on its springs.
+  const sway = Math.sin(time * 1.3) * 0.012 * s;
+  const w = 1.2 * s;
+  const floor = y - 0.42 * s;
+  const roof = y - 3.25 * s;
+  ctx.fillStyle = city.night ? '#23233c' : '#3b4048';
+  ctx.fillRect(x - w * 0.8, y - 0.5 * s, w * 1.6, 0.34 * s);
+  ctx.fillStyle = city.night ? '#2c5a4c' : '#2f7d6b';
+  ctx.beginPath();
+  ctx.roundRect(x - w + sway, floor - 1.25 * s, w * 2, 1.25 * s, [0, 0, 0.18 * s, 0.18 * s]);
+  ctx.fill();
+  ctx.fillStyle = city.night ? '#8d8aa0' : '#f1e8d2';
+  ctx.beginPath();
+  ctx.roundRect(x - w + sway, roof, w * 2, floor - 1.25 * s - roof, [0.3 * s, 0.3 * s, 0, 0]);
+  ctx.fill();
+  // The windscreen, the number of its line, its lamp.
+  ctx.fillStyle = city.night ? 'rgba(255, 222, 160, 0.7)' : '#5f7590';
+  ctx.beginPath();
+  ctx.roundRect(x - w * 0.78 + sway, roof + 0.62 * s, w * 1.56, 1.0 * s, 0.1 * s);
+  ctx.fill();
+  ctx.fillStyle = city.night ? '#ffe7ad' : '#2a3a5c';
+  ctx.fillRect(x - 0.42 * s + sway, roof + 0.16 * s, 0.84 * s, 0.32 * s);
+  ctx.fillStyle = city.night ? '#fff3c4' : '#f7f1df';
+  ctx.beginPath();
+  ctx.arc(x + sway, floor - 0.62 * s, 0.17 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = iron;
+  ctx.fillRect(x - w * 1.02 + sway, floor - 1.3 * s, w * 2.04, 0.1 * s);
+  // The pantograph, up to the wire.
+  ctx.strokeStyle = iron;
+  ctx.lineWidth = Math.max(1, 0.07 * s);
+  ctx.beginPath();
+  ctx.moveTo(x - 0.45 * s + sway, roof);
+  ctx.lineTo(x + sway * 0.5, y - 4.84 * s);
+  ctx.lineTo(x + 0.45 * s + sway, roof);
+  ctx.moveTo(x - 0.5 * s, y - 4.84 * s);
+  ctx.lineTo(x + 0.5 * s, y - 4.84 * s);
+  ctx.stroke();
 }
 
 /** A street seen in section where it passes under the bridge: its asphalt between two kerbs of stone. */
@@ -633,35 +907,242 @@ function drawSigns(ctx: Ctx, cam: Camera, city: CityPlan, level: LevelDef): void
   }
 }
 
+/** Height of the hill above the track, this far behind the mouth of the tunnel, m. */
+function hillHeight(behind: number): number {
+  return 5.6 + 3.8 * (1 - Math.exp(-Math.max(0, behind) / 10)) + 0.35 * Math.sin(behind * 0.31);
+}
+
+/**
+ * The hill a line comes out of, drawn in front of the train: the cars still in the tunnel are behind
+ * it. Its face is a wall of stone with a signal on it: red while the bridge is being built, green
+ * once the train may go.
+ */
+function drawTunnel(ctx: Ctx, cam: Camera, city: CityPlan, scene: Scene): void {
+  const t = city.tunnel;
+  if (!t) return;
+  const s = cam.scale;
+  const x0 = cam.sx(t.x);
+  if (x0 < -2 * s) return;
+  const y0 = cam.sy(t.y);
+  const far = Math.min(-4, cam.sx(scene.level.view.minX - 70));
+  const [dark, mid, light] = scene.scenery.theme.canopy;
+  // The slope: grass over earth, from the top of the wall up and away.
+  const crest = new Path2D();
+  crest.moveTo(x0, y0 - hillHeight(0) * s);
+  for (let d = 1; cam.sx(t.x - d) > far - s; d += 1) crest.lineTo(cam.sx(t.x - d), y0 - hillHeight(d) * s);
+  const hill = new Path2D(crest);
+  hill.lineTo(far - s, y0 + 0.3 * s);
+  hill.lineTo(x0, y0 + 0.3 * s);
+  hill.closePath();
+  const fill = ctx.createLinearGradient(0, y0 - 9.5 * s, 0, y0);
+  fill.addColorStop(0, mid);
+  fill.addColorStop(1, dark);
+  ctx.fillStyle = fill;
+  ctx.fill(hill);
+  ctx.strokeStyle = light;
+  ctx.lineWidth = Math.max(1.5, 0.3 * s);
+  ctx.lineJoin = 'round';
+  ctx.stroke(crest);
+  // The face of the mouth: a pilaster of dressed stone under its coping.
+  const stone = city.night ? ['#6f6985', '#4b4762', '#37344b'] : ['#d9cfba', '#b3a791', '#8f8573'];
+  const top = y0 - (hillHeight(0) + 0.5) * s;
+  ctx.fillStyle = stone[0];
+  ctx.fillRect(x0 - 1.5 * s, top, 1.65 * s, y0 + 0.3 * s - top);
+  ctx.fillStyle = stone[1];
+  for (let y = y0 - 0.9 * s; y > top + 0.4 * s; y -= 0.9 * s) ctx.fillRect(x0 - 1.5 * s, y, 1.65 * s, Math.max(1, 0.07 * s));
+  ctx.fillStyle = stone[2];
+  ctx.fillRect(x0 - 1.8 * s, top - 0.45 * s, 2.25 * s, 0.5 * s);
+  // The shade of the tunnel on the first metre of track.
+  ctx.fillStyle = city.night ? 'rgba(8, 8, 24, 0.5)' : 'rgba(30, 26, 22, 0.32)';
+  ctx.fillRect(x0 + 0.15 * s, y0 - 4.6 * s, 0.5 * s, 4.6 * s);
+  // The signal.
+  const go = scene.world !== null;
+  ctx.fillStyle = city.night ? '#15162b' : '#2f3a36';
+  ctx.beginPath();
+  ctx.roundRect(x0 - 0.95 * s, y0 - 4.3 * s, 0.6 * s, 1.3 * s, 0.15 * s);
+  ctx.fill();
+  ctx.fillStyle = go ? '#3a2a2a' : '#ff5a4d';
+  ctx.beginPath();
+  ctx.arc(x0 - 0.65 * s, y0 - 3.95 * s, 0.19 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = go ? '#5ee07a' : '#24402c';
+  ctx.beginPath();
+  ctx.arc(x0 - 0.65 * s, y0 - 3.4 * s, 0.19 * s, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/**
+ * The bridge by which the boulevard itself crosses the canal, behind the line: one low arch of
+ * stone from quay to quay, under a parapet. Its traffic passes over it.
+ */
+function drawCrossing(ctx: Ctx, cam: Camera, city: CityPlan, c: { x1: number; x2: number; y: number }): void {
+  const s = cam.scale;
+  const x1 = cam.sx(c.x1);
+  const x2 = cam.sx(c.x2);
+  if (x2 < 0 || x1 > cam.width) return;
+  const y = cam.sy(c.y);
+  const stone = city.night ? ['#4a4a72', '#3a3a60', '#2c2c4e'] : ['#d8d2c6', '#c4bdb0', '#aaa396'];
+  const rise = Math.min(2.6 * s, (x2 - x1) * 0.16);
+  ctx.fillStyle = stone[0];
+  ctx.beginPath();
+  ctx.moveTo(x1 - 0.5 * s, y - 1.0 * s);
+  ctx.lineTo(x2 + 0.5 * s, y - 1.0 * s);
+  ctx.lineTo(x2 + 0.5 * s, y + 3.4 * s);
+  ctx.lineTo(x2, y + 3.4 * s);
+  // The arch, springing a little above the water.
+  ctx.lineTo(x2, y + 0.9 * s + rise);
+  ctx.quadraticCurveTo((x1 + x2) / 2, y + 0.9 * s - rise, x1, y + 0.9 * s + rise);
+  ctx.lineTo(x1, y + 3.4 * s);
+  ctx.lineTo(x1 - 0.5 * s, y + 3.4 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = stone[2];
+  ctx.lineWidth = Math.max(1, 0.22 * s);
+  ctx.beginPath();
+  ctx.moveTo(x2, y + 0.9 * s + rise);
+  ctx.quadraticCurveTo((x1 + x2) / 2, y + 0.9 * s - rise, x1, y + 0.9 * s + rise);
+  ctx.stroke();
+  // The string course under the parapet.
+  ctx.fillStyle = stone[1];
+  ctx.fillRect(x1 - 0.5 * s, y - 0.12 * s, x2 - x1 + s, 0.2 * s);
+  ctx.fillStyle = stone[2];
+  ctx.fillRect(x1 - 0.7 * s, y - 1.12 * s, x2 - x1 + 1.4 * s, 0.16 * s);
+}
+
+/**
+ * A listed front under the line: a pavilion of stone, four columns under a pediment, a round window
+ * in it, a door behind the columns. Nothing of the bridge may touch it.
+ */
+function drawFront(ctx: Ctx, cam: Camera, city: CityPlan): void {
+  const f = city.front;
+  if (!f) return;
+  const s = cam.scale;
+  const x1 = cam.sx(f.x1);
+  const x2 = cam.sx(f.x2);
+  if (x2 < 0 || x1 > cam.width) return;
+  const foot = cam.sy(f.foot);
+  const top = cam.sy(f.top);
+  const w = x2 - x1;
+  const h = foot - top;
+  const stone = city.night ? ['#6b6788', '#55516f', '#39364f'] : ['#efe6d2', '#d9cdb4', '#a99d86'];
+  // The steps, the wall behind the columns, the entablature and the pediment.
+  const eaves = top + h * 0.3;
+  ctx.fillStyle = stone[2];
+  ctx.fillRect(x1 - 0.4 * s, foot - 0.5 * s, w + 0.8 * s, 0.5 * s);
+  ctx.fillStyle = stone[1];
+  ctx.fillRect(x1 + 0.3 * s, eaves, w - 0.6 * s, foot - 0.5 * s - eaves);
+  ctx.fillStyle = city.night ? 'rgba(255, 214, 140, 0.75)' : '#5b5348';
+  ctx.beginPath();
+  ctx.roundRect((x1 + x2) / 2 - 0.9 * s, foot - 3.6 * s, 1.8 * s, 3.1 * s, [0.9 * s, 0.9 * s, 0, 0]);
+  ctx.fill();
+  ctx.fillStyle = stone[0];
+  for (let k = 0; k < 4; k++) {
+    const cx = x1 + w * (0.1 + 0.8 * (k / 3));
+    ctx.fillRect(cx - 0.32 * s, eaves, 0.64 * s, foot - 0.5 * s - eaves);
+    ctx.fillRect(cx - 0.45 * s, eaves, 0.9 * s, 0.3 * s);
+    ctx.fillRect(cx - 0.45 * s, foot - 0.8 * s, 0.9 * s, 0.3 * s);
+  }
+  ctx.fillRect(x1 - 0.2 * s, eaves - 0.7 * s, w + 0.4 * s, 0.7 * s);
+  ctx.beginPath();
+  ctx.moveTo(x1 - 0.4 * s, eaves - 0.7 * s);
+  ctx.lineTo((x1 + x2) / 2, top);
+  ctx.lineTo(x2 + 0.4 * s, eaves - 0.7 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = stone[2];
+  ctx.lineWidth = Math.max(1, 0.12 * s);
+  ctx.stroke();
+  ctx.fillStyle = city.night ? 'rgba(255, 214, 140, 0.8)' : stone[2];
+  ctx.beginPath();
+  ctx.arc((x1 + x2) / 2, top + (eaves - 0.7 * s - top) * 0.62, Math.min(0.55 * s, (eaves - top) * 0.22), 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** The buildings that line the boulevard behind the line: walls, roofs and windows only, in the pale colours of what is behind. */
+function drawAlong(ctx: Ctx, cam: Camera, city: CityPlan, lite: boolean, time: number): void {
+  if (!city.along.length) return;
+  const pal = city.night ? NIGHT : DAY;
+  const s = cam.scale;
+  const walls = new Path2D();
+  const roofs = new Path2D();
+  const panes = new Path2D();
+  const doors = new Path2D();
+  for (const b of city.along) {
+    const x = cam.sx(b.x);
+    const bw = b.w * s;
+    if (x + bw < -4 || x > cam.width + 4) continue;
+    const foot = cam.sy(b.y);
+    const eaves = foot - (GROUND_FLOOR + b.floors * FLOOR) * s;
+    walls.rect(x, eaves, bw, foot - eaves);
+    roofs.moveTo(x, eaves);
+    roofs.lineTo(x + ROOF * 0.3 * s, eaves - ROOF * s);
+    roofs.lineTo(x + bw - ROOF * 0.3 * s, eaves - ROOF * s);
+    roofs.lineTo(x + bw, eaves);
+    roofs.closePath();
+    for (const c of b.chimneys) roofs.rect(x + bw * c, eaves - (ROOF + 1) * s, 0.8 * s, 1.3 * s);
+    doors.rect(x + 0.6 * s, foot - 3.0 * s, bw - 1.2 * s, 3.0 * s);
+    if (lite) continue;
+    const cols = Math.max(2, Math.round(b.w / 2.3));
+    const pitch = bw / cols;
+    for (let f = 0; f < b.floors; f++) {
+      const top = eaves + (f * FLOOR + 0.55) * s;
+      for (let c = 0; c < cols; c++) {
+        if (city.night && !isLit(b, f, c, time)) continue;
+        panes.rect(x + pitch * (c + 0.5) - 0.5 * s, top, 1.0 * s, 1.85 * s);
+      }
+    }
+  }
+  ctx.fillStyle = pal.wall[2];
+  ctx.fill(walls);
+  ctx.fillStyle = pal.roof[2];
+  ctx.fill(roofs);
+  ctx.fillStyle = city.night ? 'rgba(255, 214, 140, 0.3)' : 'rgba(78, 90, 114, 0.16)';
+  ctx.fill(doors);
+  ctx.fillStyle = pal.glass[2];
+  ctx.fill(panes);
+}
+
 export const cityDecor: ThemeDecor = {
   far(ctx, cam, scene) {
     const city = plan(scene);
     drawTower(ctx, cam, city);
-    for (let row = 0; row < 3; row++) {
-      drawRow(ctx, cam, city, row, scene.lite, scene.time);
-      // The haze of the city between one row and the next.
-      const haze = ctx.createLinearGradient(0, cam.height * 0.3, 0, cam.height * 0.8);
-      haze.addColorStop(0, 'rgba(255, 255, 255, 0)');
-      haze.addColorStop(1, city.night ? 'rgba(40, 34, 90, 0.2)' : 'rgba(255, 244, 226, 0.22)');
-      ctx.fillStyle = haze;
-      ctx.fillRect(0, cam.height * 0.3, cam.width, cam.height * 0.7);
-    }
+    for (let row = 0; row < 3; row++) drawRow(ctx, cam, city, row, scene.lite, scene.time);
+    // The haze of the city over its skyline: one veil for the three rows (the far ones are paler by
+    // their own colours). Three veils, one after each row, cost three fills of the whole picture.
+    const haze = ctx.createLinearGradient(0, cam.height * 0.3, 0, cam.height * 0.8);
+    haze.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    haze.addColorStop(1, city.night ? 'rgba(40, 34, 90, 0.34)' : 'rgba(255, 244, 226, 0.38)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, cam.height * 0.3, cam.width, cam.height * 0.7);
     // What lives behind the site: the banks and the piers, drawn next, pass in front of it.
+    drawAlong(ctx, cam, city, scene.lite, scene.time);
+    for (const c of city.crossings) drawCrossing(ctx, cam, city, c);
     if (city.boulevard !== null) drawTraffic(ctx, cam, scene, city.boulevard, city.night);
     if (city.basin) drawMooredBoat(ctx, cam, scene, city.basin.x1, 1, city.basin.quay, city.night);
+    if (city.valley.length) drawFacades(ctx, cam, city, city.valley, scene.lite, scene.time);
+    drawBelfry(ctx, cam, city, scene.lite ? 0 : scene.time);
   },
 
   behind(ctx, cam, scene) {
     const city = plan(scene);
-    drawFacades(ctx, cam, city, scene.lite, scene.time);
+    drawFacades(ctx, cam, city, city.facades, scene.lite, scene.time);
+    drawFront(ctx, cam, city);
     drawArcades(ctx, cam, city, scene.level);
     drawStations(ctx, cam, city, scene.level);
     drawCarriageways(ctx, cam, city);
+    drawTram(ctx, cam, city, scene.lite ? 0 : scene.time);
     if (!scene.lite) {
       drawTrees(ctx, cam, city, scene);
       drawLamps(ctx, cam, city);
       drawSigns(ctx, cam, city, scene.level);
     }
+  },
+
+  front(ctx, cam, scene) {
+    const city = plan(scene);
+    if (!city.tunnel) return;
+    drawTunnel(ctx, cam, city, scene);
+    if (!scene.lite) drawTrees(ctx, cam, { ...city, trees: city.tunnel.trees }, scene);
   },
 
   lamps(scene) {

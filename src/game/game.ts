@@ -255,9 +255,12 @@ export class Game {
     sfx.setAmbience({ birds: (level.weather === 'clear' || level.weather === 'cloudy') && (level.theme === 'meadow' || level.theme === 'river' || level.theme === 'castle' || level.theme === 'quarry'), water: !!level.water });
     this.preview = new World(level, { members: [], floats: [] });
     this.siege = level.attacks?.length ? new Siege(level, this.preview.terrain, this.effects) : null;
-    this.meeting = !!level.course && level.vehicles.some((v) => v.dir === -1);
     this.port = level.boats?.length || level.stages?.length || level.fittings?.length || level.materials.includes('piston') ? new Port(level) : null;
     this.portView = this.port ? new PortView(this.port, this.effects) : null;
+    // A long road driven both ways: the picture is where the vehicles meet. Not in a harbour nor under
+    // a bombardment: there the thing to watch is the bridge that opens, the boat, the boulder, and only
+    // the whole site shows them.
+    this.meeting = !!level.course && level.vehicles.some((v) => v.dir === -1) && !this.port && !level.attacks?.length;
     this.pick.value = level.materials[0];
     this.symmetry.value = false;
 
@@ -1143,6 +1146,15 @@ export class Game {
   }
 
   /**
+   * Where vehicles cross both ways, what the view heads for at this instant of the test; null on any
+   * other site, or out of a test. On a small screen two convoys on two storeys fill the picture: the
+   * framing is then that of the whole site, and the view has nowhere closer to go.
+   */
+  meetingTarget(): Framing | null {
+    return this.meeting && this.world ? meetingFraming(this.camera, this.insets, this.world.vehicles, this.homeFraming()) : null;
+  }
+
+  /**
    * On a site wider than the screen, the camera goes with the last vehicle once it nears the right-hand
    * edge: the end of its journey is worth seeing too. It never shows more than the site has.
    */
@@ -1150,7 +1162,7 @@ export class Game {
     const cam = this.camera;
     // Where vehicles cross both ways, the picture is their meeting: the view draws in on it, then opens again.
     if (this.meeting) {
-      const to = meetingFraming(cam, this.insets, world.vehicles, this.homeFraming());
+      const to = this.meetingTarget()!;
       if (!this.chase) this.chase = { home: cam.cx, homeY: cam.cy, homeScale: cam.scale };
       // Eased: a fourteenth of the way each sixtieth of a second.
       const share = eased(0.07, dt);
@@ -1564,7 +1576,7 @@ export class Game {
       for (const v of this.preview.vehicles) if (v.dir === -1) drawFarVehicle(ctx, cam, v);
       for (const v of this.preview.vehicles) if (v.dir !== -1) drawVehicle(ctx, cam, v);
       this.drawVehicleTags(ctx);
-      this.siege?.drawPlan(ctx, cam, this.clock, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui, this.insets);
+      this.siege?.drawPlan(ctx, cam, this.clock, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui, this.insets, decor?.keepClear?.(scene));
       this.drawGesture(ctx);
     }
     this.portView?.drawPlane(ctx, cam, world, now, this.clock, wind, (text, x, y, bg, fg, size) => this.pill(ctx, text, x, y, bg, fg, size), this.ui);
@@ -2012,8 +2024,9 @@ export class Game {
       if (row.length) {
         const cost = row.length * this.editor.floatCost();
         const last = this.aids.rowEnd(g) ?? g;
-        const over = !this.level.sandbox && this.editor.cost + cost > this.level.budget;
-        this.pill(ctx, `${row.length} flotteur${row.length > 1 ? 's' : ''} · +${cost} €`, cam.sx(last.x), cam.sy(last.y) - Math.max(46, s * 0.9), over ? 'rgba(220, 50, 40, 0.95)' : 'rgba(22, 28, 40, 0.9)', '#fff', 14);
+        const refused = this.aids.rowRefused(g);
+        const over = !!refused || (!this.level.sandbox && this.editor.cost + cost > this.level.budget);
+        this.pill(ctx, refused ? refused.short : `${row.length} flotteur${row.length > 1 ? 's' : ''} · +${cost} €`, cam.sx(last.x), cam.sy(last.y) - Math.max(46, s * 0.9), over ? 'rgba(220, 50, 40, 0.95)' : 'rgba(22, 28, 40, 0.9)', '#fff', 14);
       }
     }
   }
