@@ -239,7 +239,7 @@ function leViaduc(): LevelDef {
     name: 'Le viaduc',
     concept: 'Les piles hautes',
     brief:
-      'Cent vingt mètres d’une colline à l’autre, trente mètres au-dessus des toits : le viaduc qui manquait à la ville haute. Trois socles de pierre attendent dans la vallée, entre les maisons. Sur chacun, une pile d’acier à monter : 16 m sur les côtés, 24 m au milieu. Or une barre d’acier ne dépasse pas 5 m : une pile, ce sont des barres mises bout à bout, qui plient à chaque joint si rien ne les tient. La poutre est comptée : 210 m, de quoi doubler le tablier et lancer quelques béquilles, pas de quoi faire les piles. Un autobus et un camion vont s’y suivre.',
+      'Cent vingt mètres d’une colline à l’autre, trente mètres au-dessus du fond de la vallée : le viaduc qui manquait à la ville haute. Trois socles de pierre attendent dans la vallée, entre les maisons. Sur chacun, une pile d’acier à monter : 16 m sur les côtés, 24 m au milieu. Or une barre d’acier ne dépasse pas 5 m : une pile, ce sont des barres mises bout à bout, qui plient à chaque joint si rien ne les tient. La poutre est comptée : 210 m, de quoi doubler le tablier et lancer quelques béquilles, pas de quoi faire les piles. Un autobus et un camion vont s’y suivre.',
     terrain: [
       quay(0, 0, 'left'),
       quay(L, 0, 'right'),
@@ -622,7 +622,6 @@ function laLigneAerienne(): LevelDef {
     ],
     anchors,
     vehicles: [metro(-6.6, L + 44, 3)],
-    boats: [{ type: 'barge', x: 82, time: 14 }],
     finish: L + 6,
     bounds: { minX: -80, maxX: L + 80, minY: -40, maxY: 50 },
     view: viewBox(-22, L + 14, -12, 40),

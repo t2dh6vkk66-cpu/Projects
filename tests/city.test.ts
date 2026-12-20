@@ -788,7 +788,7 @@ describe('the elevated line: across the city', () => {
       }
     }
     expect(world.status).toBe('success');
-    return { along, bend, rise: world.vehicles[0].y - start, boats: world.boats!.list.map((b) => b.state) };
+    return { along, bend, rise: world.vehicles[0].y - start };
   };
   let measured: ReturnType<typeof measure> | null = null;
   const measuredReference = () => (measured ??= measure(site.solution));
@@ -807,15 +807,16 @@ describe('the elevated line: across the city', () => {
       ['Gabarit de la rue', 24, 36],
       ['Façade classée', 160, 172],
     ]);
-    expect(site.boats).toEqual([{ type: 'barge', x: 82, time: 14 }]);
+    // No boat here: nothing happens away from the train, and the view of the test goes with it.
+    expect(site.boats).toBeUndefined();
+    expect(site.course).toBeDefined();
     expect(site.materials).toEqual(['road', 'steel', 'cable', 'girder']);
     const deck = site.solution.members.filter((m) => m.mat === 'road');
     expect(deck.length).toBe(100);
     deck.forEach((m) => expect((m.y2 - m.y1) / (m.x2 - m.x1)).toBeCloseTo(0.04, 9));
-    const { rise, boats } = measuredReference();
+    const { rise } = measuredReference();
     expect(rise).toBeGreaterThan(7.6);
     expect(rise).toBeLessThan(8.2);
-    expect(boats).toEqual(['through']);
   }, LONG);
 
   it('is built as its third hint says: columns and piers in V on the banks, two arches over the river with a post on each of their joints near the track, a pier in V on the island', () => {
@@ -903,7 +904,7 @@ describe('the elevated line: across the city', () => {
     expect(run.peakUtil).toBeGreaterThan(reference().peakUtil + 0.08);
   }, LONG);
 
-  it('keeps the street and the listed front clear, and lets the barge through under the first arch', () => {
+  it('keeps the street and the listed front clear', () => {
     for (const zone of site.noBuild!) {
       for (const m of site.solution.members) {
         for (const t of [0.05, 0.25, 0.5, 0.75, 0.95]) {
@@ -913,8 +914,7 @@ describe('the elevated line: across the city', () => {
         }
       }
     }
-    expect(measuredReference().boats).toEqual(['through']);
-  }, LONG);
+  });
 });
 
 describe('a girder laid along a deck that slopes', () => {
