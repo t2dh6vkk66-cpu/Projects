@@ -7,6 +7,7 @@ import { Camera } from './camera';
 import { drawWorld } from './draw-structure';
 import { drawVehicle } from './draw-vehicles';
 import { governor } from './governor';
+import { releaseCanvas } from './release';
 import { Scenery } from './scenery';
 import { THEMES } from './themes';
 import { weatherLook } from './weather-look';
@@ -80,6 +81,8 @@ export class Attract {
   destroy(): void {
     cancelAnimationFrame(this.raf);
     this.observer.disconnect();
+    this.scenery.dispose();
+    releaseCanvas(this.canvas);
   }
 
   private resize(): void {

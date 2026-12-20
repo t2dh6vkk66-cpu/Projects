@@ -21,7 +21,7 @@ let failures = 0;
 let previous = '';
 for (let i = 0; i < ids; i++) {
   await page.goto(base + '#/niveaux');
-  await page.waitForSelector('.level-card');
+  await page.locator('.level-card').first().waitFor();
   await page.locator('.level-card').nth(i).click();
   // The global still points at the previous level until the new one has mounted.
   await page.waitForFunction((prev) => window.__game && window.__game.level.id !== prev, previous);

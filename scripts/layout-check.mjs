@@ -23,6 +23,10 @@ const shots = opt('shots');
 const onlyLevel = opt('level');
 const menusOnly = args.includes('--menus');
 const PATIENCE = 180000;
+// The walk leaves no handle on the page behind: `locator(...).waitFor()` rather than
+// `waitForSelector`, which returns one. A handle on an element keeps its whole tree alive once the
+// screen has changed, and a handle on the game keeps the game: six pages walking forty-seven
+// levels each then held a gigabyte and a half apiece, by the walk's own doing.
 
 // Sizes in points, with the margins each device reserves for its rounded corners, its
 // camera housing and its home indicator (top, right, bottom, left).
@@ -202,7 +206,7 @@ async function run(device) {
     const close = page.locator('.sheet .sheet-close').last();
     if (await close.count()) await close.click();
     else await page.locator('.sheet .btn.primary').last().click();
-    await page.waitForSelector('.scrim', { state: 'detached' });
+    await page.locator('.scrim').first().waitFor({ state: 'detached' });
     await page.waitForTimeout(60);
   };
   const finish = async () => {
@@ -215,7 +219,7 @@ async function run(device) {
       if (done) break;
       await page.waitForTimeout(60);
     }
-    await page.waitForSelector('.sheet.result', { timeout: PATIENCE });
+    await page.locator('.sheet.result').first().waitFor({ timeout: PATIENCE });
   };
 
   if (!onlyLevel) {
@@ -236,6 +240,21 @@ async function run(device) {
     await go('#/reglages');
     await unlockAll.click();
     await look('settings');
+    // The progression as a code: the code to take away, then the box a code is pasted into.
+    const transfer = (label) => page.locator('.transfer .btn', { hasText: label });
+    await transfer('Exporter').click();
+    await page.waitForFunction(() => document.querySelector('.code-box')?.value.length > 20);
+    await page.evaluate(() => document.querySelector('.transfer')?.scrollIntoView({ block: 'center' }));
+    await look('settings, exporting the progression', 200);
+    await transfer('Fermer').click();
+    await transfer('Importer').first().click();
+    await page.locator('.code-box').fill('pas un code');
+    await page.locator('.transfer .btn.primary').click();
+    await page.locator('.transfer-note').first().waitFor();
+    await page.evaluate(() => document.querySelector('.transfer')?.scrollIntoView({ block: 'center' }));
+    await look('settings, a code refused', 200);
+    await transfer('Annuler').click();
+    await page.evaluate(() => document.querySelector('.page-scroll')?.scrollTo(0, 0));
     await page.getByText('Recommencer à zéro').click();
     await look('settings, confirming a reset', 200);
     await go('#/atelier');
@@ -251,7 +270,7 @@ async function run(device) {
       await closeSheet();
     }
     await go('#/atelier/chantier');
-    await page.waitForFunction(() => window.__game);
+    await page.waitForFunction(() => !!window.__game);
     await look('workshop site');
     await page.click('.hud-title');
     await look('workshop site, conditions');
@@ -264,7 +283,7 @@ async function run(device) {
     for (const i of [2, 3, 4]) await page.locator('.vehicle-toggle').nth(i).click();
     await look('workshop, river under a storm', 200);
     await go('#/atelier/chantier');
-    await page.waitForFunction(() => window.__game?.level.floats);
+    await page.waitForFunction(() => !!window.__game?.level.floats);
     await look('workshop river');
     await page.click('.hud-title');
     await look('workshop river, conditions');
@@ -279,24 +298,24 @@ async function run(device) {
     await page.click('.hud-bottom.sim .views button:nth-child(2)');
     await look('workshop river, testing, kinds of effort', 200);
     await page.click('.hud-bottom.sim .views button:nth-child(1)');
-    await page.waitForSelector('.sheet.result', { timeout: PATIENCE });
+    await page.locator('.sheet.result').first().waitFor({ timeout: PATIENCE });
     await look('workshop river, failure', 500);
   }
 
   await go('#/niveaux');
   // The list appears once the screen has changed scene: without this wait, a busy machine finds no level and checks none.
-  await page.waitForSelector('.level-card');
+  await page.locator('.level-card').first().waitFor();
   const ids = await page.evaluate(() => [...document.querySelectorAll('.level-card')].map((c, i) => i));
   const materialsSeen = new Set();
   for (const i of menusOnly ? [] : ids) {
     await go('#/niveaux');
-    await page.waitForSelector('.level-card');
+    await page.locator('.level-card').first().waitFor();
     const previous = await page.evaluate(() => window.__game?.level.id ?? '');
     await page.locator('.level-card').nth(i).click();
     await page.waitForFunction((prev) => window.__game && window.__game.level.id !== prev, previous);
     const id = await page.evaluate(() => window.__game.level.id);
     if (onlyLevel && id !== onlyLevel) continue;
-    await page.waitForSelector('.sheet.brief');
+    await page.locator('.sheet.brief').first().waitFor();
     await look(`${id}: briefing`);
     await page.click('.sheet.brief .btn.primary');
     await look(`${id}: building`, 1500);
@@ -345,7 +364,7 @@ async function run(device) {
     await finish();
     await look(`${id}: failure`, 700);
     await page.locator('.sheet.result .btn', { hasText: 'Modifier le pont' }).click();
-    await page.waitForSelector('.result-wrap', { state: 'detached' });
+    await page.locator('.result-wrap').first().waitFor({ state: 'detached' });
     // Back on the plan, the site is where the player left it: the bars that slide back in must not shift it.
     await page.waitForTimeout(700);
     await page.waitForFunction(() => !window.__game.camera.gliding);

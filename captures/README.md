@@ -2,14 +2,14 @@
 
 Les images et les vidéos du jeu prises pendant son développement. Elles viennent de deux endroits, et **aucune d’un vrai iPad ou iPhone** :
 
-- `jeu/` et les six premières vidéos : le jeu piloté dans un navigateur, aux dimensions d’un iPad Pro 13 pouces et d’un iPhone ;
+- `jeu/` et les huit premières vidéos : le jeu piloté dans un navigateur, aux dimensions d’un iPad Pro 13 pouces et d’un iPhone ;
 - `application-ios/` et la dernière vidéo : l’application elle-même, dans les simulateurs iOS d’Apple (iPad Pro 13 pouces et iPhone 18 Pro, iOS 27.2), sur un Mac distant.
 
 La plupart montrent un pont qui marche : pour chercher par soi-même, mieux vaut ne pas les regarder de trop près.
 
 Les numéros de niveau cités ici, et ceux qu’on lit sur les images et dans les vidéos, sont ceux que portaient les niveaux le jour de la prise. Des niveaux ont été ajoutés depuis, et les numéros des suivants ont glissé : « Le vieux pont », numéro 8 sur ces images, est aujourd’hui le 9. Les noms, eux, n’ont pas changé.
 
-Des niveaux ont aussi été refaits en bien plus grand sous le même nom. Tout le canyon l’a été : « Le vieux pont » de la première vidéo, des deux premières images et des prises dans les simulateurs iOS est l’ancien, une douzaine de mètres de bois ; celui d’aujourd’hui en fait 52, sur trois piles de pierre (voir [Le canyon : huit grands ouvrages](#le-canyon--huit-grands-ouvrages)). Ces prises restent pour ce qu’elles montrent du jeu, la charge de chaque pièce qui passe du vert au rouge jusqu’à la rupture, en attendant d’être refaites.
+Des niveaux ont aussi été refaits en bien plus grand sous le même nom. Tout le canyon l’a été : « Le vieux pont » de la vidéo « La charge, du vert au rouge », des images prises sur un écran d’iPhone et des prises dans les simulateurs iOS est l’ancien, une douzaine de mètres de bois ; celui d’aujourd’hui en fait 52, sur trois piles de pierre (voir [Le canyon : huit grands ouvrages](#le-canyon--huit-grands-ouvrages)). Ces prises restent pour ce qu’elles montrent du jeu, la charge de chaque pièce qui passe du vert au rouge jusqu’à la rupture, en attendant d’être refaites.
 
 Les images de travail, prises au fil des changements pour juger de chacun, sont rangées par jour dans [`suivi/`](suivi/) : journaux du [18 décembre](suivi/2026-12-18/README.md) et du [19 décembre 2026](suivi/2026-12-19/README.md).
 
@@ -21,6 +21,8 @@ Les images de travail, prises au fil des changements pour juger de chacun, sont 
 | [Construction et test d’un pont](videos/construction-et-test-d-un-pont.mp4) | 29 s | Niveau 4, « Par-dessus » : le tablier posé en glissant le doigt, des barres de bois ajoutées au-dessus pour former un treillis, puis le test, la charge de chaque barre en couleurs, la sonde sur une barre et la nouvelle page du carnet. |
 | [Neige, orage et effondrement](videos/meteo-neige-orage-et-effondrement.mp4) | 58 s | Le niveau 19 sous la neige, le niveau 20 sous l’orage, puis un tablier seul qui cède. |
 | [Pont flottant sous la pluie, puis atelier libre](videos/pont-flottant-sous-la-pluie-puis-atelier-libre.mp4) | 32 s | Niveau 15, « La houle » : un pont sur flotteurs traversé sous la pluie, avec les flèches des forces. Puis la liste des niveaux et l’atelier libre, réglé sur le fleuve sous la neige. |
+| [Le port : un pont-levis, puis la grande passe](videos/le-port-un-pont-levis-puis-la-grande-passe.mp4) | 101 s | « Le pont-levis » : un verrou posé sur le joint où la volée rejoint le quai, un vérin tracé du rocher à la volée, sa course réglée à deux mètres ; le bouton « Ouvert » montre le pont levé avant le test. Puis le test : le voilier passe sous la volée, elle se referme, la camionnette traverse. Après un fondu, « La grande passe », au crépuscule et en accéléré : deux volées pour un trois-mâts, une bascule pour un chalutier et un voilier, des véhicules dans les deux sens. La frise en haut de l’écran suit l’horaire. |
+| [Le pont suspendu de 100 m](videos/le-pont-suspendu-de-100-m.mp4) | 73 s | « Le pont suspendu », dans le canyon refait. Le tablier d’un seul trait ; le câble porteur tiré du sommet d’une aiguille de roche jusqu’au-dessus du milieu, qui pend de lui-même pendant que le miroir pose l’autre moitié. Puis, les suspentes posées, un premier test : le tablier, tenu seulement tous les quatre mètres, plie sous la première camionnette et le pont tombe ; la fiche dit pourquoi. Enfin le même pont avec son treillis de rigidité, que le convoi traverse. Entre les trois prises, un fondu : la pose des suspentes et du treillis n’est pas montrée. |
 | [Les longs parcours](videos/les-longs-parcours.mp4) | 98 s | Trois des cinq longs niveaux, testés avec leur pont de référence. « La route des crêtes » vue en entier : 94 m, quatre ponts, l’autocar monte de sept mètres, passe la travée suspendue du sommet et redescend. « La descente au lac » vue de près, après un zoom à deux doigts : la vue suit le convoi dans la descente, sur le pont flottant, puis dans la remontée. « La route des collines » : trois ponts de bois. |
 | [La ville, de jour et de nuit, puis le col](videos/la-ville-de-jour-et-de-nuit-puis-le-col.mp4) | 99 s | Quatre des nouveaux niveaux, testés avec leur pont de référence. « Le canal » : un autobus monte un pont en pente ; dans l’eau, le reflet du pont, une barque, des canards. « Le métro aérien », de nuit : une rame de trois voitures, le faisceau de son phare, la circulation sur le boulevard. « Deux étages » : le métro au-dessus des voitures. « Le col » : la route monte sur un rocher et redescend, l’ombre du pont sur la paroi. |
 | [L’application iOS : le premier niveau sur iPad](videos/application-ios-premier-niveau-sur-ipad.mp4) | 77 s | Dans le simulateur d’un iPad Pro 13 pouces : ouverture, premier niveau joué au doigt, appareil tourné dans les deux sens, passage par l’écran d’accueil de l’iPad en plein test, trois étoiles, puis fermeture et réouverture avec la progression intacte. C’est le parcours que rejoue `npm run check:ios`. |
@@ -31,8 +33,8 @@ Une précision sur la dernière vidéo : l’image y est enregistrée dans le se
 
 <table>
   <tr>
-    <td width="50%"><img src="jeu/charge-du-vert-au-rouge-ipad.png" alt="Le vieux pont sous le camion, à l’instant d’avant la rupture"><br>Niveau 8, « Le vieux pont », à l’instant d’avant la rupture : chaque pièce a la couleur de sa charge. Le tablier et la plupart des diagonales sont verts ; la membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. La jauge suit la pièce la plus chargée : 100 %.</td>
-    <td width="50%"><img src="jeu/le-vieux-pont-renforce-ipad.png" alt="Le vieux pont renforcé par deux jambes de force"><br>Le même instant une fois le pont renforcé : deux jambes de force en acier, et plus rien de rouge.</td>
+    <td width="50%"><img src="jeu/charge-du-vert-au-rouge-ipad.png" alt="Le vieux pont sous le camion, à l’instant d’avant la rupture"><br>« Le vieux pont », 52 m de bois sur trois piles de pierre, testé tel qu’on l’a trouvé, à l’instant d’avant la rupture : chaque pièce a la couleur de sa charge. Presque tout est vert ; près de la première pile, une diagonale et la membrure basse passent au jaune, à l’orange, puis au rouge. La jauge suit la pièce la plus chargée : 95 %.</td>
+    <td width="50%"><img src="jeu/le-vieux-pont-renforce-ipad.png" alt="Le vieux pont renforcé par deux jambes de force"><br>Le même instant une fois le pont renforcé, avec les dix barres d’acier que le chantier accorde : des jambes de force parties des piles et de la paroi, 56 % au plus, et plus rien de rouge.</td>
   </tr>
   <tr>
     <td><img src="jeu/le-croisement-ipad.png" alt="Deux camions se croisent au milieu du pont"><br>Niveau 17, « Le croisement » : deux camions partis de chaque rive se croisent au milieu. Celui qui vient d’en face roule sur l’autre voie, plus loin de nous.</td>
@@ -44,7 +46,7 @@ Une précision sur la dernière vidéo : l’image y est enregistrée dans le se
   </tr>
   <tr>
     <td><img src="jeu/accueil-ipad.png" alt="L’écran d’accueil sur iPad"><br>L’écran d’accueil, sur iPad.</td>
-    <td><img src="jeu/niveaux-ipad.png" alt="La liste des niveaux sur iPad"><br>Les niveaux, monde par monde.</td>
+    <td><img src="jeu/niveaux-ipad.png" alt="La liste des niveaux sur iPad"><br>Les niveaux, monde par monde. Les neuf mondes et leurs 47 niveaux tiennent sur <a href="jeu/niveaux-les-neuf-mondes.jpg">une seule image</a>.</td>
   </tr>
   <tr>
     <td><img src="jeu/treillis-au-dessus-du-chenal-iphone.png" alt="Le niveau 16 sur un iPhone tenu en largeur"><br>Niveau 16, « Le chenal », sur un iPhone tenu en largeur.</td>
@@ -72,6 +74,38 @@ Le deuxième monde refait en entier : huit niveaux, huit familles de ponts, de 5
   <tr>
     <td><img src="jeu/canyon-le-porte-a-faux-ipad.png" alt="Deux consoles et une travée suspendue entre elles"><br>« Le porte-à-faux », 68 m : deux consoles qui se tendent la main, à la manière du pont du Forth. Le câble de la mine interdit de monter.</td>
     <td><img src="jeu/canyon-poids-lourd-ipad.png" alt="Un treillis de 80 m sur quatre aiguilles de roche"><br>« Poids lourd » : un treillis de 80 m d’un seul tenant, et 190 m d’acier, pas un de plus.</td>
+  </tr>
+</table>
+
+## Le port : des ponts qui s’ouvrent
+
+Cinq niveaux où le pont doit s’ouvrir pour un bateau, puis se refermer pour les voitures. Les neuf images sont dans le [journal du 19 décembre](suivi/2026-12-19/README.md).
+
+<table>
+  <tr>
+    <td width="50%"><img src="suivi/2026-12-19/82-port-le-pont-levis-le-voilier-passe.jpg" alt="Un voilier passe sous un pont-levis levé par un vérin"><br>« Le pont-levis » : un vérin lève la volée, le voilier passe, la camionnette attend. La frise, en haut, donne l’horaire de la manœuvre.</td>
+    <td width="50%"><img src="suivi/2026-12-19/84-port-les-deux-volees-le-trois-mats.jpg" alt="Un trois-mâts passe entre deux volées levées"><br>« Les deux volées » : vingt-huit mètres d’eau pour un trois-mâts toutes voiles dehors.</td>
+  </tr>
+  <tr>
+    <td><img src="suivi/2026-12-19/86-port-le-pont-levant-la-travee-levee-a-plat.jpg" alt="Une travée levée à plat entre deux pylônes, un chalutier dessous"><br>« Le pont levant » : la travée monte à plat, suspendue à deux balanciers qui multiplient la course des vérins.</td>
+    <td><img src="suivi/2026-12-19/88-port-la-grande-passe-trois-mats-et-chalutier.jpg" alt="Au crépuscule, trois ponts ouverts et trois bateaux"><br>« La grande passe », au crépuscule : trois ponts mobiles, quatre bateaux de quatre hauteurs, et des voitures dans les deux sens.</td>
+  </tr>
+</table>
+
+## La mine, le fleuve, les sommets, les défis
+
+<table>
+  <tr>
+    <td width="50%"><img src="suivi/2026-12-19/70-mine-le-plan-incline-136-m-la-mine-en-coupe.jpg" alt="Une voie de mine qui descend dans un vallon et remonte, la mine dessinée en coupe"><br>« Le plan incliné », dans la mine : un wagonnet sans moteur, 136 m de voie, et la mine en coupe sous la route.</td>
+    <td width="50%"><img src="suivi/2026-12-19/72-mine-le-tremplin-le-wagonnet-en-vol.jpg" alt="Un wagonnet en vol au-dessus d’un ravin"><br>« Le tremplin » : la brèche est trop large pour un pont, le wagonnet la saute.</td>
+  </tr>
+  <tr>
+    <td><img src="suivi/2026-12-19/57-fleuve-le-croisement-dos-d-ane-de-98-m.jpg" alt="Un pont en dos d’âne de 98 m sur quatre piles"><br>« Le croisement », sur le fleuve : 98 m en dos d’âne, deux camions qui se croisent au sommet.</td>
+    <td><img src="suivi/2026-12-19/61-sommets-coup-de-vent-route-haubanee-sur-la-crete.jpg" alt="Une route haubanée par-dessus une crête, sous l’orage"><br>« Coup de vent », dans les sommets : une route suspendue à deux pylônes, que l’orage soulève d’un seul côté.</td>
+  </tr>
+  <tr>
+    <td><img src="suivi/2026-12-19/78-defis-mission-lune-le-pont-pendu-d-un-bord-a-l-autre.jpg" alt="Sur la Lune, un camion sur un pont pendu d’un bord à l’autre d’un cratère"><br>« Mission Lune » : un cratère de 60 m, franchi par un tablier qui pend d’un bord à l’autre.</td>
+    <td><img src="suivi/2026-12-19/79-defis-le-grand-pont-206-pieces.jpg" alt="Un grand pont en quatre parties, sous la pluie"><br>« Le grand pont », le dernier niveau : 206 pièces.</td>
   </tr>
 </table>
 
