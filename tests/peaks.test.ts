@@ -4,8 +4,10 @@ import { LEVELS } from '../src/data/levels';
 import { COL, COL_UPPER, FOOTBRIDGE_HANGERS, RIDGE, SNOW_ARCH, SNOW_GAPS, STORM_GAPS, STORM_ROAD, STORM_TOPS, colBridge, colLower, colRamps, footbridgeSag, ridgeArch, ridgeBridge, ridgeChain, ridgeRoad, snowSpan, snowTies, stormBridge, stormRoad, type RidgeOptions } from '../src/data/levels-peaks';
 import { peakWindKmh, sky } from '../src/data/weather';
 import { allowances } from '../src/data/limits';
-import { Blueprint, designCost } from '../src/sim/design';
-import { MATERIALS } from '../src/sim/materials';
+import { EditorModel, type Plan } from '../src/game/editor';
+import { EVERY_SERIES, planSeries, seriesMemory, type SeriesPlan } from '../src/game/tools-series';
+import { Blueprint, designCost, sameSlot } from '../src/sim/design';
+import { MATERIALS, type MaterialId } from '../src/sim/materials';
 import { runDesign } from '../src/sim/run';
 import type { Design, DesignMember } from '../src/sim/types';
 import { VEHICLE_SPECS, vehicleMass } from '../src/sim/vehicles';
@@ -995,5 +997,44 @@ describe('the ridge road: a lens on two piers', () => {
     expect(designCost(ridge.solution)).toBeGreaterThan(ridge.expertBudget);
     expect(ridge.budget / designCost(ridge.solution)).toBeGreaterThan(1.1);
     expect(ridge.budget / designCost(ridge.solution)).toBeLessThan(1.15);
+  });
+  it('is laid in ten gestures with the tools of the site: the road, two trusses, the arch, its hangers, the chain, its posts, the stiffening truss', () => {
+    const editor = new EditorModel(ridge);
+    let gestures = 0;
+    type At = [number, number];
+    /** A stroke of one material from a joint to another point; with the mirror, its image in the same gesture. */
+    const line = (mat: MaterialId, from: At, to: At, mirror = false) => {
+      const plans: Plan[] = [editor.plan(mat, from[0], from[1], to[0], to[1])];
+      if (mirror) plans.push(editor.plan(mat, 2 * ridge.axis! - from[0], from[1], 2 * ridge.axis! - to[0], to[1]));
+      for (const plan of plans) expect(plan.ok, `${mat} from ${from} to ${to}: ${plan.issue}`).toBe(true);
+      editor.commit(plans);
+      gestures++;
+    };
+    /** A stroke of the Série tool: the finger goes down on a joint and through the points given. */
+    const series = (mat: MaterialId, from: At, to: At): SeriesPlan => {
+      const memory = seriesMemory();
+      const plan = planSeries(editor, mat, { x: from[0], y: from[1] }, { x: to[0], y: to[1] }, memory, EVERY_SERIES);
+      expect(plan?.ok, `a series of ${mat} from ${from} to ${to}: ${plan ? plan.issue : 'not a series'}`).toBe(true);
+      editor.commit([plan!]);
+      gestures++;
+      return plan!;
+    };
+    line('road', [-ramp, -climb], [0, 0]);
+    line('road', [0, 0], [span, 0]);
+    line('road', [span, 0], [span + ramp, climb]);
+    expect(series('steel', [-ramp, -climb], [0, -2]).series).toBe('truss');
+    expect(series('steel', [span, 0], [span + ramp, climb - 2]).series).toBe('truss');
+    line('girder', [0, 0], [span / 2, RIDGE.rise], true);
+    // Along the road with a cable in hand: a hanger from every joint up to the joint of the arch right above it.
+    expect(series('cable', [2, 0], [span - 2, 0])).toMatchObject({ series: 'posts', count: span / 2 - 1 });
+    line('maincable', [0, 0], [span / 2, -RIDGE.sag], true);
+    // The same stroke with steel: a post from every joint that has a joint of the chain right under it.
+    expect(series('steel', [4, 0], [span - 4, 0])).toMatchObject({ series: 'posts', count: span / 4 - 1 });
+    expect(series('steel', [0, 0], [span, 4])).toMatchObject({ series: 'truss', count: span / 2 });
+    expect(gestures).toBe(10);
+    const wanted = ridge.solution.members;
+    expect(editor.members.length).toBe(wanted.length);
+    expect(wanted.filter((w) => !editor.members.some((m) => m.mat === w.mat && sameSlot(m, w)))).toEqual([]);
+    expect(editor.cost).toBe(designCost(ridge.solution));
   });
 });
