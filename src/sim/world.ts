@@ -805,7 +805,7 @@ export class World {
       fy[i] += gain * uy;
     }
 
-    const { ma, mb, mBroken, mLen, mUx, mUy, mMat } = this;
+    const { ma, mb, mBroken, mLen, mL0, mFlags, mUx, mUy, mMat } = this;
     const count = this.nMembers;
     for (let m = 0; m < count; m++) {
       if (mBroken[m]) continue;
@@ -828,7 +828,8 @@ export class World {
         shareA = wet / 2;
       }
       const mat = MATERIAL_LIST[mMat[m]];
-      const wetLen = mLen[m] * wet;
+      // A stone that has been pulled apart is no longer than it was: the way its two joints have parted displaces no water.
+      const wetLen = (mFlags[m] & F_PRESS_ONLY && mLen[m] > mL0[m] ? mL0[m] : mLen[m]) * wet;
       const buoy = RHO_WATER * g * (mat.density / mat.bulkDensity) * wetLen;
       fy[a] += buoy * shareA;
       fy[b] += buoy * (1 - shareA);
