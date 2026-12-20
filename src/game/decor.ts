@@ -8,6 +8,7 @@ import { peaksDecor } from './decor-peaks';
 import { riverDecor } from './decor-river';
 import { portDecor } from './decor-port';
 import { mineDecor } from './decor-mine';
+import { quarryDecor } from './decor-quarry';
 import type { Light } from './lighting';
 import type { Scenery } from './scenery';
 
@@ -46,6 +47,18 @@ export interface ThemeDecor {
   lights?(ctx: Ctx, cam: Camera, scene: Scene): void;
   /** The lamps of the place, when they are lit: they fall on the bars of the bridge and shine in the water. */
   lamps?(scene: Scene): readonly Light[];
+  /** Gives back the pictures the decor keeps from one frame to the next: the site is being left. */
+  release?(): void;
+  /** Parts of the decor that a label laid over the site should leave in sight, as boxes in metres. */
+  keepClear?(scene: Scene): readonly Box[];
+}
+
+/** A box of the site, in metres. */
+export interface Box {
+  x1: number;
+  x2: number;
+  y1: number;
+  y2: number;
 }
 
 /** The decor of each theme that has one. A theme's decor lives in its own file, `decor-<theme>.ts`. */
@@ -64,4 +77,5 @@ export const DECOR: Partial<Record<ThemeId, ThemeDecor>> = {
   portdusk: portDecor,
   mine: mineDecor,
   minedusk: mineDecor,
+  quarry: quarryDecor,
 };

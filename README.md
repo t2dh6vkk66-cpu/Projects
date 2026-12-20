@@ -9,20 +9,21 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   <img src="captures/jeu/charge-du-vert-au-rouge-ipad.png" alt="Un vieux pont sous un camion : la charge de chaque pièce, du vert au rouge" width="49%">
 </p>
 
-À droite, le niveau « Le vieux pont » un instant avant la rupture : le tablier et la plupart des diagonales du vieux pont sont verts, sa membrure basse passe du jaune, près des rives, à l’orange puis au rouge, au milieu. D’autres captures et sept vidéos sont dans [`captures/`](captures/README.md). Pour y jouer sur un iPad, avec ou sans ordinateur : [Y jouer sur un iPad](#y-jouer-sur-un-ipad).
+À droite, le niveau « Le vieux pont » un instant avant la rupture : le camion s’engage sur la première travée d’un pont de bois de 52 m, testé tel qu’on l’a trouvé. Presque tout est vert ; près de la première pile, une diagonale et la membrure basse passent au jaune, à l’orange, puis au rouge. La jauge suit la pièce la plus chargée : 95 %. D’autres captures et dix vidéos sont dans [`captures/`](captures/README.md). Pour y jouer sur un iPad, avec ou sans ordinateur : [Y jouer sur un iPad](#y-jouer-sur-un-ipad).
 
 ## Ce qu’il contient
 
-- **47 niveaux, 9 mondes.** Les six premiers niveaux apprennent les gestes sur de petits ponts. Presque tous les autres sont des ouvrages ou des parcours de 50 à 220 m, avec du relief, et chacun a sa forme de pont. Quatre niveaux d’avant cette refonte font encore de 34 à 40 m (un col, et trois ponts en ville) : ils sont en cours de reconstruction.
+- **51 niveaux, 10 mondes.** Les six premiers niveaux apprennent les gestes sur de petits ponts. Tous les autres sont des ouvrages ou des parcours de 50 à 220 m, avec du relief, et chacun a sa forme de pont.
   1. **La vallée** (7 niveaux) — les bases : appuis, flexion, triangles, treillis, flambement ; puis « La route des collines », 58 m de route et trois ponts de bois.
   2. **Le canyon** (8) — l’acier, les câbles et les grandes portées, une famille de ponts par niveau : une poutre-treillis de 80 m au-dessus de la route, l’acier compté ; un vieux pont de bois de 52 m à renforcer sans rien lui retirer ; 60 m de route accrochés à une paroi par vingt-neuf câbles ; un mât et son éventail de haubans ; un pont suspendu de 100 m ; un arc de 56 m dont le tablier pend à un filet de suspentes croisées ; deux consoles et une travée suspendue entre elles, à la manière du pont du Forth ; et 222 m de piste qui descendent dans le canyon et en ressortent par trois ouvrages.
   3. **Le fleuve** (5) — flotter, enjamber, laisser passer : deux pontons autour d’une île, pour un scooter et une voiture qui n’ont pas besoin des mêmes flotteurs ; un pont flottant de 64 m dans la houle ; un treillis de 32 m au-dessus d’un chenal où rien ne doit descendre ; un dos d’âne de 98 m où deux camions se croisent au sommet ; un pont sur pilotis, et les pilotis sur quinze flotteurs.
   4. **La mine** (4) — prendre de l’élan, sauter, se recevoir : des wagonnets sans moteur dévalent 130 à 150 m de voie, avec 19 à 28 m de dénivelé. Une pente qui ne doit tourner que peu à peu, sous peine de choc ; un tremplin au-dessus d’un ravin ; une réception qui doit descendre avec le vol ; un wagonnet vide puis un wagonnet plein, quatre fois plus lourd, qui ne retombe pas au même endroit.
-  5. **Les sommets** (5) — tenir face au vent et à la neige : une passerelle suspendue de 62 m dans un coup de vent, tenue par un second câble sous son tablier ; 112 m de route vers un col sous la neige, avec deux vieux ponts à lire avant de franchir la gorge ; une route haubanée par-dessus une crête, que l’orage soulève d’un seul côté ; un col ; la route des crêtes, 94 m et quatre ponts.
-  6. **La ville** (5) — entre des quais de pierre, sous les toits de zinc : un pont de 56 m qui monte, suspendu à deux tours, sous un autobus ; un viaduc sur trois piles au-dessus d’une rue qu’il faut laisser libre ; une rame de métro de trois voitures ; un pont à deux étages, le métro au-dessus des voitures ; trois travées de viaduc d’une station à l’autre, de nuit.
-  7. **Le port** (5) — des ponts qui s’ouvrent pour laisser passer les bateaux, puis se referment pour les voitures : un pont-levis et son vérin ; une bascule d’acier de 20 m équilibrée par un contrepoids ; deux volées qui se verrouillent l’une à l’autre, pour un trois-mâts ; une travée de 18 m levée à plat par deux balanciers ; et tout le port à la fois, au crépuscule, avec quatre bateaux de quatre hauteurs et des voitures dans les deux sens.
-  8. **La forteresse** (4) — des ponts sous les boulets d’une catapulte, sur des routes de 70 à 96 m : encaisser le choc, l’arrêter avec un filet de câbles, ou passer ailleurs.
-  9. **Défis d’ingénieur** (4) — 140 à 150 m chacun : un saut en voiture ; un séisme, où la travée qui casse est celle qui se balance au rythme du sol ; sur la Lune, un cratère de 60 m qu’un pont pendu d’un bord à l’autre franchit et qui, sur Terre, se déchirerait sous son propre poids ; et un dernier ouvrage de 206 pièces, sous la pluie et le vent.
+  5. **Les sommets** (5) — tenir face au vent et à la neige : une passerelle suspendue de 62 m dans un coup de vent, tenue par un second câble sous son tablier ; 112 m de route vers un col sous la neige, avec deux vieux ponts à lire avant de franchir la gorge ; une route haubanée par-dessus une crête, que l’orage soulève d’un seul côté ; un lacet qui franchit deux fois la même gorge, une route huit mètres au-dessus de l’autre et un camion sur chacune ; la route des crêtes, 94 m et quatre ponts.
+  6. **Les bâtisseurs** (4) — la pierre, qui porte un poids énorme et ne sait que pousser : tirée, elle ne tient rien. Trois voûtes sur une rivière de 84 m ; cinq voûtes de largeurs inégales, à trente mètres au-dessus d’un torrent, qui doivent pousser autant l’une que l’autre sur chaque pilier ; une culée, demi-voûte qui conduit la poussée de la dernière arche jusqu’au rocher ; et un pont de sept arches, 124 m.
+  7. **La ville** (5) — entre des quais de pierre, sous les toits de zinc : un pont de 56 m qui monte, suspendu à deux tours, sous un autobus ; un viaduc de 120 m sur trois piles d’acier en treillis, trente mètres au-dessus des toits ; 120 m de métro aérien à 5 % sur des piles en V, par-dessus une rue et un canal où rien ne peut s’appuyer ; un pont à deux étages de 96 m, le métro au-dessus des voitures, dont les deux tabliers sont les deux membrures d’une même poutre ; et 200 m de ligne aérienne à travers toute la ville — un boulevard, un fleuve et son île, un vieux quartier.
+  8. **Le port** (5) — des ponts qui s’ouvrent pour laisser passer les bateaux, puis se referment pour les voitures : un pont-levis et son vérin ; une bascule d’acier de 20 m équilibrée par un contrepoids ; deux volées qui se verrouillent l’une à l’autre, pour un trois-mâts ; une travée de 18 m levée à plat par deux balanciers ; et tout le port à la fois, au crépuscule, avec quatre bateaux de quatre hauteurs et des voitures dans les deux sens.
+  9. **La forteresse** (4) — des ponts sous les boulets d’une catapulte, sur des routes de 70 à 96 m : encaisser le choc, l’arrêter avec un filet de câbles, ou passer ailleurs.
+  10. **Défis d’ingénieur** (4) — 140 à 150 m chacun : un saut en voiture ; un séisme, où la travée qui casse est celle qui se balance au rythme du sol ; sur la Lune, un cratère de 60 m qu’un pont pendu d’un bord à l’autre franchit et qui, sur Terre, se déchirerait sous son propre poids ; et un dernier ouvrage de 206 pièces, sous la pluie et le vent.
 - **Une idée qu’on essaie d’abord, et qui échoue pour une raison qu’on peut dire** : chaque niveau refait est construit autour de cela. Des flotteurs posés comme sur une eau calme cassent le tablier dans la houle ; une suspension qui tient par temps calme se soulève dans les rafales ; un pont-levis sans contrepoids cale son vérin. La fiche de résultat dit ce qui s’est passé, et les trois indices mènent au remède.
 - **Un test se regarde de près** : au départ, la vue se rapproche du convoi, puis le suit le long de la route, en montée comme en descente. Elle garde tout le convoi à l’écran, recule d’elle-même s’il s’étire ou s’il va vite, et revient au chantier entier à la fin. Là où l’action est ailleurs que sous le convoi (les tirs de la forteresse, les bateaux du port), la vue d’ensemble reste.
 - **Des ponts mobiles** : dans « Le port », un vérin est une barre qui change de longueur ; des verrous, des charnières et des contrepoids se posent sur les joints. Une frise montre l’horaire de la manœuvre — quand le pont s’ouvre, quel bateau passe, quand les voitures roulent — et un bouton fait voir le pont ouvert avant le test. Un vérin trop chargé cale, un bateau qui trouve le pont sur sa route le heurte, et la fiche le dit.
@@ -33,17 +34,19 @@ Le joueur dessine un pont barre par barre, lance des véhicules dessus et regard
   - le vent pousse sur chaque barre, par rafales ;
   - la neige ajoute son poids sur chaque mètre de tablier ;
   - la pluie et la neige réduisent l’adhérence des pneus.
-- **8 matériaux** : tablier, bois, acier, câble — plus des flotteurs sur l’eau — et quatre pièces que seuls certains chantiers proposent :
+- **10 matériaux** : tablier, bois, acier, câble — plus des flotteurs sur l’eau — et six pièces que seuls certains chantiers proposent :
   - le **câble porteur**, quatre câbles en un. On ne le dessine pas point par point : tiré d’un joint vers un autre plus bas, il pend tout seul en parabole, avec un joint tous les quatre mètres pour y suspendre le tablier ;
   - la **poutre** d’acier, continue d’un joint à l’autre, qui résiste à la flexion. Tirée vers le haut, elle se cintre en arc ;
   - le **vérin**, qui pousse ou tire jusqu’à 90 kN pour ouvrir un pont, et cale au-delà ;
-  - l’**amortisseur**, qui ne porte rien mais freine ce qui se balance, pour le séisme.
+  - l’**amortisseur**, qui ne porte rien mais freine ce qui se balance, pour le séisme ;
+  - la **pierre** et les **blocs** de taille, dessinés bloc par bloc, qui ne travaillent qu’en compression : un joint tiré s’ouvre et ne tient plus rien. Un trait de pierre en pente se pose tout seul en demi-voûte, et la ligne de poussée se lit pendant le test.
 - **Des matériaux rationnés** : un chantier peut n’accorder que tant de mètres d’acier ou tant de câbles. Le bouton du matériau dit ce qu’il en reste, et un trait refusé dit pourquoi.
-- **12 véhicules**, du scooter (186 kg) à l’autobus (12,9 t) et à la rame de métro (trois voitures de 14,8 t, attelées), qui gardent leurs distances ; dans la forteresse, un cavalier, une charrette, un chariot bâché et un char à bœufs ; dans la mine, deux wagonnets sans moteur, vide (330 kg) et chargé de minerai (1,4 t). Et cinq bateaux dans le port : péniche, voilier, chalutier, caboteur et trois-mâts.
+- **12 véhicules**, du scooter (186 kg) à l’autobus (12,9 t) et à la rame de métro (trois voitures de 14,8 t, attelées), qui gardent leurs distances ; dans la forteresse et chez les bâtisseurs, un cavalier, une charrette, un chariot bâché et un char à bœufs ; dans la mine, deux wagonnets sans moteur, vide (330 kg) et chargé de minerai (1,4 t). Et cinq bateaux dans le port : péniche, voilier, chalutier, caboteur et trois-mâts.
 - **3 étoiles par niveau** : traverser dans le budget, sans rien casser, et pour un coût d’expert.
 - **3 indices progressifs par niveau**, le dernier pouvant afficher le plan d’un pont qui marche.
 - **Une progression ouverte** : réussir la moitié des niveaux d’un monde ouvre le suivant, et dans un monde on peut passer un niveau qui résiste : de deux niveaux qui se suivent, réussir l’un ou l’autre ouvre celui d’après. La liste des niveaux dit ce qu’il manque pour ouvrir un monde fermé.
-- **Un carnet de l’ingénieur** : 45 leçons illustrées, débloquées au fil des niveaux.
+- **Un carnet de l’ingénieur** : 48 leçons illustrées, débloquées au fil des niveaux.
+- **Une progression qui se transporte** : dans les Réglages, « Exporter » donne la progression — étoiles, meilleurs coûts, ponts laissés sur les chantiers — sous la forme d’un code à copier ; « Importer », là où le jeu tourne ailleurs (un autre appareil, une autre adresse, l’application), l’ajoute à ce qui s’y trouve déjà. Rien de gagné n’est jamais perdu : les étoiles s’additionnent, le meilleur coût est le plus bas, et un pont déjà posé sur un chantier y reste.
 - **Une lumière calculée** à partir de la scène, dans le plan de l’image :
   - de jour, l’ombre du pont et des véhicules sur la paroi du ravin ou sur la falaise, derrière eux ;
   - sur l’eau, leur reflet, qui ondule et s’efface avec la profondeur, le scintillement du soleil et les traînées des réverbères ;
@@ -67,9 +70,23 @@ Le jeu est écrit en TypeScript et dessiné sur un canvas ; [Capacitor](https://
 
 | Façon | Ce qu’il faut | Ce qu’on obtient |
 | --- | --- | --- |
-| Dans Safari, sans ordinateur | Rien à installer : la version d’essai privée, publiée depuis Cursor par le bouton *Publish* de la conversation ; son adresse s’affiche une fois la publication confirmée | Le même jeu dans un onglet de Safari. Par *Partager* → *Sur l’écran d’accueil*, Safari l’installe ensuite comme une application : une icône « Ponts », le plein écran, et le jeu sans connexion. Sa sauvegarde n’est pas celle de l’application |
+| Dans Safari, sans ordinateur : [une adresse GitHub](#dans-safari-une-adresse-qui-dure) | Deux réglages dans GitHub, une fois ; le site est public | Le jeu à une adresse qui dure. Par *Partager* → *Sur l’écran d’accueil*, Safari l’installe comme une application : une icône « Ponts », le plein écran, et le jeu sans connexion. Sa sauvegarde n’est pas celle de l’application |
+| Dans Safari, sans ordinateur : la version privée de Cursor | Le bouton *Publish* de la conversation Cursor, s’il s’affiche ; l’adresse apparaît une fois la publication confirmée | Le même jeu, ouvert à son seul propriétaire |
 | [Par TestFlight, sans Mac](#linstaller-sans-mac-par-testflight) | Le programme pour développeurs d’Apple (99 € par an) | L’application, installée par l’application TestFlight ; chaque version reste valable 90 jours |
 | [Depuis un Mac](#linstaller-sur-un-ipad-depuis-un-mac) | Un Mac avec Xcode, et un câble | L’application ; avec un identifiant Apple gratuit, elle fonctionne sept jours |
+
+### Dans Safari : une adresse qui dure
+
+La branche [`cursor/play-online-0bee`](https://github.com/t2dh6vkk66-cpu/Projects/tree/cursor/play-online-0bee) ne contient que le jeu construit, prêt à être servi tel quel. Elle est réécrite à chaque version vérifiée (`scripts/publish-play-branch.sh`). GitHub peut en faire un site, GitHub Pages, à deux conditions que seul le propriétaire du dépôt peut remplir :
+
+1. GitHub ne sert un site depuis un dépôt privé qu’avec un abonnement payant. Avec un compte gratuit, il faut rendre le dépôt public : *Settings* → tout en bas, *Danger Zone* → *Change repository visibility* → *Public*. Le code devient alors lisible par tous ; il ne contient ni mot de passe ni clé.
+2. *Settings* → *Pages* → *Build and deployment* : *Source* « Deploy from a branch », *Branch* `cursor/play-online-0bee`, dossier `/ (root)`, puis *Save*.
+
+Une minute plus tard, le jeu est à l’adresse `https://t2dh6vkk66-cpu.github.io/Projects/`. Le jeu fonctionne servi depuis un sous-dossier comme celui-là : c’est vérifié ici (chargement, jeu sans connexion, progression). Le site GitHub lui-même n’a pas pu l’être tant qu’il n’est pas activé.
+
+Pour garder le code privé, la même branche peut être poussée dans un second dépôt, public, qui ne contiendrait que le jeu construit.
+
+Chaque adresse garde sa propre progression. Pour l’emporter d’une adresse à une autre, ou vers l’application : *Réglages* → *Exporter*, puis *Importer* là-bas.
 
 ### Ce qui a été vérifié, et ce qui ne l’a pas été
 
@@ -98,15 +115,18 @@ Une différence reste visible dans le simulateur : l’écran de lancement que d
 
 Le reste est vérifié dans des navigateurs, par des outils qui se relancent à volonté (voir [Développement](#développement)) :
 
-- les 47 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
+- les 51 niveaux sont joués un par un à travers l’interface, avec leur pont de référence ;
 - la progression est jouée comme par un nouveau joueur, sans rien débloquer à la main, dans Chromium et dans WebKit : ce que la liste des niveaux ouvre et ferme à mesure que des niveaux sont réussis, un niveau laissé de côté, la moitié d’un monde qui ouvre le suivant, le bouton « Continuer » et le bouton « Niveau suivant » devant un monde encore fermé ;
-- chaque écran, chaque panneau et chaque niveau (1 992 écrans) est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ; au retour d’un test, le chantier doit aussi se retrouver au point près là où il était ;
+- une progression est exportée d’une tablette puis importée sur un téléphone qui n’a rien, à travers les Réglages, dans Chromium et dans WebKit : le téléphone compte ensuite les mêmes étoiles, retrouve les ponts sur leurs chantiers et ouvre les mêmes niveaux ; ce qui n’est pas un code est refusé, et le même code une seconde fois n’apporte rien ;
+- la vue est suivie pendant le test de chacun des 51 niveaux : là où il faut regarder autre chose que le convoi (un pont qui s’ouvre, des bateaux, des boulets), elle garde le chantier entier du début à la fin ; sur une longue route, elle se rapproche du convoi ; sur une longue route à double sens, elle se resserre sur le croisement, sauf là où il remplit déjà l’écran (les deux routes superposées du col, sur un téléphone) ; et partout elle revient exactement où elle était. Cela aux dimensions d’un iPad et à celles d’un iPhone tenu en largeur ;
+- chaque écran, chaque panneau et chaque niveau est parcouru à six tailles — iPad 13 pouces en largeur et en hauteur, iPad mini, iPhone en largeur et en hauteur, iPhone SE — dans Chromium et dans WebKit, le moteur de Safari, à la recherche de textes coupés, de débordements, de chevauchements et de boutons de moins de 44 points ; au retour d’un test, le chantier doit aussi se retrouver au point près là où il était. Le dernier parcours complet comptait 2 484 écrans, pour 47 niveaux ; les neuf niveaux arrivés ou refaits depuis ont été parcourus de la même façon, un par un, avec les menus ;
+- les outils de construction sont maniés au doigt comme par un joueur, sur un écran d’iPad et sur un écran d’iPhone : ce que pose chaque geste de l’outil Série, ce qu’un pincement ne doit jamais poser, la gomme, annuler et rétablir. Trois des scènes de cette vérification se jouaient sur l’ancien « Deux étages », de 36 m : elles réussissaient avant sa reconstruction et sont à réécrire pour le nouveau, où l’outil Série a été essayé au doigt à part (deux tabliers en deux traits, puis 47 poteaux d’un seul geste) ;
 - la partie du jeu qui parle au système est exécutée avec le script que Capacitor injecte dans l’application iOS et les tables de méthodes des plugins, lues dans leurs sources Swift. Seul le dernier maillon est remplacé par une doublure : sauvegarde puis restauration de la progression après un vidage du stockage, vibrations sur iPhone et jamais sur iPad, mise en pause quand on quitte l’application, bouton retour d’Android, écran de lancement levé une seule fois et sur un écran déjà dessiné, démarrage même si le système ne répond pas.
 
 Ce qui n’a pas été vérifié :
 
 - **le jeu n’a encore tourné sur aucun vrai iPad ni iPhone.** Un simulateur ne dit rien de la fluidité, du son ni des vibrations, et le doigt y est simulé ;
-- **le canyon reconstruit, ses deux nouveaux matériaux, les matériaux rationnés et la progression ouverte n’ont été vus que dans des navigateurs** : ils sont arrivés après la dernière série de vérifications dans les simulateurs iOS. La ville, « Le col », les longs parcours, la forteresse, les ombres, les reflets, les phares et la vue qui garde tout le convoi à l’écran y ont été vus, eux, sur l’iPad et sur l’iPhone : tout y est dessiné comme dans les navigateurs, sans erreur. La vue qui se rapproche du convoi pendant le test d’un long parcours n’y a été vue que sur l’iPad. Dans ces simulateurs, les niveaux de nuit tournent plus lentement que les autres, et c’est la lumière calculée qui y coûte : sur l’iPad, « Le siège » dessine une quarantaine d’images par seconde quand les niveaux de jour en dessinent soixante, et « Deux étages » tournait un tiers plus lentement que les autres lors de la série précédente. Ce que cela donne sur un vrai appareil n’est pas connu ;
+- **presque tout ce qui fait le jeu d’aujourd’hui n’a été vu que dans des navigateurs** : le canyon, le fleuve, les sommets et la ville reconstruits, la mine, les bâtisseurs, le port, les défis refaits, les six pièces nouvelles, les matériaux rationnés, l’outil Série, la progression ouverte et son transport d’un appareil à l’autre sont arrivés après la dernière série de vérifications à l’œil dans les simulateurs iOS. Depuis, les simulateurs n’ont servi qu’à deux choses, sur une version qui comptait 47 niveaux : la vérification automatique de l’application (ouverture, premier niveau joué au doigt, demi-tours, sauvegarde) y a réussi deux fois de suite sur l’iPad et sur l’iPhone, et la mémoire de l’iPad simulé est restée stable sur trente niveaux enchaînés. La forteresse, les ombres, les reflets, les phares et la vue qui garde tout le convoi à l’écran avaient été vus auparavant sur l’iPad et sur l’iPhone simulés : tout y était dessiné comme dans les navigateurs, sans erreur. Dans ces simulateurs, les niveaux de nuit tournent plus lentement que les autres, et c’est la lumière calculée qui y coûte : sur l’iPad, « Le siège » dessine une quarantaine d’images par seconde quand les niveaux de jour en dessinent soixante. Ce que cela donne sur un vrai appareil n’est pas connu ;
 - la signature et l’envoi à TestFlight n’ont jamais été exécutés : il y faut un compte de développeur Apple. Tout ce qui les précède l’a été, jusqu’à l’archive de distribution ;
 - l’installation sur l’écran d’accueil depuis Safari, et le jeu sans connexion qui va avec : la page a ce qu’il faut pour cela (manifeste, icône, service worker), mais cela n’a été essayé ni sur un vrai iPad, ni derrière la connexion à Cursor que demande une version d’essai privée ;
 - les couleurs de l’écran de lancement sur un vrai appareil (voir plus haut), et l’ouverture sur un appareil à bouton principal, dont l’écran n’a pas de marges : l’écran de lancement y reste un quart de seconde de plus.
@@ -190,7 +210,7 @@ Les charges roulantes ont leurs propres tests :
 - un freinage rend au pont, vers l’avant, exactement la quantité de mouvement que le véhicule a perdue ;
 - dans un creux et sur une bosse, la route porte m·(g ± v²/R), et la voiture décolle au-dessus de √(g·R) ;
 - deux camions qui se croisent : l’effort de la membrure, au milieu, est presque doublé, et celui des diagonales du milieu s’annule, parce que les efforts s’ajoutent avec leur signe ;
-- calculé deux fois plus finement (4 800 pas par seconde au lieu de 2 400), chacun des 47 niveaux donne le même résultat, et la charge de chacune de ses pièces ne change pas de plus de deux points.
+- calculé deux fois plus finement (4 800 pas par seconde au lieu de 2 400), chacun des 51 niveaux donne le même résultat, et la charge de chacune de ses pièces ne change pas de plus de deux points.
 
 Les tests vérifient aussi que chaque niveau est résolu par son pont de référence, qu’un tablier nu n’y suffit pas, que les trois étoiles peuvent y être gagnées, que la météo affichée et la météo simulée concordent, que tous les sites de l’atelier libre sont praticables, et que la couleur d’une pièce correspond à sa charge jusqu’à la rupture.
 
@@ -206,17 +226,25 @@ npm run ios:sync       # build, puis copie dans le projet iOS (Node 24 ou plus r
 npm run ios:testflight # sur un Mac : compile, fait signer par Apple et envoie à TestFlight (voir plus haut)
 ```
 
-Cinq vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
+Sept vérifications pilotent le jeu dans un navigateur sans affichage. Elles s’adressent au build de production, servi par `npm run preview` dans un autre terminal :
 
 ```bash
-npm run check:play     # joue les 47 niveaux à travers l'interface
+npm run check:play     # joue les 51 niveaux à travers l'interface
 npm run check:layout   # parcourt tous les écrans à six tailles (ajouter -- --engine webkit pour le moteur de Safari)
 npm run check:native   # fait tourner le jeu comme dans l'application iOS, face à une doublure du système
 npm run check:turn     # tourne l'écran d'un téléphone six fois de suite : le chantier doit chaque fois retrouver son cadrage
 npm run check:progress # joue comme un nouveau joueur : ce qui s'ouvre et se ferme à mesure que des niveaux sont réussis
+npm run check:transfer # exporte une progression d'une tablette et l'importe sur un téléphone qui n'a rien
+npm run check:view     # ce que fait la vue pendant le test de chaque niveau : elle suit le convoi, ou garde tout le chantier
 ```
 
-Une sixième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
+Une huitième s’adresse au serveur de développement (`npm run dev`) : elle manie les outils de construction au doigt, geste par geste, et prend une image de chaque étape.
+
+```bash
+node scripts/tools-check.mjs --url http://127.0.0.1:5173/   # ajouter --device iphone, ou --engine webkit
+```
+
+Une neuvième demande un Mac avec Xcode, et rien d’autre : aucun compte Apple.
 
 ```bash
 npm run check:ios      # compile l'application, l'installe dans les simulateurs d'un iPad et d'un iPhone, et y joue le premier niveau

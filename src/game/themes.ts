@@ -546,6 +546,37 @@ export const THEMES: Record<ThemeId, Theme> = {
     trunk: '#2a2236',
     debris: ['#c9a9b4', '#a98aa0'],
   },
+  // Limestone country under a southern sky: pale rock, dry grass, dark cypresses, a green river.
+  quarry: {
+    skyTop: '#4b9be0',
+    skyBottom: '#f7edd3',
+    sunX: 0.74,
+    sunY: 0.17,
+    sun: '#fffbe8',
+    sunGlow: 'rgba(255, 240, 190, 0.6)',
+    stars: false,
+    hills: ['#cfd6dc', '#b9c4a6', '#9daf7f'],
+    hillPeaks: 0.22,
+    snow: null,
+    cloud: 'rgba(255, 253, 246, 0.9)',
+    turf: '#a7b565',
+    turfDark: '#7c8d46',
+    soilTop: '#d8c8a2',
+    soilBottom: '#8a7855',
+    strata: 'rgba(84, 62, 30, 0.2)',
+    backdrop: '#dccdaa',
+    backdropEdge: '#a8966f',
+    waterTop: 'rgba(74, 168, 150, 0.72)',
+    waterBottom: 'rgba(18, 82, 88, 0.92)',
+    waterLine: 'rgba(240, 252, 244, 0.95)',
+    ink: '#3a3020',
+    flora: 'cypress',
+    masonry: { top: '#e6dabb', bottom: '#a39270', joint: 'rgba(78, 60, 34, 0.28)', coping: '#f4ebd2', copingEdge: '#ae9d78' },
+    canopy: ['#28503a', '#3b6d48', '#66955a'],
+    trunk: '#6b5136',
+    debris: ['#e6dabb', '#cdbb90', '#b8a878'],
+    road: '#cdb98e',
+  },
 };
 
 /** Stone for the themes that do not say what theirs looks like. */
@@ -563,6 +594,9 @@ export const MATERIAL_STYLE = {
   girder: { fill: '#2f7a86', edge: '#15424a', accent: '#8fd0d8', width: 0.34 },
   piston: { fill: '#e2a21b', edge: '#5b3d0a', accent: '#f3f5f8', width: 0.24 },
   damper: { fill: '#e0b23a', edge: '#7d5f14', accent: '#f7e3a1', width: 0.1 },
+  // Limestone, as deep as the block.
+  stone: { fill: '#d8c9a8', edge: '#8c7c5e', accent: '#f0e6cc', width: 0.8 },
+  ashlar: { fill: '#cbb892', edge: '#7d6c4e', accent: '#e9dcbc', width: 1.6 },
 } as const;
 
 /** What the colours of the bridge say during a test: how loaded each piece is, how it is loaded, or nothing. */

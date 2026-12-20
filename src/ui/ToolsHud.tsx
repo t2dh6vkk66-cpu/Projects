@@ -65,7 +65,7 @@ export function SeriesTool({ game, level }: { game: Game; level: LevelDef }) {
  * leave one joint away from the deck for joints of the deck (the stays of a ring, of a mast).
  * The second of any says the player is about to repeat himself, and the tool could do it.
  */
-function byHand(game: Game): { upright: number; leaning: number; stays: number; pieces: number } {
+function byHand(game: Game): { upright: number; leaning: number; stays: number; pieces: number; floats: number } {
   const editor = game.editor;
   const deck = new Set<string>();
   for (const m of [...(game.level.preset ?? []), ...editor.members]) {
@@ -90,18 +90,17 @@ function byHand(game: Game): { upright: number; leaning: number; stays: number; 
     else if (from1 !== from2 && MATERIALS[m.mat].tensionOnly) leans.set(dx, (leans.get(dx) ?? 0) + 1);
     if (from1 !== from2) fans.set(far.x + ',' + far.y, (fans.get(far.x + ',' + far.y) ?? 0) + 1);
   }
-  return { upright: upright.size, leaning: Math.max(0, ...leans.values()), stays: Math.max(0, ...fans.values()), pieces: editor.members.length };
+  return { upright: upright.size, leaning: Math.max(0, ...leans.values()), stays: Math.max(0, ...fans.values()), pieces: editor.members.length, floats: editor.floats.length };
 }
 
 /**
  * What the tool says of itself, over the site: its sheet the first time it is turned on, a line
- * when it arrives and when it learns rows of floats, and a line when the player starts to repeat
- * by hand what it would lay in one stroke (a second post, a second tie that leans like the first,
- * a second stay from the same ring). It also tells the game what the site offers.
+ * when it arrives, and a line when the player starts to repeat by hand what it would lay in one
+ * stroke (a second post, a second tie that leans like the first, a second stay from the same
+ * ring, a second float). It also tells the game what the site offers.
  */
 export function SeriesGuide({ game, level }: { game: Game; level: LevelDef }) {
   void progressVersion.value;
-  const all = settings.value.unlockAll;
   const aids = aidsFor(level);
   const key = `${aids.truss},${aids.posts},${aids.fan},${aids.floats}`;
   useEffect(() => {
@@ -116,18 +115,19 @@ export function SeriesGuide({ game, level }: { game: Game; level: LevelDef }) {
       if (document.querySelector('.sheet') || game.mode.value !== 'build') return;
       clearInterval(timer);
       if (firstTime('serie')) game.say(TIPS.arrival);
-      else if (aids.floats && !all && firstTime('serie-floats')) game.say(TIPS.floats);
     }, 900);
     return () => clearInterval(timer);
   }, [game, key]);
 
   // A second piece laid by hand straight up from the deck, a second cable that leans like the first, a second stay from the same ring: it could have been one stroke.
   const cost = game.cost.value;
-  const before = useRef({ upright: 0, leaning: 0, stays: 0, pieces: 0 });
+  const before = useRef({ upright: 0, leaning: 0, stays: 0, pieces: 0, floats: 0 });
   useEffect(() => {
-    if (!aids.posts) return;
     const was = before.current;
     const laid = (before.current = byHand(game));
+    // A second float given by a touch (or the first and its image in the mirror): the next ones could be a row.
+    if (aids.floats && was.floats < 2 && laid.floats >= 2 && laid.floats - was.floats <= 2 && laid.pieces === was.pieces && firstTime('serie-floats')) game.say(TIPS.floats);
+    if (!aids.posts) return;
     // One more than there was, from a stroke that laid one piece, or one and its image in the mirror: laid by hand.
     // A row of them is the tool's own doing, and needs no telling.
     const added = laid.pieces - was.pieces;

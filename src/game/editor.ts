@@ -531,12 +531,20 @@ export class EditorModel {
     return FLOAT_COST;
   }
 
+  /** Why the site's rations refuse a float on each of these joints, all together, or null; the answer is kept in `refusal`. */
+  floatsRefused(joints: Vec2[]): Refusal | null {
+    const fresh = joints.filter((j) => !this.hasFloat(j.x, j.y));
+    return this.judge(this.members, [...this.floats, ...fresh], (x, y) => this.hasNode(x, y));
+  }
+
   /**
    * Attaches a float to each of these joints, or takes theirs away, as one undoable step: a row
    * of floats laid in one stroke. All of them or none: returns false, with the bridge as it was,
    * if one of the joints cannot carry a float or the site refuses one.
    */
   setFloats(joints: Vec2[], on = true): boolean {
+    // What the site rations is all or nothing: the row is judged whole, and refused with the site's words for the whole of it.
+    if (on && this.floatsRefused(joints)) return false;
     const was = this.snapshot();
     const undo = this.undoStack.slice();
     const redo = this.redoStack.slice();

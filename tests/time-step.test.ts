@@ -29,6 +29,7 @@ describe('the time step', () => {
       // The load of every single piece, to within two points of its strength.
       game.peaks.forEach((peak, i) => expect(Math.abs(fine.peaks[i] - peak), `piece ${i}`).toBeLessThan(0.02));
       // A course of a hundred metres simulated three times over: seconds of computing, more on a busy machine.
-    }, 60000);
+      // A viaduct of stone is several hundred blocks: 16 s of computing for the longest, over two minutes at a load of 30.
+    }, 240000);
   }
 });

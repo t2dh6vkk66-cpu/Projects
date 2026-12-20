@@ -7,6 +7,7 @@ import { WORLDS } from '../data/levels';
 import { WEATHER_NAMES, weatherEffects, weatherFigure, weatherMatters, weatherSummary } from '../data/weather';
 import { drawVehicleIcon } from '../game/draw-vehicles';
 import { Game, VEHICLE_NAMES, type Outcome, type Pick } from '../game/game';
+import { releaseCanvas } from '../game/release';
 import { LOAD_GRADIENT, THEMES, loadColor, type LoadView } from '../game/themes';
 import { FLOAT_COST, MATERIALS, compressionCapacity, reachesAnywhere, type MaterialId } from '../sim/materials';
 import type { VehicleId } from '../sim/types';
@@ -26,6 +27,8 @@ import {
   boulders,
   breakSentence,
   breakTip,
+  openedSentence,
+  openedTip,
   euros,
   length,
   kilonewtons,
@@ -464,6 +467,8 @@ function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement |
     game.view.value = view === wanted ? 'off' : wanted;
     updateSettings({ loadView: game.view.value });
   };
+  // Where there is stone, the view of the efforts also draws the line its thrust follows.
+  const masonry = game.level.materials.some((m) => MATERIALS[m].pressOnly);
   return (
     <footer class="hud-bottom sim" ref={barRef}>
       <button class="btn-edit" onClick={() => game.stopTest()} aria-label="Modifier le pont">
@@ -504,7 +509,7 @@ function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement |
       </div>
       {view === 'load' && <LoadLegend game={game} />}
       {view === 'kind' && (
-        <div class="legend kinds" aria-hidden="true">
+        <div class={'legend kinds' + (masonry ? ' four' : '')} aria-hidden="true">
           <span>
             <i class="t" />
             Traction
@@ -517,6 +522,12 @@ function SimBar({ game, barRef }: { game: Game; barRef: { current: HTMLElement |
             <i class="f" />
             Flexion
           </span>
+          {masonry && (
+            <span>
+              <i class="p" />
+              Poussée
+            </span>
+          )}
         </div>
       )}
     </footer>
@@ -545,9 +556,11 @@ function ProbeChip({ game }: { game: Game }) {
   const probe = game.probe.value;
   if (!probe) return null;
   const live = probe.force !== undefined;
-  const util = Math.max(probe.util ?? 0, probe.bending ?? 0);
+  const util = Math.max(probe.util ?? 0, probe.bending ?? 0, probe.joint ?? 0);
   const bending = (probe.bending ?? 0) > (probe.util ?? 0);
-  const kind = bending ? 'Flexion' : (probe.force ?? 0) >= 0 ? 'Traction' : 'Compression';
+  // A stone is seldom near crushing: what its gauge shows is how near its joints are to opening.
+  const joint = (probe.joint ?? 0) > (probe.util ?? 0);
+  const kind = bending ? 'Flexion' : joint ? 'Joint' : (probe.force ?? 0) >= 0 ? 'Traction' : 'Compression';
   return (
     <div class="probe">
       <div class="probe-head">
@@ -563,7 +576,7 @@ function ProbeChip({ game }: { game: Game }) {
       </div>
       {live ? (
         <div class="probe-live">
-          <span class={'tag ' + (bending ? 'f' : (probe.force ?? 0) >= 0 ? 't' : 'c')}>{kind}</span>
+          <span class={'tag ' + (bending || joint ? 'f' : (probe.force ?? 0) >= 0 ? 't' : 'c')}>{kind}</span>
           {!bending && <b>{kilonewtons(probe.force ?? 0)}</b>}
           <div class="meter">
             <i style={{ width: Math.min(100, util * 100) + '%', background: loadColor(util) }} />
@@ -573,7 +586,7 @@ function ProbeChip({ game }: { game: Game }) {
       ) : (
         <div class="probe-caps">
           <span>
-            <i class="dot t" /> Traction max {kilonewtons(probe.tensionMax)}
+            <i class="dot t" /> Traction max {probe.tensionMax > 0 ? kilonewtons(probe.tensionMax) : 'aucune'}
           </span>
           <span>
             <i class="dot c" /> Compression max {probe.compressionMax > 0 ? kilonewtons(probe.compressionMax) : 'aucune'}
@@ -616,6 +629,7 @@ export function VehicleBadge({ type, oncoming = false, cars = 1 }: { type: Vehic
     const scale = Math.min(84 / spec.length, 34 / (spec.bodyTop - spec.axleY + spec.wheelRadius + (type === 'scooter' ? 0.4 : 0)));
     const cy = 40 - (spec.wheelRadius - spec.axleY) * scale;
     drawVehicleIcon(ctx, type, 48, cy, scale, spec.axles, spec.axleY, spec.wheelRadius, oncoming);
+    return () => releaseCanvas(canvas);
   }, [type, oncoming]);
   return (
     <div class="vehicle-badge">
@@ -821,7 +835,7 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
     );
   }
   const mat = MATERIALS[pick as MaterialId];
-  const lengths = pick === 'road' ? [2] : mat.tensionOnly ? [] : pick === 'wood' ? [2, 3, 4] : pick === 'girder' ? [4] : [3, 4, 5];
+  const lengths = pick === 'road' ? [2] : mat.tensionOnly || mat.pressOnly ? [] : pick === 'wood' ? [2, 3, 4] : pick === 'girder' ? [4] : [3, 4, 5];
   if (mat.viscous) lengths.length = 0;
   return (
     <Sheet class="small" onClose={onClose}>
@@ -841,13 +855,25 @@ function MaterialPanel({ pick, onClose }: { pick: Pick; onClose: () => void }) {
               <dd>{mat.density} kg par mètre</dd>
             </div>
             <div>
-              <dt>{reachesAnywhere(mat) ? 'Longueur' : 'Longueur maximale'}</dt>
-              <dd>{mat.vaults ? 'aussi loin qu’on la tire' : mat.tensionOnly ? 'aussi loin qu’on le tire' : length(mat.maxLength)}</dd>
+              <dt>{mat.pressOnly ? 'Longueur d’un bloc' : reachesAnywhere(mat) ? 'Longueur' : 'Longueur maximale'}</dt>
+              <dd>{mat.pressOnly ? 'jusqu’à ' + length(mat.maxLength) : mat.vaults ? 'aussi loin qu’on la tire' : mat.tensionOnly ? 'aussi loin qu’on le tire' : length(mat.maxLength)}</dd>
             </div>
+            {mat.pressOnly && (
+              <div>
+                <dt>Épaisseur du joint</dt>
+                <dd>{length(mat.depth ?? 0)}</dd>
+              </div>
+            )}
             <div>
               <dt>{mat.viscous ? 'Effort maximal, tiré ou poussé' : 'Résistance en traction'}</dt>
-              <dd>{kilonewtons(mat.tensionMax)}</dd>
+              <dd>{mat.tensionMax > 0 ? kilonewtons(mat.tensionMax) : 'aucune'}</dd>
             </div>
+            {mat.pressOnly && (
+              <div>
+                <dt>Écrasement</dt>
+                <dd>{kilonewtons(mat.crushMax)}</dd>
+              </div>
+            )}
             {mat.viscous && (
               <div>
                 <dt>Freinage, à 1 m/s</dt>
@@ -980,7 +1006,7 @@ function ResultPanel({
             </li>
             <li class={outcome.broken === 0 ? 'ok' : 'ko'}>
               {outcome.broken === 0 ? <IconCheck size={18} /> : <IconClose size={18} />}
-              <span>{outcome.broken === 0 ? 'Rien n’a cassé' : outcome.broken === 1 ? 'Une pièce a cassé' : `${outcome.broken} pièces ont cassé`}</span>
+              <span>{outcome.broken === 0 ? (outcome.gaped ? 'Un joint de pierre s’est ouvert' : 'Rien n’a cassé') : outcome.broken === 1 ? 'Une pièce a cassé' : `${outcome.broken} pièces ont cassé`}</span>
             </li>
           </ul>
           {stats}
@@ -1024,7 +1050,7 @@ function ResultPanel({
             </li>
             <li class={outcome.stars.intact ? 'ok' : 'ko'}>
               {outcome.stars.intact ? <IconCheck size={18} /> : <IconClose size={18} />}
-              <span>{outcome.broken === 0 ? 'Rien n’a cassé' : outcome.broken === 1 ? 'Une pièce a cassé' : `${outcome.broken} pièces ont cassé`}</span>
+              <span>{outcome.broken === 0 ? (outcome.gaped ? 'Un joint de pierre s’est ouvert' : 'Rien n’a cassé') : outcome.broken === 1 ? 'Une pièce a cassé' : `${outcome.broken} pièces ont cassé`}</span>
               {gained?.intact && <em>Nouveau</em>}
             </li>
             <li class={outcome.stars.thrifty ? 'ok' : 'ko'}>
@@ -1079,7 +1105,7 @@ function ResultPanel({
         <button class="sheet-close" onClick={after(onDismiss)} aria-label="Regarder le pont">
           <IconClose />
         </button>
-        <h2>{port ? port.title : outcome.firstBreak ? FAIL_TITLES[reason] : reason === 'fall' ? 'Dans le vide !' : FAIL_TITLES[reason]}</h2>
+        <h2>{port ? port.title : outcome.firstBreak || outcome.opened ? FAIL_TITLES[reason] : reason === 'fall' ? 'Dans le vide !' : FAIL_TITLES[reason]}</h2>
         <p>{port ? port.text : FAIL_TEXT[reason]}</p>
         {port ? (
           <div class="diagnosis">
@@ -1093,6 +1119,13 @@ function ResultPanel({
             <b>Pourquoi ?</b>
             <p>{STRUCK_WHY}</p>
             <p class="tip">{level.failTips?.struck ?? STRUCK_TIP}</p>
+          </div>
+        ) : outcome.opened ? (
+          <div class="diagnosis">
+            <b>Pourquoi ?</b>
+            <p>{openedSentence(outcome.opened.place)}</p>
+            <p class="tip">{level.failTips?.opened ?? openedTip(outcome.opened.place, outcome.opened.mat, level)}</p>
+            <p class="muted">Le joint qui s’est ouvert le premier clignote en rouge sur ton plan.</p>
           </div>
         ) : outcome.firstBreak?.blow ? (
           <div class="diagnosis">

@@ -32,6 +32,8 @@ function check(what, ok, detail = '') {
   }
 }
 const same = (what, got, want) => check(what, JSON.stringify(got) === JSON.stringify(want), `got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`);
+/** The line the game says, read as it shows: on a busy machine it may be gone before a second look. */
+const toast = async (t) => (await t.page.waitForFunction(() => document.querySelector('.toast')?.innerText || null, null, { timeout: 10000 })).jsonValue();
 
 const count = (t) =>
   t.game((g) => {
@@ -462,8 +464,7 @@ const scenarios = {
     await t.trace([[0, 12], [6, 12], [16, 12]]);
     await t.shot(`${shots}/suspension-6-ration-refused.png`);
     await t.up();
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
-    const said = await t.page.locator('.toast').innerText();
+    const said = await toast(t);
     check('a sixteen-metre length more is refused, with the site’s words', /câble porteur/i.test(said) && (await count(t)).maincable === 26, said);
     await t.game((g) => g.startTest());
     for (let i = 0; i < 240; i++) {
@@ -536,8 +537,7 @@ const scenarios = {
     await mirror(t, false);
     await series(t, false);
     await t.stroke([[10, 0], [7.4, 1.4], await at(4)]);
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
-    same('a second leaning cable by hand: a line says how the tool repeats it', await t.page.locator('.toast').innerText(), 'Avec Série\u00a0: pars du joint d’où part ton premier câble et glisse le long du tablier. Les autres joints s’accrochent de la même façon.');
+    same('a second leaning cable by hand: a line says how the tool repeats it', await toast(t), 'Avec Série\u00a0: pars du joint d’où part ton premier câble et glisse le long du tablier. Les autres joints s’accrochent de la même façon.');
     await t.shot(`${shots}/arch-6-second-cable-by-hand.png`);
   },
 
@@ -578,8 +578,7 @@ const scenarios = {
     await t.move(...(await t.at(40.4, 2)));
     await t.shot(`${shots}/rationed-2-steel-refused.png`);
     await t.up();
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
-    const said = await t.page.locator('.toast').innerText();
+    const said = await toast(t);
     check('a truss of steel from end to end is refused whole, with the site’s words', /acier/i.test(said) && !(await count(t)).steel, said);
     await t.shot(`${shots}/rationed-3-the-site-says-why.png`);
     // The three V's on each side of the second needle, and their images: that fits.
@@ -623,8 +622,7 @@ const scenarios = {
     await fan([0, 11], 2, 58);
     await t.shot(`${shots}/cliffs-1-more-than-the-site-has.png`);
     await t.up();
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
-    const said = await t.page.locator('.toast').innerText();
+    const said = await toast(t);
     check('a fan that asks for more cables than are left lays none, and the site says how many it asked for', /^Il ne reste que 29 câbles\s: il en faudrait \d+\.$/.test(said) && !(await count(t)).cable, said);
     await t.shot(`${shots}/cliffs-2-the-site-says-why.png`);
     // The fans of the site: each of the four high rings to the joints nearest it, each of the three low ones to the joint under it and its two neighbours.
@@ -652,8 +650,7 @@ const scenarios = {
     await series(t, false);
     await t.page.waitForSelector('.toast', { state: 'detached', timeout: 8000 }).catch(() => {});
     await t.stroke([[20, 7], [15, 2], [10, road(10)]]);
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
-    const none = await t.page.locator('.toast').innerText();
+    const none = await toast(t);
     check('a thirtieth cable is refused in the site’s words', /^Les 29 câbles du chantier sont posés\s: il n’en reste plus\.$/.test(none) && (await count(t)).cable === 29, none);
     await t.game((g) => g.startTest());
     for (let i = 0; i < 240; i++) {
@@ -666,6 +663,228 @@ const scenarios = {
     same('the road hung in eight gestures carries its coach', await t.game((g) => ({ status: g.world.status, broken: g.world.breaks.length })), { status: 'success', broken: 0 });
   },
 
+  /**
+   * The harbour: a piston is one piece from joint to joint, and never a series; a joint touched
+   * with the tool on still offers its fittings; a series laid beside them leaves them alone.
+   */
+  async harbour(t) {
+    await t.go('#/jouer/le-pont-levis');
+    if (!(await t.game((g) => g.level.materials.includes('piston')))) {
+      console.log('  skipped: this site has no piston');
+      return;
+    }
+    const palette = await t.game((g) => g.level.materials);
+    const slot = (mat) => palette.indexOf(mat) + 1;
+    // The pass: a leaf of fourteen metres between two quays, the ring of its piston four metres down the left one.
+    await t.show(big ? 42 : 22, 47, big ? -0.5 : -0.8);
+    await t.stroke([[40, 0], [47, 0], [54, 0]]);
+    same('the leaf, from quay to quay', (await count(t)).road, 7);
+    await pick(t, slot('piston'));
+    await series(t, true);
+    // From a joint of the leaf down beside it to the ring: a bar would come out as a V.
+    await t.trace([[44, 0], [42.8, -1.4], [41, -3.2]]);
+    await t.move(...(await t.at(40, -4)));
+    await t.shot(`${shots}/harbour-1-piston-from-the-leaf.png`);
+    await t.up();
+    same('with the tool on, a piston drawn from the leaf to the ring is one piston, and nothing else', [(await count(t)).piston, await t.game((g) => g.editor.members.length)], [1, 8]);
+    await t.press('.tools .tool[aria-label="Annuler"]');
+    // From the ring up to the leaf, the finger wavering along it: a bar would fan out.
+    await t.trace([[40, -4], [42, -2], [43.7, -0.2], [44.3, 0.1]]);
+    await t.move(...(await t.at(44, 0)));
+    await t.shot(`${shots}/harbour-2-piston-from-the-ring.png`);
+    await t.up();
+    same('and from the ring to the leaf, one piston', [(await count(t)).piston, await t.game((g) => g.editor.members.length)], [1, 8]);
+    // A joint touched, the tool still on: its fittings are offered as ever.
+    const lock = await t.game((g) => g.level.solution.locks?.[0] ?? null);
+    if (lock) {
+      await t.tap(lock.x, lock.y);
+      await t.page.waitForSelector('.chip-toggle.fit', { timeout: 10000 });
+      await t.shot(`${shots}/harbour-3-the-joint-offers-its-lock.png`);
+      await t.press('.chip-toggle.fit');
+      same('a joint touched with the tool on takes its lock', await t.game((g) => g.editor.fittings.locks.length), 1);
+    }
+    // The truss over the leaf, in one stroke; the piston and the lock are where they were.
+    await pick(t, slot('wood'));
+    await t.trace([[40, 0], [41, 1.8], [47, 2]]);
+    await t.shot(`${shots}/harbour-4-truss-over-the-leaf.png`);
+    await t.move(...(await t.at(54, 2)));
+    await t.up();
+    const now = await count(t);
+    same('the truss over the leaf is laid beside them: seven triangles and their chord, the piston and the lock untouched', [now.wood, now.piston, await t.game((g) => g.editor.fittings.locks.length)], [20, 1, lock ? 1 : 0]);
+    await series(t, false);
+  },
+
+  /** The earthquake: a damper is put where the player wants it, one at a time, with the tool on or off. */
+  async quake(t) {
+    await t.go('#/jouer/la-secousse');
+    if (!(await t.game((g) => g.level.materials.includes('damper')))) {
+      console.log('  skipped: this site has no damper');
+      return;
+    }
+    const palette = await t.game((g) => g.level.materials);
+    const slot = (mat) => palette.indexOf(mat) + 1;
+    await t.show(big ? 40 : 22, 12, big ? -1.5 : -1.8);
+    await t.stroke([[0, 0], [12, 0], [24, 0]]);
+    await pick(t, slot('steel'));
+    await series(t, true);
+    await t.trace([[0, 0], [1, -1.8], [12, -2]]);
+    await t.move(...(await t.at(24, -2)));
+    await t.up();
+    same('the span of twenty-four metres on its truss of steel: 35 pieces in one stroke', (await count(t)).steel, 35);
+    await pick(t, slot('damper'));
+    // From a joint of the deck down beside it: a bar would be a V, or a truss.
+    await t.trace([[10, 0], [10.4, -1], [11, -2]]);
+    await t.shot(`${shots}/quake-1-damper-from-the-deck.png`);
+    await t.up();
+    // From the needle of rock up to a point of the truss and along: a bar would go on.
+    await t.trace([[12, -5], [12.5, -3.5], [13, -2], [13.4, -2]]);
+    await t.move(...(await t.at(13, -2)));
+    await t.shot(`${shots}/quake-2-damper-from-the-needle.png`);
+    await t.up();
+    const now = await count(t);
+    same('two dampers, each where it was drawn, and the truss as it was', [now.damper, now.steel + now.damper], [2, 35 + 1]);
+    await series(t, false);
+  },
+
+  /**
+   * Archimedes' site counts its floats: ten. Two by hand bring a line about the tool; a row that
+   * asks for more than are left gives none and says how many it asked for; the row that fits is one slide.
+   */
+  async counted(t) {
+    await t.go('#/jouer/archimede');
+    if (!(await t.game((g) => !!g.level.limits?.float))) {
+      console.log('  skipped: this site does not count its floats');
+      return;
+    }
+    const scale = big ? 13.5 : 7.6;
+    await t.show(scale, 45, big ? 0 : -0.5);
+    await t.stroke([[0, 0], [12, 0], [24, 0]]);
+    await t.stroke([[58, 0], [74, 0], [90, 0]]);
+    same('two bridges, two strokes', (await count(t)).road, 28);
+    same('the tool is there for the floats, and for nothing else', await t.game((g) => g.aids.allow), { truss: false, posts: false, fan: false, floats: true });
+    await pick(t, 2);
+    await t.tap(8, 0);
+    await t.page.waitForTimeout(400);
+    same('one float by hand: nothing is said', await t.page.locator('.toast').count(), 0);
+    await t.tap(16, 0);
+    same('a second one: a line says the next ones could be a row', await toast(t), 'Avec Série, fais glisser un flotteur le long du tablier\u00a0: la rangée garde l’écart de tes deux premiers.');
+    await t.shot(`${shots}/counted-1-second-float-by-hand.png`);
+    await t.page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
+    await series(t, true);
+    // The second bridge: one float, then a slide to the far bank with nothing to show a spacing: a float on every joint, more than are left.
+    await t.tap(60, 0);
+    await t.trace([[60, 0], [70, 0.1], [80, 0]]);
+    await t.move(...(await t.at(88, 0)));
+    await t.shot(`${shots}/counted-2-more-than-the-site-has.png`);
+    await t.up();
+    const said = await toast(t);
+    check('a row that asks for more floats than are left gives none, and the site says how many it asked for', /^Il ne reste que 7 flotteurs\s: il en faudrait 14\.$/.test(said) && (await count(t)).floats === 3, said);
+    await t.page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
+    // A second float four metres on shows the spacing: from it, the row goes on every four metres.
+    await t.tap(64, 0);
+    await t.trace([[64, 0], [72, 0.1], [80, 0]]);
+    await t.shot(`${shots}/counted-3-row-finger-half-way.png`);
+    await t.move(...(await t.at(88, 0)));
+    await t.up();
+    same('the row keeps the spacing shown: ten floats, those of the reference', [(await count(t)).floats, (await isReference(t)).floats], [10, true]);
+    await t.press('.tools .tool[aria-label="Annuler"]');
+    same('one undo takes the row back, not the floats laid by hand', (await count(t)).floats, 4);
+    await t.press('.tools .tool[aria-label="Rétablir"]');
+    await series(t, false);
+    await t.tap(62, 0);
+    const none = await toast(t);
+    check('an eleventh float is refused in the site’s words', /^Les 10 flotteurs du chantier sont posés\s: il n’en reste plus\.$/.test(none) && (await count(t)).floats === 10, none);
+  },
+
+  /**
+   * Sites that come with pieces of their own. A series along an old deck lays nothing where the
+   * old bridge already has the piece, and the eraser that sweeps across it takes nothing of it.
+   * On the ridge in the wind, the stays come from the tops of the old masts and up from the low
+   * anchors: a fan for each stretch of deck that hangs from one of them.
+   */
+  async presets(t) {
+    await t.go('#/jouer/premiere-neige');
+    const old = await t.game((g) => (g.level.preset ?? []).length);
+    if (!old) {
+      console.log('  skipped: this site has no bridge of its own');
+      return;
+    }
+    const palette = await t.game((g) => g.level.materials);
+    const slot = (mat) => palette.indexOf(mat) + 1;
+    // The first old bridge: twelve metres on its truss.
+    await t.show(big ? 44 : 24, 6, big ? -1 : -1.2);
+    const depth = await t.game((g) => {
+      const under = (g.level.preset ?? []).flatMap((m) => [m, { x1: m.x2, y1: m.y2 }]).filter((p) => p.x1 === 1 && p.y1 < 0);
+      return under.length ? -Math.max(...under.map((p) => p.y1)) : 2;
+    });
+    await pick(t, slot('wood'));
+    await series(t, true);
+    await t.trace([[0, 0], [0.8, -depth + 0.2], [6, -depth]]);
+    await t.move(...(await t.at(12, -depth)));
+    await t.shot(`${shots}/presets-1-over-the-old-truss.png`);
+    await t.up();
+    same('a series over the old truss, in its own wood, lays nothing: every piece is there', await t.game((g) => g.editor.members.length), 0);
+    await tool(t, 'erase');
+    await t.trace([[1, -depth + 0.4], [6, -depth + 0.1]]);
+    await t.move(...(await t.at(11, -depth + 0.4)));
+    await t.up();
+    same('the eraser swept along the old chord takes nothing of the old bridge', await t.game((g) => [(g.level.preset ?? []).length, g.editor.members.length]), [old, 0]);
+    await series(t, false);
+
+    await t.go('#/jouer/coup-de-vent');
+    const limit = await t.game((g) => g.level.limits?.cable?.pieces ?? 0);
+    const road = await t.game((g) => g.level.solution.members.filter((m) => m.mat === 'road').map((m) => [m.x1, m.y1, m.x2, m.y2]));
+    const xs = road.flatMap((m) => [m[0], m[2]]);
+    const [left, right] = [Math.min(...xs), Math.max(...xs)];
+    const height = (x) => {
+      const m = road.find((q) => Math.min(q[0], q[2]) <= x && x <= Math.max(q[0], q[2]));
+      return m[1] + ((m[3] - m[1]) * (x - m[0])) / (m[2] - m[0]);
+    };
+    await t.show(big ? 20 : 12, 30, big ? 2 : 1.5);
+    // The deck, from one end to the other through the tops of the old masts.
+    const anchorsOnRoad = await t.game((g, [a, b]) => g.level.anchors.filter((p) => p.x >= a && p.x <= b && p.y >= -0.5).map((p) => [p.x, p.y]), [left, right]);
+    const tops = anchorsOnRoad.filter(([x, y]) => Math.abs(height(x) - y) < 1e-6).sort((p, q) => p[0] - q[0]);
+    for (let i = 0; i + 1 < tops.length; i++) {
+      if ((await t.game((g, [x1, y1, x2, y2]) => g.level.solution.members.some((m) => m.mat === 'road' && Math.min(m.x1, m.x2) >= Math.min(x1, x2) && Math.max(m.x1, m.x2) <= Math.max(x1, x2)) && !(g.level.preset ?? []).some((m) => m.x1 === x1 && m.y1 === y1 && m.x2 === x2 && m.y2 === y2), [...tops[i], ...tops[i + 1]]))) await t.stroke([tops[i], tops[i + 1]]);
+    }
+    same('the deck of the ridge', (await count(t)).road, road.length);
+    await pick(t, (await t.game((g) => g.level.materials.indexOf('cable'))) + 1);
+    await series(t, true);
+    // From the top of each old mast and from each low anchor, a fan to each run of joints the reference ties to it.
+    const tied = await t.game((g) => {
+      const deck = new Set(g.level.solution.members.filter((m) => m.mat === 'road').flatMap((m) => [m.x1 + ',' + m.y1, m.x2 + ',' + m.y2]));
+      const by = new Map();
+      for (const m of g.level.solution.members) {
+        if (m.mat !== 'cable') continue;
+        const [a, b] = deck.has(m.x1 + ',' + m.y1) ? [[m.x2, m.y2], [m.x1, m.y1]] : [[m.x1, m.y1], [m.x2, m.y2]];
+        const k = a.join(',');
+        by.set(k, [...(by.get(k) ?? []), b]);
+      }
+      return [...by].map(([k, joints]) => ({ from: k.split(',').map(Number), joints: joints.sort((p, q) => p[0] - q[0]) }));
+    });
+    const fans = [];
+    for (const { from, joints } of tied) {
+      let run = [];
+      for (const j of joints) {
+        // Two metres on along the deck: the same run. Further: another stretch, another stroke.
+        if (run.length && j[0] - run[run.length - 1][0] > 2.05) fans.push({ from, joints: run }), (run = []);
+        run.push(j);
+      }
+      fans.push({ from, joints: run });
+    }
+    let strokes = 0;
+    for (const fan of fans) {
+      const [first, last] = [fan.joints[0], fan.joints[fan.joints.length - 1]];
+      await t.trace([fan.from, first, [(first[0] + last[0]) / 2, height((first[0] + last[0]) / 2)]]);
+      if (strokes === 0) await t.shot(`${shots}/presets-2-fan-from-a-low-anchor.png`);
+      await t.move(...(await t.at(...last)));
+      await t.up();
+      strokes++;
+    }
+    same(`the stays of the ridge, a fan for each run of joints: ${limit} cables in ${fans.length} strokes, the reference bridge`, [(await count(t)).cable, await isReference(t)], [limit, { missing: 0, extra: 0, floats: true }]);
+    await series(t, false);
+  },
+
   /** The second post laid by hand between the two decks: a line says the tool would have laid them all. */
   async hint(t) {
     await t.go('#/jouer/deux-etages');
@@ -676,8 +895,7 @@ const scenarios = {
     await t.page.waitForTimeout(400);
     same('one post by hand: nothing is said', await t.page.locator('.toast').count(), 0);
     await t.stroke([[4, 0], [4, 2.5], [4, 5]]);
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
-    same('a second one: a line says there is a quicker way', await t.page.locator('.toast').innerText(), 'Avec Série, glisse le long du tablier\u00a0: toutes ces pièces verticales se posent d’un seul trait.');
+    same('a second one: a line says there is a quicker way', await toast(t), 'Avec Série, glisse le long du tablier\u00a0: toutes ces pièces verticales se posent d’un seul trait.');
     await t.shot(`${shots}/hint-1-second-post-by-hand.png`);
     // The line is said once: the rest of the row, laid by the tool, brings nothing more.
     await t.page.waitForSelector('.toast', { state: 'detached', timeout: 5000 });
@@ -693,8 +911,7 @@ const scenarios = {
     await t.go('#/jouer/le-ravin');
     same('in the valley, where trusses are laid by hand, there is no such tool', await t.page.locator('.tool-series').count(), 0);
     await t.go('#/jouer/poids-lourd');
-    await t.page.waitForSelector('.toast', { timeout: 5000 });
-    same('at the first site of the canyon a line says the tool has come', await t.page.locator('.toast').innerText(), 'Nouvel outil\u00a0: Série. Avec lui, un trait le long du tablier pose tout un treillis.');
+    same('at the first site of the canyon a line says the tool has come', await toast(t), 'Nouvel outil\u00a0: Série. Avec lui, un trait le long du tablier pose tout un treillis.');
     await t.shot(`${shots}/arrival-1-toast.png`);
     check('its button asks to be tried', (await t.page.locator('.tool-series.untried').count()) === 1);
     await t.press('.tool-series');
@@ -750,8 +967,7 @@ const scenarios = {
     await t.page.waitForTimeout(400);
     same('one stay by hand: nothing is said', await t.page.locator('.toast').count(), 0);
     await t.stroke([[-1, 5], [1.5, 2.5], [4, 0]]);
-    await t.page.waitForSelector('.toast', { timeout: 3000 });
-    same('a second one from the same anchor: a line says the tool lays them all', await t.page.locator('.toast').innerText(), 'Avec Série\u00a0: pars du même point, rejoins le tablier et glisse le long. Une pièce se pose vers chaque joint.');
+    same('a second one from the same anchor: a line says the tool lays them all', await toast(t), 'Avec Série\u00a0: pars du même point, rejoins le tablier et glisse le long. Une pièce se pose vers chaque joint.');
     await t.shot(`${shots}/learned-2-second-stay-by-hand.png`);
     await t.page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
     await t.press('.tools .tool[aria-label="Annuler"]');
@@ -786,6 +1002,7 @@ const STORES = {
   fan: storage({ sandbox: CANYON }),
   floats: storage({ sandbox: RIVER }),
   hint: storage({ tips: ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-floats'] }),
+  counted: storage({ tips: ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-posts', 'serie-ties'] }),
   arch: storage({ tips: ['probe', 'rotate', 'serie', 'serie-sheet', 'serie-on-2', 'serie-on-3', 'serie-fan', 'serie-floats', 'serie-posts'] }),
   arrival: progress(VALLEY),
   gating: progress(VALLEY, { sandbox: CANYON }),

@@ -49,7 +49,7 @@ async function session(unlockAll = false) {
 /** The list of levels as the player sees it: per world, whether it is closed, what it says, and which cards can be opened. */
 async function list(page) {
   await page.goto(base + '#/niveaux');
-  await page.waitForSelector('.level-card');
+  await page.locator('.level-card').first().waitFor();
   return page.evaluate(() =>
     [...document.querySelectorAll('section.world')].map((world) => ({
       name: world.querySelector('h2').textContent,
@@ -64,11 +64,11 @@ async function list(page) {
 /** Opens the n-th card of the list (counted over all worlds) and waits for its site. */
 async function openCard(page, n) {
   await page.goto(base + '#/niveaux');
-  await page.waitForSelector('.level-card');
+  await page.locator('.level-card').first().waitFor();
   const name = await page.locator('.level-card .level-name').nth(n).textContent();
   await page.locator('.level-card').nth(n).click();
   await page.waitForFunction((want) => document.querySelector('.hud-level')?.textContent.endsWith(want), name);
-  await page.waitForFunction(() => window.__game);
+  await page.waitForFunction(() => !!window.__game);
   return name;
 }
 
@@ -86,7 +86,7 @@ async function cross(page) {
     if (over) break;
     await page.waitForTimeout(50);
   }
-  await page.waitForSelector('.sheet.result');
+  await page.locator('.sheet.result').first().waitFor();
   return page.evaluate(() => window.__game.outcome.value?.success === true);
 }
 
@@ -99,7 +99,7 @@ async function lockAgain(page) {
   }, KEY);
   await page.goto(base);
   await page.reload();
-  await page.waitForSelector('.home');
+  await page.locator('.home').first().waitFor();
 }
 
 const crossedWell = (success) => success === true;
@@ -108,7 +108,7 @@ const crossedWell = (success) => success === true;
 {
   const { context, page, errors } = await session();
   await page.goto(base);
-  await page.waitForSelector('.home');
+  await page.locator('.home').first().waitFor();
   const start = (await page.locator('.home .btn.primary.big').textContent()).trim().replace(/\s+/g, ' ');
   check('a new player is offered the first level', /Jouer/.test(start) && /Niveau 1\b/.test(start), start);
 
@@ -124,7 +124,7 @@ const crossedWell = (success) => success === true;
 
   // A closed level cannot be reached by its address either.
   await page.goto(base + '#/jouer/le-pont-suspendu');
-  await page.waitForSelector('.level-card, .btn-test');
+  await page.locator('.level-card, .btn-test').first().waitFor();
   check('the address of a closed level leads to the list', (await page.locator('.level-card').count()) > 0 && (await page.locator('.btn-test').count()) === 0);
 
   // Cross the first level: "Niveau suivant" leads to the second, and the third opens.
@@ -144,7 +144,7 @@ const crossedWell = (success) => success === true;
   check('the second world is still closed, two levels nearer', after[1].closed && new RegExp(`^Encore ${need - 2} niveaux?`).test(after[1].gate), after[1].gate);
 
   await page.goto(base);
-  await page.waitForSelector('.home');
+  await page.locator('.home').first().waitFor();
   const onward = (await page.locator('.home .btn.primary.big').textContent()).trim().replace(/\s+/g, ' ');
   check('"Continuer" leads on from the furthest level crossed, not back to the one stepped over', /Continuer/.test(onward) && /Niveau 4\b/.test(onward), onward);
   check('no error in the page', errors.length === 0, errors.join(' | '));
@@ -168,7 +168,7 @@ const crossedWell = (success) => success === true;
   await openCard(page, count - 1);
   check('the last level of the first world is crossed again', crossedWell(await cross(page)));
   await page.click('.sheet.result .btn.primary');
-  await page.waitForSelector('.level-card');
+  await page.locator('.level-card').first().waitFor();
   check('"Niveau suivant" before a closed world leads to the list', (await page.locator('.btn-test').count()) === 0);
 
   // The rest of the last half, still none of the first levels.

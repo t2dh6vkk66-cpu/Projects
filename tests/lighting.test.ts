@@ -96,14 +96,20 @@ describe('the bridge as the light sees it', () => {
   });
 
   it('follows the bridge under test, and forgets what has broken', () => {
-    // The elevated metro on its plain truss: the train pulls a piece of the deck apart over the pier.
-    const metro = level('le-metro-aerien');
-    const plain = { members: metro.solution.members.filter((m) => !(m.mat === 'steel' && m.y1 === 0 && m.y2 === 0)), floats: [] };
-    const world = new World(metro, plain);
+    // Eight metres of road hung in the middle from one cable, and a lorry: the cable snaps. A site of
+    // its own, so that no level rebuilt one day takes this bridge away.
+    const hung = gapLevel(8, 12, { vehicles: [{ type: 'truck', x: -8, goalX: 20, dir: 1 }] });
+    hung.anchors.push({ x: 4, y: 5 });
+    const plain = new Blueprint(hung.anchors).road(0, 0, 8, 0).add('cable', 4, 5, 4, 0).build();
+    const world = new World(hung, plain);
     const whole = new Outline().addWorld(world);
     expect(whole.n).toBe(plain.members.length);
-    while (world.breaks.length === 0 && world.time < 30) world.advance(0.1);
-    expect(world.breaks.length).toBeGreaterThan(0);
+    const snapped = () => {
+      for (let m = 0; m < world.nMembers; m++) if (world.mBroken[m]) return true;
+      return false;
+    };
+    while (!snapped() && world.time < 30) world.advance(0.1);
+    expect(snapped()).toBe(true);
     const after = new Outline().addWorld(world);
     let standing = 0;
     for (let m = 0; m < world.nMembers; m++) if (!world.mBroken[m]) standing++;

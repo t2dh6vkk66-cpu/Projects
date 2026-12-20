@@ -790,6 +790,26 @@ describe('a material whose strokes have a shape of their own', () => {
   });
 });
 
+describe('a part of a mechanism', () => {
+  /** The materials that say they are put one at a time: a piston, a damper. */
+  const solo = (Object.keys(MATERIALS) as MaterialId[]).filter((m) => MATERIALS[m].solo);
+
+  it.skipIf(solo.length === 0)('is never laid in series: beside the deck, along it or from an anchor, the stroke is the ordinary one', () => {
+    for (const mat of solo) {
+      const level: LevelDef = { ...flat, id: 'machine', anchors: points([0, 0], [16, 0], [0, -3], [16, -3], [-2, 6], [0, 5], [16, 5]), materials: [...flat.materials, mat] };
+      const editor = deck(level, 0, 0, 16, 0);
+      editor.commit([editor.plan('road', 0, 5, 16, 5)]);
+      // Beside the deck, where a bar would be a truss.
+      expect(stroke(editor, mat, [0, 0], [[0.8, -1.4], [6, -2]]).plan, mat).toBeNull();
+      expect(stroke(editor, 'steel', [0, 0], [[0.8, -1.4], [6, -2]]).plan?.series, 'steel').toBe('truss');
+      // Along the deck, where a bar would be a row of posts up to the deck above.
+      expect(stroke(editor, mat, [2, 0], [[8, 0.1]]).plan, mat).toBeNull();
+      // From an anchor to the deck and along it, where a bar would be a fan.
+      expect(stroke(editor, mat, [-2, 6], [[2, 0], [6, 0]]).plan, mat).toBeNull();
+    }
+  });
+});
+
 describe('the reference bridges', () => {
   const level = (id: string): LevelDef => LEVELS.find((l) => l.id === id)!;
   const wood = (m: DesignMember): DesignMember => ({ ...m, mat: m.mat === 'steel' ? 'wood' : m.mat });

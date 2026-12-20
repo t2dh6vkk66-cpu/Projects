@@ -192,9 +192,10 @@ svg {
   color: #5b3d00;
 }
 
+/* A small square button, such as the bin of the probe: never less than a finger's target, even on a phone's smaller type. */
 .btn-mini {
-  width: 2.6rem;
-  height: 2.6rem;
+  width: max(2.6rem, 44px);
+  height: max(2.6rem, 44px);
   border-radius: 0.75rem;
   display: grid;
   place-items: center;
@@ -2074,6 +2075,41 @@ dd.with-icon {
   justify-self: start;
 }
 
+/* The progression as a code: the one place of the game where text is selected, copied and pasted. */
+.transfer {
+  display: grid;
+  gap: 0.6rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.code-box {
+  width: 100%;
+  height: 6.5rem;
+  padding: 0.6rem 0.7rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.8rem;
+  background: #f6f8fb;
+  color: var(--ink);
+  font: 600 0.78rem/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-all;
+  resize: none;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+  touch-action: pan-y;
+}
+
+.code-box:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.card p.transfer-note {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 /* Free-play workshop */
 
 .option-grid {
@@ -2629,10 +2665,74 @@ dd.with-icon {
   }
 }
 
+/* The builders in stone: limestone. */
+.theme-quarry {
+  --world: #9c7a3c;
+}
+
+.swatch-stone {
+  height: 0.62rem;
+  border-radius: 0.12rem;
+  background: repeating-linear-gradient(90deg, #d8c9a8 0 0.62rem, #8c7c5e 0.62rem 0.7rem);
+  box-shadow: 0 0 0 0.09rem #8c7c5e;
+}
+
+.swatch-ashlar {
+  height: 0.94rem;
+  border-radius: 0.12rem;
+  margin: 0.1rem 0 0.03rem;
+  background: repeating-linear-gradient(90deg, #cbb892 0 0.95rem, #7d6c4e 0.95rem 1.05rem);
+  box-shadow: 0 0 0 0.09rem #7d6c4e;
+}
+
+/* The line of thrust, in the legend of the efforts: white, ringed with ink, as on the stones. */
+.legend i.p {
+  height: 0.2rem;
+  background: #fff;
+  box-shadow: 0 0 0 0.1rem rgba(20, 24, 36, 0.75);
+}
+
+@container (max-width: 59.5rem) {
+  .legend.kinds.four {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 0.7rem;
+    align-content: center;
+  }
+}
+
 /* A material whose name is longer than its button ("Amortisseur"): the button takes the room its name needs, whatever the screen. */
 .mat.wide {
   width: auto !important;
   flex: none;
   padding-left: 0.4rem;
   padding-right: 0.4rem;
+}
+
+/*
+ * With such a name on a phone held on its side, five materials, the tools and the test button no
+ * longer fit on one line: the other materials give up a little width (never under the 44 points
+ * of a finger), the long name is set a little tighter, and the triangle alone says "test".
+ */
+@media (max-height: 480px) {
+  .palette:has(.mat.wide) .mat:not(.wide) {
+    width: 3.05rem;
+  }
+
+  .palette:has(.mat.wide) .mat.wide {
+    padding-left: 0.18rem;
+    padding-right: 0.18rem;
+  }
+
+  .palette:has(.mat.wide) .mat.wide .mat-name {
+    letter-spacing: -0.02em;
+  }
+
+  .palette:has(.mat.wide) ~ .btn-test {
+    padding: 0 1.05rem;
+  }
+
+  .palette:has(.mat.wide) ~ .btn-test span {
+    display: none;
+  }
 }

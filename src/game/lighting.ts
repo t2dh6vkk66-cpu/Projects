@@ -1,3 +1,4 @@
+import { MATERIALS, MATERIAL_LIST } from '../sim/materials';
 import type { DesignMember, Vec2 } from '../sim/types';
 import type { Vehicle } from '../sim/vehicles';
 import { F_DECK, type World } from '../sim/world';
@@ -24,13 +25,15 @@ export class Outline {
   /** x1, y1, x2, y2 of each segment. */
   xy = new Float64Array(4 * 256);
   deck = new Uint8Array(256);
+  /** Half the depth of a piece that has one, m: a block of stone throws the shadow of a block. 0 for a bar. */
+  half = new Float32Array(256);
 
   clear(): this {
     this.n = 0;
     return this;
   }
 
-  add(x1: number, y1: number, x2: number, y2: number, deck: boolean): void {
+  add(x1: number, y1: number, x2: number, y2: number, deck: boolean, depth = 0): void {
     if (this.n === this.deck.length) {
       const xy = new Float64Array(this.xy.length * 2);
       xy.set(this.xy);
@@ -38,7 +41,11 @@ export class Outline {
       const deckFlags = new Uint8Array(this.deck.length * 2);
       deckFlags.set(this.deck);
       this.deck = deckFlags;
+      const half = new Float32Array(this.half.length * 2);
+      half.set(this.half);
+      this.half = half;
     }
+    this.half[this.n] = depth / 2;
     const i = this.n * 4;
     this.xy[i] = x1;
     this.xy[i + 1] = y1;
@@ -52,14 +59,14 @@ export class Outline {
     const { x, y, ma, mb, mFlags, mBroken } = world;
     for (let m = 0; m < world.nMembers; m++) {
       if (mBroken[m]) continue;
-      this.add(x[ma[m]], y[ma[m]], x[mb[m]], y[mb[m]], (mFlags[m] & F_DECK) !== 0);
+      this.add(x[ma[m]], y[ma[m]], x[mb[m]], y[mb[m]], (mFlags[m] & F_DECK) !== 0, MATERIAL_LIST[world.mMat[m]].depth);
     }
     return this;
   }
 
   /** The pieces of a bridge on the drawing board. */
   addDesign(members: readonly DesignMember[]): this {
-    for (const m of members) this.add(m.x1, m.y1, m.x2, m.y2, m.mat === 'road');
+    for (const m of members) this.add(m.x1, m.y1, m.x2, m.y2, m.mat === 'road', MATERIALS[m.mat].depth);
     return this;
   }
 }
@@ -247,7 +254,7 @@ export function drawDropShadow(ctx: Ctx, cam: Camera, outline: Outline, vehicles
     const x2 = cam.sx(xy[k + 2]) + sox;
     const y2 = cam.sy(xy[k + 3]) + soy;
     if ((x1 < -20 && x2 < -20) || (x1 > w + 20 && x2 > w + 20) || (y1 < -20 && y2 < -20) || (y1 > h + 20 && y2 > h + 20)) continue;
-    addBar(ctx, x1, y1, x2, y2, (deck[i] ? 0.17 : 0.1) * s);
+    addBar(ctx, x1, y1, x2, y2, (outline.half[i] || (deck[i] ? 0.17 : 0.1)) * s);
   }
   for (const v of vehicles) {
     const sx = cam.sx(v.x);
@@ -314,7 +321,7 @@ export function drawReflections(ctx: Ctx, cam: Camera, outline: Outline, vehicle
     if (cam.sy(mirror.level - Math.min(depth1, depth2)) > h + 20) continue;
     // In pieces short enough to sway.
     const pieces = Math.max(1, Math.min(6, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 0.9)));
-    const half = (deck[i] ? 0.15 : 0.09) * s;
+    const half = (outline.half[i] || (deck[i] ? 0.15 : 0.09)) * s;
     let px = cam.sx(x1 + wobble(x1, depth1));
     let py = cam.sy(mirror.level - depth1);
     for (let p = 1; p <= pieces; p++) {
