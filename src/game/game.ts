@@ -1146,6 +1146,15 @@ export class Game {
   }
 
   /**
+   * Where vehicles cross both ways, what the view heads for at this instant of the test; null on any
+   * other site, or out of a test. On a small screen two convoys on two storeys fill the picture: the
+   * framing is then that of the whole site, and the view has nowhere closer to go.
+   */
+  meetingTarget(): Framing | null {
+    return this.meeting && this.world ? meetingFraming(this.camera, this.insets, this.world.vehicles, this.homeFraming()) : null;
+  }
+
+  /**
    * On a site wider than the screen, the camera goes with the last vehicle once it nears the right-hand
    * edge: the end of its journey is worth seeing too. It never shows more than the site has.
    */
@@ -1153,7 +1162,7 @@ export class Game {
     const cam = this.camera;
     // Where vehicles cross both ways, the picture is their meeting: the view draws in on it, then opens again.
     if (this.meeting) {
-      const to = meetingFraming(cam, this.insets, world.vehicles, this.homeFraming());
+      const to = this.meetingTarget()!;
       if (!this.chase) this.chase = { home: cam.cx, homeY: cam.cy, homeScale: cam.scale };
       // Eased: a fourteenth of the way each sixtieth of a second.
       const share = eased(0.07, dt);
