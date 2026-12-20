@@ -232,28 +232,22 @@ export function drawStoneJoint(ctx: Ctx, scale: number, x: number, y: number, al
   ctx.globalAlpha = 1;
 }
 
-const nodeKinds = new WeakMap<World, { nodes: number; members: number; only: Uint8Array; shared: Uint8Array }>();
-/** What meets at each joint of a bridge under test: `only`, 1 where only stones do and the joint is free; `shared`, 1 where something that is not stone does too. */
-function kindsOf(world: World): { only: Uint8Array; shared: Uint8Array } {
-  let kept = nodeKinds.get(world);
-  if (!kept || kept.nodes !== world.nNodes || kept.members !== world.nMembers) {
-    const only = new Uint8Array(world.nNodes);
-    const shared = new Uint8Array(world.nNodes);
-    for (let m = 0; m < world.nMembers; m++) {
-      const mark = world.mFlags[m] & F_PRESS_ONLY ? only : shared;
-      mark[world.ma[m]] = 1;
-      mark[world.mb[m]] = 1;
-    }
-    for (let i = 0; i < only.length; i++) only[i] = only[i] && !shared[i] && !world.fixed[i] ? 1 : 0;
-    kept = { nodes: world.nNodes, members: world.nMembers, only, shared };
-    nodeKinds.set(world, kept);
-  }
-  return kept;
-}
-
+const nodeKinds = new WeakMap<World, { nodes: number; members: number; only: Uint8Array }>();
 /** For each joint of a bridge under test: 1 where only stones meet, and nothing else needs showing. */
 export function stoneOnlyNodes(world: World): Uint8Array {
-  return kindsOf(world).only;
+  let kept = nodeKinds.get(world);
+  if (!kept || kept.nodes !== world.nNodes || kept.members !== world.nMembers) {
+    const mark = new Uint8Array(world.nNodes);
+    for (let m = 0; m < world.nMembers; m++) {
+      const bit = world.mFlags[m] & F_PRESS_ONLY ? 1 : 2;
+      mark[world.ma[m]] |= bit;
+      mark[world.mb[m]] |= bit;
+    }
+    for (let i = 0; i < mark.length; i++) mark[i] = mark[i] === 1 && !world.fixed[i] ? 1 : 0;
+    kept = { nodes: world.nNodes, members: world.nMembers, only: mark };
+    nodeKinds.set(world, kept);
+  }
+  return kept.only;
 }
 
 /** The stones of a bridge under test: their load or their effort, the joints that have opened, the line of thrust. */
@@ -264,7 +258,6 @@ export function drawStoneWorld(ctx: Ctx, cam: Camera, world: World, view: LoadVi
   // In the engine a stone that is pulled holds nothing, and its two joints go their own ways. It is then no longer
   // one block between them: it has come apart, and what is left of it goes with each joint.
   if (parted.length < world.nMembers) parted = new Uint8Array(world.nMembers + 64);
-  const { shared } = kindsOf(world);
   for (let m = 0; m < world.nMembers; m++) {
     parted[m] = !mBroken[m] && mFlags[m] & F_PRESS_ONLY && Math.hypot(x[mb[m]] - x[ma[m]], y[mb[m]] - y[ma[m]]) > mL0[m] * PARTED ? 1 : 0;
   }
@@ -293,17 +286,13 @@ export function drawStoneWorld(ctx: Ctx, cam: Camera, world: World, view: LoadVi
       const nx = -uy * half * s;
       const ny = -ux * half * s;
       if (parted[m]) {
-        // Half a block on each joint, square at both ends. Not on a joint of the road, though: what is left of a post
-        // that has come away from the road fell with the arch, it does not float down the river with the deck.
+        // Half a block on each joint, square at both ends: in the engine half the weight of a stone is on each of its
+        // joints, and stays there. (A piece of deck at the bottom of a river is held down by the half stone on its joint.)
         const h = mL0[m] / 2;
-        if (!shared[a]) {
-          block(ctx, cam.sx(x[a]), cam.sy(y[a]), cam.sx(x[a] + ux * h), cam.sy(y[a] + uy * h), nx, ny, nx, ny);
-          paint(ctx, s, look);
-        }
-        if (!shared[b]) {
-          block(ctx, cam.sx(x[b] - ux * h), cam.sy(y[b] - uy * h), cam.sx(x[b]), cam.sy(y[b]), nx, ny, nx, ny);
-          paint(ctx, s, look);
-        }
+        block(ctx, cam.sx(x[a]), cam.sy(y[a]), cam.sx(x[a] + ux * h), cam.sy(y[a] + uy * h), nx, ny, nx, ny);
+        paint(ctx, s, look);
+        block(ctx, cam.sx(x[b] - ux * h), cam.sy(y[b] - uy * h), cam.sx(x[b]), cam.sy(y[b]), nx, ny, nx, ny);
+        paint(ctx, s, look);
         continue;
       }
       let c1: [number, number] = [-uy * half, ux * half];
