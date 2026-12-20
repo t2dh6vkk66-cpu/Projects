@@ -52,12 +52,18 @@ const reachAfterScroll = async (t, wx, wy, edge) => {
   const [, y] = await t.at(wx, wy);
   await t.move(edge - 150, y);
   await t.page.waitForTimeout(160);
-  // Near the edge the view moves on under the finger: the finger goes where the point is, as one that is looked at does, not where it was.
-  for (let i = 0; i < 6; i++) {
+  // Near the edge the view moves on under the finger: the finger goes where the point is, as one that is looked
+  // at does, not where it was, and lifts only once the view is still and the point under it.
+  for (let i = 0; i < 20; i++) {
     const [ax, ay] = await t.at(wx, wy);
     const f = t.finger();
-    if (Math.hypot(ax - f.x, ay - f.y) < 2) break;
-    await t.move(ax, ay);
+    if (Math.hypot(ax - f.x, ay - f.y) >= 2) {
+      await t.move(ax, ay);
+      continue;
+    }
+    await t.page.waitForTimeout(80);
+    const [bx, by] = await t.at(wx, wy);
+    if (Math.hypot(bx - ax, by - ay) < 1) break;
   }
 };
 /** Is the bridge exactly the reference bridge of the level? */
