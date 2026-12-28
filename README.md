@@ -1,5 +1,8 @@
 # Recueil
 
-Fichier à télécharger : `recueil.pdf` (protégé par un mot de passe).
+Fichiers à télécharger, protégés par le même mot de passe :
 
-Cette branche ne sert qu'à ce téléchargement. Elle n'est pas destinée à être fusionnée dans `main` et peut être supprimée une fois le fichier récupéré.
+- `recueil.pdf` : le premier recueil ;
+- `recueil2.pdf` : le recueil n° 2.
+
+Cette branche ne sert qu'à ces téléchargements. Elle n'est pas destinée à être fusionnée dans `main` et peut être supprimée une fois les fichiers récupérés.
